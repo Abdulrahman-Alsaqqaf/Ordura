@@ -8,8 +8,8 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1 & 1.2 Complete)` |
-| **حالة الاختبارات الآلية** | 13 اختباراً ناجحاً من أصل 13 (100% Pass) | `Implemented (Passing)` |
+| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1, 1.2 & 1.3 Complete)` |
+| **حالة الاختبارات الآلية** | 21 اختباراً ناجحاً من أصل 21 (100% Pass) | `Implemented (Passing)` |
 | **خادم الـ API (FastAPI)** | مسارات `/health` و `/api/v1/health` جاهزة ومختبرة | `Implemented` |
 | **قاعدة البيانات (PostgreSQL 18.4)** | متصلة ومرحّلة بنجاح (`DB Connected: True, Details: connected`) | `Implemented (Active)` |
 | **الجداول الموجودة في قاعدة البيانات** | **9 جداول** (الجداول الـ 8 للمرحلة الأولى + `alembic_version`) مع تفعيل RLS | `Implemented (Migrated)` |
@@ -75,12 +75,12 @@
 
 ## 5. حالة المرحلة 1 (Phase 1 Status — In Progress)
 
-- **الحالة العامة:** `In Progress` (تم إنجاز الشريحتين 1.1 و 1.2 بالكامل بنجاح).
+- **الحالة العامة:** `In Progress` (تم إنجاز الشرائح 1.1 و 1.2 و 1.3 بالكامل بنجاح).
 - **المهام والشرائح التنفيذية:**
   1. **[Implemented] الشريحة 1.1 (Slice 1.1 — Domain Models):** كتابة وتوحيد كافة نماذج SQLAlchemy 2.0 الثمانية في `backend/app/models/` وتغطيتها باختبارات فحص هيكلية في `tests/test_models_structure.py` بنجاح 100%.
   2. **[Implemented] الشريحة 1.2 (Slice 1.2 — Migration 001):** توليد ملف ترحيل Alembic الأول ومراجعته وتنفيذ دورة الترحيل الكاملة (`upgrade head` -> `downgrade base` -> `upgrade head`) واختبارها بنجاح.
-  3. **[Next] الشريحة 1.3 (Slice 1.3 — RLS Verification Tests & Tenant Context):** كتابة اختبارات تكاملية لسياسات PostgreSQL RLS والتأكد من وضع Fail-Closed عبر دور `ordura_app`، وبناء الـ Dependency / Middleware لحقن `ordura.current_tenant_id`.
-  4. **[Not Started] الشريحة 1.4 (Slice 1.4 — Auth & API Endpoints):** مسارات المصادقة بـ JWT وإدارة الفروع واختبارات الأمان الآلية للعزل.
+  3. **[Implemented] الشريحة 1.3 (Slice 1.3 — Tenant Context Helper & RLS Integration Tests):** بناء وحدة إدارة سياق المستأجر `backend/app/core/rls.py` وتغطيتها بـ 8 اختبارات تكاملية على قاعدة البيانات الحقيقية في `tests/test_tenant_isolation_rls.py` بنجاح 100% مع ضمان خلو قاعدة البيانات من أي بيانات اختبارية (0 صفوف).
+  4. **[Next] الشريحة 1.4 (Slice 1.4 — Auth & API Endpoints):** مسارات المصادقة بـ JWT وحل معضلة الدخول برمجياً، وإدارة الفروع ومطابقة الشركاء، واختبارات الأمان الآلية للعزل.
 
 ---
 
@@ -115,22 +115,21 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-* **الوضع الحالي:** تم الانتهاء بنجاح من **الشريحة 1.1 والشريحة 1.2 (Slice 1.1 & Slice 1.2)**:
-  - بناء كافة نماذج SQLAlchemy 2.0 الثمانية داخل `backend/app/models/` مطابقة لجميع القيود المركبة والشروط الأمنية.
-  - كتابة واجتياز اختبارات الهيكل البرمجية بنسبة 100% في `tests/test_models_structure.py` (إجمالي الاختبارات: 13/13).
-  - إنشاء وتعديل ملف الترحيل الأول `alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py` بدقة، وتنفيذ دورة الترحيل الكاملة بنجاح (`upgrade head` -> `downgrade base` -> `upgrade head`).
-  - التحقق البرمجي التام من حالة قاعدة البيانات `ordura_dev` (9 جداول، 6 جداول مفعلة عليها سياسات RLS ومفروضة إجبارياً، الدور `ordura_app` غير المميز نشط، ومحفز منع تعديل سجل التدقيق نشط).
+* **الوضع الحالي:** تم الانتهاء بنجاح من **الشرائح 1.1 و 1.2 و 1.3 (Slice 1.1, Slice 1.2 & Slice 1.3)**:
+  - بناء كافة نماذج SQLAlchemy 2.0 الثمانية داخل `backend/app/models/` وتثبيتها في Git.
+  - تطبيق واختبار دورة ترحيل وتراجع Alembic للمخطط الفيزيائي بنجاح.
+  - بناء وحدة `backend/app/core/rls.py` وتطبيق التحول الآمن إلى الدور غير المميز `ordura_app` وحقن المتغيرات المحددة عبر استدعاءات `set_config` الآمنة.
+  - كتابة واجتياز 8 اختبارات تكاملية لسياسات RLS والقيود المركبة بنسبة 100% في `tests/test_tenant_isolation_rls.py` (إجمالي الاختبارات الآن: 21/21).
+  - التأكد التام من خلو كافة جداول قاعدة البيانات `ordura_dev` من أي صفوف متبقية (0 صفوف).
 
 ---
 
 ## 8. الخطوة التالية المقترحة (Immediate Next Step)
 
-* **الانتقال إلى الشريحة 1.3 (Slice 1.3: RLS Verification Tests & Tenant Context Middleware):**
-  - كتابة اختبارات تكاملية آلية لـ PostgreSQL RLS باستخدام اتصال دور `ordura_app` للتحقق من:
-    1. وضع Fail-Closed: إرجاع 0 صفوف عند غياب `ordura.current_tenant_id`.
-    2. عزل المستأجرين: مستأجر A لا يستطيع قراءة أو تعديل بيانات مستأجر B.
-    3. استثناء مسار الدخول: فحص صلاحية الوصول لجدول `users` عند حقن `ordura.auth_email`.
-    4. استثناء مطابقة متاجـر الـ Webhook: فحص صلاحية الوصول لجدول `branch_partner_mappings` عند حقن `ordura.current_partner_id`.
-    5. منع تعديل أو حذف سجلات التدقيق الأمني (`Append-Only` Trigger).
-  - بناء Session Dependency في `backend/app/core/database.py` لحقن متغيرات الجلسة في المعاملات تلقائياً.
+* **الانتقال إلى الشريحة 1.4 (Slice 1.4: Auth & API Endpoints):**
+  - بناء خدمات ومسارات المصادقة:
+    - توليد والتحقق من رموز JWT وكلمات المرور المشفرة (Passlib / Bcrypt).
+    - مسار `POST /api/v1/auth/login` مستعيناً بـ `set_auth_email_context` لتجاوز معضلة تسجيل الدخول بأمان تحت دور `ordura_app`.
+    - مسارات إدارة المستأجرين والفروع وإسناد المستخدمين وفق ضوابط RLS.
+    - كتابة اختبارات الـ API الآلية للتحقق من أمان واستجابة المسارات عبر عميل `httpx.AsyncClient`.
 

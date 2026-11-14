@@ -8,13 +8,13 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | الانتقال من Phase 0 إلى Phase 1 | `In Progress (Handoff Ready)` |
-| **حالة الاختبارات الآلية** | 4 اختبارات ناجحة من أصل 4 (100% Pass) | `Implemented (Passing)` |
+| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1 & 1.2 Complete)` |
+| **حالة الاختبارات الآلية** | 13 اختباراً ناجحاً من أصل 13 (100% Pass) | `Implemented (Passing)` |
 | **خادم الـ API (FastAPI)** | مسارات `/health` و `/api/v1/health` جاهزة ومختبرة | `Implemented` |
-| **قاعدة البيانات (PostgreSQL 18.4)** | متصلة بنجاح (`DB Connected: True, Details: connected`) | `Implemented (Active)` |
-| **الجداول الموجودة في قاعدة البيانات** | **0 جداول** (المخطط `public` فارغ تماماً حتى الآن) | `Not Started` |
-| **ترحيلات Alembic (Migrations)** | ملفات الترحيل: 0 (`alembic/versions/.gitkeep` فقط) | `Not Started` |
-| **حالة نماذج المرحلة 1** | محددة معمارياً ومفاهيمياً، ولم تُكتب نماذج الكود بعد | `Planned / Not Started` |
+| **قاعدة البيانات (PostgreSQL 18.4)** | متصلة ومرحّلة بنجاح (`DB Connected: True, Details: connected`) | `Implemented (Active)` |
+| **الجداول الموجودة في قاعدة البيانات** | **9 جداول** (الجداول الـ 8 للمرحلة الأولى + `alembic_version`) مع تفعيل RLS | `Implemented (Migrated)` |
+| **ترحيلات Alembic (Migrations)** | تم تطبيق واختبار دورة الترحيل والتراجع لملف `001_initial_phase1_schema.py` بنجاح | `Implemented (Verified)` |
+| **حالة نماذج المرحلة 1** | تم بناء واختبار كافة النماذج الثمانية في `backend/app/models/` | `Implemented (Tested)` |
 
 ---
 
@@ -60,26 +60,27 @@
 ### أ. فحص قاعدة البيانات (`ordura_dev`):
 - المحرك: PostgreSQL `18.4` محلياً.
 - الاستعلام: `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`.
-- النتيجة: **`[]` — لا توجد أي جداول حالياً**.
+- النتيجة: **9 جداول مرحلة بنجاح** (`alembic_version`, `branch_partner_mappings`, `branches`, `delivery_partners`, `partner_api_credentials`, `security_audit_logs`, `tenants`, `user_branch_assignments`, `users`).
+- RLS: مفعل ومفروض إجبارياً على الجداول الستة المعزولة مع 7 سياسات نشطة.
+- الدور غير المميز: `ordura_app` (`NOSUPERUSER NOBYPASSRLS`) تم إنشاؤه وتكوينه ومنحه الصلاحيات.
 
 ### ب. شجرة الملفات غير المتتبعة المجهزة (Git Working Tree):
 - إعدادات وبيئة: `.env`, `.env.example`, `.gitignore`, `alembic.ini`, `pytest.ini`, `requirements.txt`.
-- كود التطبيق: حزمة `backend/app/` كاملة تشمل الموجهات والنواة.
-- الاختبارات: حزمة `tests/` كاملة.
-- الترحيلات: حزمة `alembic/` مع مجلد `versions/.gitkeep`.
-- الوثائق المعتمدة: مجلد `docs/` وحزمة `docs/project/` ودليل `AGENTS.md`.
+- كود التطبيق: حزمة `backend/app/` كاملة تشمل الموجهات والنواة ونماذج SQLAlchemy 2.0.
+- الاختبارات: حزمة `tests/` كاملة تشمل اختبارات الصحة وفحص هيكل النماذج.
+- الترحيلات: ملف الترحيل الأول المنفذ والمختبر [`alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py`](file:///d:/Projects/Ordura/alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py).
+- الوثائق المعتمدة: مجلد `docs/` وحزمة `docs/project/` ودليل `AGENTS.md` ومواصفة المخطط الفيزيائي `docs/architecture/phase1_schema_spec.md`.
 
 ---
 
-## 5. حالة المرحلة 1 (Phase 1 Status — Planned / Not Started)
+## 5. حالة المرحلة 1 (Phase 1 Status — In Progress)
 
-- **الحالة:** `Planned / Not Started` (مخططة وجاهزة للتنفيذ ولم يُكتب كودها بعد).
-- **المهام المستهدفة في المرحلة 1:**
-  1. كتابة نماذج SQLAlchemy لكيانات: المطاعم (`tenants`)، الفروع (`branches`)، الشركاء (`delivery_partners`)، مفاتيح الاعتماد (`partner_api_credentials`)، وجدول الربط (`branch_partner_mappings`).
-  2. إنشاء نماذج المستخدمين والصلاحيات (`users`, `user_branch_assignments`) مع تطبيق **Composite Foreign Keys** `(tenant_id, branch_id)`.
-  3. توليد وتطبيق ترحيل Alembic الأول (`001_initial_phase1_schema.py`).
-  4. تفعيل سياسات PostgreSQL RLS مع اشتراط وضع الحظر التلقائي (Fail-Closed).
-  5. مسارات الـ API لتسجيل الدخول بـ JWT وإدارة الفروع ومطابقة الشركاء واختبارات الأمان والعزل.
+- **الحالة العامة:** `In Progress` (تم إنجاز الشريحتين 1.1 و 1.2 بالكامل بنجاح).
+- **المهام والشرائح التنفيذية:**
+  1. **[Implemented] الشريحة 1.1 (Slice 1.1 — Domain Models):** كتابة وتوحيد كافة نماذج SQLAlchemy 2.0 الثمانية في `backend/app/models/` وتغطيتها باختبارات فحص هيكلية في `tests/test_models_structure.py` بنجاح 100%.
+  2. **[Implemented] الشريحة 1.2 (Slice 1.2 — Migration 001):** توليد ملف ترحيل Alembic الأول ومراجعته وتنفيذ دورة الترحيل الكاملة (`upgrade head` -> `downgrade base` -> `upgrade head`) واختبارها بنجاح.
+  3. **[Next] الشريحة 1.3 (Slice 1.3 — RLS Verification Tests & Tenant Context):** كتابة اختبارات تكاملية لسياسات PostgreSQL RLS والتأكد من وضع Fail-Closed عبر دور `ordura_app`، وبناء الـ Dependency / Middleware لحقن `ordura.current_tenant_id`.
+  4. **[Not Started] الشريحة 1.4 (Slice 1.4 — Auth & API Endpoints):** مسارات المصادقة بـ JWT وإدارة الفروع واختبارات الأمان الآلية للعزل.
 
 ---
 
@@ -114,16 +115,22 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-* **الوضع الحالي:** تم حسم كافة قرارات المرحلة 1 المعمارية والأمنية بنجاح، وتثبيت خط الأساس في Git على فرع `main`، وإعداد وثيقة المواصفات الفيزيائية لقاعدة بيانات المرحلة الأولى (`phase1_schema_spec.md`).
-* لم يتم إنشاء أي نماذج SQLAlchemy بعد، ولم يتم توليد أو تنفيذ أي migration.
+* **الوضع الحالي:** تم الانتهاء بنجاح من **الشريحة 1.1 والشريحة 1.2 (Slice 1.1 & Slice 1.2)**:
+  - بناء كافة نماذج SQLAlchemy 2.0 الثمانية داخل `backend/app/models/` مطابقة لجميع القيود المركبة والشروط الأمنية.
+  - كتابة واجتياز اختبارات الهيكل البرمجية بنسبة 100% في `tests/test_models_structure.py` (إجمالي الاختبارات: 13/13).
+  - إنشاء وتعديل ملف الترحيل الأول `alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py` بدقة، وتنفيذ دورة الترحيل الكاملة بنجاح (`upgrade head` -> `downgrade base` -> `upgrade head`).
+  - التحقق البرمجي التام من حالة قاعدة البيانات `ordura_dev` (9 جداول، 6 جداول مفعلة عليها سياسات RLS ومفروضة إجبارياً، الدور `ordura_app` غير المميز نشط، ومحفز منع تعديل سجل التدقيق نشط).
 
 ---
 
 ## 8. الخطوة التالية المقترحة (Immediate Next Step)
 
-1. **المراجعة والاعتماد النهائي لوثيقة التصميم الفيزيائي لقاعدة البيانات:**
-   - مراجعة وثيقة [`docs/architecture/phase1_schema_spec.md`](file:///d:/Projects/Ordura/docs/architecture/phase1_schema_spec.md).
-2. **بدء الشريحة الأولى من المرحلة 1 (Slice 1.1: Models & Migration 001):**
-   - كتابة كود نماذج SQLAlchemy 2.0 للمرحلة الأولى في `backend/app/models/`.
-   - توليد ومراجعة ملف ترحيل Alembic الأول وتطبيقه بعد الموافقة الصريحة.
+* **الانتقال إلى الشريحة 1.3 (Slice 1.3: RLS Verification Tests & Tenant Context Middleware):**
+  - كتابة اختبارات تكاملية آلية لـ PostgreSQL RLS باستخدام اتصال دور `ordura_app` للتحقق من:
+    1. وضع Fail-Closed: إرجاع 0 صفوف عند غياب `ordura.current_tenant_id`.
+    2. عزل المستأجرين: مستأجر A لا يستطيع قراءة أو تعديل بيانات مستأجر B.
+    3. استثناء مسار الدخول: فحص صلاحية الوصول لجدول `users` عند حقن `ordura.auth_email`.
+    4. استثناء مطابقة متاجـر الـ Webhook: فحص صلاحية الوصول لجدول `branch_partner_mappings` عند حقن `ordura.current_partner_id`.
+    5. منع تعديل أو حذف سجلات التدقيق الأمني (`Append-Only` Trigger).
+  - بناء Session Dependency في `backend/app/core/database.py` لحقن متغيرات الجلسة في المعاملات تلقائياً.
 

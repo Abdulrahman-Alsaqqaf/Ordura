@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 from backend.app.core.config import settings
 
@@ -16,12 +17,13 @@ class Base(DeclarativeBase):
 
 
 # Async engine configured for PostgreSQL asyncpg connection
+is_testing = settings.ENVIRONMENT == "testing"
 engine = create_async_engine(
     settings.async_database_url,
-    echo=settings.DEBUG,
+    echo=settings.DEBUG and not is_testing,
+    poolclass=NullPool if is_testing else None,
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
+    **({} if is_testing else {"pool_size": 10, "max_overflow": 20}),
 )
 
 # Async session factory

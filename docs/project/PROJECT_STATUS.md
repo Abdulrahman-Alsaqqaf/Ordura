@@ -8,9 +8,9 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1, 1.2 & 1.3 Complete)` |
-| **حالة الاختبارات الآلية** | 21 اختباراً ناجحاً من أصل 21 (100% Pass) | `Implemented (Passing)` |
-| **خادم الـ API (FastAPI)** | مسارات `/health` و `/api/v1/health` جاهزة ومختبرة | `Implemented` |
+| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1 - 1.4 Complete)` |
+| **حالة الاختبارات الآلية** | 33 اختباراً ناجحاً من أصل 33 (100% Pass) | `Implemented (Passing)` |
+| **خادم الـ API (FastAPI)** | مسارات `/health`, `/api/v1/health`, ومسارات المصادقة `/api/v1/auth/*` جاهزة ومختبرة | `Implemented` |
 | **قاعدة البيانات (PostgreSQL 18.4)** | متصلة ومرحّلة بنجاح (`DB Connected: True, Details: connected`) | `Implemented (Active)` |
 | **الجداول الموجودة في قاعدة البيانات** | **9 جداول** (الجداول الـ 8 للمرحلة الأولى + `alembic_version`) مع تفعيل RLS | `Implemented (Migrated)` |
 | **ترحيلات Alembic (Migrations)** | تم تطبيق واختبار دورة الترحيل والتراجع لملف `001_initial_phase1_schema.py` بنجاح | `Implemented (Verified)` |
@@ -75,12 +75,13 @@
 
 ## 5. حالة المرحلة 1 (Phase 1 Status — In Progress)
 
-- **الحالة العامة:** `In Progress` (تم إنجاز الشرائح 1.1 و 1.2 و 1.3 بالكامل بنجاح).
+- **الحالة العامة:** `In Progress` (تم إنجاز الشرائح 1.1، 1.2، 1.3 و 1.4 بالكامل بنجاح).
 - **المهام والشرائح التنفيذية:**
   1. **[Implemented] الشريحة 1.1 (Slice 1.1 — Domain Models):** كتابة وتوحيد كافة نماذج SQLAlchemy 2.0 الثمانية في `backend/app/models/` وتغطيتها باختبارات فحص هيكلية في `tests/test_models_structure.py` بنجاح 100%.
   2. **[Implemented] الشريحة 1.2 (Slice 1.2 — Migration 001):** توليد ملف ترحيل Alembic الأول ومراجعته وتنفيذ دورة الترحيل الكاملة (`upgrade head` -> `downgrade base` -> `upgrade head`) واختبارها بنجاح.
-  3. **[Implemented] الشريحة 1.3 (Slice 1.3 — Tenant Context Helper & RLS Integration Tests):** بناء وحدة إدارة سياق المستأجر `backend/app/core/rls.py` وتغطيتها بـ 8 اختبارات تكاملية على قاعدة البيانات الحقيقية في `tests/test_tenant_isolation_rls.py` بنجاح 100% مع ضمان خلو قاعدة البيانات من أي بيانات اختبارية (0 صفوف).
-  4. **[Next] الشريحة 1.4 (Slice 1.4 — Auth & API Endpoints):** مسارات المصادقة بـ JWT وحل معضلة الدخول برمجياً، وإدارة الفروع ومطابقة الشركاء، واختبارات الأمان الآلية للعزل.
+  3. **[Implemented] الشريحة 1.3 (Slice 1.3 — Tenant Context Helper & RLS Integration Tests):** بناء وحدة إدارة سياق المستأجر `backend/app/core/rls.py` وتغطيتها بـ 8 اختبارات تكاملية على قاعدة البيانات الحقيقية في `tests/test_tenant_isolation_rls.py` بنجاح 100%.
+  4. **[Implemented] الشريحة 1.4 (Slice 1.4 — Security Core, Auth Endpoints & RBAC):** تشفير `Argon2id`، رموز `PyJWT`، تشفير مفاتيح الشركاء بـ `HMAC-SHA256` مع Pepper خارجي، مسارات المصادقة `/api/v1/auth/*`، وحل معضلة الدخول برمجياً، واختبارات الأمان والـ RBAC بنجاح 100% في `tests/test_security_and_auth.py`.
+  5. **[Next] الشريحة 1.5 (Slice 1.5 — Tenant, Branch & User Management Endpoints):** مسارات إدارة الفروع والمستأجرين والمستخدمين، وإسناد المشرفين، ومطابقة الشركاء (`branch_partner_mappings`).
 
 ---
 
@@ -115,21 +116,23 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-* **الوضع الحالي:** تم الانتهاء بنجاح من **الشرائح 1.1 و 1.2 و 1.3 (Slice 1.1, Slice 1.2 & Slice 1.3)**:
-  - بناء كافة نماذج SQLAlchemy 2.0 الثمانية داخل `backend/app/models/` وتثبيتها في Git.
-  - تطبيق واختبار دورة ترحيل وتراجع Alembic للمخطط الفيزيائي بنجاح.
-  - بناء وحدة `backend/app/core/rls.py` وتطبيق التحول الآمن إلى الدور غير المميز `ordura_app` وحقن المتغيرات المحددة عبر استدعاءات `set_config` الآمنة.
-  - كتابة واجتياز 8 اختبارات تكاملية لسياسات RLS والقيود المركبة بنسبة 100% في `tests/test_tenant_isolation_rls.py` (إجمالي الاختبارات الآن: 21/21).
-  - التأكد التام من خلو كافة جداول قاعدة البيانات `ordura_dev` من أي صفوف متبقية (0 صفوف).
+* **الوضع الحالي:** تم الانتهاء بنجاح من **الشرائح 1.1، 1.2، 1.3 و 1.4 (Slice 1.1 to Slice 1.4)**:
+  - بناء وتثبيت نماذج المرحلة الأولى وملف ترحيل Alembic الأول مع سياسات RLS.
+  - تطبيق واختبار مساعد سياق المستأجر `backend/app/core/rls.py`.
+  - بناء وحدة الأمان `backend/app/core/security.py` وفق مواصفات `Argon2id` و `PyJWT` وتشفير `HMAC-SHA256` مع Pepper خارجي لمفاتيح الشركاء.
+  - بناء مسارات المصادقة `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/me` مع تسجيل أحداث التدقيق في `security_audit_logs`.
+  - اجتياز جناح الاختبارات الآلية الشامل بنسبة 100% (33 اختباراً ناجحاً من أصل 33).
+  - بقاء قاعدة البيانات خالية تماماً من البيانات الاختبارية (0 صفوف).
 
 ---
 
 ## 8. الخطوة التالية المقترحة (Immediate Next Step)
 
-* **الانتقال إلى الشريحة 1.4 (Slice 1.4: Auth & API Endpoints):**
-  - بناء خدمات ومسارات المصادقة:
-    - توليد والتحقق من رموز JWT وكلمات المرور المشفرة (Passlib / Bcrypt).
-    - مسار `POST /api/v1/auth/login` مستعيناً بـ `set_auth_email_context` لتجاوز معضلة تسجيل الدخول بأمان تحت دور `ordura_app`.
-    - مسارات إدارة المستأجرين والفروع وإسناد المستخدمين وفق ضوابط RLS.
-    - كتابة اختبارات الـ API الآلية للتحقق من أمان واستجابة المسارات عبر عميل `httpx.AsyncClient`.
+* **الانتقال إلى الشريحة 1.5 (Slice 1.5: Tenant, Branch & User Management Endpoints):**
+  - بناء مسارات إدارة الفروع والمستأجرين والمستخدمين:
+    - مسارات إدارة الفروع `/api/v1/branches` للمطعم (إنشاء، عرض، تحديث معزولة بـ RLS).
+    - مسارات إدارة مستخدمي المطعم ومشرفي الفروع `/api/v1/users`.
+    - مسار إسناد المشرفين للفروع `/api/v1/branches/{branch_id}/assignments` (محمي بالقيود المركبة).
+    - مسارات إدارة مطابقة الشركاء والفروع `/api/v1/branches/{branch_id}/partner-mappings` (محمية بضوابط الفرع النشط الواحد وحظر تكرار معرف المتجر).
+  - كتابة اختبارات تكاملية شاملة لتغطية المسارات عبر `httpx.AsyncClient`.
 

@@ -33,9 +33,25 @@ class Settings(BaseSettings):
     # Direct database URL override (optional)
     DATABASE_URL: str | None = None
 
-    # Security & Tokens
+    # Security, JWT & Tokens
     SECRET_KEY: str = "insecure-dev-key-change-in-production"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    JWT_SECRET_KEY: str = "insecure-dev-jwt-secret-key-change-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # Partner API Key External Pepper Settings (ADR-003)
+    PARTNER_KEY_PEPPER_V1: str = "dev-partner-key-pepper-v1-secret-32b"
+    CURRENT_PEPPER_VERSION: int = 1
+
+    def get_partner_pepper(self, version: int = 1) -> str:
+        """Retrieves external cryptographic pepper for partner HMAC-SHA256 verification."""
+        if version == 1:
+            return self.PARTNER_KEY_PEPPER_V1
+        pepper = getattr(self, f"PARTNER_KEY_PEPPER_V{version}", None)
+        if pepper:
+            return pepper
+        raise ValueError(f"Unknown partner key pepper version: {version}")
 
     @computed_field
     @property

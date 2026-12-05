@@ -43,6 +43,14 @@ from backend.app.models import (
     User,
     UserBranchAssignment,
 )
+from tests.db_guard import (
+    assert_destructive_ops_allowed,
+    assert_safe_live_db,
+    assert_safe_test_db_url,
+    get_allowed_functional_effective_users,
+    get_allowed_functional_session_users,
+    get_expected_isolated_port,
+)
 
 
 # =============================================================================
@@ -144,8 +152,20 @@ def test_partner_api_key_hmac_and_pepper():
 async def auth_test_context():
     """
     Seeds database with test tenants, branches, and users for API testing.
+    Enforces destructive-ops fail-closed guard BEFORE the first INSERT so no
+    partial data can ever be written if destructive test ops are disabled.
     Guarantees clean tear-down deleting all seeded rows.
     """
+    expected_port = get_expected_isolated_port()
+    allowed_session_users = get_allowed_functional_session_users()
+    allowed_current_users = get_allowed_functional_effective_users()
+    assert_safe_test_db_url(
+        settings.async_database_url,
+        scope="functional",
+        expected_port=expected_port,
+        allowed_users=allowed_session_users,
+    )
+
     t_id = uuid.uuid4()
     b_id = uuid.uuid4()
     admin_id = uuid.uuid4()
@@ -156,8 +176,18 @@ async def auth_test_context():
     password_plain = "Password123!"
     password_hash = hash_password(password_plain)
 
+    seeded = False
     async with AsyncSessionLocal() as session:
         async with session.begin():
+            # Fail closed BEFORE the first INSERT: guarantees zero partial writes when disabled
+            await assert_destructive_ops_allowed(
+                session,
+                scope="functional",
+                expected_port=expected_port,
+                allowed_users=allowed_session_users,
+                allowed_current_users=allowed_current_users,
+                operation="auth_test_context seed & TRUNCATE lifecycle",
+            )
             # 1. Tenant
             tenant = Tenant(id=t_id, name="Test Restaurant Corp", slug="test-restaurant-corp")
             session.add(tenant)
@@ -211,6 +241,7 @@ async def auth_test_context():
             # 7. Assign supervisor to branch
             assignment = UserBranchAssignment(tenant_id=t_id, user_id=supervisor_id, branch_id=b_id)
             session.add(assignment)
+        seeded = True
 
     ctx = {
         "tenant_id": t_id,
@@ -229,16 +260,64 @@ async def auth_test_context():
     try:
         yield ctx
     finally:
-        # Full teardown ensuring 0 rows remain (TRUNCATE bypasses row-level append-only triggers)
-        async with AsyncSessionLocal() as session:
-            async with session.begin():
-                await session.execute(
-                    text(
-                        "TRUNCATE TABLE security_audit_logs, user_branch_assignments, "
-                        "branch_partner_mappings, users, branches, partner_api_credentials, "
-                        "delivery_partners, tenants CASCADE"
+        if seeded:
+            # Full teardown ensuring 0 rows remain (TRUNCATE bypasses row-level append-only triggers)
+            async with AsyncSessionLocal() as session:
+                async with session.begin():
+                    await assert_destructive_ops_allowed(
+                        session,
+                        scope="functional",
+                        expected_port=expected_port,
+                        allowed_users=allowed_session_users,
+                        allowed_current_users=allowed_current_users,
+                        operation="TRUNCATE auth_test_context teardown",
                     )
-                )
+                    await session.execute(
+                        text(
+                            "TRUNCATE TABLE security_audit_logs, user_branch_assignments, "
+                            "branch_partner_mappings, users, branches, partner_api_credentials, "
+                            "delivery_partners, tenants CASCADE"
+                        )
+                    )
+
+
+async def test_auth_fixture_guard_failure_leaves_zero_partial_rows(monkeypatch):
+    """
+    Proves live against isolated PostgreSQL that when DB Guard rejects destructive ops
+    (ORDURA_ALLOW_DESTRUCTIVE_TEST_OPS unset), `auth_test_context` fails BEFORE the first
+    INSERT and leaves exactly 0 rows across all domain tables.
+    """
+    expected_port = get_expected_isolated_port()
+    allowed_session_users = get_allowed_functional_session_users()
+    allowed_current_users = get_allowed_functional_effective_users()
+
+    async def _count_all_tables() -> dict[str, int]:
+        tables = ("tenants", "branches", "users", "user_branch_assignments", "security_audit_logs")
+        counts: dict[str, int] = {}
+        async with AsyncSessionLocal() as session:
+            await assert_safe_live_db(
+                session,
+                scope="functional",
+                expected_port=expected_port,
+                allowed_users=allowed_session_users,
+                allowed_current_users=allowed_current_users,
+            )
+            for tbl in tables:
+                res = await session.execute(text(f"SELECT COUNT(*) FROM public.{tbl}"))
+                counts[tbl] = int(res.scalar_one())
+        return counts
+
+    before = await _count_all_tables()
+    assert all(cnt == 0 for cnt in before.values()), f"Expected empty isolated test DB, got {before}"
+
+    monkeypatch.delenv("ORDURA_ALLOW_DESTRUCTIVE_TEST_OPS", raising=False)
+    gen = auth_test_context.__wrapped__()
+    with pytest.raises(RuntimeError, match="DISABLED by default"):
+        await gen.__anext__()
+
+    after = await _count_all_tables()
+    assert after == before
+    assert all(cnt == 0 for cnt in after.values()), f"Guard failure leaked partial rows: {after}"
 
 
 # =============================================================================

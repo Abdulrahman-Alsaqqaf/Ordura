@@ -47,6 +47,13 @@ from backend.app.models import (
     User,
     UserBranchAssignment,
 )
+from tests.db_guard import (
+    assert_safe_live_db,
+    assert_safe_test_db_url,
+    get_allowed_functional_effective_users,
+    get_allowed_functional_session_users,
+    get_expected_isolated_port,
+)
 
 
 @dataclass
@@ -69,10 +76,26 @@ async def rls_session():
     Guarantees event loop isolation per test and rolls back upon completion,
     leaving the database with 0 rows.
     """
+    expected_port = get_expected_isolated_port()
+    allowed_session_users = get_allowed_functional_session_users()
+    allowed_current_users = get_allowed_functional_effective_users()
+    assert_safe_test_db_url(
+        settings.async_database_url,
+        scope="functional",
+        expected_port=expected_port,
+        allowed_users=allowed_session_users,
+    )
     engine = create_async_engine(settings.async_database_url, poolclass=NullPool)
     session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
     async with session_factory() as session:
         async with session.begin():
+            await assert_safe_live_db(
+                session,
+                scope="functional",
+                expected_port=expected_port,
+                allowed_users=allowed_session_users,
+                allowed_current_users=allowed_current_users,
+            )
             try:
                 yield session
             finally:
@@ -204,6 +227,27 @@ async def test_01_role_verification(rls_session: AsyncSession):
     await switch_to_app_role(rls_session)
     user_after = (await rls_session.execute(text("SELECT current_user"))).scalar()
     assert user_after == APP_ROLE_NAME
+
+    # Verify live guard strictly distinguishes session_user (opener) vs current_user (effective executor)
+    expected_port = get_expected_isolated_port()
+    allowed_session_users = get_allowed_functional_session_users()
+    switched_identity = await assert_safe_live_db(
+        rls_session,
+        scope="functional",
+        expected_port=expected_port,
+        allowed_users=allowed_session_users,
+        allowed_current_users={APP_ROLE_NAME},
+    )
+    assert switched_identity.session_user in allowed_session_users
+    assert switched_identity.current_user == APP_ROLE_NAME
+    with pytest.raises(RuntimeError, match="FAIL-CLOSED DB GUARD"):
+        await assert_safe_live_db(
+            rls_session,
+            scope="functional",
+            expected_port=expected_port,
+            allowed_users=allowed_session_users,
+            allowed_current_users=allowed_session_users,
+        )
 
     # Verify ordura_app role attributes
     res = await rls_session.execute(

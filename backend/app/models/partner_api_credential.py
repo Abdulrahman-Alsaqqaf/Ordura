@@ -23,9 +23,14 @@ if TYPE_CHECKING:
 
 class PartnerApiCredential(Base):
     """
-    Stores delivery partner M2M Webhook credentials.
-    Secrets are stored hashed via HMAC-SHA256 with an external server-side Pepper.
-    Plaintext secrets are strictly prohibited.
+    DEPRECATED / QUARANTINED legacy Phase 1 table (ERD v0.1.6-draft §3.1, §8.1, §9.3, §11.2;
+    MVP Scope v0.1.1-draft §6.1; Decision B-1).
+
+    Retained in Base.metadata ONLY so Alembic autogenerate never proposes dropping the table.
+    Physically quarantined in PostgreSQL via Migration 002:
+    - GRANT = NONE for PUBLIC and all runtime / definer roles
+    - ENABLE + FORCE ROW LEVEL SECURITY with 0 policies (absolute Default-Deny)
+    - Must NEVER be reused for Mock Partner A/B webhook authentication.
     """
 
     __tablename__ = "partner_api_credentials"

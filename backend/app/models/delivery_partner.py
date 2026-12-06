@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import Boolean, DateTime, String, text
 from sqlalchemy.dialects.postgresql import UUID
@@ -9,8 +9,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.core.database import Base
 
 if TYPE_CHECKING:
+    from backend.app.models.ingestion_models import SourceConfig
     from backend.app.models.partner_api_credential import PartnerApiCredential
-    from backend.app.models.branch_partner_mapping import BranchPartnerMapping
+    from backend.app.models.partner_integration import Integration
 
 
 class DeliveryPartner(Base):
@@ -57,15 +58,22 @@ class DeliveryPartner(Base):
         server_default=text("clock_timestamp()"),
     )
 
-    # Relationships
+    # Relationships (passive_deletes=True to align with ON DELETE RESTRICT / quarantine — ERD §6.3)
     credentials: Mapped[List["PartnerApiCredential"]] = relationship(
         "PartnerApiCredential",
         back_populates="delivery_partner",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
-    branch_mappings: Mapped[List["BranchPartnerMapping"]] = relationship(
-        "BranchPartnerMapping",
-        back_populates="delivery_partner",
+    integrations: Mapped[List["Integration"]] = relationship(
+        "Integration",
+        back_populates="source",
+        passive_deletes=True,
+    )
+    source_config: Mapped[Optional["SourceConfig"]] = relationship(
+        "SourceConfig",
+        back_populates="source",
+        uselist=False,
+        passive_deletes=True,
     )
 
     def __repr__(self) -> str:

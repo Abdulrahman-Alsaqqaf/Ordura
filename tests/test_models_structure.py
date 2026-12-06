@@ -37,6 +37,33 @@ def test_all_eight_models_registered_in_metadata():
     assert expected_tables.issubset(registered_tables)
 
 
+def test_all_eighteen_mvp_models_registered_in_metadata():
+    """Verify all 17 active MVP tables plus quarantined partner_api_credentials are registered."""
+    expected_mvp_tables = {
+        "tenants",
+        "branches",
+        "users",
+        "user_branch_assignments",
+        "delivery_partners",
+        "partner_api_credentials",
+        "integrations",
+        "branch_partner_mappings",
+        "security_audit_logs",
+        "source_status_mapping_versions",
+        "source_status_mapping_entries",
+        "source_configs",
+        "raw_events",
+        "processing_jobs",
+        "job_attempt_history",
+        "orders",
+        "order_items",
+        "order_status_history",
+    }
+    registered_tables = set(Base.metadata.tables.keys())
+    assert registered_tables == expected_mvp_tables
+    assert len(registered_tables) == 18
+
+
 def test_tenants_table_structure():
     """Verify columns and constraints on tenants table."""
     table = Base.metadata.tables["tenants"]
@@ -102,11 +129,16 @@ def test_user_branch_assignment_composite_foreign_keys():
 
 
 def test_branch_partner_mapping_constraints():
-    """Verify composite FK, store ID reusability ban, and partial unique index on active branches."""
+    """Verify post-Migration 003 Contract FKs, integration-scoped store uniqueness, and OD-02/OD-03 open."""
     table = Base.metadata.tables["branch_partner_mappings"]
     constraint_names = {c.name for c in table.constraints if c.name}
     index_names = {idx.name for idx in table.indexes}
     fk_constraints = {c.name: c for c in table.foreign_key_constraints}
+
+    # Contract columns: integration_id NOT NULL, legacy delivery_partner_id removed in Migration 003
+    assert "integration_id" in table.c
+    assert table.c.integration_id.nullable is False
+    assert "delivery_partner_id" not in table.c
 
     # Composite Foreign Key: (tenant_id, branch_id) -> (branches.tenant_id, branches.id)
     assert "fk_branch_partner_branch" in fk_constraints
@@ -117,16 +149,34 @@ def test_branch_partner_mapping_constraints():
         "branches.id",
     ]
 
-    # Store ID Reusability Ban: UNIQUE(delivery_partner_id, external_store_id)
-    assert "uq_branch_partner_external_store" in constraint_names
+    # Composite Foreign Key: (tenant_id, integration_id) -> (integrations.tenant_id, integrations.id)
+    assert "fk_bpm_integration" in fk_constraints
+    fk_int = fk_constraints["fk_bpm_integration"]
+    assert [col.name for col in fk_int.columns] == ["tenant_id", "integration_id"]
+    assert [elem.target_fullname for elem in fk_int.elements] == [
+        "integrations.tenant_id",
+        "integrations.id",
+    ]
 
-    # Duplicate branch-partner prevention
-    assert "uq_branch_partner_branch_partner" in constraint_names
+    # Store ID Reusability Ban within integration: UNIQUE(integration_id, external_store_id)
+    assert "uq_bpm_integration_store" in constraint_names
+    assert "ck_bpm_ext_store_nonempty" in constraint_names
+    assert "idx_bpm_integration_lookup" in index_names
 
-    # Single active branch mapping per tenant per delivery partner
-    assert "uq_branch_partner_active_tenant" in index_names
-    active_idx = next(idx for idx in table.indexes if idx.name == "uq_branch_partner_active_tenant")
-    assert active_idx.unique is True
+    # Legacy 001 constraints/indexes dropped in Migration 003 Contract
+    assert "uq_branch_partner_external_store" not in constraint_names
+    assert "uq_branch_partner_branch_partner" not in constraint_names
+    assert "uq_branch_partner_active_tenant" not in index_names
+
+    # OD-02 & OD-03 remain strictly open
+    unique_col_sets = {
+        tuple(col.name for col in con.columns)
+        for con in table.constraints
+        if getattr(con, "columns", None) and con.__class__.__name__ == "UniqueConstraint"
+    }
+    assert ("integration_id", "external_store_id") in unique_col_sets
+    assert ("branch_id", "integration_id") not in unique_col_sets
+    assert ("source_id", "external_store_id") not in unique_col_sets
 
 
 def test_partner_api_credentials_security_constraints():

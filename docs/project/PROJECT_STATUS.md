@@ -1,6 +1,6 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**  
-> **تاريخ التحديث الأخير:** 2026-11-28 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13.1 / PostgreSQL 18.4
+> **تاريخ التحديث الأخير:** 2026-12-07 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
 
 ---
 
@@ -8,14 +8,16 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | المرحلة 1: الهوية والمستأجرين والأمان (Phase 1) | `In Progress (Slice 1.1 - 1.4 Complete)` |
-| **حالة الاختبارات الآلية** | 33 اختباراً ناجحاً من أصل 33 (100% Pass) | `Implemented (Passing)` |
-| **خادم الـ API (FastAPI)** | مسارات `/health`, `/api/v1/health`, ومسارات المصادقة `/api/v1/auth/*` جاهزة ومختبرة | `Implemented` |
-| **قاعدة البيانات (PostgreSQL 18.4)** | متصلة ومرحّلة بنجاح (`DB Connected: True, Details: connected`) | `Implemented (Active)` |
-| **الجداول الموجودة في قاعدة البيانات** | **9 جداول** (الجداول الـ 8 للمرحلة الأولى + `alembic_version`) مع تفعيل RLS | `Implemented (Migrated)` |
-| **ترحيلات Alembic (Migrations)** | تم تطبيق واختبار دورة الترحيل والتراجع لملف `001_initial_phase1_schema.py` بنجاح | `Implemented (Verified)` |
-| **حالة نماذج المرحلة 1** | تم بناء واختبار كافة النماذج الثمانية في `backend/app/models/` | `Implemented (Tested)` |
-| **معمارية الـ Backend (`v0.1.2`) و`ADR-006`** | اعتماد المرجع الرسمي للوحدات وطابور PostgreSQL الدائم وكيان `Integration` المؤسسي | `Approved (Ready for ERD)` |
+| **المرحلة الحالية** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
+| **حالة معايير القبول (`AC-DB-01 .. AC-DB-12`)** | جميع المعايير الاثني عشر ومعايير `F-14` مستوفاة ومثبتة بأدلة مصدرية واختبارية | `Implemented (Verified)` |
+| **حالة الاختبارات الآلية (`180` حالة / `12` وحدة)** | `77/77` Offline · `9/9` PoC مستقل · `49/49` F-14 · `172 passed, 3 expected skipped` توافق حي · `5/5` Slice 4 تاريخياً (`0 failed`) | `Implemented (Passing)` |
+| **خادم الـ API ومسار اتصال التطبيق (`F-14`)** | `/health`, `/api/v1/health`, `/api/v1/auth/*` محروسة بـ `APP_DATABASE_URL` المباشر (`ordura_app`) بدون fallback وبدون `SET LOCAL ROLE` | `Implemented (Hardened)` |
+| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | PostgreSQL 18.4 على الإصدار `8b9c0d1e2f03` (خادم الاختبار المعزول متوقف بعد التحقق؛ `ordura_dev:5432` لم تُلمس) | `Verified (Isolated)` |
+| **الجداول المطبّقة على `ordura_test`** | **`18` جدولاً تطبيقياً** (`17` جدول MVP نشطاً + `partner_api_credentials` المجمّد) إضافةً إلى `alembic_version` (**`19` جدولاً** في `public`) | `Implemented (Migrated)` |
+| **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية الـ `18`، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A` | `Implemented (Verified)` |
+| **ترحيلات Alembic (Migrations)** | السلسلة الخطية `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03)` بحارس `ordura_migrator` (`F-08`/`F-09`) | `Implemented (Verified)` |
+| **حالة نماذج المرحلة 1 (`SQLAlchemy 2.0`)** | بناء وتوحيد كافة النماذج الـ **`18`** في `backend/app/models/` (`8` أصلية + `10` جديدة لـ `Integration`, `Ingestion`, `Order Core`) | `Implemented (Tested)` |
+| **الخطوة التالية المعتمدة** | **`Phase 2 – Planning`** (تخطيط المرحلة الثانية فقط — لم يبدأ التنفيذ) | `Not Started` |
 
 ---
 
@@ -23,7 +25,7 @@
 
 نعتمد تصنيفاً صريحاً خماسياً لتحديد وضع كل مكوّن أو قرار بدقة تامة:
 * **`Implemented` (منفّذ):** كود مكتوب، موجود على القرص، ومجتاز للاختبارات الآلية.
-* **`Approved` (معتمد):** قرار معماري أو تصميم تم حسمه وتوثيقه رسمياً في سجلات ADR.
+* **`Approved` (معتمد):** قرار معماري أو تصميم أو بوابة مرحلة تم حسمها واعتمادها رسمياً.
 * **`Proposed` (مقترح):** مقترح مدروس ومفصل قيد انتظار المراجعة والاعتماد.
 * **`Pending` (معلّق):** مسألة تقنية مفتوحة للنقاش لم تُحسم بعد ومجدولة لمرحلة لاحقة.
 * **`Not Started` (لم يبدأ):** مهمة أو ميزة مجدولة في خارطة الطريق ولكن لم يُكتب كودها بعد.
@@ -33,116 +35,94 @@
 ## 3. ما تم إنجازه فعلياً في المرحلة 0 (Phase 0 — Implemented)
 
 1. **إعداد بيئة العمل المباشرة (Direct Local Environment):**
-   - بيئة بايثون الافتراضية نشطة على مسار `D:\Projects\Ordura\venv` بإصدار Python `3.13.1`.
-   - تثبيت كافة المتطلبات الأساسية في [`requirements.txt`](file:///d:/Projects/Ordura/requirements.txt): FastAPI 0.115+, Uvicorn 0.32+, SQLAlchemy 2.0.36+, asyncpg 0.30+, Alembic 1.14+, Pydantic 2.10+, httpx 0.28+, pytest 8.3+.
+   - بيئة بايثون الافتراضية المحلية مع PostgreSQL `18.4` وتثبيت المتطلبات في `requirements.txt` (FastAPI, Uvicorn, SQLAlchemy 2.0, asyncpg, Alembic, Pydantic, httpx, pytest).
 2. **نواة التطبيق البرمجية (Application Core):**
-   - [`backend/app/main.py`](file:///d:/Projects/Ordura/backend/app/main.py): مصنع التطبيق مع دورة حياة غير متزامنة تقطع اتصالات المحرك بنظافة عند الإغلاق (`await engine.dispose()`).
-   - [`backend/app/core/config.py`](file:///d:/Projects/Ordura/backend/app/core/config.py): قراءة آمنة لمتغيرات البيئة وبناء رابط `asyncpg` مشفر تلقائياً.
-   - [`backend/app/core/database.py`](file:///d:/Projects/Ordura/backend/app/core/database.py): المحرك غير المتزامن ومولد الجلسات ودالة فحص الاتصال الخفيف `check_db_connection()`.
-   - [`backend/app/api/v1/health.py`](file:///d:/Projects/Ordura/backend/app/api/v1/health.py): مسار فحص الجاهزية الشامل للتطبيق وقاعدة البيانات.
-3. **التهيئة غير المتزامنة لـ Alembic:**
-   - ضبط [`alembic/env.py`](file:///d:/Projects/Ordura/alembic/env.py) ليعمل بالبرمجة غير المتزامنة (`run_async_migrations`) ويرتبط تلقائياً بـ `Base.metadata`.
-4. **جناح الاختبارات وفحص الصحة الآلي:**
-   - تهيئة [`tests/conftest.py`](file:///d:/Projects/Ordura/tests/conftest.py) بعميل `httpx.AsyncClient` وناقل ASGI.
-   - نجاح كافة اختبارات [`tests/test_health.py`](file:///d:/Projects/Ordura/tests/test_health.py) بمعدل 4/4:
-     - فحص مسار الصحة الجذري `/health`.
-     - فحص مسار الصحة ذي الإصدار `/api/v1/health`.
-     - فحص صحة تكوينات النظام والإعدادات الافتراضية.
-     - فحص دالة الاستعلام الخفيف من قاعدة البيانات `SELECT 1`.
-5. **تأسيس وثائق المشروع وتسليم الوكلاء:**
-   - إنشاء دليل وكلاء الذكاء الاصطناعي [`AGENTS.md`](file:///d:/Projects/Ordura/AGENTS.md) في جذر المستودع.
-   - إنشاء حزمة وثائق تسليم المشروع والتعاون في `docs/project/`.
-   - تحديث استبعادات [`.gitignore`](file:///d:/Projects/Ordura/.gitignore) لحماية الملفات المؤقتة والتجريبية.
+   - `backend/app/main.py`: مصنع التطبيق ودورة الحياة (`await engine.dispose()`).
+   - `backend/app/core/config.py` و`backend/app/core/database.py` و`backend/app/api/v1/health.py`.
+3. **التهيئة غير المتزامنة لـ Alembic وحزمة الاختبارات الأساسية:**
+   - ضبط `alembic/env.py` و`tests/conftest.py` و`tests/test_health.py` وتأسيس `AGENTS.md` ووثائق `docs/project/` و`.gitignore`.
+4. **بوابة المرحلة 0.5 (`Phase 0.5 PoC Gate`):**
+   - إضافة حارس العزل `tests/db_guard.py` (المنفذ المعزول `15432` وحظر `5432` و`ordura_dev`) وحزمة PoC في `tests/poc/test_phase05_poc_gate.py`.
 
 ---
 
-## 4. الملفات والجداول الموجودة فعلياً على القرص وقاعدة البيانات
+## 4. المخرجات الفعلية على القرص وقاعدة الاختبار المعزولة (`Phase 1 – Database Foundation`)
 
-### أ. فحص قاعدة البيانات (`ordura_dev`):
-- المحرك: PostgreSQL `18.4` محلياً.
-- الاستعلام: `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`.
-- النتيجة: **9 جداول مرحلة بنجاح** (`alembic_version`, `branch_partner_mappings`, `branches`, `delivery_partners`, `partner_api_credentials`, `security_audit_logs`, `tenants`, `user_branch_assignments`, `users`).
-- RLS: مفعل ومفروض إجبارياً على الجداول الستة المعزولة مع 7 سياسات نشطة.
-- الدور غير المميز: `ordura_app` (`NOSUPERUSER NOBYPASSRLS`) تم إنشاؤه وتكوينه ومنحه الصلاحيات.
+### أ. حالة قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`) وحدود الإثبات
+- **المحرك والبيئة:** مثيل PostgreSQL `18.4` معزول على `127.0.0.1:15432` (تم التحقق منه ثم إيقافه بنجاح).
+- **عدم المساس بقاعدة التطوير:** لم يُفتح أي اتصال بالمنفذ `5432` أو بقاعدة `ordura_dev`، ولم تُجرَ عليها أي ترحيلات أو تعديلات.
+- **الإصدار والجداول:** `alembic_version = 8b9c0d1e2f03` (`Migration 003`)؛ **`18` جدولاً تطبيقياً** إضافةً إلى `alembic_version` (**`19` جدولاً** في `public`):
+  - الجداول الـ `8` الأصلية (محدّثة لعقد `003`): `tenants`, `branches`, `users`, `user_branch_assignments`, `delivery_partners`, `partner_api_credentials`, `branch_partner_mappings`, `security_audit_logs`.
+  - الجداول الـ `10` الجديدة: `integrations`, `source_status_mapping_versions`, `source_status_mapping_entries`, `source_configs`, `raw_events`, `processing_jobs`, `job_attempt_history`, `orders`, `order_items`, `order_status_history`.
+- **العزل والتجميد والأدوار:**
+  - `ENABLE + FORCE RLS` مفعّل على جميع الجداول التطبيقية الـ `18`.
+  - تجميد جدول `partner_api_credentials` دون حذف (`B-1` / `AC-DB-10`): `ENABLE + FORCE RLS` مع **`0` سياسات** و**`GRANT = NONE`** لـ `PUBLIC` وجميع الأدوار الستة غير المالكة.
+  - الأدوار الـ `7` المفصولة عبر `scripts/bootstrap_db_roles.py` (`Path A`): `ordura_migrator`, `ordura_definer_order_core`, `ordura_definer_releaser`, `ordura_app`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply` (مع عضويتين فقط مصرح بهما في `pg_auth_members`: `ordura_definer_* -> ordura_migrator` بوضع `INHERIT FALSE, SET TRUE, ADMIN FALSE`).
+- **الحالة التشغيلية لبيانات `ordura_test`:** أُبقيت قاعدة `ordura_test` كما هي بقرار المطور دون `Reset` أو `Bootstrap` أو حذف للصفوف الاختبارية الاصطناعية (`uuid4`) الناتجة عن جولات التوافق الأخيرة.
 
-### ب. شجرة الملفات غير المتتبعة المجهزة (Git Working Tree):
-- إعدادات وبيئة: `.env`, `.env.example`, `.gitignore`, `alembic.ini`, `pytest.ini`, `requirements.txt`.
-- كود التطبيق: حزمة `backend/app/` كاملة تشمل الموجهات والنواة ونماذج SQLAlchemy 2.0.
-- الاختبارات: حزمة `tests/` كاملة تشمل اختبارات الصحة وفحص هيكل النماذج.
-- الترحيلات: ملف الترحيل الأول المنفذ والمختبر [`alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py`](file:///d:/Projects/Ordura/alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py).
-- الوثائق المعتمدة: مجلد `docs/` وحزمة `docs/project/` ودليل `AGENTS.md` ومواصفة المخطط الفيزيائي `docs/architecture/phase1_schema_spec.md`.
+### ب. المكونات البرمجية والترحيلات والسكربتات المكتملة في Phase 1
+- **النماذج (`backend/app/models/`):** تسجيل كامل للنماذج الـ `18` في `__init__.py`، شاملةً الملفات الجديدة `partner_integration.py` و`ingestion_models.py` و`order_models.py` وتحديثات `branch_partner_mapping.py` و`tenant.py` و`branch.py` و`delivery_partner.py` و`partner_api_credential.py` (`B-1`, `B-2`, `B-3`, `D17`, `passive_deletes=True`).
+- **نواة الاتصال والأمان (`backend/app/core/`):**
+  - `config.py`: روابط الأدوار المنفصلة الخمسة من متغيرات البيئة فقط، ومهلات العمال (`LK-6`/`LK-8`)، وإزالة fallback من `app_async_database_url` وإضافة `validate_app_database_url()` و`resolve_app_database_url()` (`F-14`).
+  - `database.py`: القنوات الأربع المعزولة (`ordura_app` + مصانع وجلسات `ordura_worker_queue`/`parse`/`apply` + `heartbeat_autocommit_engine`)، مع `_FailClosedAppEngineProxy` و`_FailClosedAppSessionFactory` وفحص حي على مستمعَي Pool (`connect` و`checkout`) و`check_db_connection()` لـ `(session_user, current_user, rolsuper, rolbypassrls)` (`F-14`).
+  - `rls.py`: إدارة سياق المعاملة (`is_local = true` و`ordura.active_attempt_token` لـ `LK-2`)، وفحص `session_user` و`current_user` معاً وإزالة `SET LOCAL ROLE` نهائياً من `switch_to_app_role()` (`F-14`).
+- **سلسلة الترحيلات (`alembic/`):**
+  - `alembic/env.py`: حارس `F-08` المغلق الفشل (`ALEMBIC_DATABASE_URL` بدور `ordura_migrator` فقط، `session_user == current_user == 'ordura_migrator'`, `transaction_per_migration=True`).
+  - `001 (314d8a6057e6)` ← **`002 (7a8b9c0d1e02)`** (`002_mvp_expand_schema_and_security.py` مع `10` جداول و`11` مشغّلاً و`4` دوال `SECURITY DEFINER` ذرية و`T45` وحارس `F-09` و`F-11`) ← **`003 (8b9c0d1e2f03)`** (`003_bpm_backfill_validate_contract.py` مع Backfill حتمي `0/1/>1` و`Validate` و`Contract` وحارس `F-09` و`F-13`).
+- **سكربتات التشغيل والفحص (`scripts/`):**
+  - `scripts/bootstrap_db_roles.py` (`Path A` لتهيئة الأدوار الـ 7 والملكية مع تحقق ذاتي مغلق الفشل).
+  - `scripts/inspect_bpm_backfill.py` (فحص `BEGIN TRANSACTION READ ONLY` لجاهزية ما قبل `003`).
+- **حراس الأمان والاختبارات (`tests/`):**
+  - حارس الاختبارات `tests/conftest.py` بنموذج **`Fail-Closed Default-Require`**، وقائمة السماح الصريحة على مستوى الدالة فقط (`EXPLICIT_OFFLINE_TESTS_BY_PATH` دون استثناء كامل لأي ملف أو سماح عام لـ `@pytest.mark.structural`)، وخيار (أ) لـ `tests/test_health.py`، وحارس PoC المستقل، ومتطلبات DSN الدقيقة لكل اختبار، و`Anti-Mislabeling Guard`.
+  - مقارن لقطات `S1` (`tests/s1_catalog_compare.py` — `F-10`, `F-11`, `F-12`) وحزم الاختبارات الـ `12` كاملة.
 
 ---
 
-## 5. حالة المرحلة 1 (Phase 1 Status — In Progress)
+## 5. حالة المرحلة 1 (`Phase 1 – Database Foundation: Completed (Approved)`)
 
-- **الحالة العامة:** `In Progress` (تم إنجاز الشرائح 1.1، 1.2، 1.3 و 1.4 بالكامل بنجاح).
-- **المهام والشرائح التنفيذية:**
-  1. **[Implemented] الشريحة 1.1 (Slice 1.1 — Domain Models):** كتابة وتوحيد كافة نماذج SQLAlchemy 2.0 الثمانية في `backend/app/models/` وتغطيتها باختبارات فحص هيكلية في `tests/test_models_structure.py` بنجاح 100%.
-  2. **[Implemented] الشريحة 1.2 (Slice 1.2 — Migration 001):** توليد ملف ترحيل Alembic الأول ومراجعته وتنفيذ دورة الترحيل الكاملة (`upgrade head` -> `downgrade base` -> `upgrade head`) واختبارها بنجاح.
-  3. **[Implemented] الشريحة 1.3 (Slice 1.3 — Tenant Context Helper & RLS Integration Tests):** بناء وحدة إدارة سياق المستأجر `backend/app/core/rls.py` وتغطيتها بـ 8 اختبارات تكاملية على قاعدة البيانات الحقيقية في `tests/test_tenant_isolation_rls.py` بنجاح 100%.
-  4. **[Implemented] الشريحة 1.4 (Slice 1.4 — Security Core, Auth Endpoints & RBAC):** تشفير `Argon2id`، رموز `PyJWT`، تشفير مفاتيح الشركاء بـ `HMAC-SHA256` مع Pepper خارجي، مسارات المصادقة `/api/v1/auth/*`، وحل معضلة الدخول برمجياً، واختبارات الأمان والـ RBAC بنجاح 100% في `tests/test_security_and_auth.py`.
-  5. **[Next] الشريحة 1.5 (Slice 1.5 — Tenant, Branch & User Management Endpoints):** مسارات إدارة الفروع والمستأجرين والمستخدمين، وإسناد المشرفين، ومطابقة الشركاء (`branch_partner_mappings`).
+- **الحالة العامة:** **`Completed (Approved)`** — أُغلقت رسمياً جميع الشرائح (`Slice 1` إلى `Slice 5`) وجميع ملاحظات وحراس الأمان **`F-01 .. F-14`** (بما فيها تصحيحات `Slice 5` الثلاثة، وإصلاح `F-14` المانع، وتحصين حارس `tests/conftest.py`).
+- **ملخص الشرائح المكتملة:**
+  1. **`[Implemented]` Slices 1.1–1.4 & Slice 1 (Models & Core):** نماذج SQLAlchemy الـ `18`، ونواة الأمان (`Argon2id`, `PyJWT`, `HMAC-SHA256`), ومسارات `/api/v1/auth/*`، والاتصالات المعزولة بالأدوار.
+  2. **`[Implemented]` Slice 2 (Bootstrap & Migration 002):** تهيئة الأدوار الـ 7 (`Path A`) وتنفيذ توسيع المخطط والسياسات والدوال والمشغلات و`T45` وتجميد `partner_api_credentials`.
+  3. **`[Implemented]` Slice 3 (Pre-003 Gate & Guards `F-08..F-12`):** بوابة ما قبل `003` وسكربت الفحص `READ ONLY` وحراس `Alembic`/`downgrade`/`S1`.
+  4. **`[Implemented]` Slice 4 (Migration 003 & Clean `S1` Verification):** ترحيل `branch_partner_mappings` إلى `integration_id`، والتحقق من سيناريوهات `Backfill` الخمسة و`F-13` ودورة `003 → 002 → 001 → 002 → 003` النظيفة.
+  5. **`[Implemented]` Slice 5 (AC-DB-01..12 Verification & Test Corrections):** تغطية كاملة لمعايير `AC-DB-01 .. AC-DB-12` وفصل اختبار `RLS/GRANT` (`test_08`) عن اختبار المشغلات (`test_09`).
+  6. **`[Implemented]` F-14 Remediation & Test Guard Hardening:** إغلاق ثغرة fallback في `APP_DATABASE_URL`، وفحص `session_user` و`current_user` و`rolsuper` و`rolbypassrls` على Pool و`rls.py`، وإزالة `SET LOCAL ROLE`، وتحويل `tests/conftest.py` إلى `Fail-Closed Default-Require` بقائمة سماح على مستوى الدالة الأساسية.
+
+### نتائج الاختبارات الموثقة (`180` حالة اختبارية عبر `12` وحدة — `0 failed`)
+- **الاختبارات الوحدوية (Offline — مع حذف جميع DSNs ودون PostgreSQL):** **`77 / 77 PASSED`** (`test_models_structure.py`: 10، `test_db_guard.py`: 24، `test_health.py::test_settings_configuration`: 1، `test_phase1_f14_app_db_guard.py` المجموعات `A/D/G`: 42).
+- **اختبار PoC المستقل (Live على `127.0.0.1:15432 / ordura_poc_test` بدون `APP_DATABASE_URL`):** **`9 / 9 PASSED`**.
+- **حزمة `F-14` الكاملة (`tests/test_phase1_f14_app_db_guard.py`):** **`49 / 49 PASSED`** (`42` وحدوية + `7` حية).
+- **حزمة التوافق الحية المتأثرة (`11` وحدة اختبار على `127.0.0.1:15432 / ordura_test`):** **`172 passed, 3 expected skipped, 0 failed`** (`test_db_guard`: 24، `test_health`: 4، `test_models_structure`: 10، `test_tenant_isolation_rls`: 9، `PoC`: 9، `F-08..F-12 guards`: 39، `Slice 3 gate`: 4 passed + 3 expected skipped عند `003` وفق القرار `2-A`، `Slice 5 security/RLS`: 6، `Slice 5 pipeline/T2`: 5، `F-14`: 49، `security_and_auth`: 13).
+- **حزمة `Slice 4` (`tests/test_phase1_slice4_migration_003.py` — `5` اختبارات):** **`5 / 5 PASSED` تاريخياً** في جولة التحقق النظيف لـ `S1` قبل `F-14`. **ملاحظة موثّقة:** لم يُعَد تشغيل اختبارات `Slice 4` في الجولة الأخيرة التزاماً بقرار عدم إعادة دورة الترحيلات (`Decision 4-A`)، وتظل نتائجها التاريخية مدعومة بالسجلات الخام وتطابق بصمات `SHA-256` غير الممسوسة لملفات `Migration 001/002/003` و`alembic/env.py` و`s1_catalog_compare.py` و`test_phase1_slice4_migration_003.py` (كما أُثبت سلوك بوابة التفعيل/التعطيل في `test_f14_g9`).
 
 ---
 
 ## 6. مصفوفة القرارات المعتمدة والمعلقة (Decisions Matrix)
 
-### أ. القرارات المعمارية المعتمدة (Approved Decisions):
-1. **[`ADR-001`](file:///d:/Projects/Ordura/docs/decisions/ADR-001-platform-scope-and-core-stack.md):** منصة تكامل بيانات وتحليلات للمطاعم وليست إدارة أساطيل؛ اعتماد Modular Monolith مع Python/FastAPI و PostgreSQL، وتطبيق نمط لقطة الأصناف (`Item Snapshot`). `[Approved]`
-2. **[`ADR-002`](file:///d:/Projects/Ordura/docs/decisions/ADR-002-webhook-ingestion-and-polling-deferral.md):** استقبال البيانات عبر Webhooks فقط في MVP، مع عزل المحولات بنمط Adapter Pattern. `[Approved]`
-3. **[`ADR-003`](file:///d:/Projects/Ordura/docs/decisions/ADR-003-partner-api-key-and-branch-mapping.md):** مفتاح مخصص لكل شركة، والتحقق الصارم من الفروع عبر `branch_partner_mappings` مع شرط `is_active = True`، وصلاحيات الحد الأدنى. `[Approved]`
-4. **[`ADR-004`](file:///d:/Projects/Ordura/docs/decisions/ADR-004-out-of-order-events-and-state-resolution.md):** سجل تدقيق تراكمي للأحداث، وفصل الطوابع الزمنية المستقلة، وقيد فريد لـ `external_event_id`، ومنع ارتداد الحالة الحالية، وإعادة `NULL` للمدد غير المتاحة. `[Approved]`
-5. **[`ADR-005`](file:///d:/Projects/Ordura/docs/decisions/ADR-005-direct-indexed-analytics-queries.md):** استعلامات تحليلية مباشرة مفهرسة في MVP، وتأجيل جداول التجميع المسبق إلى حين ثبوت الحاجة بقياسات واقعية. `[Approved]`
-6. **القرارات التكميلية المعتمدة في بنية المرحلة 1:**
-   - **Composite Foreign Keys:** إلزامية حماية علاقات المستخدمين والفروع بمفتاح مركب لمنع إسناد مستخدم لفرع مطعم آخر. `[Approved]`
-   - **MVP Branch Mapping Constraint:** فرع واحد نشط فقط لكل مطعم ولكل شركة توصيل في النسخة الأولى. `[Approved]`
-   - **Store ID Reusability Ban:** حظر إعادة استخدام `external_store_id` لنفس الشركة نهائياً حتى بعد تعطيل الربط. `[Approved]`
-   - **Partner Key Pepper:** تجزئة مفاتيح الشركاء بـ `HMAC-SHA256` مع Pepper خارجي وحقل `pepper_version`. `[Approved]`
-   - **Fail-Closed RLS:** حظر الوصول تماماً عند غياب Tenant Context، ومنع حساب التطبيق من امتلاك `BYPASSRLS`. `[Approved]`
-   - **Global Email Uniqueness:** فرض فرادة البريد الإلكتروني على مستوى المنصة بالكامل عبر فهرس غير حساس لحالة الأحرف `UNIQUE(LOWER(email))`. `[Approved]`
-   - **Security Audit Logs:** إنشاء جدول مبسط وتراكمي غير قابل للتعديل أو الحذف (`Append-Only`) باسم `security_audit_logs` في PostgreSQL لتسجيل الأحداث الأمنية والإدارية الحساسة. `[Approved]`
+### أ. القرارات المعمارية المعتمدة (Approved Decisions)
+1. **`ADR-001` .. `ADR-005`:** نطاق المنصة (`Modular Monolith`), `Webhooks` أولاً، مفاتيح الشركاء ومطابقة الفروع، سجل الأحداث التراكمي وفصل الطوابع الزمنية، والاستعلامات التحليلية المفهرسة المباشرة. `[Approved]`
+2. **`ADR-006` و`Backend Architecture & Project Structure v0.1.2`:** طابور PostgreSQL الدائم (`FOR UPDATE SKIP LOCKED`)، كيان `Integration` المؤسسي، بروتوكول المعاملات (`T1/T1r/T2`)، عزل الأدوار التشغيلي الرباعي، وضمان `T45`. `[Approved]`
+3. **قرارات تأسيس قاعدة البيانات (`Phase 1`):** `B-1` (تجميد `partner_api_credentials`)، `B-2` (خلو `orders` من التقييمات)، `B-3` (`menu_item_id` اختياري بلا FK)، `D17` (بلا FK على `processing_jobs.order_id` و`order_status_history.{raw_event_id, job_id}`), المفاتيح الأجنبية المركّبة، `Composite PK/FK`, `Fail-Closed RLS`, السجلات التراكمية غير القابلة للتعديل، وحراس `F-01 .. F-14`. `[Approved & Implemented]`
 
-7. **اعتماد مرجعية معمارية الـ Backend والمرحلة الثانية (`2026-11-28`):**
-   - **Backend Architecture & Project Structure (`v0.1.2`):** اعتماد المرجع الرسمي للوحدات (`IAM`, `Ingestion`, `Order Core`, `Analytics`, `ML`), وتخطيط المستودع، وبروتوكول المعاملات (`T1/T1r/T2`)، وترتيب `SET LOCAL -> AU-5`، وضمان `T45`. `[Approved]`
-   - **ADR-006 (Durable PG Queue & Tenant-Scoped Integration):** اعتماد طابور المهام الدائم في PostgreSQL (`FOR UPDATE SKIP LOCKED`) وعملية العامل المستقلة بدلاً من `FastAPI BackgroundTasks`، وتحديث `ADR-003` لكيان `Integration` المرتبط بالمؤسسة (`tenant_id + source_id`) مع فصل الملكية المنطقية عن `SourceStatusMapping / SourceConfig`. `[Approved]`
-
-### ب. القرارات المعلقة المفتوحة للنقاش (Pending Decisions):
-وفقاً لسجل [`docs/decisions/open_decisions.md`](file:///d:/Projects/Ordura/docs/decisions/open_decisions.md)، تقتصر المسائل المعلقة حالياً على مرحلتي الاستيعاب والتحليلات اللاحقتين:
-
-1. **بروتوكول توقيع الـ Webhook الموحد (Webhook Signature Protocol):**
-   - *الخيارات:* توقيع مرن لكل شركة في إعدادات محولها، أم مواصفات توقيع قياسية خاصة بـ ORDURA.
-   - *الحالة:* `Pending` (مجدول للحسم في المرحلة 2 — بوابة الاستيعاب).
-2. **صيغ تصدير التقارير في لوحة المطعم (Reporting Export Formats):**
-   - *الخيارات:* تحديد صيغ التصدير المدعومة (CSV / Excel / PDF).
-   - *الحالة:* `Pending` (مجدول للحسم في المرحلة 4 — وحدة التحليلات).
+### ب. القرارات المفتوحة والعناصر المؤجلة للمراحل القادمة (Pending / Deferred)
+1. **`OD-01` (`menu_items` / `B-3`):** الأسعار والعملة والتوفر على مستوى الفروع (`Branch-Level Pricing & Availability`) ورموز `SKU`. `[Pending]`
+2. **`OD-02` (`branch_partner_mappings`):** علاقة تعدد المتاجر الخارجية للفرع الواحد داخل نفس الـ `Integration` (`1:N` مقابل `1:1`). `[Pending]`
+3. **`OD-03` (`branch_partner_mappings` & `ADR-003`):** نطاق حظر إعادة استخدام `external_store_id` عند تعدد التكاملات لنفس المصدر (`integration_id` مقابل `source_id` عالمياً). `[Pending]`
+4. **بروتوكول توقيع الـ Webhook الموحد (Webhook Signature Protocol):** مجدول للحسم في المرحلة 2 — بوابة الاستيعاب (وفق `docs/decisions/open_decisions.md`). `[Pending]`
+5. **صيغ تصدير التقارير في لوحة المطعم (Reporting Export Formats):** مجدول للحسم في المرحلة 4 — وحدة التحليلات. `[Pending]`
+6. **ترحيل قاعدة التطوير المحلية (`ordura_dev:5432`) وتطبيق `Path B`:** مؤجلان وخارج نطاق إثبات المرحلة 1 المعزولة (`127.0.0.1:15432 / ordura_test`). `[Deferred]`
 
 ---
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-* **الوضع الحالي:** تم الانتهاء بنجاح من **الشرائح 1.1، 1.2، 1.3 و 1.4 (Slice 1.1 to Slice 1.4)**:
-  - بناء وتثبيت نماذج المرحلة الأولى وملف ترحيل Alembic الأول مع سياسات RLS.
-  - تطبيق واختبار مساعد سياق المستأجر `backend/app/core/rls.py`.
-  - بناء وحدة الأمان `backend/app/core/security.py` وفق مواصفات `Argon2id` و `PyJWT` وتشفير `HMAC-SHA256` مع Pepper خارجي لمفاتيح الشركاء.
-  - بناء مسارات المصادقة `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/me` مع تسجيل أحداث التدقيق في `security_audit_logs`.
-  - اجتياز جناح الاختبارات الآلية الشامل بنسبة 100% (33 اختباراً ناجحاً من أصل 33).
-  - بقاء قاعدة البيانات خالية تماماً من البيانات الاختبارية (0 صفوف).
-* **التحديث المعماري الرسمي (`2026-11-28`):**
-  - اعتماد وثيقة [`ORDURA – Backend Architecture & Project Structure v0.1.md`](../architecture/ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md) (`v0.1.2`) رسمياً (`Approved`).
-  - توثيق واعتماد [`ADR-006`](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md) وفهرسة الوثائق المعمارية المعتمدة في [`docs/README.md`](../README.md).
+- **الوضع الحالي (`2026-12-07`):** اكتمال واعتماد إغلاق **`Phase 1 – Database Foundation`** رسمياً على الفرع `feat/mvp-vertical-slice` بجميع شرائحها (`Slices 1–5`) وإصلاح `F-14` وتحصين حارس الاختبارات، وتثبيت التغييرات عبر Commitين منفصلين (تغييرات Phase 1 الـ 29 ثم تحديث `PROJECT_STATUS.md`).
+- **حدود الإثبات:** يغطي هذا الإغلاق طبقة تأسيس قاعدة البيانات والأمان والعزل والاتصال المباشر بالأدوار واختباراتها على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test` و`ordura_poc_test`)، ولا يشمل تشغيل `Worker` أو `Intake API` أو `Adapters` أو مسارات `IAM CRUD` المتبقية (نطاق المرحلة 2 وما بعدها).
 
 ---
 
-## 8. الخطوة التالية المقترحة (Immediate Next Step)
+## 8. الخطوة التالية المعتمدة (Immediate Next Step)
 
-* **المسار المعماري التالي (Phase 2 Design Gate):**
-  - بدء تصميم **ERD** التفصيلي للمرحلة الثانية (كيان `Integration`، `SourceStatusMapping / SourceConfig`، جداول الاستقبال والطابور الدائم، أدوار العامل الثلاثة، وواجهة `Order Core` الضيقة وفق `T45`) ثم عقود **API Contracts** استناداً إلى `ORDURA_Ingestion_Pipeline_v0.3.1.1.docx` و`Backend Architecture v0.1.2`.
-* **المسار البرمجي التالي للمرحلة 1 (Slice 1.5: Tenant, Branch & User Management Endpoints):**
-  - بناء مسارات إدارة الفروع والمستأجرين والمستخدمين:
-    - مسارات إدارة الفروع `/api/v1/branches` للمطعم (إنشاء، عرض، تحديث معزولة بـ RLS).
-    - مسارات إدارة مستخدمي المطعم ومشرفي الفروع `/api/v1/users`.
-    - مسار إسناد المشرفين للفروع `/api/v1/branches/{branch_id}/assignments` (محمي بالقيود المركبة).
-    - مسارات إدارة مطابقة الشركاء والفروع `/api/v1/branches/{branch_id}/partner-mappings` (محمية بضوابط الفرع النشط الواحد وحظر تكرار معرف المتجر، مع مراعاة خطة الترحيل المتدرج لاحقاً إلى نموذج `Integration` في المرحلة 2).
-  - كتابة اختبارات تكاملية شاملة لتغطية المسارات عبر `httpx.AsyncClient`.
+- **`Phase 2 – Planning` (`Not Started`):** البدء بتخطيط المرحلة الثانية فقط (بعد مراجعة واعتماد المطور)، دون بدء أي تنفيذ برمجي في هذه المرحلة، على أن تشمل مرحلة التخطيط حسم نطاق الشرائح التنفيذية التالية (مسارات الإدارة، بوابة الاستقبال `Intake API` والمحولات، وعملية العامل الدائم `Worker`، والقرارات المفتوحة المرتبطة بالمرحلة 2).
 

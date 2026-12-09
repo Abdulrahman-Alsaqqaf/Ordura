@@ -203,13 +203,17 @@ async def _connect_role(env_var: str, role_name: str) -> asyncpg.Connection:
 
 
 def test_slice1_mappers_zero_warnings_and_exact_18_tables():
-    """Verify 17 active MVP tables + quarantined partner_api_credentials configure with zero SAWarnings."""
+    """
+    Verify SQLAlchemy mappers configure with zero SAWarnings and explicitly distinguish
+    the historical Phase 1 REV_003 baseline (18 tables / 16 functions) from the current
+    Phase 2 REV_004 ORM metadata baseline (20 tables / 20 functions) per Plan §11.7.
+    """
     with warnings.catch_warnings():
         warnings.simplefilter("error", SAWarning)
         configure_mappers()
 
-    expected_tables = {
-        # 8 IAM & Partner Mapping (7 active + 1 quarantined)
+    rev_003_historical_tables = {
+        # 9 IAM & Partner Mapping (8 active + 1 quarantined partner_api_credentials)
         "tenants",
         "branches",
         "users",
@@ -226,21 +230,46 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "raw_events",
         "processing_jobs",
         "job_attempt_history",
-        # 3 Order Core
+        # 3 Phase 1 Order Core
         "orders",
         "order_items",
         "order_status_history",
     }
-    assert set(Base.metadata.tables.keys()) == expected_tables
-    assert len(expected_tables) == 18
+    rev_004_added_tables = {
+        # 2 Phase 2 Migration 004 Order Core Revision Archive Tables (UD-P2-01)
+        "order_content_revisions",
+        "order_content_revision_items",
+    }
+    rev_004_added_functions = {
+        "fn_t2_archive_and_replace_order_content",
+        "fn_t2_bump_order_freshness",
+        "trg_fn_ocr_enforce_gapless_sequence",
+        "trg_fn_source_configs_timezone_immutable_guard",
+    }
 
-    # Exact physical column counts from ERD v0.1.6-draft §5
+    registered_tables = set(Base.metadata.tables.keys())
+
+    # 1. Historical REV_003 baseline (18 tables / 16 public functions) preserved distinct
+    assert len(rev_003_historical_tables) == 18
+    assert len(EXPECTED_PUBLIC_FUNCTIONS_002) == 16
+    assert rev_003_historical_tables.issubset(registered_tables)
+
+    # 2. Current REV_004 ORM metadata baseline (20 tables / 20 public functions per §11.7)
+    rev_004_expected_tables = rev_003_historical_tables | rev_004_added_tables
+    assert registered_tables - rev_003_historical_tables == rev_004_added_tables
+    assert registered_tables == rev_004_expected_tables
+    assert len(registered_tables) == 20
+    assert len(EXPECTED_PUBLIC_FUNCTIONS_002) + len(rev_004_added_functions) == 20
+
+    # Exact physical column counts from ERD v0.1.6-draft §5 (REV_003 + REV_004)
     assert len(Base.metadata.tables["raw_events"].c) == 18
     assert len(Base.metadata.tables["processing_jobs"].c) == 29
     assert len(Base.metadata.tables["job_attempt_history"].c) == 11
     assert len(Base.metadata.tables["orders"].c) == 29
     assert len(Base.metadata.tables["order_items"].c) == 12
     assert len(Base.metadata.tables["order_status_history"].c) == 20
+    assert len(Base.metadata.tables["order_content_revisions"].c) == 17
+    assert len(Base.metadata.tables["order_content_revision_items"].c) == 12
 
 
 def test_slice1_decisions_b2_b3_d17_od02_od03_and_orm_passive_deletes():

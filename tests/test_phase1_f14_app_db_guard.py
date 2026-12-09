@@ -11,8 +11,9 @@ Group A (Offline / Structural — no PostgreSQL required):
   `ordura_worker_parse`, `ordura_worker_apply`, arbitrary/missing role) are rejected with zero
   password/DSN leakage.
 - Valid `ordura_app` DSN is accepted and normalized to `postgresql+asyncpg://`.
-- Importing `Base`, all 18 SQLAlchemy models, `engine`, `AsyncSessionLocal`, and FastAPI `app`
-  succeeds offline without `APP_DATABASE_URL` and without initializing any engine.
+- Importing `Base`, all 20 SQLAlchemy models (18 historical REV_003 + 2 REV_004 revision archive tables
+  per Phase 2 Plan §11.7), `engine`, `AsyncSessionLocal`, and FastAPI `app` succeeds offline without
+  `APP_DATABASE_URL` and without initializing any engine.
 
 Group D (Offline Fail-Closed Guardrails — no PostgreSQL required):
 - Deleting `APP_DATABASE_URL` while setting `DATABASE_URL` to `postgres` causes `resolve_app_database_url`,
@@ -228,9 +229,13 @@ def test_f14_a4_valid_ordura_app_dsn_accepted_and_never_uses_database_url(valid_
 @pytest.mark.structural
 def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
     """
-    Importing `Base`, all 18 SQLAlchemy models, lazy `engine`, `AsyncSessionLocal`, and FastAPI `app`
-    MUST succeed when `APP_DATABASE_URL` is absent and `DATABASE_URL` is `postgres`, while creating
+    Importing `Base`, all 20 SQLAlchemy models (18 historical REV_003 + 2 REV_004 revision archive
+    tables per Phase 2 Plan §11.7), lazy `engine`, `AsyncSessionLocal`, and FastAPI `app` MUST
+    succeed when `APP_DATABASE_URL` is absent and `DATABASE_URL` is `postgres`, while creating
     ZERO SQLAlchemy engine at import time.
+
+    Explicitly preserves historical REV_003 baseline (18 tables / 16 functions) distinct from
+    current REV_004 ORM metadata baseline (20 tables / 20 functions).
     """
     env = os.environ.copy()
     env.pop("APP_DATABASE_URL", None)
@@ -246,10 +251,22 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         "from backend.app.main import app; "
         "assert settings.app_async_database_url is None; "
         "assert engine.is_initialized is False; "
-        "assert len(Base.metadata.tables) == 18, f'Expected 18 tables, got {len(Base.metadata.tables)}'; "
+        "rev003_tables = {"
+        "'tenants','branches','users','user_branch_assignments','delivery_partners',"
+        "'partner_api_credentials','integrations','branch_partner_mappings','security_audit_logs',"
+        "'source_status_mapping_versions','source_status_mapping_entries','source_configs',"
+        "'raw_events','processing_jobs','job_attempt_history',"
+        "'orders','order_items','order_status_history'}; "
+        "rev004_added = {'order_content_revisions','order_content_revision_items'}; "
+        "registered = set(Base.metadata.tables.keys()); "
+        "assert len(rev003_tables) == 18; "
+        "assert rev003_tables.issubset(registered), f'Missing historical REV_003 tables: {rev003_tables - registered}'; "
+        "assert registered - rev003_tables == rev004_added, f'Unexpected table delta: {registered - rev003_tables}'; "
+        "assert registered == (rev003_tables | rev004_added); "
+        "assert len(registered) == 20, f'Expected 20 REV_004 tables, got {len(registered)}'; "
         "asyncio.run(engine.dispose()); "
         "assert app is not None; "
-        "print('IMPORT_OK_TABLES=' + str(len(Base.metadata.tables)))"
+        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=' + str(len(registered)))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", probe_code],
@@ -262,7 +279,7 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         timeout=30,
     )
     assert proc.returncode == 0, f"Offline import failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-    assert "IMPORT_OK_TABLES=18" in proc.stdout
+    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=20" in proc.stdout
 
 
 # =============================================================================

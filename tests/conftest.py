@@ -405,6 +405,45 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_f14_g11_unregistered_test_in_models_or_db_guard_cannot_bypass",
         }
     ),
+    "tests/test_phase2_slice1_contracts_and_worker_guards.py": frozenset(
+        {
+            "test_slice1_domain_exceptions_http_independent_and_structured",
+            "test_slice1_contract_separation_and_immutability",
+            "test_slice1_timestamp_normalization_explicit_offset_and_local_equivalence",
+            "test_slice1_timestamp_missing_timezone_and_dst_invalid_ambiguous_rejected",
+            "test_slice1_ordering_key_construction_and_validation",
+            "test_slice1_canonical_item_field_types_and_item_description_preservation",
+            "test_slice1_source_config_snapshot_completeness_and_immutability",
+            "test_slice1_apply_result_dual_path_and_migration_002_compatibility",
+            "test_slice1_environment_whitelist_and_production_fail_closed",
+            "test_slice1_lk8_worker_timing_invariants_and_rate_limit_config",
+            "test_slice1_worker_dsn_validation_and_role_guards_offline",
+            "test_slice1_runtime_modules_contain_no_set_role_or_set_local_role",
+            "test_slice1_lk8_wired_into_worker_startup_and_no_bypass",
+            "test_slice1_source_extras_deep_immutability_and_json_serialization",
+            "test_slice1_source_timestamp_preserves_raw_value_verbatim",
+            "test_slice1_aud_s1_05_direct_worker_engine_attaches_guards_without_duplicates",
+            "test_slice1_aud_s1_07_apply_result_cross_field_matrix",
+        }
+    ),
+    "tests/test_phase2_slice1_migration_004.py": frozenset(
+        {
+            "test_slice1_models_order_content_revisions_physical_schema_and_zero_warnings",
+            "test_slice1_migration_004_static_structure_permissions_and_guards",
+            "test_slice1_migration_004_static_eight_step_downgrade_structure",
+            "test_slice1_migration_004_static_archive_replace_monotonic_freshness_guards",
+            "test_slice1_disposable_live_db_harness_fail_closed_guards_offline",
+            "test_slice1_gateway_responsibility_boundary_and_no_source_configs_privileges",
+            "test_slice1_disposable_db_lock_key_and_timeout_guards_offline",
+            "test_slice1_disposable_db_lock_held_for_entire_critical_section_offline",
+            "test_slice1_disposable_db_lock_acquisition_failure_fails_closed_without_drop_offline",
+            "test_slice1_disposable_db_recreate_runs_drop_create_inside_lock_offline",
+            "test_slice1_f15_disposable_db_rejects_non_postgres_maintenance_db_offline",
+            "test_slice1_f16_disposable_db_replaces_asserts_and_rejects_all_unsafe_identities_offline",
+            "test_slice1_aud_s1_01_and_06_rev004_function_inventory_validator_offline",
+            "test_slice1_aud_s1_08_disposable_lock_and_fixture_cleanup_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -518,6 +557,51 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase1_f14_app_db_guard.py",
         "test_f14_c3_live_auth_endpoints_cannot_bypass_guard",
     ): ("app", "bootstrap_admin"),
+    # Phase 2 Slice 1 Live DB tests (strictly per-test exact DSNs; never run offline)
+    (
+        "tests/test_phase2_slice1_contracts_and_worker_guards.py",
+        "test_live_slice1_worker_connection_role_guards_on_isolated_pg_15432",
+    ): ("worker_queue", "worker_parse", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_safety_checklist_15_points_and_t45_i10",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_archive_replace_monotonic_freshness_guard",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_savepoint_rollback_preserves_i10_and_order_core",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_pg_temp_shadowing_resistance",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_002_triggers_compatibility_with_004",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_source_configs_timezone_guard_9_scenarios",
+    ): ("alembic", "app", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_downgrade_both_tables_empty",
+    ): ("alembic", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_downgrade_null_raw_initial_osh_rejected",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_downgrade_revisions_populated_items_empty",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice1_migration_004.py",
+        "test_live_slice1_migration_004_downgrade_both_tables_populated_and_append_only",
+    ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)
@@ -529,6 +613,7 @@ LIVE_DB_FIXTURE_NAMES: frozenset[str] = frozenset(
         "auth_test_context",
         "poc_env",
         "client",
+        "disposable_clean_rev004_db",
     }
 )
 

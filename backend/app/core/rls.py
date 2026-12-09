@@ -33,6 +33,16 @@ SETTING_AUTH_EMAIL = "ordura.auth_email"
 SETTING_PARTNER_ID = "ordura.current_partner_id"  # Legacy 001 only; removed in Migration 003
 SETTING_ACTIVE_ATTEMPT_TOKEN = "ordura.active_attempt_token"
 APP_ROLE_NAME = "ordura_app"
+WORKER_QUEUE_ROLE_NAME = "ordura_worker_queue"
+WORKER_PARSE_ROLE_NAME = "ordura_worker_parse"
+WORKER_APPLY_ROLE_NAME = "ordura_worker_apply"
+ALLOWED_WORKER_ROLE_NAMES: frozenset[str] = frozenset(
+    {
+        WORKER_QUEUE_ROLE_NAME,
+        WORKER_PARSE_ROLE_NAME,
+        WORKER_APPLY_ROLE_NAME,
+    }
+)
 
 
 async def assert_non_superuser_role(
@@ -101,6 +111,37 @@ async def assert_non_superuser_role(
 async def assert_direct_app_role(session: AsyncSession) -> str:
     """Verifies that the active session is connected directly as `ordura_app` (F-14)."""
     return await assert_non_superuser_role(session, expected_role=APP_ROLE_NAME)
+
+
+async def assert_direct_worker_role(session: AsyncSession, expected_role: str) -> str:
+    """
+    Verifies that the active session is connected directly as one of the 3 least-privilege
+    worker roles (`ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`) with
+    `session_user == current_user == expected_role`, `rolsuper = false`, `rolbypassrls = false`.
+
+    NEVER executes `SET ROLE` or `SET LOCAL ROLE`. Fails closed on any mismatch.
+    """
+    if expected_role not in ALLOWED_WORKER_ROLE_NAMES:
+        raise RuntimeError(
+            f"FAIL-CLOSED RLS GUARD (F-14): Expected role '{expected_role}' is not an approved "
+            f"worker role ({sorted(ALLOWED_WORKER_ROLE_NAMES)})."
+        )
+    return await assert_non_superuser_role(session, expected_role=expected_role)
+
+
+async def assert_direct_worker_queue_role(session: AsyncSession) -> str:
+    """Verifies direct `ordura_worker_queue` identity (F-14 parity)."""
+    return await assert_direct_worker_role(session, WORKER_QUEUE_ROLE_NAME)
+
+
+async def assert_direct_worker_parse_role(session: AsyncSession) -> str:
+    """Verifies direct `ordura_worker_parse` identity (F-14 parity)."""
+    return await assert_direct_worker_role(session, WORKER_PARSE_ROLE_NAME)
+
+
+async def assert_direct_worker_apply_role(session: AsyncSession) -> str:
+    """Verifies direct `ordura_worker_apply` identity (F-14 parity)."""
+    return await assert_direct_worker_role(session, WORKER_APPLY_ROLE_NAME)
 
 
 async def switch_to_app_role(session: AsyncSession) -> None:
@@ -243,4 +284,41 @@ async def rls_transaction(
         if active_attempt_token is not None:
             await set_active_attempt_token(session, active_attempt_token)
 
+        yield session
+
+
+@asynccontextmanager
+async def worker_rls_transaction(
+    session: AsyncSession,
+    *,
+    expected_role: str,
+    tenant_id: Optional[Union[str, uuid.UUID]] = None,
+    active_attempt_token: Optional[Union[str, uuid.UUID]] = None,
+) -> AsyncGenerator[AsyncSession, None]:
+    """
+    Async context manager for worker transactions enforcing direct worker role verification
+    and strict single-tenant RLS context without ever executing `SET ROLE` / `SET LOCAL ROLE`
+    or setting `ordura.is_platform_admin`.
+
+    Rules:
+    - `ordura_worker_parse` and `ordura_worker_apply` MUST supply `tenant_id` (fail-closed).
+    - `ordura_worker_queue` operates cross-tenant without `tenant_id` (and may set
+      `active_attempt_token` for `TF` lease fencing).
+    """
+    if expected_role not in ALLOWED_WORKER_ROLE_NAMES:
+        raise RuntimeError(
+            f"FAIL-CLOSED RLS GUARD (F-14): Unsupported worker role '{expected_role}'."
+        )
+    if expected_role in {WORKER_PARSE_ROLE_NAME, WORKER_APPLY_ROLE_NAME} and tenant_id is None:
+        raise RuntimeError(
+            f"FAIL-CLOSED RLS GUARD (F-14): Single-tenant worker role '{expected_role}' "
+            "requires an explicit tenant_id before executing any SQL."
+        )
+
+    async with session.begin():
+        await assert_direct_worker_role(session, expected_role)
+        if tenant_id is not None:
+            await set_config_param(session, SETTING_TENANT_ID, str(tenant_id))
+        if active_attempt_token is not None:
+            await set_active_attempt_token(session, active_attempt_token)
         yield session

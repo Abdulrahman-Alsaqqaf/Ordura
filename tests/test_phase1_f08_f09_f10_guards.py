@@ -140,6 +140,7 @@ def _require_isolated_dsn(env_var: str, allowed_users: set[str]) -> str:
 # =============================================================================
 
 
+@pytest.mark.structural
 def test_f08_settings_alembic_url_never_falls_back_to_database_url():
     """Settings.alembic_async_database_url must return None when ALEMBIC_DATABASE_URL is unset."""
     s = Settings(
@@ -159,6 +160,7 @@ def test_f08_settings_alembic_url_never_falls_back_to_database_url():
     assert s_blank.alembic_async_database_url is None
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize("bad_alembic_url", [None, "", "   "])
 def test_f08_alembic_cli_rejects_missing_or_empty_alembic_database_url_without_fallback(
     bad_alembic_url: str | None,
@@ -188,6 +190,7 @@ def test_f08_alembic_cli_rejects_missing_or_empty_alembic_database_url_without_f
     assert "asyncpg" not in combined
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize("wrong_role", ["postgres", "ordura_app", "ordura_worker_apply", "ordura_worker_queue"])
 def test_f08_alembic_cli_rejects_non_migrator_role_before_connect(wrong_role: str):
     """Alembic CLI MUST reject any URL username other than `ordura_migrator` before connecting."""
@@ -205,6 +208,7 @@ def test_f08_alembic_cli_rejects_non_migrator_role_before_connect(wrong_role: st
     assert "FAIL-CLOSED ALEMBIC GUARD" in combined
 
 
+@pytest.mark.structural
 def test_f08_alembic_env_preserves_transaction_per_migration_and_exports_guards():
     """Verify alembic/env.py retains transaction_per_migration=True and does not fall back to settings."""
     env_source = ALEMBIC_ENV_PATH.read_text(encoding="utf-8")
@@ -217,6 +221,7 @@ def test_f08_alembic_env_preserves_transaction_per_migration_and_exports_guards(
     assert hasattr(env_mod, "verify_alembic_migrator_role")
 
 
+@pytest.mark.db_integration
 def test_f08_live_alembic_role_guard_on_isolated_pg_15432():
     """
     LIVE F-08 proof against isolated PG 18.4 (port 15432, read-only):
@@ -308,6 +313,7 @@ def test_f08_live_alembic_role_guard_on_isolated_pg_15432():
 # =============================================================================
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize(
     "mig_label,mig_path,expected_marker",
     [
@@ -365,6 +371,7 @@ def test_f09_downgrade_first_statement_is_explicit_role_and_schema_guard(
         assert forbidden not in upper_sql, f"Guard statement unexpectedly contained {forbidden!r}"
 
 
+@pytest.mark.db_integration
 @pytest.mark.asyncio
 async def test_f09_live_002_and_003_downgrade_reject_wrong_role_and_wrong_schema_owner():
     """
@@ -596,6 +603,7 @@ def _apply_declared_retained_acl_hardenings(snapshot: dict[str, Any]) -> None:
     ]
 
 
+@pytest.mark.structural
 def test_f10_s1_compare_exact_logical_and_physical_match_for_002_to_001():
     """When revision, ownership, structure, physical order, and ACL all match, exact_match is True everywhere."""
     s1_before = _make_minimal_s1_snapshot()
@@ -620,6 +628,7 @@ def test_f10_s1_compare_exact_logical_and_physical_match_for_002_to_001():
     assert report["verdict_label"] == "EXACT_LOGICAL_AND_PHYSICAL_MATCH"
 
 
+@pytest.mark.structural
 def test_f10_s1_compare_separates_logical_match_from_declared_003_delivery_partner_attnum_shift():
     """
     F-10: After 003 -> 002 -> 001, `branch_partner_mappings.delivery_partner_id` is physically
@@ -696,6 +705,7 @@ def test_f10_s1_compare_separates_logical_match_from_declared_003_delivery_partn
     )
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize(
     "before_att,before_ord,after_att,after_ord",
     [
@@ -750,6 +760,7 @@ def test_f10_s1_compare_rejects_arbitrary_delivery_partner_attnum_transitions(
     assert report["verdict_label"] == "FAILED_UNDECLARED_DRIFT"
 
 
+@pytest.mark.structural
 def test_f10_s1_compare_fails_closed_on_any_undeclared_column_shift():
     """Even with allow_003_delivery_partner_attnum_shift=True, shifting any other table or column MUST FAIL."""
     s1_before = _make_minimal_s1_snapshot()
@@ -776,6 +787,7 @@ def test_f10_s1_compare_fails_closed_on_any_undeclared_column_shift():
     assert report["verdict_label"] == "FAILED_UNDECLARED_DRIFT"
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize(
     "before_rev,after_rev",
     [
@@ -806,6 +818,7 @@ def test_f10_s1_compare_rejects_alembic_version_mismatch_or_non_s1_revision(
     assert report["verdict_label"] == "FAILED_UNDECLARED_DRIFT"
 
 
+@pytest.mark.structural
 def test_f12_compare_s1_snapshots_signature_forbids_expected_revision_override():
     """
     F-12: `compare_s1_snapshots()` MUST NOT expose `expected_s1_revision` (or `*args`/`**kwargs`)
@@ -827,6 +840,7 @@ def test_f12_compare_s1_snapshots_signature_forbids_expected_revision_override()
         )
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize("non_s1_rev", ["7a8b9c0d1e02", "8b9c0d1e2f03"])
 def test_f12_compare_s1_snapshots_rejects_002_and_003_even_if_caller_attempts_override(
     non_s1_rev: str,
@@ -868,6 +882,7 @@ def test_f12_compare_s1_snapshots_rejects_002_and_003_even_if_caller_attempts_ov
 # =============================================================================
 
 
+@pytest.mark.structural
 def test_f11_s1_compare_accepts_only_declared_retained_acl_and_search_path_hardenings():
     """
     F-11 Positive Test:
@@ -902,6 +917,7 @@ def test_f11_s1_compare_accepts_only_declared_retained_acl_and_search_path_harde
     assert report["verdict_label"] == "EXACT_LOGICAL_AND_PHYSICAL_MATCH_WITH_DECLARED_ACL_RETAINMENTS"
 
 
+@pytest.mark.structural
 def test_f11_s1_compare_rejects_public_execute_added_to_unauthorized_function():
     """F-11 Negative Test: adding PUBLIC EXECUTE to any function (other or audit fn) MUST FAIL."""
     # Case A: another function gains PUBLIC EXECUTE
@@ -953,6 +969,7 @@ def test_f11_s1_compare_rejects_public_execute_added_to_unauthorized_function():
     )
 
 
+@pytest.mark.structural
 def test_f11_s1_compare_rejects_search_path_change_on_other_function_or_unapproved_value():
     """F-11 Negative Test: changing search_path on another function or to an unapproved value MUST FAIL."""
     # Case A: another function's search_path changes
@@ -992,6 +1009,7 @@ def test_f11_s1_compare_rejects_search_path_change_on_other_function_or_unapprov
     )
 
 
+@pytest.mark.structural
 @pytest.mark.parametrize(
     "bad_entry",
     [
@@ -1048,6 +1066,7 @@ def test_f11_s1_compare_rejects_unauthorized_pg_default_acl_changes(bad_entry: d
     assert report["verdict_label"] == "FAILED_UNDECLARED_DRIFT"
 
 
+@pytest.mark.structural
 def test_f11_s1_compare_rejects_removal_of_existing_pg_default_acl_entry():
     """F-11 Negative Test: removing a pre-existing pg_default_acl entry (e.g. postgres) MUST FAIL."""
     s1_before = _make_minimal_s1_snapshot()
@@ -1061,6 +1080,7 @@ def test_f11_s1_compare_rejects_removal_of_existing_pg_default_acl_entry():
     )
 
 
+@pytest.mark.db_integration
 @pytest.mark.asyncio
 async def test_f10_live_capture_s1_catalog_snapshot_includes_attnum_and_ordinal_position():
     """

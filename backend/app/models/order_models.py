@@ -1,17 +1,18 @@
 """
 Order Core & State Engine Models (Single Write Owner: Order Core).
 
-Implements the 3 active MVP Order Core tables defined in:
-- Canonical Order Model v1.1 + v1.2 amendments in Ingestion Pipeline v0.3.1.1 §16.1
+Implements the 5 Order Core tables defined in:
+- Canonical Order Model v1.1 + v1.2 amendments in Ingestion Pipeline v0.3.1.1 §13.4, §16.1
 - ORDURA Database Design & ERD v0.1.6-draft (§5.3, §6, §7)
-- ORDURA MVP Scope v0.1.1-draft (§6 & §6.1) + Decisions B-2, B-3, D17
+- ORDURA Phase 2 Execution Plan v1.7.0-draft (UD-P2-01 Approved Option A, Migration 004)
+- Decisions B-2, B-3, D7, D17
 
 Tables:
-1. orders               (Permanent canonical order record — NO customer_rating/review per B-2)
-2. order_items          (Order line snapshot — menu_item_id plain nullable UUID without FK in MVP per B-3)
-3. order_status_history (Append-Only status trail — raw_event_id & job_id plain UUIDs without FK per D17)
-
-Note: `order_content_revisions` and `order_content_revision_items` are deferred outside MVP.
+1. orders                       (Permanent canonical order record — NO customer_rating/review per B-2)
+2. order_items                  (Order line snapshot — menu_item_id plain nullable UUID without FK per B-3)
+3. order_status_history         (Append-Only status trail — raw_event_id & job_id plain UUIDs without FK per D17)
+4. order_content_revisions      (Append-Only canonical-only revision archive — NO source_extras per Pipeline §13.4; gapless I10)
+5. order_content_revision_items (Append-Only archived line items — item_description preserved, NO notes; quantity INT, NUMERIC(14,3))
 """
 
 import uuid
@@ -293,6 +294,11 @@ class Order(Base):
         back_populates="order",
         passive_deletes=True,
     )
+    content_revisions: Mapped[List["OrderContentRevision"]] = relationship(
+        "OrderContentRevision",
+        back_populates="order",
+        passive_deletes=True,
+    )
 
     def __repr__(self) -> str:
         return (
@@ -524,9 +530,13 @@ class OrderStatusHistory(Base):
             name="ck_osh_prev_status_values",
         ),
         CheckConstraint(
-            "(origin = 'SOURCE' AND source_status_raw IS NOT NULL "
-            "AND btrim(source_status_raw) <> '' "
+            "(origin = 'SOURCE' AND ("
+            "(source_status_raw IS NOT NULL AND btrim(source_status_raw) <> '' "
             "AND mapping_version IS NOT NULL AND mapping_version >= 1) "
+            "OR (source_status_raw IS NULL AND mapping_version IS NULL "
+            "AND previous_status IS NULL AND status = 'NEW' "
+            "AND applied = true AND transition_kind = 'NORMAL')"
+            ")) "
             "OR (origin = 'STAFF' AND source_status_raw IS NULL AND mapping_version IS NULL)",
             name="ck_osh_source_raw_mapping",
         ),
@@ -576,4 +586,256 @@ class OrderStatusHistory(Base):
         return (
             f"<OrderStatusHistory(id={self.id}, order_id={self.order_id}, "
             f"status='{self.status}', applied={self.applied})>"
+        )
+
+
+class OrderContentRevision(Base):
+    """
+    Append-Only archived canonical content revision for non-final order replacements
+    (exact 17 physical columns, `UD-P2-01 Approved Option A`, `Pipeline §13.4`, `ERD Table 23`, `I10`).
+
+    Non-Negotiable Exclusions (`Pipeline §13.4`):
+    - NEVER contains `source_extras`, `previous_source_extras`, `raw_payload`, `notes`,
+      or customer PII.
+    - `raw_event_id` and `job_id` are traceability UUIDs WITHOUT foreign keys (`D17`).
+    - Gapless `revision_no` (`1, 2, 3, ...`) is enforced by `trg_ocr_enforce_gapless_sequence` (`I10`).
+    """
+
+    __tablename__ = "order_content_revisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=False,
+    )
+    revision_no: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+    currency: Mapped[str] = mapped_column(
+        CHAR(3),
+        nullable=False,
+    )
+    total_amount: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+    )
+    subtotal_amount: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(14, 3),
+        nullable=True,
+    )
+    discount_total: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(14, 3),
+        nullable=True,
+    )
+    delivery_fee: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(14, 3),
+        nullable=True,
+    )
+    tax_total: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(14, 3),
+        nullable=True,
+    )
+    content_hash: Mapped[str] = mapped_column(
+        CHAR(64),
+        nullable=False,
+    )
+    content_hash_version: Mapped[int] = mapped_column(
+        SmallInteger,
+        nullable=False,
+    )
+    source_version: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        nullable=True,
+    )
+    source_updated_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    # Traceability UUIDs WITHOUT Foreign Keys (`D17`, `RT-3`, `RT-4`)
+    raw_event_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+    )
+    job_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+    )
+    replaced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("clock_timestamp()"),
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "order_id"],
+            ["orders.tenant_id", "orders.id"],
+            name="fk_ocr_order",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "id", name="uq_ocr_tenant_id"),
+        UniqueConstraint("order_id", "revision_no", name="uq_ocr_order_revision_no"),
+        CheckConstraint("revision_no >= 1", name="ck_ocr_revision_no_pos"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_ocr_currency_iso"),
+        CheckConstraint(
+            "total_amount >= 0 "
+            "AND (subtotal_amount IS NULL OR subtotal_amount >= 0) "
+            "AND (discount_total IS NULL OR discount_total >= 0) "
+            "AND (delivery_fee IS NULL OR delivery_fee >= 0) "
+            "AND (tax_total IS NULL OR tax_total >= 0)",
+            name="ck_ocr_amounts_nonneg",
+        ),
+        CheckConstraint(
+            "content_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_ocr_content_hash_hex",
+        ),
+        CheckConstraint(
+            "content_hash_version >= 1",
+            name="ck_ocr_hash_version_pos",
+        ),
+        CheckConstraint(
+            "num_nonnulls(source_version, source_updated_at) <= 1",
+            name="ck_ocr_freshness_exclusive",
+        ),
+        CheckConstraint(
+            "source_version IS NULL OR source_version >= 1",
+            name="ck_ocr_source_version_pos",
+        ),
+        Index(
+            "idx_ocr_tenant_order_rev",
+            "tenant_id",
+            "order_id",
+            text("revision_no ASC"),
+        ),
+    )
+
+    order: Mapped["Order"] = relationship(
+        "Order",
+        back_populates="content_revisions",
+        foreign_keys=[tenant_id, order_id],
+    )
+    items: Mapped[List["OrderContentRevisionItem"]] = relationship(
+        "OrderContentRevisionItem",
+        back_populates="revision",
+        passive_deletes=True,
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<OrderContentRevision(id={self.id}, order_id={self.order_id}, "
+            f"revision_no={self.revision_no})>"
+        )
+
+
+class OrderContentRevisionItem(Base):
+    """
+    Append-Only archived canonical line-item snapshot linked to `OrderContentRevision`
+    (exact 12 physical columns, `Canonical Order Model v1.1 §4`, `ERD Table 24`).
+
+    Preserves `item_description` (NO `notes` column), `quantity` as `Integer > 0`,
+    `unit_price` and `line_total` as `Numeric(14, 3)`, and `menu_item_id` as a plain
+    nullable UUID without FK (`B-3`).
+    """
+
+    __tablename__ = "order_content_revision_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    revision_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=False,
+    )
+    line_no: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+    external_item_id: Mapped[Optional[str]] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+    item_name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+    item_description: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
+    )
+    unit_price: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+    )
+    quantity: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+    line_total: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+    )
+    options: Mapped[Optional[List[Any]]] = mapped_column(
+        JSONB,
+        nullable=True,
+    )
+    # Optional catalog link snapshot (plain nullable UUID without FK per B-3 & ERD Table 24)
+    menu_item_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "revision_id"],
+            ["order_content_revisions.tenant_id", "order_content_revisions.id"],
+            name="fk_ocri_revision",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("revision_id", "line_no", name="uq_ocri_revision_line"),
+        CheckConstraint("line_no >= 1", name="ck_ocri_line_no_pos"),
+        CheckConstraint("btrim(item_name) <> ''", name="ck_ocri_name_nonempty"),
+        CheckConstraint(
+            "external_item_id IS NULL OR btrim(external_item_id) <> ''",
+            name="ck_ocri_ext_id_nonempty",
+        ),
+        CheckConstraint("quantity > 0", name="ck_ocri_quantity_pos"),
+        CheckConstraint(
+            "unit_price >= 0 AND line_total >= 0",
+            name="ck_ocri_prices_nonneg",
+        ),
+        CheckConstraint(
+            "options IS NULL OR jsonb_typeof(options) = 'array'",
+            name="ck_ocri_options_array",
+        ),
+    )
+
+    revision: Mapped["OrderContentRevision"] = relationship(
+        "OrderContentRevision",
+        back_populates="items",
+        foreign_keys=[tenant_id, revision_id],
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<OrderContentRevisionItem(id={self.id}, revision_id={self.revision_id}, "
+            f"line_no={self.line_no}, item_name='{self.item_name}')>"
         )

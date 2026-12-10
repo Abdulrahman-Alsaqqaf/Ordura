@@ -479,6 +479,23 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice3_seed_script_destructive_guards_and_t53_hygiene_offline",
         }
     ),
+    "tests/test_phase2_slice4_worker_and_parse.py": frozenset(
+        {
+            "test_slice4_derive_raw_event_state_t26_and_s4_d1_complete_matrix",
+            "test_slice4_backoff_guard_s4_d4_and_forever_loop_protection",
+            "test_slice4_lk8_startup_validation_t15_and_f14_worker_runtime_guards",
+            "test_slice4_tc_claim_s4_d2_parse_raw_only_and_explicit_projection",
+            "test_slice4_heartbeat_lk3_lk4_extension_lease_lost_and_clean_stop",
+            "test_slice4_tf_transient_failure_backoff_exhaustion_and_lease_lost",
+            "test_slice4_parse_raw_in2_integrity_s4_d3_no_adapter_no_apply_no_tf",
+            "test_slice4_parse_raw_tp_partner_a_and_b_local_timestamp_and_tpr",
+            "test_slice4_parse_raw_adapter_drift_t32_zero_apply_mutations",
+            "test_slice4_maintenance_reaper_releaser_sweeper_and_invariants_offline",
+            "test_slice4_attempt_close_failure_forces_full_rollback_all_paths",
+            "test_slice4_dispatcher_and_runtime_deadline_lease_lost_and_s4_d2_scope",
+            "test_slice4_ast_security_isolation_and_no_forbidden_patterns",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -666,6 +683,31 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice3_intake.py",
         "test_live_slice3_receipt_auth_401_and_cross_tenant_cross_integration_404",
     ): ("app",),
+    # Phase 2 Slice 4 Live DB tests (strictly Stage 4-B; NEVER executed in Stage 4-A)
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_role_privilege_denials_parse_and_queue_t45",
+    ): ("app", "worker_queue", "worker_parse"),
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_parse_raw_e2e_partners_a_b_tpr_in2_and_adapter_drift_t32",
+    ): ("app", "worker_queue", "worker_parse", "bootstrap_admin"),
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_concurrent_claim_50_jobs_4_workers_t05_and_l4_concurrency_t27",
+    ): ("app", "worker_queue", "worker_parse"),
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_mid_parse_rollback_t06_t07_and_tf_5_attempts_exhaustion_t17",
+    ): ("app", "worker_queue", "worker_parse"),
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_heartbeat_reaper_expired_lease_and_late_worker_cas_rollback_t10_t12",
+    ): ("app", "worker_queue", "worker_parse"),
+    (
+        "tests/test_phase2_slice4_worker_and_parse.py",
+        "test_live_slice4_releaser_sweeper_i5_repair_and_invariants_zero",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply", "bootstrap_admin"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

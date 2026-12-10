@@ -460,6 +460,25 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice2_mp1_t37_static_ast_purity_all_adapter_modules",
         }
     ),
+    "tests/test_phase2_slice3_intake.py": frozenset(
+        {
+            "test_slice3_hmac_canonicalization_length_prefix_and_signature_verification",
+            "test_slice3_idm5_fingerprint_separation_from_hmac_and_timestamp",
+            "test_slice3_dev_auth_production_fail_closed_and_disabled_guard",
+            "test_slice3_header_allowlist_filtering_and_duplicate_security_headers",
+            "test_slice3_payload_size_content_type_utf8_json_and_depth_64_vs_65",
+            "test_slice3_process_local_rate_limiter_sliding_window_and_retry_after",
+            "test_slice3_pre_auth_readonly_closure_and_source_config_readiness_gate",
+            "test_slice3_t1_and_t1r_service_transactions_and_rejected_counter_once",
+            "test_slice3_idm5_duplicate_outcome_handling_t1_and_t1r",
+            "test_slice3_receipt_response_field_filtering_and_scoped_query_predicates",
+            "test_slice3_fastapi_http_endpoints_status_codes_and_fake_service_offline",
+            "test_slice3_exact_api_route_registration_and_no_forbidden_subroutes",
+            "test_slice3_ast_architecture_boundaries_no_adapters_workers_or_set_role",
+            "test_slice3_sender_scripts_hmac_compatibility_with_server",
+            "test_slice3_seed_script_destructive_guards_and_t53_hygiene_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -618,6 +637,35 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice1_migration_004.py",
         "test_live_slice1_migration_004_downgrade_both_tables_populated_and_append_only",
     ): ("alembic", "app", "worker_apply", "bootstrap_admin"),
+    # Phase 2 Slice 3 Live Integration tests (strictly Stage 3-B; NEVER executed in Stage 3-A)
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_t1_ingest_both_partners_and_timezone_lock_ud_p2_05",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_source_config_readiness_gate_503_zero_rows_then_202",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_t1r_malformed_json_utf8_and_depth_65_400_and_counter_once",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_auth_401_size_413_media_415_ratelimit_429_zero_rows",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_idm5_sequential_and_10x_concurrent_dedup_t03",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_t01_db_failure_rollback_503_and_i1_zero",
+    ): ("app",),
+    (
+        "tests/test_phase2_slice3_intake.py",
+        "test_live_slice3_receipt_auth_401_and_cross_tenant_cross_integration_404",
+    ): ("app",),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

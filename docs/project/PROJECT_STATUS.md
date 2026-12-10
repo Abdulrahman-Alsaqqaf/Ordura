@@ -1,6 +1,6 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**  
-> **تاريخ التحديث الأخير:** 2026-12-07 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
+> **تاريخ التحديث الأخير:** 2026-12-11 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
 
 ---
 
@@ -8,16 +8,19 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
+| **المرحلة الحالية** | **Phase 2 – Backend Core & Order Processing** (الشرائح `Slice 1–4` مغلقة ومعتمدة؛ `Slice 5` مخططة فقط) | `In Progress (Slices 1–4 Closed)` |
+| **المرحلة السابقة** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
 | **حالة معايير القبول (`AC-DB-01 .. AC-DB-12`)** | جميع المعايير الاثني عشر ومعايير `F-14` مستوفاة ومثبتة بأدلة مصدرية واختبارية | `Implemented (Verified)` |
 | **حالة الاختبارات الآلية (`180` حالة / `12` وحدة)** | `77/77` Offline · `9/9` PoC مستقل · `49/49` F-14 · `172 passed, 3 expected skipped` توافق حي · `5/5` Slice 4 تاريخياً (`0 failed`) | `Implemented (Passing)` |
 | **خادم الـ API ومسار اتصال التطبيق (`F-14`)** | `/health`, `/api/v1/health`, `/api/v1/auth/*` محروسة بـ `APP_DATABASE_URL` المباشر (`ordura_app`) بدون fallback وبدون `SET LOCAL ROLE` | `Implemented (Hardened)` |
-| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | PostgreSQL 18.4 على الإصدار `8b9c0d1e2f03` (خادم الاختبار المعزول متوقف بعد التحقق؛ `ordura_dev:5432` لم تُلمس) | `Verified (Isolated)` |
-| **الجداول المطبّقة على `ordura_test`** | **`18` جدولاً تطبيقياً** (`17` جدول MVP نشطاً + `partner_api_credentials` المجمّد) إضافةً إلى `alembic_version` (**`19` جدولاً** في `public`) | `Implemented (Migrated)` |
-| **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية الـ `18`، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A` | `Implemented (Verified)` |
-| **ترحيلات Alembic (Migrations)** | السلسلة الخطية `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03)` بحارس `ordura_migrator` (`F-08`/`F-09`) | `Implemented (Verified)` |
+| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | PostgreSQL 18.4 أُعيدت إلى حالة `REV_004` (`9c0d1e2f3a04`) النظيفة (`20` جدولاً فارغاً) بعد آخر تحقق حي لـ Slice 4، والخادم المعزول متوقف (`ordura_dev:5432` لم تُلمس) | `Verified (Isolated)` |
+| **الجداول المطبّقة على `ordura_test`** | **`20` جدولاً تطبيقياً** بعد `Migration 004` (`18` من Phase 1 + `order_content_revisions` + `order_content_revision_items`) إضافةً إلى `alembic_version`؛ الحالة النظيفة `REV_004` بلا صفوف (Phase 1 وحده كان `18` جدولاً تطبيقياً عند `003`) | `Implemented (Migrated)` |
+| **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية (`18` في Phase 1 ثم `20` بعد `Migration 004`)، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A` | `Implemented (Verified)` |
+| **ترحيلات Alembic (Migrations)** | السلسلة الخطية `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03) → 004 (9c0d1e2f3a04)` بحارس `ordura_migrator` (`F-08`/`F-09`) | `Implemented (Verified)` |
+| **حالة Phase 2 (`Slice 1–4`)** | Slice 1: `0ca8f06` · Slice 2: `8106878` · Slice 3: `7346901` · Slice 4: `cfd6283` (انظر القسم `5-A`) | `Implemented (Verified & Committed Locally)` |
+| **اختبارات Slice 4** | Offline `184/184` (مصفوفة الانحدار الكاملة) · Live `6/6` · `I2 Live Rollback Probe` ناجح في `TP`/`TF`/`Reaper` · الثوابت `I1/I2/I3/I5` دون مخالفات | `Implemented (Passing)` |
 | **حالة نماذج المرحلة 1 (`SQLAlchemy 2.0`)** | بناء وتوحيد كافة النماذج الـ **`18`** في `backend/app/models/` (`8` أصلية + `10` جديدة لـ `Integration`, `Ingestion`, `Order Core`) | `Implemented (Tested)` |
-| **الخطوة التالية المعتمدة** | **`Phase 2 – Planning`** (تخطيط المرحلة الثانية فقط — لم يبدأ التنفيذ) | `Not Started` |
+| **الخطوة التالية المخططة** | **`Phase 2 – Slice 5`** (تخطيط ومراجعة مستقلة أولاً؛ لم يبدأ أي تنفيذ) | `Not Started` |
 
 ---
 
@@ -98,12 +101,39 @@
 
 ---
 
+## 5-A. حالة المرحلة 2 (`Phase 2 – Backend Core & Order Processing: In Progress`)
+
+- **المرجع:** خطة `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` (`v1.7.0-draft`، مُثبتة بـ `0446829`) وقرارات `UD-P2-01..07` و`S4-D1..S4-D4` المعتمدة.
+- **الفرع:** `feat/mvp-vertical-slice` — جميع الـ Commits **محلية فقط، ولم يُنفّذ أي `git push`**.
+
+| الشريحة | النطاق | Commit | الحالة |
+| :--- | :--- | :--- | :---: |
+| **Slice 1** | عقود النواة والمخططات (`exceptions`/`common`/`ingestion`)، حراس العمال، و`Migration 004` (`order_content_revisions` و`order_content_revision_items` وبوابة `T2` للاستبدال) | `0ca8f06` | `Closed (Approved)` |
+| تحديث وثائقي لخطة Phase 2 | إضافة خطة Phase 2 `v1.7.0-draft` (تحديث وثائقي، **ليس Commit تنفيذ منفصلاً للشريحة**) | `0446829` | `Documentation` |
+| **Slice 2** | محوّلات الشريكين A وB النقية وسجل المحوّلات المغلق عند الفشل | `8106878` | `Closed (Approved)` |
+| **Slice 3** | واجهة الاستقبال `Intake API`، المرسلات الوهمية، وبذر البيانات الاصطناعية | `7346901` | `Closed (Approved)` |
+| **Slice 4** | دورة حياة العامل الدائم ومعالجة `PARSE_RAW` (`lifecycle`/`parse_raw_processor`/`maintenance`/`dispatcher`/`runtime`) | `cfd62839df68504baa69d1e1a7f4a6f0730f4ba9` | `Closed (Approved)` |
+
+### نتائج تحقق Slice 4
+
+- **Offline:** `184/184` اختباراً فريداً مجتازاً (مصفوفة الانحدار الكاملة)، مع `F-14 G6` و`python -O`.
+- **Live (PostgreSQL 18.4 المعزول على `127.0.0.1:15432 / ordura_test`):** `6/6` اختبارات حية (Stage 4-B Run 3).
+- **`I2 Live Rollback Probe`:** ناجح في المسارات الثلاثة (`TP` و`TF` و`Reaper`).
+- **الثوابت `I1/I2/I3/I5`:** دون مخالفات.
+- **البيئة:** أُعيدت `ordura_test` إلى حالة `REV_004` النظيفة (`20` جدولاً فارغاً)، وأُوقف PostgreSQL المعزول، ولم يُلمس `5432` أو `ordura_dev`.
+- **Stage 5:** Commit محلي معتمد دون `Push`.
+
+> **حدود الإثبات:** `Slice 5` (`T2` / `APPLY_EVENT`) **مخططة كخطوة تالية فقط ولم يبدأ تنفيذها**. لا يُنفّذ مسار معالجة `APPLY_EVENT` بعد، ودورة العامل في Slice 4 تقتصر على `PARSE_RAW` (`S4-D2`).
+
+---
+
 ## 6. مصفوفة القرارات المعتمدة والمعلقة (Decisions Matrix)
 
 ### أ. القرارات المعمارية المعتمدة (Approved Decisions)
 1. **`ADR-001` .. `ADR-005`:** نطاق المنصة (`Modular Monolith`), `Webhooks` أولاً، مفاتيح الشركاء ومطابقة الفروع، سجل الأحداث التراكمي وفصل الطوابع الزمنية، والاستعلامات التحليلية المفهرسة المباشرة. `[Approved]`
 2. **`ADR-006` و`Backend Architecture & Project Structure v0.1.2`:** طابور PostgreSQL الدائم (`FOR UPDATE SKIP LOCKED`)، كيان `Integration` المؤسسي، بروتوكول المعاملات (`T1/T1r/T2`)، عزل الأدوار التشغيلي الرباعي، وضمان `T45`. `[Approved]`
 3. **قرارات تأسيس قاعدة البيانات (`Phase 1`):** `B-1` (تجميد `partner_api_credentials`)، `B-2` (خلو `orders` من التقييمات)، `B-3` (`menu_item_id` اختياري بلا FK)، `D17` (بلا FK على `processing_jobs.order_id` و`order_status_history.{raw_event_id, job_id}`), المفاتيح الأجنبية المركّبة، `Composite PK/FK`, `Fail-Closed RLS`, السجلات التراكمية غير القابلة للتعديل، وحراس `F-01 .. F-14`. `[Approved & Implemented]`
+4. **قرارات المرحلة 2:** `UD-P2-01 .. UD-P2-07` الواردة في خطة Phase 2 (`v1.7.0-draft`) وقرارات Slice 4 (`S4-D1 .. S4-D4`: اشتقاق حالة `raw_events`، حصر المطالبة بـ `PARSE_RAW`، `IN-2`، وجدول الـ `Backoff` الثابت). `[Approved & Implemented (Slices 1–4)]`
 
 ### ب. القرارات المفتوحة والعناصر المؤجلة للمراحل القادمة (Pending / Deferred)
 1. **`OD-01` (`menu_items` / `B-3`):** الأسعار والعملة والتوفر على مستوى الفروع (`Branch-Level Pricing & Availability`) ورموز `SKU`. `[Pending]`
@@ -117,12 +147,12 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-- **الوضع الحالي (`2026-12-07`):** اكتمال واعتماد إغلاق **`Phase 1 – Database Foundation`** رسمياً على الفرع `feat/mvp-vertical-slice` بجميع شرائحها (`Slices 1–5`) وإصلاح `F-14` وتحصين حارس الاختبارات، وتثبيت التغييرات عبر Commitين منفصلين (تغييرات Phase 1 الـ 29 ثم تحديث `PROJECT_STATUS.md`).
-- **حدود الإثبات:** يغطي هذا الإغلاق طبقة تأسيس قاعدة البيانات والأمان والعزل والاتصال المباشر بالأدوار واختباراتها على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test` و`ordura_poc_test`)، ولا يشمل تشغيل `Worker` أو `Intake API` أو `Adapters` أو مسارات `IAM CRUD` المتبقية (نطاق المرحلة 2 وما بعدها).
+- **الوضع الحالي (`2026-12-11`):** اكتمال واعتماد إغلاق **`Phase 2 — Slice 4`** (دورة حياة العامل الدائم ومعالجة `PARSE_RAW`) بـ Commit محلي `cfd62839df68504baa69d1e1a7f4a6f0730f4ba9` على الفرع `feat/mvp-vertical-slice`، بعد اعتماد `Stage 4-A v2` (Offline) و`Stage 4-B Run 3` (Live) و`Stage 5` (Git). وقبلها أُغلقت `Slice 1` (`0ca8f06`) و`Slice 2` (`8106878`) و`Slice 3` (`7346901`). وكان الإغلاق السابق لـ `Phase 1 – Database Foundation` في `2026-12-07` بـ Commitين (تغييرات Phase 1 ثم تحديث `PROJECT_STATUS.md`).
+- **حدود الإثبات:** يغطي هذا الإغلاق مسار الاستقبال والمحوّلات ودورة حياة العامل ومعالجة `PARSE_RAW` وتحققاتها الحية على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test`). لا يشمل معالجة `APPLY_EVENT` / `T2` (`Slice 5`) أو مسارات `IAM CRUD` المتبقية. لم يُنفّذ `git push` لأي من الـ Commits المذكورة.
 
 ---
 
 ## 8. الخطوة التالية المعتمدة (Immediate Next Step)
 
-- **`Phase 2 – Planning` (`Not Started`):** البدء بتخطيط المرحلة الثانية فقط (بعد مراجعة واعتماد المطور)، دون بدء أي تنفيذ برمجي في هذه المرحلة، على أن تشمل مرحلة التخطيط حسم نطاق الشرائح التنفيذية التالية (مسارات الإدارة، بوابة الاستقبال `Intake API` والمحولات، وعملية العامل الدائم `Worker`، والقرارات المفتوحة المرتبطة بالمرحلة 2).
+- **`Phase 2 – Slice 5` (`Not Started`):** الخطوة التالية المخططة فقط (`T2` / معالجة `APPLY_EVENT`). تبدأ بمرحلة **قراءة وتخطيط ومراجعة مستقلة** بعد مراجعة هذا الإغلاق وتفويض صريح من المطور، ولا تبدأ أي تنفيذ برمجي قبل ذلك.
 

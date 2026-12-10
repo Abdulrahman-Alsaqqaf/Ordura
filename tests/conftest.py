@@ -444,6 +444,22 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice1_aud_s1_08_disposable_lock_and_fixture_cleanup_offline",
         }
     ),
+    "tests/test_phase2_slice2_adapters.py": frozenset(
+        {
+            "test_slice2_context_and_registry_fail_closed_and_versions",
+            "test_slice2_partner_a_single_order_upsert_and_status_change",
+            "test_slice2_partner_a_batch_ordering_and_a2_all_or_nothing",
+            "test_slice2_partner_b_flat_format_and_missing_external_event_id",
+            "test_slice2_partner_b_calculated_line_total_and_quality_warning",
+            "test_slice2_decimal_precision_and_invalid_numeric_rejection",
+            "test_slice2_timestamps_explicit_and_local_neutrality_decision_1",
+            "test_slice2_pii_allowlist_recursive_stripping_partner_a_and_b",
+            "test_slice2_all_three_parse_error_classifications",
+            "test_slice2_determinism_identical_bytes_identical_canonical_events",
+            "test_slice2_no_content_hash_no_fingerprint_no_canonical_status_mapping",
+            "test_slice2_mp1_t37_static_ast_purity_all_adapter_modules",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

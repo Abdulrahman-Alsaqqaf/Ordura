@@ -1,6 +1,6 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**  
-> **تاريخ التحديث الأخير:** 2026-12-11 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
+> **تاريخ التحديث الأخير:** 2026-12-13 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
 
 ---
 
@@ -8,19 +8,20 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | **Phase 2 – Backend Core & Order Processing** (الشرائح `Slice 1–4` مغلقة ومعتمدة؛ `Slice 5` مخططة فقط) | `In Progress (Slices 1–4 Closed)` |
+| **المرحلة الحالية** | **Phase 2 – Backend Core & Order Processing** (الشرائح `Slice 1–5` مغلقة ومعتمدة؛ `Slice 6` مخططة فقط) | `In Progress (Slices 1–5 Closed)` |
 | **المرحلة السابقة** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
 | **حالة معايير القبول (`AC-DB-01 .. AC-DB-12`)** | جميع المعايير الاثني عشر ومعايير `F-14` مستوفاة ومثبتة بأدلة مصدرية واختبارية | `Implemented (Verified)` |
 | **حالة الاختبارات الآلية (`180` حالة / `12` وحدة)** | `77/77` Offline · `9/9` PoC مستقل · `49/49` F-14 · `172 passed, 3 expected skipped` توافق حي · `5/5` Slice 4 تاريخياً (`0 failed`) | `Implemented (Passing)` |
 | **خادم الـ API ومسار اتصال التطبيق (`F-14`)** | `/health`, `/api/v1/health`, `/api/v1/auth/*` محروسة بـ `APP_DATABASE_URL` المباشر (`ordura_app`) بدون fallback وبدون `SET LOCAL ROLE` | `Implemented (Hardened)` |
-| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | PostgreSQL 18.4 أُعيدت إلى حالة `REV_004` (`9c0d1e2f3a04`) النظيفة (`20` جدولاً فارغاً) بعد آخر تحقق حي لـ Slice 4، والخادم المعزول متوقف (`ordura_dev:5432` لم تُلمس) | `Verified (Isolated)` |
+| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | PostgreSQL 18.4 أُعيدت إلى حالة `REV_004` (`9c0d1e2f3a04`) النظيفة (`20` جدولاً فارغاً) بعد آخر تحقق حي لـ `Slice 5`، والخادم المعزول متوقف (`ordura_dev:5432` لم تُلمس) | `Verified (Isolated)` |
 | **الجداول المطبّقة على `ordura_test`** | **`20` جدولاً تطبيقياً** بعد `Migration 004` (`18` من Phase 1 + `order_content_revisions` + `order_content_revision_items`) إضافةً إلى `alembic_version`؛ الحالة النظيفة `REV_004` بلا صفوف (Phase 1 وحده كان `18` جدولاً تطبيقياً عند `003`) | `Implemented (Migrated)` |
 | **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية (`18` في Phase 1 ثم `20` بعد `Migration 004`)، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A` | `Implemented (Verified)` |
 | **ترحيلات Alembic (Migrations)** | السلسلة الخطية `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03) → 004 (9c0d1e2f3a04)` بحارس `ordura_migrator` (`F-08`/`F-09`) | `Implemented (Verified)` |
-| **حالة Phase 2 (`Slice 1–4`)** | Slice 1: `0ca8f06` · Slice 2: `8106878` · Slice 3: `7346901` · Slice 4: `cfd6283` (انظر القسم `5-A`) | `Implemented (Verified & Committed Locally)` |
+| **حالة Phase 2 (`Slice 1–5`)** | Slice 1: `0ca8f06` · Slice 2: `8106878` · Slice 3: `7346901` · Slice 4: `cfd6283` · Slice 5: `c223705` (انظر القسم `5-A`) | `Implemented (Verified & Committed Locally)` |
 | **اختبارات Slice 4** | Offline `184/184` (مصفوفة الانحدار الكاملة) · Live `6/6` · `I2 Live Rollback Probe` ناجح في `TP`/`TF`/`Reaper` · الثوابت `I1/I2/I3/I5` دون مخالفات | `Implemented (Passing)` |
+| **اختبارات Slice 5** | Offline `202/202` (`150` دالة مسجلة، و`9/9` Slice 5، و`python -O`، و`F-14 G6`) · Live `4/4` (`Run 2`) · Extended Probes `5/5` (`Run 3`: `A..E`) · `Per-Tenant RLS` (`6/6` مستأجرين) و`I1..I7`/`I10` بالاتجاهين (`0` مخالفات) | `Implemented (Passing)` |
 | **حالة نماذج المرحلة 1 (`SQLAlchemy 2.0`)** | بناء وتوحيد كافة النماذج الـ **`18`** في `backend/app/models/` (`8` أصلية + `10` جديدة لـ `Integration`, `Ingestion`, `Order Core`) | `Implemented (Tested)` |
-| **الخطوة التالية المخططة** | **`Phase 2 – Slice 5`** (تخطيط ومراجعة مستقلة أولاً؛ لم يبدأ أي تنفيذ) | `Not Started` |
+| **الخطوة التالية المخططة** | **`Phase 2 – Slice 6`** (`Not Started` — تبدأ بـ `READ-ONLY REVIEW & PLANNING`؛ لم يبدأ أي تنفيذ) | `Not Started` |
 
 ---
 
@@ -103,7 +104,7 @@
 
 ## 5-A. حالة المرحلة 2 (`Phase 2 – Backend Core & Order Processing: In Progress`)
 
-- **المرجع:** خطة `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` (`v1.7.0-draft`، مُثبتة بـ `0446829`) وقرارات `UD-P2-01..07` و`S4-D1..S4-D4` المعتمدة.
+- **المرجع:** خطة `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` (`v1.7.0-draft`، مُثبتة بـ `0446829`) وقرارات `UD-P2-01..07` و`S4-D1..S4-D4` و`S5-D1..S5-D6` ومعالجتَي `R1`/`R2` المعتمدة.
 - **الفرع:** `feat/mvp-vertical-slice` — جميع الـ Commits **محلية فقط، ولم يُنفّذ أي `git push`**.
 
 | الشريحة | النطاق | Commit | الحالة |
@@ -113,6 +114,8 @@
 | **Slice 2** | محوّلات الشريكين A وB النقية وسجل المحوّلات المغلق عند الفشل | `8106878` | `Closed (Approved)` |
 | **Slice 3** | واجهة الاستقبال `Intake API`، المرسلات الوهمية، وبذر البيانات الاصطناعية | `7346901` | `Closed (Approved)` |
 | **Slice 4** | دورة حياة العامل الدائم ومعالجة `PARSE_RAW` (`lifecycle`/`parse_raw_processor`/`maintenance`/`dispatcher`/`runtime`) | `cfd62839df68504baa69d1e1a7f4a6f0730f4ba9` | `Closed (Approved)` |
+| تحديث وثائقي لحالة المشروع (Slice 4) | توثيق إغلاق `Slice 4` في `PROJECT_STATUS.md` (تحديث وثائقي فقط) | `4fe30750ad1121ef17fcf78aad7418fb7a05dc5b` | `Documentation` |
+| **Slice 5** | معالجة `T2 / APPLY_EVENT` و`Order Management` (`ingestion_pipeline_steps`/`order_management_service`/`apply_event_processor` وتكامل `dispatcher`/`runtime`/`lifecycle`)، مع `content_hash v1` و`Freshness Decision Tree` و`SAVEPOINT Option B` و`WR-5/WR-7` و`R1/R2` | `c22370533f336ed5c5536fa4e83490327716ec31` | `Closed (Approved)` |
 
 ### نتائج تحقق Slice 4
 
@@ -123,7 +126,23 @@
 - **البيئة:** أُعيدت `ordura_test` إلى حالة `REV_004` النظيفة (`20` جدولاً فارغاً)، وأُوقف PostgreSQL المعزول، ولم يُلمس `5432` أو `ordura_dev`.
 - **Stage 5:** Commit محلي معتمد دون `Push`.
 
-> **حدود الإثبات:** `Slice 5` (`T2` / `APPLY_EVENT`) **مخططة كخطوة تالية فقط ولم يبدأ تنفيذها**. لا يُنفّذ مسار معالجة `APPLY_EVENT` بعد، ودورة العامل في Slice 4 تقتصر على `PARSE_RAW` (`S4-D2`).
+### نتائج تحقق Slice 5
+
+- **Stage 5-A (Implementation & Offline Verification — بعد `R1` و`R2`):**
+  - **Slice 5 Offline Structural:** `9/9` (`python -O`: `9/9`).
+  - **Slice 4 Offline Regression:** `13/13`.
+  - **Full Registered Offline Regression (`150` دالة مسجلة):** `202/202` (`python -O`: `202/202`).
+  - **`F-14 G6`:** `1/1`.
+  - **المعالجتان المعتمدتان:** `R1` (حراسة الحقول الثابتة `branch_id`/`currency`/`placed_at` بدقة الميكروثانية UTC قبل `Step 0` في `order_management_service.py`) و`R2` (فصل المعامل المنطقي `:is_waiting` في `_CAS_TRANSITION_APPLY_JOB_SQL` لمعالجة `SQLSTATE 42P08` المكتشف في `Run 1`).
+- **Stage 5-B (Live PostgreSQL 18.4 Verification على `127.0.0.1:15432 / ordura_test`):**
+  - **`5B-0` (Baseline Readiness):** `PASS` (`REV_004`، 20 جدولاً فارغاً، 20 دالة بهويتها وتواقيعها وملكيتها وصلاحياتها، `Database ACL`، 7 أدوار و2 عضوية، `ENABLE+FORCE RLS`، `T45 = 0`، و4 أدوار تشغيلية مباشرة).
+  - **`5B-1` (Slice 5 Live Tests — `Run 2` بعد `R2`):** **`4/4 PASS`** (`0 failed`, `0 stopped`).
+  - **`5B-2` (Extended Live Probes — `Run 3`):** **`5/5 PASS`** (`Probes A..E`: Partner B `Asia/Riyadh`/`UPDATED_AT`/`FALLBACK_FINGERPRINT`/`IDM-2`، حارس `R1` بـ `123100` vs `123900`، فقدان `L3 CAS=0 / LK-2` وتراجع المعاملة الخارجية واستعادة `Reaper`، التوازي `L1/L2` بـ `deadlocks = 0`، و`WR-5`/`WR-7`/`AU-5`/`revision_no=2`/`FINAL_ORDER_MODIFIED`).
+  - **تدقيق `Per-Tenant RLS` و`Bidirectional I10` (`Run 3`):** تدقيق جميع المستأجرين المزروعين (`6/6`) بدور `ordura_app` مع `ordura.is_platform_admin = false` و`SET LOCAL ordura.current_tenant_id` (فحص `5` طلبات، `5` بنود، `12` سجل حالة، `138` مهمة، `4` مهام `UPDATED`، و`4` مراجعات `order_content_revisions` خالية من `source_extras`)، مع **`0` انتهاكات في `I1..I7` وفحوص `I10` بالاتجاهين**.
+  - **`5B-3` (Teardown):** إعادة `ordura_test` إلى `REV_004` النظيفة (`20` جدولاً فارغاً) وإيقاف مثيل PostgreSQL المعزول وتحرير المنفذ `15432`، دون لمس `5432` أو `ordura_dev`.
+- **Stage 5 (Git Commit):** Commit محلي واحد معتمد **`c22370533f336ed5c5536fa4e83490327716ec31`** (`9` ملفات: `5` معدّلة + `4` جديدة، `+6,495 / -24`، Parent `4fe30750ad1121ef17fcf78aad7418fb7a05dc5b`، Working Tree نظيف، دون `Push`).
+
+> **حدود الإثبات:** `Slice 6` **مخططة كخطوة تالية فقط (`Not Started`) ولم يبدأ تنفيذها**؛ تبدأ بمرحلة `READ-ONLY REVIEW & PLANNING` بعد تفويض مستقل.
 
 ---
 
@@ -133,7 +152,7 @@
 1. **`ADR-001` .. `ADR-005`:** نطاق المنصة (`Modular Monolith`), `Webhooks` أولاً، مفاتيح الشركاء ومطابقة الفروع، سجل الأحداث التراكمي وفصل الطوابع الزمنية، والاستعلامات التحليلية المفهرسة المباشرة. `[Approved]`
 2. **`ADR-006` و`Backend Architecture & Project Structure v0.1.2`:** طابور PostgreSQL الدائم (`FOR UPDATE SKIP LOCKED`)، كيان `Integration` المؤسسي، بروتوكول المعاملات (`T1/T1r/T2`)، عزل الأدوار التشغيلي الرباعي، وضمان `T45`. `[Approved]`
 3. **قرارات تأسيس قاعدة البيانات (`Phase 1`):** `B-1` (تجميد `partner_api_credentials`)، `B-2` (خلو `orders` من التقييمات)، `B-3` (`menu_item_id` اختياري بلا FK)، `D17` (بلا FK على `processing_jobs.order_id` و`order_status_history.{raw_event_id, job_id}`), المفاتيح الأجنبية المركّبة، `Composite PK/FK`, `Fail-Closed RLS`, السجلات التراكمية غير القابلة للتعديل، وحراس `F-01 .. F-14`. `[Approved & Implemented]`
-4. **قرارات المرحلة 2:** `UD-P2-01 .. UD-P2-07` الواردة في خطة Phase 2 (`v1.7.0-draft`) وقرارات Slice 4 (`S4-D1 .. S4-D4`: اشتقاق حالة `raw_events`، حصر المطالبة بـ `PARSE_RAW`، `IN-2`، وجدول الـ `Backoff` الثابت). `[Approved & Implemented (Slices 1–4)]`
+4. **قرارات المرحلة 2:** `UD-P2-01 .. UD-P2-07` الواردة في خطة Phase 2 (`v1.7.0-draft`)، وقرارات Slice 4 (`S4-D1 .. S4-D4`: اشتقاق حالة `raw_events`، حصر المطالبة بـ `PARSE_RAW`، `IN-2`، وجدول الـ `Backoff` الثابت)، وقرارات Slice 5 (`S5-D1 .. S5-D6`: استعلامات `CAS`/إغلاق المحاولات المخصصة لـ `ordura_worker_apply`، جلب `raw_events.received_at` في `TC`، صيغة `FALLBACK_FINGERPRINT`، تحذيرات الحساب الدقيق بـ `Decimal`، توحيد `NFC`/trim وحفظ `item_description`/`options` ورموز `AU-5`، والاعتماد على `Releaser` الدوري بالخيار B) إضافةً إلى معالجتَي `R1` و`R2`. `[Approved & Implemented (Slices 1–5)]`
 
 ### ب. القرارات المفتوحة والعناصر المؤجلة للمراحل القادمة (Pending / Deferred)
 1. **`OD-01` (`menu_items` / `B-3`):** الأسعار والعملة والتوفر على مستوى الفروع (`Branch-Level Pricing & Availability`) ورموز `SKU`. `[Pending]`
@@ -147,12 +166,12 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-- **الوضع الحالي (`2026-12-11`):** اكتمال واعتماد إغلاق **`Phase 2 — Slice 4`** (دورة حياة العامل الدائم ومعالجة `PARSE_RAW`) بـ Commit محلي `cfd62839df68504baa69d1e1a7f4a6f0730f4ba9` على الفرع `feat/mvp-vertical-slice`، بعد اعتماد `Stage 4-A v2` (Offline) و`Stage 4-B Run 3` (Live) و`Stage 5` (Git). وقبلها أُغلقت `Slice 1` (`0ca8f06`) و`Slice 2` (`8106878`) و`Slice 3` (`7346901`). وكان الإغلاق السابق لـ `Phase 1 – Database Foundation` في `2026-12-07` بـ Commitين (تغييرات Phase 1 ثم تحديث `PROJECT_STATUS.md`).
-- **حدود الإثبات:** يغطي هذا الإغلاق مسار الاستقبال والمحوّلات ودورة حياة العامل ومعالجة `PARSE_RAW` وتحققاتها الحية على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test`). لا يشمل معالجة `APPLY_EVENT` / `T2` (`Slice 5`) أو مسارات `IAM CRUD` المتبقية. لم يُنفّذ `git push` لأي من الـ Commits المذكورة.
+- **الوضع الحالي (`2026-12-13`):** اكتمال واعتماد إغلاق **`Phase 2 — Slice 5`** (`T2 / APPLY_EVENT` و`Order Management`) بـ Commit محلي **`c22370533f336ed5c5536fa4e83490327716ec31`** على الفرع `feat/mvp-vertical-slice`، بعد اعتماد `Stage 5-A` (Offline + `R1`/`R2`) و`Stage 5-B` (Live: `Run 2` بنتيجة `4/4` + `Run 3` بنتيجة `5/5` Probes وتدقيق `Per-Tenant RLS` و`Bidirectional I10` بصفر انتهاكات) و`Stage 5` (Git Commit). وقبلها أُغلقت `Slice 1` (`0ca8f06`) و`Slice 2` (`8106878`) و`Slice 3` (`7346901`) و`Slice 4` (`cfd62839df68504baa69d1e1a7f4a6f0730f4ba9`) وتحديث `PROJECT_STATUS.md` السابق (`4fe30750ad1121ef17fcf78aad7418fb7a05dc5b`). وكان الإغلاق السابق لـ `Phase 1 – Database Foundation` في `2026-12-07`.
+- **حدود الإثبات:** يغطي هذا الإغلاق المسار الكامل لـ `Slices 1–5` (العقود والترحيل `004`، المحوّلات، واجهة الاستقبال، دورة العامل و`PARSE_RAW`، ومعالجة `T2 / APPLY_EVENT` و`Order Management`) وتحققاتها الحية على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test`) الذي أُعيد إلى `REV_004` النظيفة وأُوقف. لا يشمل تنفيذ `Slice 6` أو `git push` لأي من الـ Commits المذكورة.
 
 ---
 
 ## 8. الخطوة التالية المعتمدة (Immediate Next Step)
 
-- **`Phase 2 – Slice 5` (`Not Started`):** الخطوة التالية المخططة فقط (`T2` / معالجة `APPLY_EVENT`). تبدأ بمرحلة **قراءة وتخطيط ومراجعة مستقلة** بعد مراجعة هذا الإغلاق وتفويض صريح من المطور، ولا تبدأ أي تنفيذ برمجي قبل ذلك.
+- **`Phase 2 – Slice 6` (`Not Started`):** الخطوة التالية المخططة فقط. خطوتها الأولى هي **`READ-ONLY REVIEW & PLANNING`** (مراجعة الخطة والاعتماديات والقرارات المفتوحة دون تعديل كود أو بدء تنفيذ) بعد المراجعة المعمارية واعتماد هذا التحديث وإصدار تفويض صريح ومستقل.
 

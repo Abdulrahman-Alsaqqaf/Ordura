@@ -1900,11 +1900,12 @@ async def test_slice4_dispatcher_and_runtime_deadline_lease_lost_and_s4_d2_scope
 
 @pytest.mark.structural
 def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
-    """Static AST & source audit across all 6 `backend/app/workers/*.py` modules."""
+    """Static AST & source audit across all `backend/app/workers/*.py` modules (reconciled for Slice 5 `S5-D1`)."""
     expected_files = {
         "__init__.py",
         "lifecycle.py",
         "parse_raw_processor.py",
+        "apply_event_processor.py",
         "maintenance.py",
         "dispatcher.py",
         "runtime.py",
@@ -1912,14 +1913,14 @@ def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
     actual_files = {p.name for p in WORKERS_DIR.glob("*.py")}
     assert actual_files == expected_files
 
-    forbidden_imports = {
+    global_forbidden_imports = {
         "fastapi",
         "starlette",
         "backend.app.api.v1.ingest",
         "backend.app.services.intake_service",
-        "backend.app.services.order_management_service",
-        "backend.app.workers.apply_event_processor",
     }
+    order_mgmt_import = "backend.app.services.order_management_service"
+    apply_proc_import = "backend.app.workers.apply_event_processor"
 
     def _non_docstring_str_literals(tree: ast.AST) -> list[str]:
         doc_nodes: set[int] = set()
@@ -1950,13 +1951,18 @@ def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
             f"Runtime assert statement found in {fname}."
         )
 
-        # No forbidden imports
+        # No forbidden imports (per-file boundaries preserve Slice 4 & Slice 5 role isolation)
+        file_forbidden = set(global_forbidden_imports)
+        if fname != "apply_event_processor.py":
+            file_forbidden.add(order_mgmt_import)
+        if fname != "dispatcher.py":
+            file_forbidden.add(apply_proc_import)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    assert alias.name not in forbidden_imports, f"Forbidden import {alias.name} in {fname}"
+                    assert alias.name not in file_forbidden, f"Forbidden import {alias.name} in {fname}"
             elif isinstance(node, ast.ImportFrom) and node.module:
-                for bad in forbidden_imports:
+                for bad in file_forbidden:
                     assert node.module != bad and not node.module.startswith(bad + "."), (
                         f"Forbidden import-from {node.module} in {fname}"
                     )

@@ -133,6 +133,7 @@ class ClaimedJob:
     ordering_key: Optional[str] = None
     external_order_id: Optional[str] = None
     adapter_version: Optional[str] = None
+    raw_received_at: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -700,16 +701,19 @@ _CLAIM_SELECT_NEXT_JOB_SQL = text(
 
 _CLAIM_UPDATE_RUNNING_SQL = text(
     """
-    UPDATE public.processing_jobs
+    UPDATE public.processing_jobs pj
     SET state = 'RUNNING',
-        attempt_no = attempt_no + 1,
+        attempt_no = pj.attempt_no + 1,
         attempt_token = :attempt_token,
         locked_by = :worker_id,
         lease_expires_at = pg_catalog.clock_timestamp() + make_interval(secs => :lease_seconds)
-    WHERE id = :job_id
-      AND state = 'QUEUED'
-      AND run_at <= pg_catalog.clock_timestamp()
-    RETURNING attempt_no, lease_expires_at
+    FROM public.raw_events re
+    WHERE pj.id = :job_id
+      AND pj.state = 'QUEUED'
+      AND pj.run_at <= pg_catalog.clock_timestamp()
+      AND re.id = pj.raw_event_id
+      AND re.tenant_id = pj.tenant_id
+    RETURNING pj.attempt_no, pj.lease_expires_at, re.received_at AS raw_received_at
     """
 )
 
@@ -786,10 +790,15 @@ async def claim_next_job(
                 )
             ).mappings().first()
             if updated is None:
-                return None
+                raise RuntimeError(
+                    f"FAIL-CLOSED CLAIM (S5-D2): Locked QUEUED job {job_id} "
+                    f"(raw_event_id={raw_event_id}, tenant_id={tenant_id}) updated 0 rows "
+                    "because no matching public.raw_events row was found for (raw_event_id, tenant_id)."
+                )
 
             new_attempt_no = int(updated["attempt_no"])
             lease_expires_at = updated["lease_expires_at"]
+            raw_received_at = updated.get("raw_received_at")
 
             attempt_id = uuid.UUID(
                 str(
@@ -827,6 +836,7 @@ async def claim_next_job(
                 ordering_key=row["ordering_key"],
                 external_order_id=row["external_order_id"],
                 adapter_version=row["adapter_version"],
+                raw_received_at=raw_received_at,
             )
 
 

@@ -79,6 +79,7 @@ class WorkerRuntime:
         queue_session_factory: async_sessionmaker[AsyncSession],
         heartbeat_autocommit_engine: AsyncEngine,
         parse_raw_session_factory: async_sessionmaker[AsyncSession],
+        t2_session_factory: Optional[async_sessionmaker[AsyncSession]] = None,
         settings_obj: Optional[Settings] = None,
         adapter_registry: AdapterRegistry = DEFAULT_ADAPTER_REGISTRY,
         apply_event_handler: Optional[ApplyEventHandler] = None,
@@ -101,10 +102,12 @@ class WorkerRuntime:
         self._queue_session_factory = queue_session_factory
         self._heartbeat_engine = heartbeat_autocommit_engine
         self._parse_raw_session_factory = parse_raw_session_factory
+        self._t2_session_factory = t2_session_factory
         self._dispatcher = JobDispatcher(
             queue_session_factory=queue_session_factory,
             heartbeat_autocommit_engine=heartbeat_autocommit_engine,
             parse_raw_session_factory=parse_raw_session_factory,
+            t2_session_factory=t2_session_factory,
             settings_obj=validated_cfg,
             adapter_registry=adapter_registry,
             apply_event_handler=apply_event_handler,
@@ -140,6 +143,7 @@ class WorkerRuntime:
             queue_session_factory=factories["queue_session_factory"],
             heartbeat_autocommit_engine=factories["heartbeat_autocommit_engine"],
             parse_raw_session_factory=factories["parse_raw_session_factory"],
+            t2_session_factory=factories["t2_session_factory"],
             settings_obj=validated_cfg,
             adapter_registry=adapter_registry,
             apply_event_handler=apply_event_handler,

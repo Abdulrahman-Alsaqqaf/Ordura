@@ -32,6 +32,7 @@ from backend.app.core.exceptions import (
     TransientProcessingError,
 )
 from backend.app.schemas.common import JobType
+from backend.app.workers.apply_event_processor import execute_apply_event
 from backend.app.workers.lifecycle import (
     ClaimedJob,
     HeartbeatLoop,
@@ -78,6 +79,7 @@ class JobDispatcher:
         queue_session_factory: async_sessionmaker[AsyncSession],
         heartbeat_autocommit_engine: AsyncEngine,
         parse_raw_session_factory: async_sessionmaker[AsyncSession],
+        t2_session_factory: Optional[async_sessionmaker[AsyncSession]] = None,
         settings_obj: Optional[Settings] = None,
         adapter_registry: AdapterRegistry = DEFAULT_ADAPTER_REGISTRY,
         apply_event_handler: Optional[ApplyEventHandler] = None,
@@ -94,6 +96,7 @@ class JobDispatcher:
         self._queue_session_factory = queue_session_factory
         self._heartbeat_engine = heartbeat_autocommit_engine
         self._parse_raw_session_factory = parse_raw_session_factory
+        self._t2_session_factory = t2_session_factory
         self._adapter_registry = adapter_registry
         self._apply_event_handler = apply_event_handler
         self._parse_raw_handler = parse_raw_handler
@@ -109,11 +112,13 @@ class JobDispatcher:
     @property
     def supported_job_types(self) -> tuple[JobType, ...]:
         """
-        Returns claimable job types (`S4-D2`):
-        - Slice 4 (`apply_event_handler is None`): `("PARSE_RAW",)` ONLY.
-        - Slice 5+ (`apply_event_handler is not None`): `("PARSE_RAW", "APPLY_EVENT")`.
+        Returns claimable job types (`S4-D2`, `S5-D1`):
+        - Without T2 wiring (`apply_event_handler is None and t2_session_factory is None`):
+          `("PARSE_RAW",)` ONLY.
+        - With T2 wiring (`t2_session_factory is not None` or `apply_event_handler is not None`):
+          `("PARSE_RAW", "APPLY_EVENT")`.
         """
-        if self._apply_event_handler is None:
+        if self._apply_event_handler is None and self._t2_session_factory is None:
             return ("PARSE_RAW",)
         return ("PARSE_RAW", "APPLY_EVENT")
 
@@ -122,9 +127,13 @@ class JobDispatcher:
         Dispatches a claimed job under an active `HeartbeatLoop` and `WORKER_T2_DEADLINE_SECONDS`
         timeout budget (`45s` default).
         """
-        if job.job_type == "APPLY_EVENT" and self._apply_event_handler is None:
+        if (
+            job.job_type == "APPLY_EVENT"
+            and self._apply_event_handler is None
+            and self._t2_session_factory is None
+        ):
             raise NotImplementedError(
-                "APPLY_EVENT processing is not registered in Slice 4 (S4-D2; wired in Slice 5)."
+                "APPLY_EVENT processing is not registered (S4-D2: provide t2_session_factory or apply_event_handler)."
             )
         if job.job_type not in ("PARSE_RAW", "APPLY_EVENT"):
             raise ValueError(f"Unsupported claimed job_type: {job.job_type!r}.")
@@ -162,13 +171,20 @@ class JobDispatcher:
                     )
                     reason_code = parse_result.reason_code
                 else:
-                    apply_handler = self._apply_event_handler
-                    if apply_handler is None:
+                    if self._apply_event_handler is not None:
+                        apply_coro = self._apply_event_handler(job, hb.lease_lost_event)
+                    elif self._t2_session_factory is not None:
+                        apply_coro = execute_apply_event(
+                            job,
+                            t2_session_factory=self._t2_session_factory,
+                            lease_lost_event=hb.lease_lost_event,
+                        )
+                    else:
                         raise NotImplementedError(
-                            "APPLY_EVENT processing is not registered in Slice 4 (S4-D2; wired in Slice 5)."
+                            "APPLY_EVENT processing is not registered (S4-D2: provide t2_session_factory or apply_event_handler)."
                         )
                     apply_result = await asyncio.wait_for(
-                        apply_handler(job, hb.lease_lost_event),
+                        apply_coro,
                         timeout=float(self._settings.WORKER_T2_DEADLINE_SECONDS),
                     )
                     reason_code = getattr(apply_result, "reason_code", None)

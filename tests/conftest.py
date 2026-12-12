@@ -496,6 +496,19 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice4_ast_security_isolation_and_no_forbidden_patterns",
         }
     ),
+    "tests/test_phase2_slice5_apply_and_order_core.py": frozenset(
+        {
+            "test_slice5_ast_purity_and_security_isolation_t37_t45_f16",
+            "test_slice5_content_hash_v1_seven_mandatory_rules_item_description_and_options",
+            "test_slice5_fallback_fingerprint_s5_d3_determinism_and_contract",
+            "test_slice5_contract_validator_branch_resolver_status_mapper_and_7_status_rules",
+            "test_slice5_freshness_decision_tree_14_cases_and_6_gateway_boundary_spy_tests",
+            "test_slice5_status_machine_6_checks_arithmetic_warnings_and_late_arrival",
+            "test_slice5_dual_path_atomic_savepoint_11_cases_and_zero_pre_savepoint_writes",
+            "test_slice5_t2_au5_waiting_wr5_wr7_cas_0_i2_and_missing_raw_received_at",
+            "test_slice5_claim_update_from_raw_received_at_unmatched_raw_event_and_dispatcher_modes",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -708,6 +721,23 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice4_worker_and_parse.py",
         "test_live_slice4_releaser_sweeper_i5_repair_and_invariants_zero",
     ): ("app", "worker_queue", "worker_parse", "worker_apply", "bootstrap_admin"),
+    # Phase 2 Slice 5 Live DB tests (strictly Stage 5-B; NEVER executed in Stage 5-A)
+    (
+        "tests/test_phase2_slice5_apply_and_order_core.py",
+        "test_live_slice5_t45_apply_role_denials_and_au5_early_halt",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase2_slice5_apply_and_order_core.py",
+        "test_live_slice5_e2e_partners_a_b_content_hash_source_status_and_archive_i10",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase2_slice5_apply_and_order_core.py",
+        "test_live_slice5_freshness_decision_tree_and_savepoint_option_b_rollbacks",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase2_slice5_apply_and_order_core.py",
+        "test_live_slice5_concurrency_l1_l2_waiting_for_order_wr5_wr7_releaser_and_invariants",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

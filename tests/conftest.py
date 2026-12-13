@@ -509,6 +509,16 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice5_claim_update_from_raw_received_at_unmatched_raw_event_and_dispatcher_modes",
         }
     ),
+    "tests/test_phase2_slice6_orders_api_and_e2e_gate.py": frozenset(
+        {
+            "test_slice6_dto_schemas_exact_fields_3dp_money_and_exclusions_offline",
+            "test_slice6_require_tenant_dashboard_user_s6_d5_auth_rls_and_consistency_offline",
+            "test_slice6_order_query_service_branch_scope_filters_sorting_and_rls_offline",
+            "test_slice6_http_endpoints_rbac_validation_errors_and_serialization_offline",
+            "test_slice6_openapi_contract_and_docs_parity_offline",
+            "test_slice6_ast_boundaries_no_set_role_and_f14_zero_pg_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -738,6 +748,24 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice5_apply_and_order_core.py",
         "test_live_slice5_concurrency_l1_l2_waiting_for_order_wr5_wr7_releaser_and_invariants",
     ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    # Phase 2 Slice 6 Live Exit Gate tests (strictly Stage 6-B; NEVER executed in Stage 6-A)
+    (
+        "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
+        "test_live_slice6_exit_gate_scenarios_01_to_06_intake_parse_t2_and_tz_guard",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
+        "test_live_slice6_exit_gate_scenarios_07_to_12_revisions_fsm_read_apis_rbac_and_idm",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
+        "test_live_slice6_exit_gate_scenarios_13_14abc_15_16_t45_dual_path_freshness_and_invariants",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    # Isolated Scenario 14(d) requiring `ALEMBIC_DATABASE_URL` (`ordura_migrator`) per S6-D6
+    (
+        "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
+        "test_live_slice6_exit_gate_scenario_14d_fail_closed_downgrade_004_under_migrator",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

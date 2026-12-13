@@ -64,7 +64,7 @@ Available **strictly** when `ENVIRONMENT in {"development", "testing"}` AND `ALL
 - `X-Ordura-Dev-Sender`: server-bound sender identifier mapped out-of-band to `(tenant_id, integration_id, source_code, dev_secret)`.
 - `X-Ordura-Timestamp`: integer Unix epoch seconds (must be within `±300` seconds of server UTC clock).
 - `X-Ordura-Delivery-Id`: unique delivery attempt identifier (`1..128` chars).
-- `X-Ordura-Signature`: lowercase 64-hex `HMAC-SHA256(dev_secret, canonical_signing_bytes)` over length-prefixed canonical components (`ORDURA-DEV-AUTH-v1`, `sender_id`, `method`, raw ASGI `request_target`, `timestamp`, `delivery_id`, `SHA-256(raw_body)`).
+- `X-Ordura-Signature`: lowercase 64-hex `HMAC-SHA256(dev_secret.encode("utf-8"), canonical_signing_bytes)` (dev-only mock protocol; distinct from deferred production webhook signing `OD-07`), where `canonical_signing_bytes` frames each component as `<byte_length_ascii>:<raw_bytes>\n` in exact order: `ORDURA-DEV-AUTH-v1` (ASCII), `sender_id` (UTF-8), uppercase HTTP `method` (`POST`/`GET`, ASCII), exact raw ASGI `request_target` (UTF-8: `raw_path`, plus `?query_string` if non-empty), decimal Unix `timestamp` (ASCII), `delivery_id` (UTF-8), and exact `raw_body` bytes directly (`b""` for `GET`; not pre-hashed).
 
 **Process-Local Rate Limiter (`Pipeline A9`):** Single-process MVP sliding-window limiter per `integration_id` (not distributed across multiple processes).
 
@@ -79,7 +79,7 @@ Single unified intake gateway for all partner webhook event types (`ORDER_UPSERT
 - **Content-Type:** Must be `application/json` (optional `; charset=utf-8`).
 - **Maximum Raw Body Size:** `262,144` bytes (streamed actual bytes; never trusts `Content-Length`).
 - **Maximum JSON Nesting Depth:** `64` (depth `> 64` or invalid UTF-8 / malformed JSON is persisted via `T1r` as `400 Bad Request`).
-- **Deduplication (`IDM-5`):** Independent `signature_fingerprint` over `(tenant_id, integration_id, source_code, delivery_id, payload_sha256)`. Re-sending an identical signed request returns the original `raw_event_id` without creating duplicate rows.
+- **Deduplication (`IDM-5`):** Independent lowercase 64-hex `SHA-256` `signature_fingerprint` framed as `<byte_length_ascii>:<raw_bytes>\n` in exact order over (`ORDURA-IDM5-FINGERPRINT-v1` [ASCII], `str(tenant_id)` [ASCII UUID], `str(integration_id)` [ASCII UUID], `str(source_id)` [ASCII UUID], `delivery_id` [UTF-8], exact `raw_body` bytes directly), deliberately excluding request timestamp and HMAC signature. Re-sending an identical delivery (even with a fresh timestamp and valid HMAC) returns the original `raw_event_id` without creating duplicate rows.
 
 **Response Status Codes:**
 

@@ -27,7 +27,7 @@ Controls bolted on without a threat model are guesses. Before hardening, spend f
 3. **Run STRIDE over each boundary** — a quick lens, not a ceremony:
 
 | Threat | Ask | Typical mitigation |
-|---|---|---|
+| --- | --- | --- |
 | **S**poofing | Can someone impersonate a user/service? | Authentication, signature verification |
 | **T**ampering | Can data be altered in transit or at rest? | Integrity checks, parameterized queries, HTTPS |
 | **R**epudiation | Can an action be denied later? | Audit logging of security events |
@@ -35,7 +35,7 @@ Controls bolted on without a threat model are guesses. Before hardening, spend f
 | **D**enial of service | Can it be overwhelmed? | Rate limiting, input size caps, timeouts |
 | **E**levation of privilege | Can a user gain rights they shouldn't? | Authorization checks, least privilege |
 
-4. **Write abuse cases next to use cases.** For each feature, ask "how would I misuse this?" — then make that your first test.
+1. **Write abuse cases next to use cases.** For each feature, ask "how would I misuse this?" — then make that your first test.
 
 If you can't name the trust boundaries for a feature, you're not ready to secure it. This is OWASP **A04: Insecure Design** — most breaches begin in design, not code.
 
@@ -168,7 +168,7 @@ Before sign-off, walk `../../references/security-checklist.md`: it covers authen
 ## Common Rationalizations
 
 | Rationalization | Reality |
-|---|---|
+| --- | --- |
 | "This is an internal tool, security doesn't matter" | Internal tools get compromised. Attackers target the weakest link. |
 | "We'll add security later" | Security retrofitting is 10x harder than building it in. Add it now. |
 | "No one would try to exploit this" | Automated scanners will find it. Security by obscurity is not security. |

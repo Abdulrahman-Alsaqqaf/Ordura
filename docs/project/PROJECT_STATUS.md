@@ -1,6 +1,6 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**  
-> **تاريخ التحديث الأخير:** 2026-11-12 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13.1 / PostgreSQL 18.4
+> **تاريخ التحديث الأخير:** 2026-11-28 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13.1 / PostgreSQL 18.4
 
 ---
 
@@ -15,6 +15,7 @@
 | **الجداول الموجودة في قاعدة البيانات** | **9 جداول** (الجداول الـ 8 للمرحلة الأولى + `alembic_version`) مع تفعيل RLS | `Implemented (Migrated)` |
 | **ترحيلات Alembic (Migrations)** | تم تطبيق واختبار دورة الترحيل والتراجع لملف `001_initial_phase1_schema.py` بنجاح | `Implemented (Verified)` |
 | **حالة نماذج المرحلة 1** | تم بناء واختبار كافة النماذج الثمانية في `backend/app/models/` | `Implemented (Tested)` |
+| **معمارية الـ Backend (`v0.1.2`) و`ADR-006`** | اعتماد المرجع الرسمي للوحدات وطابور PostgreSQL الدائم وكيان `Integration` المؤسسي | `Approved (Ready for ERD)` |
 
 ---
 
@@ -102,6 +103,10 @@
    - **Global Email Uniqueness:** فرض فرادة البريد الإلكتروني على مستوى المنصة بالكامل عبر فهرس غير حساس لحالة الأحرف `UNIQUE(LOWER(email))`. `[Approved]`
    - **Security Audit Logs:** إنشاء جدول مبسط وتراكمي غير قابل للتعديل أو الحذف (`Append-Only`) باسم `security_audit_logs` في PostgreSQL لتسجيل الأحداث الأمنية والإدارية الحساسة. `[Approved]`
 
+7. **اعتماد مرجعية معمارية الـ Backend والمرحلة الثانية (`2026-11-28`):**
+   - **Backend Architecture & Project Structure (`v0.1.2`):** اعتماد المرجع الرسمي للوحدات (`IAM`, `Ingestion`, `Order Core`, `Analytics`, `ML`), وتخطيط المستودع، وبروتوكول المعاملات (`T1/T1r/T2`)، وترتيب `SET LOCAL -> AU-5`، وضمان `T45`. `[Approved]`
+   - **ADR-006 (Durable PG Queue & Tenant-Scoped Integration):** اعتماد طابور المهام الدائم في PostgreSQL (`FOR UPDATE SKIP LOCKED`) وعملية العامل المستقلة بدلاً من `FastAPI BackgroundTasks`، وتحديث `ADR-003` لكيان `Integration` المرتبط بالمؤسسة (`tenant_id + source_id`) مع فصل الملكية المنطقية عن `SourceStatusMapping / SourceConfig`. `[Approved]`
+
 ### ب. القرارات المعلقة المفتوحة للنقاش (Pending Decisions):
 وفقاً لسجل [`docs/decisions/open_decisions.md`](file:///d:/Projects/Ordura/docs/decisions/open_decisions.md)، تقتصر المسائل المعلقة حالياً على مرحلتي الاستيعاب والتحليلات اللاحقتين:
 
@@ -123,16 +128,21 @@
   - بناء مسارات المصادقة `/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/me` مع تسجيل أحداث التدقيق في `security_audit_logs`.
   - اجتياز جناح الاختبارات الآلية الشامل بنسبة 100% (33 اختباراً ناجحاً من أصل 33).
   - بقاء قاعدة البيانات خالية تماماً من البيانات الاختبارية (0 صفوف).
+* **التحديث المعماري الرسمي (`2026-11-28`):**
+  - اعتماد وثيقة [`ORDURA – Backend Architecture & Project Structure v0.1.md`](../architecture/ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md) (`v0.1.2`) رسمياً (`Approved`).
+  - توثيق واعتماد [`ADR-006`](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md) وفهرسة الوثائق المعمارية المعتمدة في [`docs/README.md`](../README.md).
 
 ---
 
 ## 8. الخطوة التالية المقترحة (Immediate Next Step)
 
-* **الانتقال إلى الشريحة 1.5 (Slice 1.5: Tenant, Branch & User Management Endpoints):**
+* **المسار المعماري التالي (Phase 2 Design Gate):**
+  - بدء تصميم **ERD** التفصيلي للمرحلة الثانية (كيان `Integration`، `SourceStatusMapping / SourceConfig`، جداول الاستقبال والطابور الدائم، أدوار العامل الثلاثة، وواجهة `Order Core` الضيقة وفق `T45`) ثم عقود **API Contracts** استناداً إلى `ORDURA_Ingestion_Pipeline_v0.3.1.1.docx` و`Backend Architecture v0.1.2`.
+* **المسار البرمجي التالي للمرحلة 1 (Slice 1.5: Tenant, Branch & User Management Endpoints):**
   - بناء مسارات إدارة الفروع والمستأجرين والمستخدمين:
     - مسارات إدارة الفروع `/api/v1/branches` للمطعم (إنشاء، عرض، تحديث معزولة بـ RLS).
     - مسارات إدارة مستخدمي المطعم ومشرفي الفروع `/api/v1/users`.
     - مسار إسناد المشرفين للفروع `/api/v1/branches/{branch_id}/assignments` (محمي بالقيود المركبة).
-    - مسارات إدارة مطابقة الشركاء والفروع `/api/v1/branches/{branch_id}/partner-mappings` (محمية بضوابط الفرع النشط الواحد وحظر تكرار معرف المتجر).
+    - مسارات إدارة مطابقة الشركاء والفروع `/api/v1/branches/{branch_id}/partner-mappings` (محمية بضوابط الفرع النشط الواحد وحظر تكرار معرف المتجر، مع مراعاة خطة الترحيل المتدرج لاحقاً إلى نموذج `Integration` في المرحلة 2).
   - كتابة اختبارات تكاملية شاملة لتغطية المسارات عبر `httpx.AsyncClient`.
 

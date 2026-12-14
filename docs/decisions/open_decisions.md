@@ -17,6 +17,8 @@
 | **5. استراتيجية الاستعلامات التحليلية** | **معتمد (Accepted)** | [`ADR-005`](./ADR-005-direct-indexed-analytics-queries.md) | استعلامات مباشرة مفهرسة في MVP، وتأجيل التجميع المسبق إلى حين ثبوت الحاجة الفعلية عبر قياسات الأداء. |
 | **6. فرادة البريد الإلكتروني (Global Email Uniqueness)** | **معتمد (Accepted)** | [`phase1_schema_spec.md`](../architecture/phase1_schema_spec.md) | فرض فرادة البريد الإلكتروني على مستوى المنصة بالكامل عبر فهرس غير حساس لحالة الأحرف `UNIQUE(LOWER(email))`. |
 | **7. سجل التدقيق الأمني (Security Audit Logs)** | **معتمد (Accepted)** | [`phase1_schema_spec.md`](../architecture/phase1_schema_spec.md) | إنشاء جدول مبسط وتراكمي غير قابل للتعديل (`Append-Only`) باسم `security_audit_logs` لتسجيل الأحداث الأمنية والإدارية الحساسة. |
+| **8. طابور PostgreSQL الدائم وكيان `Integration` المؤسسي** | **معتمد (Accepted)** | [`ADR-006`](./ADR-006-durable-pg-queue-and-tenant-integration.md) | استبدال `FastAPI BackgroundTasks` بطابور مهام دائم في PostgreSQL وعامل مستقل، وتحديث `ADR-003` لكيان `Integration` المرتبط بالمؤسسة (`tenant_id + source_id`) مع حدود الملكية و`T45`. |
+| **9. معمارية الواجهة الخلفية وهيكل المشروع (`v0.1.2`)** | **معتمد رسمياً (Approved)** | [`Backend Architecture v0.1.2`](../architecture/ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md) | اعتماد المرجع المعماري الرسمي للـ Backend (حدود الوحدات، تخطيط المشروع، معاملات `T1/T1r/T2`، ترتيب `SET LOCAL -> AU-5`، وأدوار العامل وعزل `RLS`). |
 
 ---
 

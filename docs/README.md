@@ -23,6 +23,9 @@ Ordura/
 │   │
 │   ├── architecture/                              # التصميم المعماري والبنية الفنية
 │   │   ├── system_design.md                       # [المرجع النشط] وثيقة التصميم المعماري الشاملة (الإصدار 2.0)
+│   │   ├── phase1_schema_spec.md                  # [معتمد] مواصفات مخطط قاعدة البيانات للمرحلة الأولى
+│   │   ├── ORDURA_Ingestion_Pipeline_v0.3.1.1.docx # [معتمد نهائياً] المرجع المعماري لاستقبال البيانات، الطابور، والـ Replay
+│   │   ├── ORDURA – Backend Architecture & Project Structure v0.1.md # [معتمد v0.1.2] البنية الداخلية للـ Backend وبروتوكول RLS
 │   │   └── archive/                               # الأرشيف التاريخي للوثائق المستبدلة
 │   │       └── design_v1_archive.md               # مسودة الإصدار 1.0 التشغيلي الملغي
 │   │
@@ -32,6 +35,7 @@ Ordura/
 │   │   ├── ADR-003-partner-api-key-and-branch-mapping.md     # [معتمد] مفاتيح الشركاء ومطابقة الفروع وأقل الصلاحيات
 │   │   ├── ADR-004-out-of-order-events-and-state-resolution.md # [معتمد] معالجة الأحداث المتأخرة وحفظ الطوابع
 │   │   ├── ADR-005-direct-indexed-analytics-queries.md   # [معتمد] استعلامات تحليلية مباشرة وتأجيل التجميع المسبق
+│   │   ├── ADR-006-durable-pg-queue-and-tenant-integration.md # [معتمد] طابور PostgreSQL الدائم وكيان Integration المؤسسي
 │   │   └── open_decisions.md                      # [سجل متابعة] القرارات المعلقة المطروحة للمراحل القادمة
 │   │
 │   ├── api/                                       # عقود واجهات الـ API وتكاملات الشركاء (تُنشأ مع المرحلتين 2 و 3)
@@ -51,11 +55,15 @@ Ordura/
 | **ميثاق عمل الفريق الخماسي** | [`docs/project/TEAM_WORKFLOW.md`](./project/TEAM_WORKFLOW.md) | نشط (Active) | توزيع المهام على المكونات الخمسة، استراتيجية الفروع، وحل التعارضات. |
 | **مسودة عقد التكامل الموحد** | [`docs/project/INTEGRATION_CONTRACT.md`](./project/INTEGRATION_CONTRACT.md) | مسودة أولية | المبادئ الفنية لاستقبال الـ Webhooks، توحيد البيانات، وتفادي التكرار. |
 | **التصميم المعماري الشامل** | [`docs/architecture/system_design.md`](./architecture/system_design.md) | نشط (Active) | المرجع الشامل لهيكلية المنصة، تدفق البيانات، تصميم قاعدة البيانات، ودورة حياة الطلب. |
+| **مواصفات مخطط المرحلة 1** | [`docs/architecture/phase1_schema_spec.md`](./architecture/phase1_schema_spec.md) | معتمد (Approved) | مواصفات الجداول الثمانية الأساسية، القيود المركبة، وعزل RLS للمرحلة الأولى. |
+| **مرجع مسار الاستقبال (Ingestion Pipeline)** | `docs/architecture/ORDURA_Ingestion_Pipeline_v0.3.1.1.docx` | معتمد نهائياً (Final) | المرجع الحاكم لاستقبال Webhooks، الطابور الدائم في PostgreSQL، والـ Replay، والاحتفاظ. |
+| **معمارية الواجهة الخلفية وهيكل المشروع** | [`ORDURA – Backend Architecture & Project Structure v0.1.md`](./architecture/ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md) | معتمد (Approved — v0.1.2) | حدود الوحدات، تخطيط المشروع، معاملات `T1/T1r/T2`، ترتيب `SET LOCAL -> AU-5`، وضمان `T45`. |
 | **ADR-001** | [`ADR-001: نطاق المنصة والتقنيات`](./decisions/ADR-001-platform-scope-and-core-stack.md) | معتمد (Accepted) | اعتماد ORDURA كمنصة تكامل بيانات وتحليلات واستخدام FastAPI + PostgreSQL. |
 | **ADR-002** | [`ADR-002: نمط الـ Webhooks`](./decisions/ADR-002-webhook-ingestion-and-polling-deferral.md) | معتمد (Accepted) | استقبال البيانات عبر Webhooks فقط في MVP، مع عزل المحولات لدعم Polling مستقبلاً. |
 | **ADR-003** | [`ADR-003: مفاتيح الشركاء والفروع`](./decisions/ADR-003-partner-api-key-and-branch-mapping.md) | معتمد (Accepted) | مفتاح تكامل مخصص لكل شركة توصيل مع التحقق عبر `branch_partner_mappings` وتطبيق أقل الصلاحيات. |
 | **ADR-004** | [`ADR-004: تسوية حالات الأحداث`](./decisions/ADR-004-out-of-order-events-and-state-resolution.md) | معتمد (Accepted) | تسجيل الأحداث في سجل تاريخي، وفصل `event_timestamp` و `received_at`، ومنع ارتداد الحالات. |
 | **ADR-005** | [`ADR-005: الاستعلامات التحليلية`](./decisions/ADR-005-direct-indexed-analytics-queries.md) | معتمد (Accepted) | استعلامات تحليلية مباشرة مفهرسة في MVP، وتأجيل التجميع المسبق إلى حين ثبوت الحاجة بقياسات الأداء. |
+| **ADR-006** | [`ADR-006: الطابور الدائم وكيان Integration`](./decisions/ADR-006-durable-pg-queue-and-tenant-integration.md) | معتمد (Accepted) | استبدال `BackgroundTasks` بطابور PostgreSQL الدائم وتحديث `ADR-003` لكيان `Integration` المؤسسي وحدود `T45`. |
 | **القرارات المعلقة القادمة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | قيد المتابعة | سجل حصر المسائل التقنية المطروحة للمراحل اللاحقة. |
 | **الأرشيف التاريخي** | [`docs/architecture/archive/design_v1_archive.md`](./architecture/archive/design_v1_archive.md) | مؤرشف (Archived) | المسودة السابقة للمنصة كمنصة تشغيلية للسائقين (محفوظة للأغراض المرجعية التاريخية). |
 

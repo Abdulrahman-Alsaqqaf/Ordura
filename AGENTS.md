@@ -1,7 +1,7 @@
 # AGENTS.md — ORDURA AI Agent Operating Manual
 > **Unified Agent Directives & Engineering Guardrails**  
 > **Applies to:** Antigravity, Claude Code, OpenAI Codex, Cursor, and any autonomous AI coding assistant.  
-> **Version:** 1.0.0 | **Last Updated:** 2026-11-12 | **Target Environment:** Windows 11 / Local Bare-Metal
+> **Version:** 1.0.0 | **Last Updated:** 2026-12-14 | **Target Environment:** Windows 11 / Local Bare-Metal
 
 ---
 
@@ -23,7 +23,7 @@
 ### Core Philosophy: Mini Enterprise Architecture
 - **Architectural Pattern:** **Modular Monolith** (Python 3.13.1 + FastAPI).
 - **Design Principle:** Professional, scalable, and lean enterprise-grade architecture **without** premature microservices complexity.
-- **Explicitly Deferred Infrastructure:** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Spark, and Kubernetes are deferred for MVP/v1.0. Background processing relies on FastAPI `BackgroundTasks` and transactional PostgreSQL capabilities.
+- **Explicitly Deferred Infrastructure:** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Spark, and Kubernetes are deferred for MVP/v1.0. Per `ADR-006`, background webhook processing does **not** use `FastAPI BackgroundTasks`; instead, it relies on a **PostgreSQL Durable Job Queue** (`processing_jobs` with `FOR UPDATE SKIP LOCKED` and atomic `T1/T1r` raw event + job persistence) executed by a standalone `WorkerRuntime` (`backend/app/workers/runtime.py`) handling `PARSE_RAW` and `APPLY_EVENT` stages, lease/heartbeat `CAS` fencing, and `Reaper`/`Releaser`/`Sweeper` maintenance loops across role-isolated database connections.
 - **Frontend:** React + TypeScript (Single-Page Application dashboard for restaurant and platform admins).
 - **Data & ML Processing:** Python, SQL, Pandas, and Scikit-learn (for demand forecasting and promotional recommendation pilot models).
 
@@ -62,6 +62,7 @@ Before inspecting, writing, or modifying any code, the AI agent **MUST** review 
    - `ADR-003`: Dedicated Partner API Keys & Branch Mapping.
    - `ADR-004`: Out-of-Order Events, Deduplication & State Resolution.
    - `ADR-005`: Direct Indexed Analytics Queries.
+   - `ADR-006`: Durable PostgreSQL Job Queue & Tenant-Scoped `Integration` Entity.
 6. `docs/decisions/open_decisions.md` (Catalog of pending design decisions).
 
 ---
@@ -149,4 +150,17 @@ At the conclusion of any task, the AI agent must:
 1. Update `docs/project/PROJECT_STATUS.md` to reflect actual completed items, current blocking points, and next steps.
 2. If an architectural decision was finalized, document it via a new ADR in `docs/decisions/` and update `docs/decisions/open_decisions.md` and `docs/README.md`.
 3. Inform the developer clearly of what was created, tested, and any remaining open items.
+
+---
+
+## 10. File & Directory Naming Policy
+
+All AI coding agents **MUST** enforce the repository naming policy defined in [`docs/standards/naming_conventions.md`](./docs/standards/naming_conventions.md):
+
+1. **Read before creating or renaming:** Consult `docs/standards/naming_conventions.md` before creating or renaming any file or directory.
+2. **Follow the standard and its exceptions:** Apply `lowercase_snake_case` to new files and directories while strictly respecting all documented tool, ADR, Alembic, and frozen-baseline exceptions.
+3. **No ad-hoc or arbitrary names:** Never create files with arbitrary names or suffixes such as `(1)`, `final_final`, or `new_version`.
+4. **Protect existing files:** Never automatically rename or delete existing files because of legacy naming; existing and frozen files require explicit separate authorization.
+5. **Maintain reference integrity on authorized renames:** When explicitly authorized to rename a file, search the repository and update all affected mutable links, paths, and imports.
+6. **Stop on ambiguity:** If naming, placement, or exception applicability is unclear, pause immediately and request developer review before proceeding.
 

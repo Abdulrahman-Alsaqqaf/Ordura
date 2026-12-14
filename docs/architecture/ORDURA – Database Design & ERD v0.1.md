@@ -30,9 +30,9 @@
 ### 1.2 تسلسل المرجعيات الحاكمة (`Source Authority Hierarchy`)
 عند أي تعارض لفظي بين مسودات المشروع المبكرة والوثائق المعتمدة حديثاً، تلتزم هذه الوثيقة بترتيب الحجية التنازلي التالي دون تعديل أيٍّ من المرجعيتين الأوليين:
 
-1. **`ORDURA – Ingestion Pipeline v0.3.1.1`** ([ORDURA_Ingestion_Pipeline_v0.3.1.1.docx](../../ORDURA_Ingestion_Pipeline_v0.3.1.1.docx)) — المرجع الأعلى لاستقبال البيانات، طابور المهام في PostgreSQL، العقود (`Lease`/`Heartbeat`/`CAS`), الانتظار (`WAITING_FOR_ORDER`), الاحتفاظ (`90d` / `1y`), والـ `Replay`، وتعديلات `v1.2` في القسم `§16.1`.
+1. **`ORDURA – Ingestion Pipeline v0.3.1.1`** ([ordura_ingestion_pipeline_v0.3.1.1.docx](./ordura_ingestion_pipeline_v0.3.1.1.docx)) — المرجع الأعلى لاستقبال البيانات، طابور المهام في PostgreSQL، العقود (`Lease`/`Heartbeat`/`CAS`), الانتظار (`WAITING_FOR_ORDER`), الاحتفاظ (`90d` / `1y`), والـ `Replay`، وتعديلات `v1.2` في القسم `§16.1`.
 2. **`ORDURA – Backend Architecture & Project Structure v0.1.2`** ([ORDURA – Backend Architecture & Project Structure v0.1.md](./ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md)) — المرجع المعتمد لحدود الوحدات، مالك الكتابة الوحيد (`Single Write Owner`), حدود المعاملات (`T1`/`T1r`/`TC`/`HB`/`TP`/`TPr`/`T2`/`TF`/`TR`/`TM`), مصانع الجلسات، وأدوار PostgreSQL الأربعة وضمان `T45`.
-3. **`Canonical Order Model v1.1` مقترناً بتعديلات `v1.2` في `Pipeline §16.1`** ([ORDURA — النموذج الموحّد للطلب (Canonical Order Model) v1.1(1).docx](../../ORDURA%20%E2%80%94%20%D8%A7%D9%84%D9%86%D9%85%D9%88%D8%B0%D8%AC%20%D8%A7%D9%84%D9%85%D9%88%D8%AD%D9%91%D8%AF%20%D9%84%D9%84%D8%B7%D9%84%D8%A8%20(Canonical%20Order%20Model)%20v1.1(1).docx)).
+3. **`Canonical Order Model v1.1` مقترناً بتعديلات `v1.2` في `Pipeline §16.1`** ([ordura_canonical_order_model_v1.1.docx](./ordura_canonical_order_model_v1.1.docx)).
 4. **سجلات القرارات المعمارية المعتمدة:** [ADR-001](../decisions/ADR-001-platform-scope-and-core-stack.md) إلى [ADR-006](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md) والقرارات المعتمدة لهذه النسخة (`B-1`, `B-2`, `B-3` وقرارات التطبيع).
 5. **خط الأساس الفيزيائي للمرحلة الأولى:** الكود الفعلي في `backend/app/models/` وترحيل [001_initial_phase1_schema.py](../../alembic/versions/2026_11_14_1632-314d8a6057e6_001_initial_phase1_schema.py) وجرد الاكتشاف المسبق (`ORDURA – Database Discovery & Existing Schema Inventory`).
 

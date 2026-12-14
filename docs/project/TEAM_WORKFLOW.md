@@ -92,8 +92,17 @@
 ## 5. قواعد العمل المشترك مع وكلاء الذكاء الاصطناعي (AI Agent Collaboration)
 
 عند استخدام أي عضو لوكيل ذكاء اصطناعي (مثل Antigravity أو Claude Code):
-1. يجب على العضو توجيه الوكيل لقراءة [`AGENTS.md`](file:///d:/Projects/Ordura/AGENTS.md) و [`docs/project/PROJECT_STATUS.md`](file:///d:/Projects/Ordura/docs/project/PROJECT_STATUS.md) أولاً.
+1. يجب على العضو توجيه الوكيل لقراءة [`AGENTS.md`](../../AGENTS.md) و [`docs/project/PROJECT_STATUS.md`](./PROJECT_STATUS.md) أولاً.
 2. يُحظر على الوكيل إنشاء أو تنفيذ ترحيلات Alembic تلقائياً دون أمر صريح من المطور ومراجعة لنموذج البيانات.
 3. يُلزم الوكيل بتشغيل الاختبارات عبر `pytest` والتأكد من نجاحها بالكامل قبل تسليم التعديل.
 4. يجب تحديث ملف `PROJECT_STATUS.md` لتوثيق ما تم إنجازه بدقة.
+
+---
+
+## 6. سياسة تسمية الملفات والمجلدات (Repository Naming Standard)
+
+يلتزم جميع أعضاء الفريق الخمسة بسياسة التسمية الرسمية الموحدة الموثقة في [`docs/standards/naming_conventions.md`](../standards/naming_conventions.md) عند إنشاء أي ملف أو مجلد جديد:
+1. اعتماد `lowercase_snake_case` للملفات والمجلدات الجديدة مع احترام الاستثناءات الموثقة في السياسة (مثل `README.md`, `AGENTS.md`, `ADR-###-...`, وقوالب ترحيلات Alembic).
+2. إجراء الفحص القبلي قبل الإنشاء لمنع التكرار أو التسميات العشوائية مثل `(1)` أو `final_final`.
+3. عدم إعادة تسمية الملفات القائمة أو المجمدة دون تفويض صريح وتحديث جميع المراجع والروابط المتأثرة.
 

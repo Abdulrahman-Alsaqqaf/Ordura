@@ -1,6 +1,6 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**  
-> **تاريخ التحديث الأخير:** 2026-12-13 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`)
+> **تاريخ التحديث الأخير:** 2026-12-15 | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`) | **المستودع الرسمي:** `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git` (`main @ 5c0cac87`)
 
 ---
 
@@ -8,7 +8,9 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | **Phase 2 – Backend Core & Order Processing** (جميع الشرائح `Slice 1–6` مغلقة ومعتمدة ومثبتة محلياً في Git؛ آخر Commit للكود `b1264fb`) | `Completed (Approved & Committed Locally)` |
+| **المرحلة الحالية** | **Phase 2 – Backend Core & Order Processing** (جميع مراحل `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)` مغلقة ومعتمدة ومدموجة رسمياً في `main` على GitHub عبر **PR #1**؛ Merge Commit `5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`، الشجرة النهائية `d6120d10cefb735c081cbd973c0b3fc4e4c3ade5`، `129` ملفاً متتبعاً، `21` Commit) | `Completed & Integrated (PR #1)` |
+| **المستودع الرسمي على GitHub (`origin/main`)** | `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git` — `main @ 5c0cac87` (`PR #1` مدموج في `2026-12-15T00:06:41Z`؛ حذف فرع الدمج `integration/ordura-phase2-slice6` بعد التحقق؛ حفظ تاريخ Git المُنقَّى واجتياز التحقق من الخصوصية التاريخية؛ نسخة `Stage G v2` متحقَّق منها بشكل مستقل؛ الاستنساخ المحلي الرسمي النظيف جاهز؛ تسليم المستودع مكتمل باستثناء إجراء المالك الإداري لتغيير الظهور) | `Handover Complete` |
+| **ظهور المستودع (`Repository Visibility`)** | `Public — temporary administrative state; owner action pending to restore Private.` (شأن إداري مستقل لدى مالك المستودع لا يمنع إتمام وإغلاق تسليم المستودع) | `Public (Temporary Administrative State)` |
 | **المرحلة السابقة** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
 | **حالة معايير القبول (`AC-DB-01 .. AC-DB-12`)** | جميع المعايير الاثني عشر ومعايير `F-14` مستوفاة ومثبتة بأدلة مصدرية واختبارية | `Implemented (Verified)` |
 | **Baseline اختبارات Phase 1 التاريخية (`180` حالة / `12` وحدة)** | `77/77` Offline · `9/9` PoC مستقل · `49/49` F-14 · `172 passed, 3 expected skipped` توافق حي · `5/5` Slice 4 تاريخياً (`0 failed`) | `Implemented (Passing)` |
@@ -17,12 +19,12 @@
 | **الجداول المطبّقة على `ordura_test`** | **`20` جدولاً تطبيقياً** بعد `Migration 004` (`18` من Phase 1 + `order_content_revisions` + `order_content_revision_items`) إضافةً إلى `alembic_version`؛ الحالة النظيفة `REV_004` بلا صفوف (Phase 1 وحده كان `18` جدولاً تطبيقياً عند `003`) | `Implemented (Migrated)` |
 | **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية (`18` في Phase 1 ثم `20` بعد `Migration 004`)، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A`، وتدقيق `65/65` سياسة RLS بالخصائص الخمس في `Stage 6-B-0` | `Implemented (Verified)` |
 | **ترحيلات Alembic (Migrations)** | السلسلة الخطية `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03) → 004 (9c0d1e2f3a04)` بحارس `ordura_migrator` (`F-08`/`F-09`) | `Implemented (Verified)` |
-| **حالة Phase 2 (`Slice 1–6`)** | Slice 1: `0ca8f06` · Slice 2: `8106878` · Slice 3: `7346901` · Slice 4: `cfd6283` · Slice 5: `c223705` · Slice 6: `b1264fb` (انظر القسم `5-A`) | `Completed (Approved & Committed Locally)` |
+| **حالة Phase 2 (`Slice 1–6`)** | Slice 1: `0ca8f06` (`ef6fc84`) · Slice 2: `8106878` (`9c65b3f`) · Slice 3: `7346901` (`528908e`) · Slice 4: `cfd6283` (`cfa1bdd`) · Slice 5: `c223705` (`03b558d`) · Slice 6: `b1264fb` (`45a9902`) — مدموجة رسمياً في `origin/main @ 5c0cac87` (انظر القسم `5-A`) | `Completed & Integrated (PR #1)` |
 | **اختبارات Slice 4** | Offline `184/184` (مصفوفة الانحدار الكاملة) · Live `6/6` · `I2 Live Rollback Probe` ناجح في `TP`/`TF`/`Reaper` · الثوابت `I1/I2/I3/I5` دون مخالفات | `Implemented (Passing)` |
 | **اختبارات Slice 5** | Offline `202/202` (`150` دالة مسجلة، و`9/9` Slice 5، و`python -O`، و`F-14 G6`) · Live `4/4` (`Run 2`) · Extended Probes `5/5` (`Run 3`: `A..E`) · `Per-Tenant RLS` (`6/6` مستأجرين) و`I1..I7`/`I10` بالاتجاهين (`0` مخالفات) | `Implemented (Passing)` |
 | **اختبارات Slice 6** | `Stage 6-A` Offline `208/208` (`6/6` Slice 6، و`python -O`، و`F-14 G6`) · إجمالي التحقق الحي المجمّع ضمن إغلاق Slice 6: **`70/70`** على `PostgreSQL 18.4 / REV_004` (`Stage 6-B-1 Run 5`: `4/4` بوابة Slice 6 الحية بما فيها السيناريوهات الـ `16` + `Stage 6-B-2 Run 3`: `66/66` مصفوفة انحدار حية متوافقة مع `REV_004` لـ `Phase 1 & Phase 2` عبر `11/11` حزمة، مع استبعاد موثق لـ `12` اختباراً تاريخياً قبل `REV_004` ونطاق `PoC`) · Commit `b1264fb` | `Implemented (Passing)` |
 | **حالة نماذج المرحلة 1 (`SQLAlchemy 2.0`)** | بناء وتوحيد كافة النماذج الـ **`18`** في `backend/app/models/` (`8` أصلية + `10` جديدة لـ `Integration`, `Ingestion`, `Order Core`) | `Implemented (Tested)` |
-| **الخطوة التالية المخططة** | مراجعة دمج الفرع (`Merge Review`) أو بدء التخطيط لـ `Phase 3` (`Not Authorized` — تحتاج قراراً وتفويضاً مستقلاً؛ لم يُنفّذ `git push`) | `Pending Decision` |
+| **تسلسل المراحل المتبقية والخطوة التالية** | اكتمل تكامل `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)` رسمياً في `main`؛ ولم يُحسم أو يُعتمَد بعد ترتيب تنفيذ المراحل المتبقية من المشروع. سيتم اختيار المرحلة التالية بعد نقاش استراتيجي منفصل لمراجعة الأولويات والاعتماديات وتسلسل التنفيذ، ولا يُفوّض هذا التحديث أي تخطيط أو تنفيذ لمرحلة جديدة. | `Pending — Strategic discussion and approval of the remaining phase execution sequence.` |
 
 ---
 
@@ -103,10 +105,10 @@
 
 ---
 
-## 5-A. حالة المرحلة 2 (`Phase 2 – Backend Core & Order Processing: Completed (Approved & Committed Locally)`)
+## 5-A. حالة المرحلة 2 (`Phase 2 – Backend Core & Order Processing: Completed & Integrated on GitHub main`)
 
-- **المرجع:** خطة `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` (`v1.7.0-draft`، مُثبتة بـ `0446829`) وقرارات `UD-P2-01..07` و`S4-D1..S4-D4` و`S5-D1..S5-D6` ومعالجتَي `R1`/`R2` وقرارات `S6-D1..S6-D6` المعتمدة.
-- **الفرع:** `feat/mvp-vertical-slice` — جميع الـ Commits **محلية فقط، ولم يُنفّذ أي `git push`**.
+- **المرجع:** خطة `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` (`v1.7.0-draft`، مُثبتة محلياً بـ `0446829` ومدموجة بـ `07dc61b`) وقرارات `UD-P2-01..07` و`S4-D1..S4-D4` و`S5-D1..S5-D6` ومعالجتَي `R1`/`R2` وقرارات `S6-D1..S6-D6` المعتمدة.
+- **حالة المستودع:** دُمجت جميع مراحل التطوير (`Phase 0.5` و`Phase 1` و`Phase 2 Slices 1–6` وتنظيم الوثائق) رسمياً في `main` على GitHub (`https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`) عبر **PR #1** بالـ Merge Commit **`5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** (`2026-12-15T00:06:41Z`). *(بصمات الجدول أدناه توثّق Commits التطوير المحلية الأصلية قبل إعادة التشغيل المُنقَّاة فوق `origin/main @ 4279808`).*
 
 | الشريحة | النطاق | Commit | الحالة |
 | :--- | :--- | :--- | :---: |
@@ -175,7 +177,28 @@
 - **Stage 5 (Git Commit):** `APPROVED & CLOSED`
   - Commit محلي واحد معتمد **`b1264fbefe3c66752b12844f101687f680e0d116`** (`b1264fb`) على فرع `feat/mvp-vertical-slice` (Parent `cb0e546e54f2fd17452147deb07bd38c68c52197`) يضم **9 ملفات بالضبط** (`3` معدّلة + `6` جديدة، `+5,915 / -0`)، بعد تصحيح `Option B` لأسطر Markdown الثلاثة (`L3–L5`) في `docs/api/phase2_backend_api_contract.md` (بصمته المعتمدة `D1850EF3B972510BA1FEC9D811AEA05AA3714ED32410F81D58F8073D2D022C66`) واجتياز `git diff --cached --check` بـ `rc=0`، مع بقاء `31/31` ملفاً مجمداً دون تغيير، و`Working Tree = CLEAN` و`Staging = <EMPTY>` و`0` تسربات أسرار، وحزمة `Stage 5 Git Evidence` (`SHA-256: 3826F8A1867217FF0BACD960508B70B6E636B6A6DAC9DD3C2D2E31848623BD0D`)، **ودون تنفيذ `git push`**.
 
-> **حدود الإثبات والفصل بين الحالات:** اكتمل تنفيذ واعتماد وتثبيت جميع شرائح **`Phase 2 (Slices 1–6)` محلياً** على الفرع `feat/mvp-vertical-slice` حتى `b1264fb`. لم يُنفّذ أي `git push`، ولم يُفوّض بعد دمج الفرع (`Merge Review`) أو بدء `Phase 3`، كما تظل قاعدة التطوير `ordura_dev:5432` خارج نطاق التعديل.
+### التكامل الرسمي مع GitHub ودمج PR #1 وإغلاق تسليم المستودع (Post-Slice 6 — Stages F, G, H, H8, H9, I, L, M)
+
+- **التكامل الرسمي ودمج PR #1 (`MERGED`):**
+  - **PR #1 (`Integrate ORDURA development through Phase 2 Slice 6`):** دُمج بنجاح ورسمياً في `refs/heads/main` بتاريخ `2026-12-15T00:06:41Z` بالـ Merge Commit **`5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** (`Merge: 4279808 2ad2241`).
+  - **خط الأساس الموحد على `origin/main`:** الشجرة النهائية **`d6120d10cefb735c081cbd973c0b3fc4e4c3ade5`**، إجمالي **`129` ملفاً متتبعاً**، وإجمالي **`21` Commit** (`4` Commits أصلية على GitHub `28ba951..4279808` + `1` خط أساس اصطناعي مُنقَّى `8633d03b` + `15` Commit تطويرياً وتوثيقياً مُعاد تشغيلها بحفظ كامل للمؤلف وتاريخ التأليف والترتيب `c428ffb..2ad2241` + `1` Merge Commit `5c0cac87`)؛ نطاق الدمج: `89` ملفاً متغيراً (`+63,857 / -498`، `0` ملفات محذوفة).
+  - **نطاق المراحل المدموجة رسمياً في `main`:** `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)`.
+- **توثيق التحقق الأمني وتنقية الخصوصية التاريخية (`Stages H, H8, H9` — `PASSED`):**
+  - استبدال الروابط المحلية الـ `15` في `docs/architecture/ORDURA – Database Design & ERD v0.1.md` بروابط نسبية متحقق من حلّها عند خط الأساس المُنقَّى (`8633d03b`) وبقاء الشجرة النهائية مطابقة حرفياً (`d6120d10...`، فرق `0` بايت)، مع الحفاظ الكامل على تاريخ Git المُنقَّى (`Sanitized Git History`).
+  - تغطية الفحص الأمني والخصوصي الكاملة: **`194/194` كائن `Blob`** قابل للوصول عبر كامل الـ `20` Commit (بما فيها جميع الـ **`121/121` Blob** في نطاق الدمج: `116` نصياً + `5` ملفات `.docx` مُستخرَجة XML) مع معاينة بصرية كاملة لـ **`22/22` صورة نقطية مضمّنة** (`0` أسرار مؤكدة، `0` مسارات مستخدمين محلية، `0` بيانات شخصية/إنتاجية).
+  - توثيق قبول استثناءات `git diff --check` الشكلية الـ `36` (`35` فاصل سطر Markdown بمسافتين داخل `4` وثائق معمارية وتخطيطية مجمدة + `1` سطر فارغ ختامي في `tests/test_phase1_f08_f09_f10_guards.py:1130`، و`0` ملاحظات في كود الإنتاج).
+- **النسخة الاحتياطية المستقلة (`Stage G v2` — Independently Verified):**
+  - تظل حزمة `ordura_reconstructed_docs_sanitized_2ad2241_20261215.bundle` (`23,479,810` بايت، `SHA-256: 0E3E4AD593E191E1E7F6DD4C6E598C1C8D09A64350BF8469ADEDCF377D37E4C8`) متحقَّقاً منها بشكل مستقل عبر `git bundle verify` واستنساخ مستقل و`git fsck --full --strict` (`0` كائنات مفقودة أو تالفة)، ومحفوظة دون تعديل أو حذف.
+- **حالة ظهور المستودع (`Repository Visibility`):**
+  - الحالة الفعلية المتحقق منها: **`Public — temporary administrative state; owner action pending to restore Private.`**
+  - يُعد إعداد ظهور المستودع (`private: false`) شأناً إدارياً يخص مالك المستودع (`Abdulrahman-Alsaqqaf`) ولا يمنع إتمام أو إغلاق تسليم المستودع الرسمي. ولم يُجرَ أي تغيير على إعدادات الظهور ولا يُدّعى أن المستودع `Private`.
+- **إتمام تسليم المستودع (`Handover Completion` — Stages L & M):**
+  - الاستنساخ المحلي الرسمي النظيف قائم ومربوط بـ `origin` ومستقل عن المستودع المحلي الأصلي (مع بقاء المستودع المحلي الأصلي وجميع حزم `Git Bundles` سليمة دون تعديل أو حذف).
+  - دُمج **PR #1** بنجاح وحُذف فرع الدمج البعيد `integration/ordura-phase2-slice6` بعد التحقق من كونه سلفاً لـ `main` ودمج PR #1 وسلامة نسخة `Stage G v2`.
+  - جرى الحفاظ على تاريخ Git المُنقَّى واجتياز التحقق من الخصوصية التاريخية وبقاء النسخة الاحتياطية `Stage G v2` متحقَّقاً منها بشكل مستقل.
+  - **حالة التسليم النهائية:** يُعد تسليم المستودع الرسمي مكتملاً بالكامل (`Repository Handover Complete`)، مع بقاء التغيير الإداري لظهور المستودع لدى المالك كإجراء إداري مستقل معلّق فقط.
+
+> **حدود الإثبات والفصل بين الحالات:** اكتمل تنفيذ واعتماد ودمج جميع مراحل **`Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)`** رسمياً في **`origin/main @ 5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** على GitHub، وأُغلق تسليم المستودع الرسمي باستثناء التغيير الإداري المعلّق لظهور المستودع لدى المالك. لم يُحسم بعد ترتيب تنفيذ المراحل المتبقية من المشروع، ولم تُعيَّن أو تُعتمَد أي مرحلة تالية بعد (وقد أُزيل التعيين السابق لـ `Phase 3` كنشاط تالٍ مباشر)، ولا يُفوّض هذا التحديث أي تخطيط أو تنفيذ جديد، كما تظل الوثائق المعمارية ووثائق الاستيعاب المجمدة وقاعدة التطوير المحلية `ordura_dev:5432` خارج نطاق التعديل.
 
 ---
 
@@ -199,12 +222,20 @@
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
-- **الوضع الحالي (`2026-12-13`):** اكتمال واعتماد إغلاق **جميع شرائح المرحلة الثانية `Phase 2 — Slices 1–6`** بعد اعتماد وإغلاق **`Phase 2 — Slice 6`** بـ Commit محلي واحد **`b1264fbefe3c66752b12844f101687f680e0d116`** (`b1264fb`) على الفرع `feat/mvp-vertical-slice` (Parent `cb0e546e54f2fd17452147deb07bd38c68c52197`)، مع `Working Tree = CLEAN` و`Staging = <EMPTY>` عقب تثبيت الـ Commit ودون تنفيذ `git push`. وقد شمل إغلاق Slice 6 اعتماد `Stage 6-A` (Offline + `python -O` + التصحيحات المعتمدة)، و`Stage 6-B-0` (`Clean Baseline` + تدقيق `65/65` سياسة RLS)، و`Stage 6-B-1 Run 5` (`4/4` Live Exit Gate)، و`Stage 6-B-2 Run 3` (`66/66` REV_004 Live Regression عبر `11/11` حزمة — بإجمالي **`70/70`** اختباراً حياً معتمداً واستبعاد موثق للـ `12` اختباراً تاريخياً قبل `REV_004` ونطاق `PoC`)، و`Stage 6-B-3 v2` (الإغلاق التشغيلي على مستوى نظام التشغيل `Option A` وحزمة `Master Evidence v2`)، و`Stage 5` (الـ Commit المحلي وحزمة أدلة Git المعتمدة). وقبلها أُغلقت `Slice 1` (`0ca8f06`) و`Slice 2` (`8106878`) و`Slice 3` (`7346901`) و`Slice 4` (`cfd62839df68504baa69d1e1a7f4a6f0730f4ba9`) وتحديث `PROJECT_STATUS.md` لـ Slice 4 (`4fe30750ad1121ef17fcf78aad7418fb7a05dc5b`) و`Slice 5` (`c22370533f336ed5c5536fa4e83490327716ec31`) وتحديث `PROJECT_STATUS.md` لـ Slice 5 (`cb0e546e54f2fd17452147deb07bd38c68c52197`).
-- **حدود الإثبات:** يغطي هذا الإغلاق المسار الكامل لـ `Phase 2 (Slices 1–6)` (العقود والترحيل `004`، المحوّلات، واجهة الاستقبال، دورة العامل و`PARSE_RAW`، ومعالجة `T2 / APPLY_EVENT` و`Order Management`، وواجهات قراءة `Orders`/`Branches` وعقد OpenAPI وبوابة الخروج) وتحققاته الحية على مثيل الاختبار المعزول (`127.0.0.1:15432 / ordura_test`) الذي أُعيد إلى `REV_004` النظيفة في ختام `Stage 6-B-2 Run 3` وتأكد توقفه على مستوى نظام التشغيل في `Stage 6-B-3 v2`. لا يشمل هذا الإغلاق تنفيذ `git push` أو دمج الفرع أو لمس `ordura_dev:5432`.
+- **الوضع الحالي (`2026-12-15`):** اكتمال **التكامل الرسمي مع مستودع GitHub ودمج PR #1** (`Integrate ORDURA development through Phase 2 Slice 6`) داخل `refs/heads/main` بالـ Merge Commit **`5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** (الشجرة النهائية `d6120d10cefb735c081cbd973c0b3fc4e4c3ade5`، `129` ملفاً متتبعاً، `21` Commit)، شاملةً جميع مخرجات `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)`، وتنقية الخصوصية التاريخية وحفظ تاريخ Git المُنقَّى (`Stage H9`) وبقاء النسخة الاحتياطية `Stage G v2` متحقَّقاً منها بشكل مستقل. كما تم حذف فرع الدمج المدموج `integration/ordura-phase2-slice6` بعد التحقق، وتأسيس الاستنساخ المحلي الرسمي النظيف، وإغلاق **تسليم المستودع الرسمي (`Repository Handover Complete`)** عبر هذا التحديث التوثيقي النهائي على الفرع `docs/post-merge-project-status` المدموج في `main` عبر **PR #2**، مع بقاء تغيير ظهور المستودع (`Public — temporary administrative state; owner action pending to restore Private.`) شأناً إدارياً معلّقاً لدى المالك لا يمنع إغلاق التسليم.
+- **حدود الإثبات:** يغطي خط الأساس الرسمي المدموج على GitHub (`main @ 5c0cac87`) المسار الكامل لـ `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)` وتحققاته الموثقة سابقاً (`Offline 208/208`، و`65/65` سياسة RLS، وإجمالي `70/70` اختباراً حياً متوافقاً مع `REV_004` على مثيل الاختبار المعزول `127.0.0.1:15432 / ordura_test` مع استبعاد `12` اختباراً تاريخياً ونطاق `PoC`). لم تُنفَّذ أي اختبارات جديدة ولم تُختلق أي نتائج اختبارية، ولم تُعدَّل أي وثائق معمارية أو وثائق استيعاب مجمدة ضمن هذا التحديث التوثيقي، وتظل `ordura_dev:5432` غير ممسوسة.
 
 ---
 
-## 8. الخطوة التالية المعتمدة (Immediate Next Step)
+## 8. تسلسل المراحل المتبقية والخطوة التالية (Remaining Project Phase Sequence — Not Yet Decided)
 
-- **لا توجد خطوة تنفيذية مفوّضة حالياً بعد هذا التحديث الوثائقي:** بعد مراجعة واعتماد تحديث `docs/project/PROJECT_STATUS.md` (وإصدار تفويض مستقل لـ Commit الوثائق الخاص به)، فإن القرار التالي — سواء **مراجعة دمج الفرع (`Merge Review` لـ `feat/mvp-vertical-slice`)** أو **بدء التخطيط لـ `Phase 3`** — **لم يُفوّض بعد** ويحتاج قراراً وتفويضاً صريحاً ومستقلاً.
+- **الحالة (Status):** **`Pending — Strategic discussion and approval of the remaining phase execution sequence.`**
+- **المراحل المكتملة والمدموجة رسمياً:** اكتمل تنفيذ وتكامل **`Phase 0.5`** و**`Phase 1`** و**`Phase 2 (Slices 1–6)`** رسمياً في الفرع `main` على GitHub.
+- **عدم حسم تسلسل المراحل المتبقية:**
+  - لم يُحسم بعد ترتيب تنفيذ المراحل المتبقية من المشروع.
+  - سيتم اختيار المرحلة التالية بعد نقاش استراتيجي منفصل ومراجعة أولويات المشروع واعتمادياته وتسلسل التنفيذ.
+  - لم تُعيَّن أو تُعتمَد أي مرحلة تالية بعد؛ وقد أُزيل التعيين السابق لـ `Phase 3` كنشاط تالٍ مباشر دون استبداله بأي مرحلة مفترضة أخرى.
+  - لا يُفوّض هذا التحديث الوثائقي أي تخطيط أو تنفيذ لمرحلة جديدة.
+- **إجراء إداري مستقل معلّق لدى المالك:**
+  - تبقى حالة ظهور المستودع على GitHub مؤقتاً **`Public — temporary administrative state; owner action pending to restore Private.`** بانتظار إجراء مالك المستودع (`Abdulrahman-Alsaqqaf`)، وهو شأن إداري مستقل لا يعيق اكتمال تسليم المستودع الرسمي.
 

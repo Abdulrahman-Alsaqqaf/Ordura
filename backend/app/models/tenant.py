@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from backend.app.models.branch import Branch
     from backend.app.models.user import User
     from backend.app.models.branch_partner_mapping import BranchPartnerMapping
+    from backend.app.models.partner_integration import Integration
 
 
 class Tenant(Base):
@@ -58,21 +59,27 @@ class Tenant(Base):
         server_default=text("clock_timestamp()"),
     )
 
-    # Relationships
+    # Relationships (passive_deletes=True to align with ON DELETE RESTRICT — ERD §6.3)
     branches: Mapped[List["Branch"]] = relationship(
         "Branch",
         back_populates="tenant",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     users: Mapped[List["User"]] = relationship(
         "User",
         back_populates="tenant",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    integrations: Mapped[List["Integration"]] = relationship(
+        "Integration",
+        back_populates="tenant",
+        passive_deletes=True,
     )
     branch_partner_mappings: Mapped[List["BranchPartnerMapping"]] = relationship(
         "BranchPartnerMapping",
         back_populates="tenant",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
+        overlaps="branch_mappings,integration,partner_mappings,branch",
     )
 
     def __repr__(self) -> str:

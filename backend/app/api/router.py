@@ -1,10 +1,16 @@
 from fastapi import APIRouter
 
 from backend.app.api.v1.auth import router as auth_router
+from backend.app.api.v1.branches import router as branches_router
 from backend.app.api.v1.health import router as health_router
+from backend.app.api.v1.ingest import router as ingest_router
+from backend.app.api.v1.orders import router as orders_router
 
 api_router = APIRouter()
 
 # Include version 1 routers
 api_router.include_router(health_router, prefix="", tags=["Health"])
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(ingest_router, prefix="/ingest", tags=["Ingestion"])
+api_router.include_router(branches_router, prefix="/branches", tags=["Branches"])
+api_router.include_router(orders_router, prefix="/orders", tags=["Orders"])

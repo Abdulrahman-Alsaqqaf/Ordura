@@ -11,6 +11,7 @@ Provides:
 5. Security Audit Logging helper (security_audit_logs).
 """
 
+from dataclasses import dataclass
 from typing import AsyncGenerator, List, Optional, Sequence
 import uuid
 
@@ -21,6 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.database import AsyncSessionLocal
 from backend.app.core.rls import (
+    SETTING_PLATFORM_ADMIN,
+    clear_rls_context,
+    set_config_param,
     set_platform_admin_context,
     set_tenant_context,
     switch_to_app_role,
@@ -29,6 +33,10 @@ from backend.app.core.security import decode_token
 from backend.app.models.security_audit_log import SecurityAuditLog
 from backend.app.models.user import User
 from backend.app.models.user_branch_assignment import UserBranchAssignment
+from backend.app.schemas.order import (
+    TENANT_DASHBOARD_ALLOWED_ROLES,
+    TenantDashboardPrincipal,
+)
 
 # Bearer token extractor (auto_error=False to provide custom HTTP 401 exceptions)
 http_bearer = HTTPBearer(auto_error=False)
@@ -184,3 +192,186 @@ def require_roles(*allowed_roles: str):
         return current_user
 
     return role_checker
+
+
+# =============================================================================
+# Tenant Restaurant Dashboard Read API Guard (`UD-P2-04 Option A`, `S6-D5`)
+# =============================================================================
+
+_KNOWN_USER_ROLES: frozenset[str] = frozenset(
+    {
+        "PLATFORM_SUPER_ADMIN",
+        "RESTAURANT_ADMIN",
+        "BRANCH_SUPERVISOR",
+    }
+)
+
+
+@dataclass(frozen=True)
+class _ValidatedDashboardTokenClaims:
+    user_id: uuid.UUID
+    jwt_role: str
+    jwt_tenant_id: Optional[uuid.UUID]
+
+
+def _extract_dashboard_token_claims(
+    auth_header: Optional[HTTPAuthorizationCredentials] = Depends(http_bearer),
+) -> _ValidatedDashboardTokenClaims:
+    """
+    Validates Bearer access JWT BEFORE acquiring any database session so unauthenticated
+    or malformed/expired token requests fail fast with HTTP 401 without touching PostgreSQL.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    if auth_header is None:
+        raise credentials_exception
+
+    try:
+        payload = decode_token(auth_header.credentials, expected_type="access")
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    user_id_str = payload.get("sub")
+    jwt_role = payload.get("role")
+    tenant_id_str = payload.get("tenant_id")
+
+    if not user_id_str or not isinstance(jwt_role, str) or jwt_role not in _KNOWN_USER_ROLES:
+        raise credentials_exception
+
+    try:
+        user_id = uuid.UUID(str(user_id_str))
+        jwt_tenant_id = uuid.UUID(str(tenant_id_str)) if tenant_id_str is not None else None
+    except (ValueError, TypeError) as exc:
+        raise credentials_exception from exc
+
+    # Structural claim consistency before DB lookup
+    if jwt_role == "PLATFORM_SUPER_ADMIN" and jwt_tenant_id is not None:
+        raise credentials_exception
+    if jwt_role in TENANT_DASHBOARD_ALLOWED_ROLES and jwt_tenant_id is None:
+        raise credentials_exception
+
+    return _ValidatedDashboardTokenClaims(
+        user_id=user_id,
+        jwt_role=jwt_role,
+        jwt_tenant_id=jwt_tenant_id,
+    )
+
+
+async def require_tenant_dashboard_user(
+    token_claims: _ValidatedDashboardTokenClaims = Depends(_extract_dashboard_token_claims),
+    db: AsyncSession = Depends(get_db),
+) -> TenantDashboardPrincipal:
+    """
+    Dedicated fail-closed authentication, RBAC, and RLS guard for the 4 Restaurant Dashboard
+    Read APIs (`GET /api/v1/branches`, `GET /api/v1/orders`, `GET /api/v1/orders/{order_id}`,
+    `GET /api/v1/orders/{order_id}/history`) (`UD-P2-04 Approved Option A`, `S6-D5`).
+
+    Guarantees:
+    1. Does NOT alter `get_current_user`, `get_current_active_user`, or `require_roles`.
+    2. Verifies direct `ordura_app` session identity (`switch_to_app_role` — ZERO `SET ROLE`).
+    3. Relies strictly on DB-verified `user.is_active`, `user.role`, `user.tenant_id`, and
+       `user_branch_assignments` (never trusts stale JWT role/tenant claims alone).
+    4. Enforces strict `tenant_id` consistency between JWT and PostgreSQL `users` (`401` on drift).
+    5. Restricts access exclusively to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR`;
+       rejects `PLATFORM_SUPER_ADMIN` with HTTP `403 Forbidden`.
+    6. Injects transaction-local `ordura.is_platform_admin = 'false'` and
+       `ordura.current_tenant_id = str(user.tenant_id)` before dashboard read queries.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if not db.in_transaction():
+        await db.begin()
+    await switch_to_app_role(db)
+
+    # Case 1: PLATFORM_SUPER_ADMIN JWT -> verify DB identity, immediately clear RLS context,
+    # and reject with 403 Forbidden (`UD-P2-04 Option A`).
+    if token_claims.jwt_role == "PLATFORM_SUPER_ADMIN":
+        try:
+            await set_platform_admin_context(db, enforce_role=False)
+            res = await db.execute(select(User).where(User.id == token_claims.user_id))
+            user = res.scalar_one_or_none()
+        finally:
+            await clear_rls_context(db)
+
+        if user is None:
+            raise credentials_exception
+        if user.tenant_id != token_claims.jwt_tenant_id:
+            raise credentials_exception
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Inactive user account",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Operation not permitted for PLATFORM_SUPER_ADMIN. "
+                "Required role: RESTAURANT_ADMIN, BRANCH_SUPERVISOR."
+            ),
+        )
+
+    # Case 2: Tenant-scoped JWT -> lock down transaction-local single-tenant RLS first
+    if token_claims.jwt_tenant_id is None:
+        raise credentials_exception
+
+    await set_config_param(db, SETTING_PLATFORM_ADMIN, "false")
+    await set_tenant_context(db, token_claims.jwt_tenant_id, enforce_role=False)
+
+    res = await db.execute(select(User).where(User.id == token_claims.user_id))
+    user = res.scalar_one_or_none()
+    if user is None:
+        await clear_rls_context(db)
+        raise credentials_exception
+
+    # Enforce strict tenant_id consistency between JWT claim and DB user row (`S6-D5`)
+    if user.tenant_id is None or user.tenant_id != token_claims.jwt_tenant_id:
+        await clear_rls_context(db)
+        raise credentials_exception
+
+    # DB-authoritative active account check
+    if not user.is_active:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Inactive user account",
+        )
+
+    # DB-authoritative role check (overrides any stale JWT role claim)
+    if user.role not in TENANT_DASHBOARD_ALLOWED_ROLES:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operation not permitted. Required role: RESTAURANT_ADMIN, BRANCH_SUPERVISOR.",
+        )
+
+    # Re-affirm transaction-local single-tenant RLS from DB-authoritative tenant_id
+    await set_config_param(db, SETTING_PLATFORM_ADMIN, "false")
+    await set_tenant_context(db, user.tenant_id, enforce_role=False)
+
+    # Load DB-authoritative assigned branch IDs under active tenant RLS
+    assignments_res = await db.execute(
+        select(UserBranchAssignment.branch_id).where(
+            UserBranchAssignment.tenant_id == user.tenant_id,
+            UserBranchAssignment.user_id == user.id,
+        )
+    )
+    assigned_branch_ids = frozenset(row[0] for row in assignments_res.fetchall())
+
+    return TenantDashboardPrincipal(
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        role=user.role,  # type: ignore[arg-type]
+        email=user.email,
+        assigned_branch_ids=assigned_branch_ids,
+    )

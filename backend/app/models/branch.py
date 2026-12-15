@@ -109,8 +109,8 @@ class Branch(Base):
     partner_mappings: Mapped[List["BranchPartnerMapping"]] = relationship(
         "BranchPartnerMapping",
         back_populates="branch",
-        cascade="all, delete-orphan",
-        overlaps="branch_partner_mappings,tenant",
+        passive_deletes=True,
+        overlaps="branch_partner_mappings,branch_mappings,integration,tenant",
     )
 
     def __repr__(self) -> str:

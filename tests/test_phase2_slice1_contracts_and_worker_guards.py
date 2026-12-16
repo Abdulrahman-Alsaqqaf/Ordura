@@ -723,12 +723,17 @@ def test_slice1_environment_whitelist_and_production_fail_closed(monkeypatch: py
     )
     assert is_dev_mock_partner_auth_enabled(s_test_mock) is True
 
-    # Production with safe defaults passes
+    # Production with safe hardened production settings passes (`DEF-01` + `DEF-02` + `UD-P2-02`)
     s_prod_ok = Settings(
         _env_file=None,
         ENVIRONMENT="production",
+        DEBUG=False,
         ALLOW_DEV_MOCK_PARTNER_AUTH=False,
         DEV_MOCK_PARTNER_CREDENTIALS_JSON="",
+        SECRET_KEY="SyntheticProdAppKey!9f8e7d6c5b4a3210fedcba987654",
+        JWT_SECRET_KEY="SyntheticProdJwtKey!1a2b3c4d5e6f7890abcdef123456",
+        PARTNER_KEY_PEPPER_V1="SyntheticProdPepKey!0192837465abcfed0987654321ab",
+        CORS_ORIGINS=["https://app.ordura.example"],
     )
     validate_production_fail_closed(s_prod_ok)
     assert is_dev_mock_partner_auth_enabled(s_prod_ok) is False

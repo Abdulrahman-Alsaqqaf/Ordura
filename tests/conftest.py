@@ -534,6 +534,17 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice1_t45_postgresql18_maintain_privilege_and_upgrade_downgrade_symmetry",
         }
     ),
+    "tests/test_pre_phase3_slice2_auth_security.py": frozenset(
+        {
+            "test_slice2_a_production_config_secrets_jwt_alg_and_cors_fail_closed",
+            "test_slice2_b_login_argon2id_nonblocking_enumeration_ratelimit_and_sanitization",
+            "test_slice2_c_jwt_and_get_current_user_drift_null_and_malformed_claims_no_500",
+            "test_slice2_d_refresh_rotation_replay_revocation_concurrency_cookie_and_no_raw_storage",
+            "test_slice2_e_platform_super_admin_login_refresh_before_tenant_context_and_rls_t45",
+            "test_slice2_f_origin_csrf_and_logout_idempotency",
+            "test_slice2_g_migration_006_static_orm_parity_and_frozen_001_to_005_untouched",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -781,6 +792,15 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
         "test_live_slice6_exit_gate_scenario_14d_fail_closed_downgrade_004_under_migrator",
     ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    # Pre-Phase 3 Gate Slice 2 Live / Deferred PostgreSQL tests (NEVER executed offline)
+    (
+        "tests/test_pre_phase3_slice2_auth_security.py",
+        "test_live_slice2_migration_006_rls_gateway_t45_and_downgrade_on_isolated_pg_15432",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_pre_phase3_slice2_auth_security.py",
+        "test_live_slice2_platform_super_admin_and_tenant_rotation_reuse_logout_e2e",
+    ): ("app", "alembic"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

@@ -245,6 +245,11 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "menu_items",
         "partner_menu_item_mappings",
     }
+    rev_006_added_tables = {
+        # 2 Pre-Phase 3 Gate Migration 006 Auth Sessions & Refresh Rotation Tables
+        "auth_sessions",
+        "auth_refresh_tokens",
+    }
     rev_004_added_functions = {
         "fn_t2_archive_and_replace_order_content",
         "fn_t2_bump_order_freshness",
@@ -265,13 +270,18 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert len(rev_004_expected_tables) == 20
     assert len(EXPECTED_PUBLIC_FUNCTIONS_002) + len(rev_004_added_functions) == 20
 
-    # 3. Current REV_005 ORM metadata baseline (22 tables / 20 public functions)
+    # 3. Historical REV_005 baseline (22 tables / 20 public functions) preserved distinct
     rev_005_expected_tables = rev_004_expected_tables | rev_005_added_tables
-    assert registered_tables - rev_004_expected_tables == rev_005_added_tables
-    assert registered_tables == rev_005_expected_tables
-    assert len(registered_tables) == 22
+    assert rev_005_expected_tables.issubset(registered_tables)
+    assert len(rev_005_expected_tables) == 22
 
-    # Exact physical column counts (REV_003 + REV_004 + REV_005)
+    # 4. Current REV_006 ORM metadata baseline (24 tables / 23 public functions)
+    rev_006_expected_tables = rev_005_expected_tables | rev_006_added_tables
+    assert registered_tables - rev_005_expected_tables == rev_006_added_tables
+    assert registered_tables == rev_006_expected_tables
+    assert len(registered_tables) == 24
+
+    # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18
     assert len(Base.metadata.tables["processing_jobs"].c) == 29
     assert len(Base.metadata.tables["job_attempt_history"].c) == 11
@@ -282,6 +292,8 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert len(Base.metadata.tables["order_content_revision_items"].c) == 12
     assert len(Base.metadata.tables["menu_items"].c) == 9
     assert len(Base.metadata.tables["partner_menu_item_mappings"].c) == 11
+    assert len(Base.metadata.tables["auth_sessions"].c) == 13
+    assert len(Base.metadata.tables["auth_refresh_tokens"].c) == 13
 
 
 def test_slice1_decisions_b2_b3_d17_od02_od03_and_orm_passive_deletes():

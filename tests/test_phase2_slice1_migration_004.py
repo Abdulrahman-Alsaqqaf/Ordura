@@ -542,11 +542,13 @@ def test_slice1_models_order_content_revisions_physical_schema_and_zero_warnings
         configure_mappers()
 
     tables = Base.metadata.tables
-    assert len(tables) == 22
+    assert len(tables) == 24
     assert "order_content_revisions" in tables
     assert "order_content_revision_items" in tables
     assert "menu_items" in tables
     assert "partner_menu_item_mappings" in tables
+    assert "auth_sessions" in tables
+    assert "auth_refresh_tokens" in tables
     assert OrderContentRevision.__tablename__ == "order_content_revisions"
     assert OrderContentRevisionItem.__tablename__ == "order_content_revision_items"
 
@@ -706,7 +708,7 @@ def test_slice1_migration_004_static_structure_permissions_and_guards():
     rev004 = sd.get_revision(REV_004)
     assert rev004 is not None
     assert rev004.down_revision == REV_003
-    assert heads[0] in {REV_004, "a1b2c3d4e505"}
+    assert heads[0] in {REV_004, "a1b2c3d4e505", "b2c3d4e5f606"}
 
     source = MIGRATION_004_PATH.read_text(encoding="utf-8")
     upper_source = source.upper()

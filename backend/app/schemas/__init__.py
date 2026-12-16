@@ -3,13 +3,13 @@
 from backend.app.schemas.auth import (
     CurrentUserResponse,
     LoginRequest,
-    RefreshTokenRequest,
+    LogoutResponse,
     TokenResponse,
 )
 
 __all__ = [
     "LoginRequest",
     "TokenResponse",
-    "RefreshTokenRequest",
+    "LogoutResponse",
     "CurrentUserResponse",
 ]

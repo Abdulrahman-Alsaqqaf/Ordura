@@ -132,6 +132,15 @@ def _make_test_settings(
                 },
             }
         )
+    prod_overrides: dict[str, Any] = {}
+    if environment == "production":
+        prod_overrides = {
+            "DEBUG": False,
+            "SECRET_KEY": "SyntheticProdAppKey!9f8e7d6c5b4a3210fedcba987654",
+            "JWT_SECRET_KEY": "SyntheticProdJwtKey!1a2b3c4d5e6f7890abcdef123456",
+            "PARTNER_KEY_PEPPER_V1": "SyntheticProdPepKey!0192837465abcfed0987654321ab",
+            "CORS_ORIGINS": ["https://app.ordura.example"],
+        }
     return Settings(
         _env_file=None,
         ENVIRONMENT=environment,
@@ -143,6 +152,7 @@ def _make_test_settings(
         INTAKE_MAX_PAYLOAD_BYTES=max_payload_bytes,
         INTAKE_MAX_JSON_DEPTH=max_json_depth,
         INTAKE_TIMESTAMP_SKEW_WINDOW_SECONDS=skew_window,
+        **prod_overrides,
     )
 
 

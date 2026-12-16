@@ -16,14 +16,18 @@ from backend.app.models import (
     OrderContentRevisionItem,
     MenuItem,
     PartnerMenuItemMapping,
+    AuthSession,
+    AuthRefreshToken,
 )
 
 # Explicit Catalog Baseline Pinning:
-# Preserve historical REV_003 (18 tables / 16 functions) and REV_004 (20 tables / 20 functions)
-# distinct from current Pre-Phase 3 Gate REV_005 ORM metadata (22 tables / 20 functions).
+# Preserve historical REV_003 (18 tables / 16 functions), REV_004 (20 tables / 20 functions),
+# and REV_005 (22 tables / 20 functions) distinct from current Pre-Phase 3 Gate REV_006
+# ORM metadata (24 tables / 23 functions).
 REV_003_ID = "8b9c0d1e2f03"
 REV_004_ID = "9c0d1e2f3a04"
 REV_005_ID = "a1b2c3d4e505"
+REV_006_ID = "b2c3d4e5f606"
 
 REV_003_HISTORICAL_TABLES: frozenset[str] = frozenset(
     {
@@ -73,6 +77,21 @@ REV_005_ADDED_TABLES: frozenset[str] = frozenset(
 )
 REV_005_CURRENT_TABLES: frozenset[str] = REV_004_CURRENT_TABLES | REV_005_ADDED_TABLES
 REV_005_EXPECTED_FUNCTION_COUNT: int = 20
+REV_006_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "auth_sessions",
+        "auth_refresh_tokens",
+    }
+)
+REV_006_ADDED_FUNCTIONS: frozenset[str] = frozenset(
+    {
+        "fn_auth_create_session",
+        "fn_auth_rotate_refresh_session",
+        "fn_auth_revoke_session",
+    }
+)
+REV_006_CURRENT_TABLES: frozenset[str] = REV_005_CURRENT_TABLES | REV_006_ADDED_TABLES
+REV_006_EXPECTED_FUNCTION_COUNT: int = 23
 
 
 def test_mapper_configuration_integrity():
@@ -117,13 +136,21 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert OrderContentRevision.__tablename__ == "order_content_revisions"
     assert OrderContentRevisionItem.__tablename__ == "order_content_revision_items"
 
-    # 3. Current Pre-Phase 3 Gate REV_005 ORM metadata baseline (22 tables / 20 functions)
-    assert registered_tables - REV_004_CURRENT_TABLES == REV_005_ADDED_TABLES
-    assert registered_tables == REV_005_CURRENT_TABLES
-    assert len(registered_tables) == 22
+    # 3. Historical Pre-Phase 3 Gate REV_005 baseline (22 tables / 20 functions)
+    assert REV_005_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_005_CURRENT_TABLES) == 22
     assert REV_005_EXPECTED_FUNCTION_COUNT == 20
     assert MenuItem.__tablename__ == "menu_items"
     assert PartnerMenuItemMapping.__tablename__ == "partner_menu_item_mappings"
+
+    # 4. Current Pre-Phase 3 Gate REV_006 ORM metadata baseline (24 tables / 23 functions)
+    assert registered_tables - REV_005_CURRENT_TABLES == REV_006_ADDED_TABLES
+    assert registered_tables == REV_006_CURRENT_TABLES
+    assert len(registered_tables) == 24
+    assert REV_005_EXPECTED_FUNCTION_COUNT + len(REV_006_ADDED_FUNCTIONS) == REV_006_EXPECTED_FUNCTION_COUNT
+    assert REV_006_EXPECTED_FUNCTION_COUNT == 23
+    assert AuthSession.__tablename__ == "auth_sessions"
+    assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
 
 
 def test_tenants_table_structure():

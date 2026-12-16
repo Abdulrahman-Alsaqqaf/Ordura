@@ -542,9 +542,11 @@ def test_slice1_models_order_content_revisions_physical_schema_and_zero_warnings
         configure_mappers()
 
     tables = Base.metadata.tables
-    assert len(tables) == 20
+    assert len(tables) == 22
     assert "order_content_revisions" in tables
     assert "order_content_revision_items" in tables
+    assert "menu_items" in tables
+    assert "partner_menu_item_mappings" in tables
     assert OrderContentRevision.__tablename__ == "order_content_revisions"
     assert OrderContentRevisionItem.__tablename__ == "order_content_revision_items"
 
@@ -696,13 +698,15 @@ def test_slice1_migration_004_static_structure_permissions_and_guards():
         assert path.exists(), f"Missing frozen migration: {filename}"
         assert _sha256_upper(path) == expected_hash, f"Frozen migration modified: {filename}"
 
-    # 2. Alembic offline revision graph check
+    # 2. Alembic offline revision graph check (Migration 004 intact in chain; single head at 005)
     assert MIGRATION_004_PATH.exists()
     sd = ScriptDirectory.from_config(Config(str(REPO_ROOT / "alembic.ini")))
-    assert sd.get_heads() == [REV_004]
+    heads = sd.get_heads()
+    assert len(heads) == 1
     rev004 = sd.get_revision(REV_004)
     assert rev004 is not None
     assert rev004.down_revision == REV_003
+    assert heads[0] in {REV_004, "a1b2c3d4e505"}
 
     source = MIGRATION_004_PATH.read_text(encoding="utf-8")
     upper_source = source.upper()

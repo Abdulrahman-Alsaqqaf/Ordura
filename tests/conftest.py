@@ -519,6 +519,21 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice6_ast_boundaries_no_set_role_and_f14_zero_pg_offline",
         }
     ),
+    "tests/test_pre_phase3_slice1_catalog_and_def09.py": frozenset(
+        {
+            "test_def09_raw_event_orm_has_ix_raw_events_source_id_matching_migration_004",
+            "test_slice1_catalog_models_schema_uniqueness_and_zero_sawarnings",
+            "test_slice1_catalog_and_order_items_composite_fks_and_nullable_menu_item_id",
+            "test_slice1_frozen_migrations_001_to_004_and_content_hash_v1_unchanged",
+            "test_slice1_migration_005_static_ddl_rls_least_privilege_and_t45_parity",
+            "test_slice1_migration_005_static_fail_closed_downgrade_symmetry",
+            "test_slice1_remediation_a_option_a_unique_indexes_no_is_active_and_parity",
+            "test_slice1_remediation_b_pmim_integration_store_index_orm_and_migration_parity",
+            "test_slice1_remediation_c_t45_four_layer_table_and_column_privilege_assertions",
+            "test_slice1_remediation_d_ordura_app_column_level_grants_and_identity_protection",
+            "test_slice1_t45_postgresql18_maintain_privilege_and_upgrade_downgrade_symmetry",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

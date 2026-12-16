@@ -240,6 +240,11 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "order_content_revisions",
         "order_content_revision_items",
     }
+    rev_005_added_tables = {
+        # 2 Pre-Phase 3 Gate Migration 005 Canonical Menu Catalog Tables
+        "menu_items",
+        "partner_menu_item_mappings",
+    }
     rev_004_added_functions = {
         "fn_t2_archive_and_replace_order_content",
         "fn_t2_bump_order_freshness",
@@ -254,14 +259,19 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert len(EXPECTED_PUBLIC_FUNCTIONS_002) == 16
     assert rev_003_historical_tables.issubset(registered_tables)
 
-    # 2. Current REV_004 ORM metadata baseline (20 tables / 20 public functions per §11.7)
+    # 2. Historical REV_004 baseline (20 tables / 20 public functions per §11.7) preserved distinct
     rev_004_expected_tables = rev_003_historical_tables | rev_004_added_tables
-    assert registered_tables - rev_003_historical_tables == rev_004_added_tables
-    assert registered_tables == rev_004_expected_tables
-    assert len(registered_tables) == 20
+    assert rev_004_expected_tables.issubset(registered_tables)
+    assert len(rev_004_expected_tables) == 20
     assert len(EXPECTED_PUBLIC_FUNCTIONS_002) + len(rev_004_added_functions) == 20
 
-    # Exact physical column counts from ERD v0.1.6-draft §5 (REV_003 + REV_004)
+    # 3. Current REV_005 ORM metadata baseline (22 tables / 20 public functions)
+    rev_005_expected_tables = rev_004_expected_tables | rev_005_added_tables
+    assert registered_tables - rev_004_expected_tables == rev_005_added_tables
+    assert registered_tables == rev_005_expected_tables
+    assert len(registered_tables) == 22
+
+    # Exact physical column counts (REV_003 + REV_004 + REV_005)
     assert len(Base.metadata.tables["raw_events"].c) == 18
     assert len(Base.metadata.tables["processing_jobs"].c) == 29
     assert len(Base.metadata.tables["job_attempt_history"].c) == 11
@@ -270,6 +280,8 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert len(Base.metadata.tables["order_status_history"].c) == 20
     assert len(Base.metadata.tables["order_content_revisions"].c) == 17
     assert len(Base.metadata.tables["order_content_revision_items"].c) == 12
+    assert len(Base.metadata.tables["menu_items"].c) == 9
+    assert len(Base.metadata.tables["partner_menu_item_mappings"].c) == 11
 
 
 def test_slice1_decisions_b2_b3_d17_od02_od03_and_orm_passive_deletes():
@@ -278,13 +290,29 @@ def test_slice1_decisions_b2_b3_d17_od02_od03_and_orm_passive_deletes():
     assert "customer_rating" not in orders_tbl.c
     assert "customer_review" not in orders_tbl.c
 
-    # B-3: menu_item_id plain nullable UUID with NO FK in MVP
+    # Pre-Phase 3 Gate / Migration 005: `order_items.menu_item_id` stays nullable and enforces
+    # tenant-scoped Composite FK `(tenant_id, menu_item_id) -> menu_items(tenant_id, id) ON DELETE RESTRICT`,
+    # while Append-Only `order_content_revision_items.menu_item_id` remains plain nullable UUID without FK.
     order_items_tbl = Base.metadata.tables["order_items"]
     assert "menu_item_id" in order_items_tbl.c
     assert order_items_tbl.c.menu_item_id.nullable is True
+    oi_fks = {fk.name: fk for fk in order_items_tbl.foreign_key_constraints if fk.name}
+    assert "fk_order_items_menu_item" in oi_fks
+    assert [col.name for col in oi_fks["fk_order_items_menu_item"].columns] == [
+        "tenant_id",
+        "menu_item_id",
+    ]
+    assert [e.target_fullname for e in oi_fks["fk_order_items_menu_item"].elements] == [
+        "menu_items.tenant_id",
+        "menu_items.id",
+    ]
+    assert oi_fks["fk_order_items_menu_item"].ondelete == "RESTRICT"
+
+    ocri_tbl = Base.metadata.tables["order_content_revision_items"]
+    assert ocri_tbl.c.menu_item_id.nullable is True
     assert not any(
         "menu_item_id" in [col.name for col in fk.columns]
-        for fk in order_items_tbl.foreign_key_constraints
+        for fk in ocri_tbl.foreign_key_constraints
     )
 
     # D17: no FK on processing_jobs.order_id or order_status_history.{raw_event_id, job_id}

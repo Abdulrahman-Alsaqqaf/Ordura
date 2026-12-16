@@ -258,15 +258,18 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         "'raw_events','processing_jobs','job_attempt_history',"
         "'orders','order_items','order_status_history'}; "
         "rev004_added = {'order_content_revisions','order_content_revision_items'}; "
+        "rev005_added = {'menu_items','partner_menu_item_mappings'}; "
         "registered = set(Base.metadata.tables.keys()); "
         "assert len(rev003_tables) == 18; "
         "assert rev003_tables.issubset(registered), f'Missing historical REV_003 tables: {rev003_tables - registered}'; "
-        "assert registered - rev003_tables == rev004_added, f'Unexpected table delta: {registered - rev003_tables}'; "
-        "assert registered == (rev003_tables | rev004_added); "
-        "assert len(registered) == 20, f'Expected 20 REV_004 tables, got {len(registered)}'; "
+        "rev004_tables = rev003_tables | rev004_added; "
+        "assert rev004_tables.issubset(registered), f'Missing historical REV_004 tables: {rev004_tables - registered}'; "
+        "assert registered - rev004_tables == rev005_added, f'Unexpected table delta: {registered - rev004_tables}'; "
+        "assert registered == (rev004_tables | rev005_added); "
+        "assert len(registered) == 22, f'Expected 22 REV_005 tables, got {len(registered)}'; "
         "asyncio.run(engine.dispose()); "
         "assert app is not None; "
-        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=' + str(len(registered)))"
+        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005_TABLES=' + str(len(registered)))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", probe_code],
@@ -279,7 +282,7 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         timeout=30,
     )
     assert proc.returncode == 0, f"Offline import failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=20" in proc.stdout
+    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005_TABLES=22" in proc.stdout
 
 
 # =============================================================================

@@ -224,8 +224,10 @@ class _FakeAuthAsyncSession:
         users_by_id: dict[uuid.UUID, _FakeUserRecord],
         *,
         audit_logs: Optional[list[dict[str, Any]]] = None,
+        tenants_by_id: Optional[dict[uuid.UUID, str]] = None,
     ) -> None:
         self._users_by_id = users_by_id
+        self._tenants_by_id: dict[uuid.UUID, str] = dict(tenants_by_id or {})
         self.audit_logs: list[dict[str, Any]] = audit_logs if audit_logs is not None else []
         self._in_tx = False
         self.committed = 0
@@ -321,6 +323,16 @@ class _FakeAuthAsyncSession:
             user_rec = self._users_by_id.get(target_uid) if target_uid else None
             tuples = [(bid,) for bid in (user_rec.assigned_branch_ids if user_rec else ())]
             return _FakeResult(tuples=tuples)
+
+        if "FROM tenants" in sql:
+            target_tid = next((v for v in bound.values() if isinstance(v, uuid.UUID)), None)
+            ctx_tid = self.current_settings.get(SETTING_TENANT_ID, "").strip()
+            is_admin = self.current_settings.get(SETTING_PLATFORM_ADMIN, "").strip() == "true"
+            if target_tid is None:
+                return _FakeResult(scalar_value=None, has_scalar=True)
+            if not is_admin and ctx_tid != str(target_tid):
+                return _FakeResult(scalar_value=None, has_scalar=True)
+            return _FakeResult(scalar_value=self._tenants_by_id.get(target_tid), has_scalar=True)
 
         raise AssertionError(f"Unexpected SQL executed in offline auth double: {sql}")
 
@@ -1083,10 +1095,11 @@ async def test_slice2_c_jwt_and_get_current_user_drift_null_and_malformed_claims
         ),
     }
 
+    tenants_by_id = {tid_a: "Restaurant Alpha", tid_b: "Restaurant Beta"}
     last_sessions: list[_FakeAuthAsyncSession] = []
 
     async def _fake_get_db():
-        sess = _FakeAuthAsyncSession(users)
+        sess = _FakeAuthAsyncSession(users, tenants_by_id=tenants_by_id)
         last_sessions.append(sess)
         yield sess
 
@@ -1110,6 +1123,7 @@ async def test_slice2_c_jwt_and_get_current_user_drift_null_and_malformed_claims
             assert r_ok.status_code == 200
             assert r_ok.json()["role"] == "RESTAURANT_ADMIN"
             assert r_ok.json()["tenant_id"] == str(tid_a)
+            assert r_ok.json()["tenant_name"] == "Restaurant Alpha"
             assert r_ok.json()["assigned_branch_ids"] == [str(bid_1)]
 
             # 2. Stale JWT after DB role changed to BRANCH_SUPERVISOR -> 401 + RLS cleared
@@ -1139,6 +1153,7 @@ async def test_slice2_c_jwt_and_get_current_user_drift_null_and_malformed_claims
             assert r_sa.status_code == 200
             assert r_sa.json()["role"] == "PLATFORM_SUPER_ADMIN"
             assert r_sa.json()["tenant_id"] is None
+            assert r_sa.json()["tenant_name"] is None
 
             # PLATFORM_SUPER_ADMIN JWT smuggling a non-null tenant_id -> 401
             sa_bad_tid = create_access_token(

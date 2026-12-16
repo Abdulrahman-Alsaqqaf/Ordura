@@ -51,7 +51,7 @@ class LogoutResponse(BaseModel):
 
 
 class CurrentUserResponse(BaseModel):
-    """Authenticated user profile with assigned branches."""
+    """Authenticated user profile with tenant display name and assigned branches."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -60,6 +60,10 @@ class CurrentUserResponse(BaseModel):
     full_name: str
     role: str
     tenant_id: Optional[uuid.UUID] = None
+    tenant_name: Optional[str] = Field(
+        default=None,
+        description="Display name of the authenticated user's restaurant tenant, or null for platform-level users",
+    )
     is_active: bool
     assigned_branch_ids: List[uuid.UUID] = Field(
         default_factory=list,

@@ -1,8 +1,8 @@
-# ORDURA — Order Data Integration & Analytics Platform
+# ORDURA — Multi-Tenant Cloud-Based Order Data Integration & Analytics Platform
 
-**ORDURA** is a multi-tenant **Order Data Integration & Analytics Platform** designed for restaurant brands operating across multiple external delivery partner platforms. Built as a **Modular Monolith** (`Python 3.13` + `FastAPI` + `PostgreSQL 18.4`), ORDURA ingests, validates, standardizes, and persists order lifecycle events in a unified, tenant-isolated operational data hub.
+**ORDURA** is a **Multi-Tenant Cloud-Based Platform** (**منصة سحابية متعددة المستأجرين**) for order data integration and operational analytics designed for restaurant brands operating across multiple external delivery partner platforms. Built as a **Modular Monolith** (`Python 3.13` + `FastAPI` + `PostgreSQL 18.4`), ORDURA ingests, validates, standardizes, and persists order lifecycle events in a unified, tenant-isolated operational data hub.
 
-> **Architectural Boundary (`ADR-001`):** External delivery partner platforms remain the operational **Single Source of Truth** for dispatching, drivers, live GPS tracking, and courier logistics. ORDURA is strictly an **ingestion, standardization, and analytics repository** — it does not dispatch drivers, manage fleets, or mutate partner menus/prices.
+> **Architectural Boundary (`ADR-001`):** External delivery partner platforms remain the operational **Single Source of Truth** for dispatching, drivers, live GPS tracking, and courier logistics. ORDURA is strictly an **ingestion, standardization, catalog mapping, and analytics repository** — it does not dispatch drivers, manage fleets, allow manual `STAFF` order-status mutations, mutate partner menus/prices, or include subscription/billing tiers.
 
 ---
 
@@ -19,18 +19,24 @@ Multi-delivery restaurants routinely suffer from operational and analytical blin
 
 ## ORDURA Solution & Core Capabilities
 
-### Implemented (Phase 1 & Phase 2 Core)
-- **Strict Multi-Tenant Isolation:** Database-enforced `PostgreSQL ENABLE + FORCE RLS` with fail-closed transaction context (`SET LOCAL ordura.current_tenant_id`), composite `(tenant_id, ...)` foreign keys, and 7 least-privilege PostgreSQL roles (`ordura_migrator`, `ordura_app`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`, and two `NOLOGIN` `SECURITY DEFINER` gateway roles).
+### Implemented (Phase 1, Phase 2 Core & Pre-Phase 3 Gate Slices 1–4 — Offline Verified)
+- **Strict Multi-Tenant Isolation:** Database-enforced `PostgreSQL ENABLE + FORCE RLS` with fail-closed transaction context (`SET LOCAL ordura.current_tenant_id`), composite `(tenant_id, ...)` foreign keys, and 8 least-privilege PostgreSQL roles (`ordura_migrator`, `ordura_app`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`, plus 3 `NOLOGIN` `SECURITY DEFINER` gateway roles: `ordura_definer_order_core`, `ordura_definer_releaser`, and `ordura_definer_auth`).
 - **Unified Webhook Intake & Pure Partner Adapters:** Single webhook ingestion route (`POST /api/v1/ingest/{source_code}`) with payload size/depth/skew guards, process-local rate limiting, atomic raw event persistence (`T1`/`T1r`), and isolated pure adapters (`mock_partner_a`, `mock_partner_b`) translating partner payloads into strict canonical DTOs.
-- **Durable PostgreSQL Job Queue & Worker Lifecycle:** Transactional `FOR UPDATE SKIP LOCKED` job queue (`PARSE_RAW` -> `APPLY_EVENT`) with lease fencing (`CAS`), autocommit heartbeats, fixed backoff retries, and maintenance routines (`Reaper`, `Releaser`, `Sweeper`) — without external brokers (`ADR-006`).
+- **Durable PostgreSQL Job Queue & Standalone Worker CLI:** Transactional `FOR UPDATE SKIP LOCKED` job queue (`PARSE_RAW` -> `APPLY_EVENT`) with lease fencing (`CAS`), autocommit heartbeats, fixed backoff retries, fair multi-page `Releaser`, maintenance routines (`Reaper`, `Releaser`, `Sweeper`), and standalone CLI (`python -m backend.app.workers`) — without external brokers (`ADR-006`).
 - **Idempotent Order Core (`T2 / APPLY_EVENT`):** Canonical `content_hash v1` deduplication, freshness decision tree with fail-closed `NEEDS_REVIEW` handling, `SAVEPOINT` rollback isolation (`UD-P2-06 Option B`), append-only `order_status_history` with no status regressions (`ADR-004`), and sanitized `order_content_revisions` (zero raw payloads, zero `source_extras`, zero customer PII).
-- **Scoped Restaurant Dashboard Read APIs:** JWT + RBAC (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`) read endpoints for authorized branches, paginated/filtered orders, canonical order details with exact `NUMERIC(14, 3)` monetary strings, and chronological status history (OpenAPI `3.1` parity).
+- **Hardened Auth, Sessions & Scoped Restaurant Dashboard Read APIs:** Fail-closed production settings & explicit `CORS_ORIGINS`, non-blocking Argon2id login with rate limiting, `HttpOnly` refresh cookie + Double-Submit CSRF + atomic session rotation (`Migration 006`), `GET /api/v1/auth/me` with RLS-scoped `tenant_name`, safe read-only `GET /api/v1/integrations/active` (allowlist DTO, zero secrets), and JWT + RBAC read endpoints for authorized branches, paginated/filtered orders, canonical order details with exact `NUMERIC(14, 3)` monetary strings, and chronological status history (OpenAPI `3.1` parity, verified via `scripts/check_api_inventory.py`).
+- **Canonical Catalog DB Foundation (`Migration 005`):** Tenant-scoped `menu_items` and `partner_menu_item_mappings` schema, composite FKs, and `FORCE RLS` (offline verified; live DB application pending separate authorization; CRUD APIs and `APPLY_EVENT` mapping resolution belong to Phase 3 Backend Prep).
 
-### Planned (Upcoming Phases)
-- **Analytics & BI Queries (Phase 3/4):** Direct indexed PostgreSQL analytical queries for stage durations, cancellation attribution, and partner benchmarking (`ADR-005`).
-- **Machine Learning Pilot (Phase 4):** Demand forecasting and promotional recommendation models using `Pandas` and `Scikit-learn`.
-- **Unified Restaurant Dashboard (Phase 4):** `React` + `TypeScript` Single-Page Application (SPA).
-- **Production Hardening (Phase 5):** Production webhook signing protocol (`OD-07`), production configuration & auth hardening (`MR-03`), and distributed operational controls.
+### Planned (Upcoming Phases — Not Yet Implemented)
+- **Phase 3 — Arabic Restaurant Dashboard (`React + TypeScript + Vite` RTL SPA):** Opens with **Phase 3 Backend Prep** (`menu_items` and `partner_menu_item_mappings` CRUD APIs + `APPLY_EVENT` catalog mapping resolution), followed by the Arabic-first RTL dashboard (`TanStack Query`, `openapi-typescript`/`openapi-fetch`, `Tailwind CSS + shadcn/ui`, `ECharts`).
+- **Phase 4 — 180-Day Synthetic Historical Data & Analytics/BI:** Deterministic 180-day synthetic simulation dataset and direct indexed PostgreSQL analytical queries (`ADR-005`).
+- **Phase 5 — Demand Forecasting & `Rules-First v1` Recommendations:** `SeasonalNaive(7)` baseline, `StatsForecast` / `Scikit-learn` (when empirically justified) with Expanding Rolling-Origin evaluation, and explainable `Rules-First v1` promotional recommendations.
+- **Phase 6 — Cloud Demo Deployment & Final Polish:** Docker packaging and HTTPS demo deployment using synthetic data only.
+
+### Explicitly Deferred, Future Work & Out of Scope
+- **`Deferred`:** Customer ratings/reviews (`OD-05`), `Partner C`.
+- **`Future Work`:** `PLATFORM_SUPER_ADMIN` portal, manual operator `TM` (`replay` / `resolve_review`), `Purger`, production webhook signing protocol (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`), `OD-08`, distributed rate limiting, real commercial partner integrations, and distributed brokers (`Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`).
+- **`Out of Scope`:** Manual `origin = STAFF` order status mutations (`ADR-001`), driver dispatch/GPS tracking, partner menu/price mutations, and commercial subscription/billing tiers.
 
 ---
 
@@ -53,13 +59,13 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 │      └── APPLY_EVENT / T2 (`ordura_worker_apply`) ──► Order Core        │
 │                                                                         │
 │  [3] Restaurant Read APIs (`ordura_app`, JWT + RBAC + FORCE RLS)        │
-│      └── /api/v1/auth/* · /api/v1/branches · /api/v1/orders*            │
+│      └── /api/v1/auth/* · /branches · /integrations/active · /orders*   │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      ▼
-          PostgreSQL 18.4 (20 App Tables · 65 RLS Policies · 7 Roles)
+     PostgreSQL 18.4 (Migrations 001–006 · FORCE RLS · 8 Isolated Roles)
 ```
 
-**Explicitly Deferred Infrastructure (MVP):** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Apache Spark, Kubernetes, partner polling (`ADR-002`), customer ratings (`B-2`), menu item harmonization (`B-3` / `OD-01`), and pre-aggregated analytics rollups (`ADR-005`).
+**Explicitly Deferred / Future Infrastructure:** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Apache Spark, Kubernetes, partner polling (`ADR-002`), customer ratings (`OD-05`), `Partner C`, pre-aggregated analytics rollups (`ADR-005`), `PLATFORM_SUPER_ADMIN` portal, `TM`, `Purger`, and production webhook signing (`OD-07`).
 
 ---
 
@@ -72,7 +78,7 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 | **Database & ORM** | PostgreSQL `18.4`, SQLAlchemy `>=2.0.36` (Async), `asyncpg`, Alembic `>=1.14.0` | — |
 | **Security & Auth** | `argon2-cffi` (Argon2id), `PyJWT` (`HS256`), PostgreSQL `FORCE RLS` | Production HMAC + AES-256-GCM (`OD-07`) |
 | **Testing** | `pytest >=8.3.0`, `pytest-asyncio`, `httpx` (`ASGITransport`) | — |
-| **Frontend & ML** | *Not yet implemented* | React + TypeScript (Node.js `24.18.0`), Pandas, Scikit-learn |
+| **Frontend & Forecasting** | *Not yet implemented* | React + TypeScript + Vite RTL SPA (`Phase 3`), Pandas, `SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn` (`Phase 5`) |
 
 ---
 
@@ -86,7 +92,7 @@ Ordura-main/
 ├── alembic.ini                  # Alembic configuration & migration file_template
 ├── pytest.ini                   # Pytest async test discovery configuration
 ├── requirements.txt             # Python dependencies
-├── alembic/                     # Async Alembic env (F-08 guard) & Migrations 001–004
+├── alembic/                     # Async Alembic env (F-08 guard) & Migrations 001–006
 ├── backend/app/
 │   ├── adapters/                # Pure partner payload adapters & fail-closed registry
 │   ├── api/                     # FastAPI dependencies, router, and /api/v1 endpoints
@@ -117,7 +123,8 @@ Ordura-main/
 | **Phase 0 — Foundation & PoC Gate** | **Completed** | Bare-metal local environment, FastAPI core, `/health`, `tests/db_guard.py`, PoC gate |
 | **Phase 1 — Database Foundation** | **Completed (Approved)** | 7 isolated DB roles, `ENABLE + FORCE RLS`, Migrations `001–003`, `AC-DB-01..12`, `F-08..F-14` guards |
 | **Phase 2 — Backend Core & Order Processing (`Slices 1–6`)** | **Completed (Approved)** | Migration `004`, Partner A/B adapters, Intake API, Durable Worker (`PARSE_RAW` & `APPLY_EVENT`), Order Core (`content_hash v1`, revisions), 4 Dashboard Read APIs, OpenAPI `3.1` contract. Verified with `208/208` Offline and `70/70` `REV_004` Live tests on isolated PostgreSQL `18.4`; merged locally into `main` |
-| **Phase 3–5 — Analytics, ML Pilot, React SPA & Hardening** | **Not Started (Planned)** | Deferred pending explicit authorization; see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) |
+| **Pre-Phase 3 Gate (`Slices 1–4`)** | **In Progress (Offline Verified)** | Slice 1 (`Migration 005` catalog DB + `DEF-09`), Slice 2 (Auth/CORS/Cookies/CSRF + `Migration 006`), Slice 3 (Worker CLI, Releaser fairness, Dev Bootstrap/Seed), Slice 4 (`/auth/me` `tenant_name`, `GET /api/v1/integrations/active`, canonical API inventory + drift check, docs metadata alignment — awaiting review & live DB verification) |
+| **Phases 3–6 — Dashboard, Analytics, Forecasting & Cloud Demo** | **Not Started (Planned)** | Deferred pending formal Pre-Phase 3 Gate closure; see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) |
 
 ---
 
@@ -180,12 +187,12 @@ With `APP_DATABASE_URL` and required settings configured in `.env`:
 .\venv\Scripts\uvicorn backend.app.main:app --reload
 ```
 
-- **Health checks:** `GET /health` and `GET /api/v1/health`
-- **Interactive OpenAPI docs:** `http://127.0.0.1:8000/docs` (Swagger UI) and `http://127.0.0.1:8000/redoc`
-- **Full API Contract (11 mounted routes):** See [`docs/api/phase2_backend_api_contract.md`](./docs/api/phase2_backend_api_contract.md)
+- **Health checks (operational probes):** `GET /health` and `GET /api/v1/health`
+- **Interactive OpenAPI docs (FastAPI utilities):** `http://127.0.0.1:8000/docs` (Swagger UI), `http://127.0.0.1:8000/redoc` (ReDoc), and `http://127.0.0.1:8000/openapi.json`
+- **Canonical API Inventory & Contract (`13` OpenAPI operations: `2` operational/health probes + `11` functional business APIs; `4` docs utility routes tracked separately):** See [`docs/api/phase2_backend_api_contract.md`](./docs/api/phase2_backend_api_contract.md) (verify offline with `python scripts/check_api_inventory.py`)
 
 ### Standalone Durable Worker Runtime
-Background job execution is decoupled from FastAPI `BackgroundTasks` (`ADR-006`). The standalone worker lifecycle (`PARSE_RAW`, `APPLY_EVENT`, `Reaper`, `Releaser`, `Sweeper`) is exposed programmatically via `backend/app/workers/runtime.py` (`build_worker_runtime`, `run_worker_once`, `run_worker_forever`).
+Background job execution is decoupled from FastAPI `BackgroundTasks` (`ADR-006`). The standalone worker lifecycle (`PARSE_RAW`, `APPLY_EVENT`, `Reaper`, `Releaser`, `Sweeper`) runs via `python -m backend.app.workers` (`backend/app/workers/__main__.py` and `backend/app/workers/runtime.py`).
 
 ---
 
@@ -212,25 +219,24 @@ Use the links below as entry points; see [`docs/README.md`](./docs/README.md) fo
 | [`docs/standards/naming_conventions.md`](./docs/standards/naming_conventions.md) | Official repository file & directory naming policy |
 | [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) | Verified current status, closed slices, and next steps |
 | [`docs/project/PROJECT_BRIEF.md`](./docs/project/PROJECT_BRIEF.md) | Domain scope, personas, boundaries, and partner roles |
-| [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) | End-to-end delivery roadmap (Phases 0–5) |
+| [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) | End-to-end delivery roadmap (Phases 0–6 & Pre-Phase 3 Gate) |
 | [`docs/project/TEAM_WORKFLOW.md`](./docs/project/TEAM_WORKFLOW.md) | Branching, PR review checklist, and team collaboration rules |
-| [`docs/api/phase2_backend_api_contract.md`](./docs/api/phase2_backend_api_contract.md) | Phase 2 REST API contract (11 endpoints, OpenAPI `3.1`) |
-| [`docs/architecture/system_design.md`](./docs/architecture/system_design.md) | High-level system architecture (`v2.0`) |
+| [`docs/api/phase2_backend_api_contract.md`](./docs/api/phase2_backend_api_contract.md) | Canonical REST API inventory & contract (`13` OpenAPI operations: `2` health + `11` functional; `4` docs utilities separated) |
+| [`docs/development/ordura_dev_bootstrap_and_seed.md`](./docs/development/ordura_dev_bootstrap_and_seed.md) | Local bare-metal `ordura_dev` bootstrap (`REV_006`) & synthetic seed runbook |
+| [`docs/architecture/system_design.md`](./docs/architecture/system_design.md) | Descriptive system architecture overview (`v2.0`, metadata aligned) |
 | [`docs/decisions/open_decisions.md`](./docs/decisions/open_decisions.md) | Resolved ADRs summary and open architectural items |
 
 ---
 
 ## Security & Production Readiness Notes
 
-> **Status: NOT Production-Ready.** ORDURA is currently a verified local MVP backend (`Phase 1` & `Phase 2` complete). Do **not** deploy to production until the remaining production hardening items are implemented and audited.
+> **Status: NOT Production-Ready.** ORDURA has completed Phase 1 & Phase 2 (`main`) and offline-verified Pre-Phase 3 Gate Slices 1–4, but live DB verification for `Migrations 005–006` and commercial production controls remain pending. Do **not** deploy to production with real customer/partner data until remaining hardening items are implemented and audited.
 
-Key remaining pre-production requirements documented in project reviews and status tracking:
+Key remaining pre-production / future-work requirements:
 
-1. **`MR-03` — Production Fail-Closed Configuration & Auth Hardening:**
-   - Extend `validate_production_fail_closed()` in `backend/app/core/config.py` to reject insecure default/placeholder values for `JWT_SECRET_KEY`, `SECRET_KEY`, and `PARTNER_KEY_PEPPER_V1`, as well as `DEBUG=True`, when `ENVIRONMENT="production"`.
-   - Restrict CORS configuration in `backend/app/main.py` (which currently allows `allow_origins=["*"]` with `allow_credentials=True` under `DEBUG=True`).
-   - Add dedicated rate limiting and strict UUID validation error handling on `/api/v1/auth/login` and `/api/v1/auth/refresh` in `backend/app/api/v1/auth.py`.
-2. **`OD-07` — Production Webhook Signature Protocol (Deferred from Phase 2):**
-   - Implement the final production partner webhook signing contract (`HMAC` signature verification, `AES-256-GCM` secret encryption at rest, and `integration_credentials` storage). Phase 2 covers dev-only mock authentication (`ORDURA-DEV-AUTH-v1`), which is already blocked in `ENVIRONMENT="production"` (`UD-P2-02 Option A`).
-3. **Operational Deployment Controls:**
-   - Replace single-process `ProcessLocalRateLimiter` with distributed rate limiting for multi-process deployments, configure TLS termination, externalize secrets management, and apply database migrations to production/staging environments via controlled `ordura_migrator` workflows.
+1. **Live Database Verification & Gate Closure (`Pre-Phase 3 Gate`):**
+   - `DEF-01 / MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id off-loop, process-local rate limiting, cookie/CSRF session rotation), `DEF-04..07`, and `DEF-09` have been implemented and offline-verified in Pre-Phase 3 Slices 1–4, with live PostgreSQL verification of `Migrations 005–006` and RLS policies pending separate authorization.
+2. **`OD-07` — Production Webhook Signature Protocol (`Future Work`):**
+   - Implement the final production partner webhook signing contract (`HMAC` signature verification, `AES-256-GCM` secret encryption at rest, and `integration_credentials` storage). Current intake uses dev-only mock authentication (`ORDURA-DEV-AUTH-v1`), which fails closed in `ENVIRONMENT="production"` (`UD-P2-02 Option A`).
+3. **Commercial / Multi-Instance Operational Controls (`Future Work`):**
+   - Replace single-process `BoundedProcessLocalRateLimiter` / `ProcessLocalRateLimiter` with distributed rate limiting for multi-process deployments, configure TLS termination, externalize secrets management, evaluate `OD-08`, and apply database migrations via controlled `ordura_migrator` workflows.

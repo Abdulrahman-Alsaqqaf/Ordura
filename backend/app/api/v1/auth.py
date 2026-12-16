@@ -50,7 +50,9 @@ from backend.app.core.rate_limit import (
     validate_request_origin,
 )
 from backend.app.core.rls import (
+    SETTING_PLATFORM_ADMIN,
     set_auth_email_context,
+    set_config_param,
     set_tenant_context,
     switch_to_app_role,
 )
@@ -66,6 +68,7 @@ from backend.app.core.security import (
     hash_refresh_token,
     verify_password_async,
 )
+from backend.app.models.tenant import Tenant
 from backend.app.models.user import User
 from backend.app.schemas.auth import (
     CurrentUserResponse,
@@ -819,19 +822,44 @@ async def logout(
     "/me",
     response_model=CurrentUserResponse,
     status_code=status.HTTP_200_OK,
-    summary="Get authenticated user profile and assigned branches",
+    summary="Get authenticated user profile, tenant name, and assigned branches",
 )
 async def get_current_user_profile(
     current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
 ) -> CurrentUserResponse:
-    """Returns the profile of the currently authenticated user with assigned branches."""
+    """
+    Returns the profile of the currently authenticated user with assigned branches
+    and, for tenant-scoped identities, the display name of their authorized tenant.
+
+    Security & Isolation (`Pre-Phase 3 Gate — Slice 4`):
+    - Resolves `tenant_name` strictly from DB-verified `current_user.tenant_id` under
+      direct `ordura_app` transaction-local single-tenant RLS (`ordura.is_platform_admin = 'false'`
+      and `ordura.current_tenant_id = str(current_user.tenant_id)`).
+    - NEVER accepts a client-supplied `tenant_id` and NEVER bypasses RLS.
+    - For `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`), returns explicit `tenant_name: null`
+      without querying `public.tenants`.
+    """
     assigned_branch_ids = getattr(current_user, "assigned_branch_ids", [])
+    tenant_name: Optional[str] = None
+
+    if current_user.role != "PLATFORM_SUPER_ADMIN" and current_user.tenant_id is not None:
+        if not db.in_transaction():
+            await db.begin()
+        await set_config_param(db, SETTING_PLATFORM_ADMIN, "false")
+        await set_tenant_context(db, current_user.tenant_id, enforce_role=False)
+        tenant_res = await db.execute(
+            select(Tenant.name).where(Tenant.id == current_user.tenant_id)
+        )
+        tenant_name = tenant_res.scalar_one_or_none()
+
     return CurrentUserResponse(
         id=current_user.id,
         email=current_user.email,
         full_name=current_user.full_name,
         role=current_user.role,
         tenant_id=current_user.tenant_id,
+        tenant_name=tenant_name,
         is_active=current_user.is_active,
         assigned_branch_ids=assigned_branch_ids,
     )

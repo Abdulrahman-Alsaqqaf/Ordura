@@ -1,9 +1,11 @@
-# ORDURA — Phase 2 Backend API Contract
+# ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.0.0` (Phase 2 MVP — OpenAPI `3.1` Parity)\
-> **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`\
+> **Contract Version:** `2.1.0` (Pre-Phase 3 Gate — OpenAPI `3.1` Parity; extends Phase 2 Contract `2.0.0`)\
+> **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
+> **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`, `Pre-Phase 3 Decision Freeze v1.0`\
 > **Base API Prefix:** `/api/v1`\
-> **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)
+> **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
+> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`
 
 ---
 
@@ -17,46 +19,162 @@
    - All monetary fields (`total_amount`, `subtotal_amount`, `discount_total`, `delivery_fee`, `tax_total`, `unit_price`, `line_total`) preserve exact `Decimal` precision and serialize in JSON strictly as **fixed 3-decimal strings** (e.g., `"95.500"`, `"0.000"`), or `null` when optional and absent. Binary floating-point values are never emitted.
    - `currency` is always a trimmed 3-letter uppercase ISO-4217 code (`^[A-Z]{3}$`, e.g., `"SAR"`).
 4. **Strict Non-Disclosure Exclusions:**
-   - The following fields are **NEVER** exposed by any Phase 2 HTTP endpoint:
+   - The following fields are **NEVER** exposed by any HTTP endpoint:
      - `raw_payload` (raw partner webhook bytes)
-     - `source_extras` (excluded from Slice 6 Read APIs per `S6-D4`)
+     - `source_extras` (excluded from Read APIs per `S6-D4`)
      - `content_hash`, `content_hash_version` (internal deduplication fields)
-     - `menu_item_id` (deferred per `B-3` / `OD-01`)
-     - `tenant_id`, `integration_id` (internal tenancy/integration routing identifiers on order DTOs)
+     - `menu_item_id` (not exposed on Phase 2 order line-item DTOs; catalog CRUD & `APPLY_EVENT` mapping resolution belong to Phase 3 Backend Prep)
+     - `tenant_id`, `integration_id` on order DTOs (internal tenancy/integration routing identifiers; note `ActiveIntegrationSummaryDTO` intentionally exposes `integration_id` for the current tenant's active partner list without exposing `tenant_id`)
      - `actor_user_id`, `external_event_id`, `dedup_key`, `dedup_key_type`, `raw_event_id`, `job_id` (internal audit/traceability fields on status history DTOs)
-     - Any database DSN, password, `dev_secret`, signing key, or unfiltered security header.
+     - `refresh_token` and `csrf_token` in JSON bodies (transported exclusively via host-only cookies)
+     - `adapter_name`, `clock_skew_suspected`, raw `source_configs` rows, API keys, passwords, webhook/signing secrets, `dev_secret`, encrypted credential blobs, database DSNs, or unfiltered security headers.
 5. **Canonical Order Status Enum (`CANONICAL_ORDER_STATUSES`):**
    - `NEW`, `PENDING_CONFIRMATION`, `PREPARING`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`.
    - Terminal statuses: `DELIVERED`, `CANCELLED`.
 
 ---
 
-## 2. Mounted Route Inventory (`/api/v1` — OpenAPI 3.1 Parity)
+## 2. Canonical Registered Route Inventory (OpenAPI 3.1 Parity)
 
-| Method | Path | Auth Mechanism | Allowed Actors / Roles | Purpose |
-| :---: | :--- | :--- | :--- | :--- |
-| `GET` | `/health` | None | Public / Probes | Root health & DB connectivity check |
-| `GET` | `/api/v1/health` | None | Public / Probes | Versioned health & DB connectivity check |
-| `POST` | `/api/v1/auth/login` | Email + Argon2id Password | All active ORDURA users | Issue JWT access & refresh pair |
-| `POST` | `/api/v1/auth/refresh` | Refresh JWT | Active user | Renew JWT access & refresh pair |
-| `GET` | `/api/v1/auth/me` | Bearer Access JWT | All active ORDURA users | Authenticated user profile & assigned branches |
-| `POST` | `/api/v1/ingest/{source_code}` | `ORDURA-DEV-AUTH-v1` (non-prod only) | Configured mock partner sender | Unified webhook intake (`ORDER_UPSERT` & `STATUS_CHANGE`) |
-| `GET` | `/api/v1/ingest/events/{raw_event_id}` | `ORDURA-DEV-AUTH-v1` (non-prod only) | Owning `(tenant_id, integration_id)` sender | Scoped raw event receipt & derived state lookup |
-| `GET` | `/api/v1/branches` | Bearer Access JWT | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403` for `PLATFORM_SUPER_ADMIN`) | List authorized tenant branches |
-| `GET` | `/api/v1/orders` | Bearer Access JWT | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403` for `PLATFORM_SUPER_ADMIN`) | Paginated, filtered, sorted tenant orders |
-| `GET` | `/api/v1/orders/{order_id}` | Bearer Access JWT | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403` for `PLATFORM_SUPER_ADMIN`) | Full canonical order detail + line items |
-| `GET` | `/api/v1/orders/{order_id}/history` | Bearer Access JWT | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403` for `PLATFORM_SUPER_ADMIN`) | Chronological append-only status history |
+This section is the **single canonical route inventory** for ORDURA. Counts and routes are derived directly from FastAPI's mounted route registry (`app.routes`) and generated OpenAPI `3.1` schema (`app.openapi()["paths"]`), explicitly separating **Operational / Health Probes**, **Functional Business APIs**, and **FastAPI Built-In Documentation Utilities** to prevent manual counting ambiguity (such as historical `10`-vs-`11` totals).
+
+### 2.1 Inventory Count Summary
+
+<!-- API_INVENTORY:SUMMARY:START -->
+| Metric Key | Category | Count | Included in OpenAPI `paths` |
+| :--- | :--- | :---: | :---: |
+| `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
+| `functional_business_routes` | Functional Business APIs | `11` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 11`) | `13` | Yes |
+| `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
+<!-- API_INVENTORY:SUMMARY:END -->
+
+> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Since Phase 2 closure, Pre-Phase 3 Slice 2 added `POST /api/v1/auth/logout` and Slice 4 added `GET /api/v1/integrations/active`, bringing the authoritative OpenAPI set to **`13` operations** (**`2` operational/health probes** + **`11` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
+
+### 2.2 Operational & Health Probe Routes (Public / Non-Business)
+
+<!-- API_INVENTORY:OPERATIONAL:START -->
+| Method | Path | Category | Auth Requirement | Tenant Scope | Purpose |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Operational Probe | None (Public) | Non-tenant-scoped | Root liveness & PostgreSQL `ordura_app` connectivity check |
+| `GET` | `/api/v1/health` | Operational Probe | None (Public) | Non-tenant-scoped | Versioned liveness & PostgreSQL `ordura_app` connectivity check |
+<!-- API_INVENTORY:OPERATIONAL:END -->
+
+### 2.3 Functional Business API Routes
+
+<!-- API_INVENTORY:FUNCTIONAL:START -->
+| Method | Path | Category | Auth Requirement | Tenant Scope | Allowed Actors / Roles | Purpose |
+| :---: | :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Authentication & Session | Email + Argon2id password (optional `Origin` check; rate-limited) | User-resolved via `ordura.auth_email` RLS | All active ORDURA users | Authenticate user, persist hashed session, set host-only `HttpOnly` refresh & CSRF cookies, return short-lived access JWT |
+| `POST` | `/api/v1/auth/refresh` | Authentication & Session | `ordura_refresh_token` HttpOnly cookie + strict `Origin` + Double-Submit CSRF (`ordura_csrf_token` + `X-CSRF-Token`) | Pre-tenant-context atomic rotation (`tenant_id` or `NULL` for Super Admin) | Active session owners (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) | Atomically rotate refresh cookie with token reuse detection and mint a fresh short-lived access JWT |
+| `POST` | `/api/v1/auth/logout` | Authentication & Session | Strict `Origin` + Double-Submit CSRF when refresh cookie present (idempotent when absent) | Session-family scoped revocation | Active or already-revoked session owners | Revoke current refresh session family and clear both auth cookies |
+| `GET` | `/api/v1/auth/me` | Authentication & Session | Bearer Access JWT | Tenant-scoped RLS for restaurant roles (`tenant_name` resolved); Platform-scoped (`tenant_id=null`, `tenant_name=null`) for Super Admin | All active ORDURA users | Return authenticated user profile (`CurrentUserResponse`), `tenant_name`, and assigned branch IDs |
+| `POST` | `/api/v1/ingest/{source_code}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Server-bound `(tenant_id, integration_id)` under tenant RLS | Configured mock partner sender | Unified durable webhook intake (`ORDER_UPSERT` & `STATUS_CHANGE`) |
+| `GET` | `/api/v1/ingest/events/{raw_event_id}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Owning `(tenant_id, integration_id)` under tenant RLS | Owning partner sender | Scoped raw event receipt & derived state lookup (`ReceiptResponse`) |
+| `GET` | `/api/v1/branches` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List authorized tenant branches (`BranchSummaryDTO`) |
+| `GET` | `/api/v1/integrations/active` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List current tenant's active delivery partner integrations (`ActiveIntegrationSummaryDTO`, zero secrets) |
+| `GET` | `/api/v1/orders` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Paginated, filtered, deterministically sorted tenant orders (`OrderSummaryDTO`) |
+| `GET` | `/api/v1/orders/{order_id}` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Full canonical order detail + current line items (`OrderDetailDTO`, `OrderItemDTO`) |
+| `GET` | `/api/v1/orders/{order_id}/history` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Chronological append-only order status history (`OrderStatusHistoryEntryDTO`) |
+<!-- API_INVENTORY:FUNCTIONAL:END -->
+
+### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)
+
+<!-- API_INVENTORY:DOCS_UTILITY:START -->
+| Method | Path | Category | Auth Requirement | Tenant Scope | Purpose |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/openapi.json` | OpenAPI Utility | None (Public / Dev Tooling) | Non-tenant-scoped | Machine-readable OpenAPI `3.1` schema |
+| `GET` | `/docs` | Documentation Utility | None (Public / Dev Tooling) | Non-tenant-scoped | Interactive Swagger UI |
+| `GET` | `/docs/oauth2-redirect` | Documentation Utility | None (Public / Dev Tooling) | Non-tenant-scoped | Swagger UI OAuth2 redirect helper |
+| `GET` | `/redoc` | Documentation Utility | None (Public / Dev Tooling) | Non-tenant-scoped | ReDoc API reference UI |
+<!-- API_INVENTORY:DOCS_UTILITY:END -->
 
 > **Explicit Route Restrictions:**
 > - **NO** `/api/v1/ingest/{source_code}/orders` or `/api/v1/ingest/{source_code}/status` sub-routes exist (`UD-P2-03 Option A`).
-> - **NO** write/mutation routes exist on `/api/v1/orders` or `/api/v1/branches` in Phase 2 (`STAFF` status updates and CRUD are out of scope).
-> - **NO** `tenant_id` query parameter override exists on any Restaurant Dashboard Read endpoint (`UD-P2-04 Option A`).
+> - **NO** write/mutation routes exist on `/api/v1/orders`, `/api/v1/branches`, or `/api/v1/integrations` (`STAFF` order mutations are permanently out of scope per `ADR-001`; integration management is outside this contract).
+> - **NO** client-supplied `tenant_id` query parameter override exists on `/api/v1/auth/me` or any Restaurant Dashboard Read endpoint (`UD-P2-04 Option A`).
+
+### 2.5 Inventory Drift Verification
+
+To verify this inventory offline against the live FastAPI route registry (zero database connections):
+
+```powershell
+python scripts/check_api_inventory.py
+python scripts/check_api_inventory.py --print-registered
+```
+
+Automated regression drift checks run in `tests/test_pre_phase3_slice4_api_and_docs_readiness.py` and fail immediately if any route is added, removed, hidden, duplicated, or misclassified between operational probes, functional APIs, and documentation utility routes.
 
 ---
 
-## 3. Section A — Intake & Scoped Receipt Endpoints (`Slice 3`, `§13.1`)
+## 3. Section A — Authentication & Session Endpoints (`Slice 2` & `Slice 4`)
 
-### 3.1 Dev Mock Sender Authentication (`ORDURA-DEV-AUTH-v1` — `UD-P2-02 Option A`)
+### 3.1 `POST /api/v1/auth/login`
+
+Authenticates an active user using non-blocking Argon2id verification (`asyncio.to_thread`) with dummy-hash timing equalization and generic non-enumerating `401 Unauthorized` across unknown email, wrong password, and inactive accounts.
+
+- **Rate Limiting & Origin:** Enforces process-local bounded rate limits (`429 Too Many Requests` + `Retry-After`) and validates the `Origin` header against `CORS_ORIGINS` when present (`403 Forbidden` if disallowed).
+- **Cookie Transport (`Decision Freeze §3`):**
+  - Sets host-only `HttpOnly` refresh cookie (`ordura_refresh_token`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure=true` in production).
+  - Sets host-only JS-readable Double-Submit CSRF cookie (`ordura_csrf_token`, `Path=/`, `HttpOnly=False`, `SameSite=Lax`).
+- **`200 OK` Response (`TokenResponse`):** Returns `access_token`, `token_type`, `expires_in`, `user_id`, `email`, `full_name`, `role`, `tenant_id`. **NEVER** returns `refresh_token` or `csrf_token` in JSON.
+
+### 3.2 `POST /api/v1/auth/refresh`
+
+Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived access JWT without accepting or returning refresh tokens in JSON (`requestBody` absent in OpenAPI).
+
+- **Security Controls:** Requires allowed `Origin` (`403`), matching `ordura_csrf_token` cookie and `X-CSRF-Token` header (`403`), and valid `ordura_refresh_token` cookie (`403` if absent; `401` if malformed/invalid/expired/reused/revoked — zero `500` on malformed UUIDs).
+- **Atomic Rotation & Reuse Detection:** Consumes the current refresh token once, revokes the entire session family durably before returning generic `401` on reuse detection, and preserves `PLATFORM_SUPER_ADMIN` (`tenant_id = null`) pre-tenant-context rotation.
+
+### 3.3 `POST /api/v1/auth/logout`
+
+Revokes the current session family and clears both `ordura_refresh_token` and `ordura_csrf_token` with matching host-only cookie attributes.
+
+- **Security & Idempotency:** Requires allowed `Origin` (`403`). When `ordura_refresh_token` is present, requires matching Double-Submit CSRF (`403`). When the cookie is absent or the family is already revoked, safely clears both cookies and returns `200 OK` (`{"status": "logged_out"}`).
+
+### 3.4 `GET /api/v1/auth/me` (`CurrentUserResponse`)
+
+Returns the authenticated user's profile, authorized restaurant tenant display name (`tenant_name`), and assigned branch IDs.
+
+- **Authentication & RLS:** Requires `Authorization: Bearer <access_jwt>` validated against DB-authoritative `role`, `tenant_id`, and `is_active` under direct `ordura_app`.
+- **Tenant Name Resolution (`Slice 4`):**
+  - For tenant-scoped users (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`), resolves `tenant_name` from `public.tenants` strictly under active transaction-local single-tenant RLS (`ordura.is_platform_admin = 'false'`, `ordura.current_tenant_id = str(current_user.tenant_id)`). Never accepts a client-supplied `tenant_id`.
+  - For `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`), returns explicit `tenant_id: null` and `tenant_name: null` without executing any query against `public.tenants`.
+
+**`200 OK` Response (`CurrentUserResponse` — tenant-scoped user):**
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "email": "dev.admin@ordura.example",
+  "full_name": "Restaurant Alpha Admin",
+  "role": "RESTAURANT_ADMIN",
+  "tenant_id": "22222222-2222-4222-8222-222222222222",
+  "tenant_name": "Restaurant Alpha",
+  "is_active": true,
+  "assigned_branch_ids": []
+}
+```
+
+**`200 OK` Response (`CurrentUserResponse` — `PLATFORM_SUPER_ADMIN`):**
+```json
+{
+  "id": "33333333-3333-4333-8333-333333333333",
+  "email": "dev.superadmin@ordura.example",
+  "full_name": "ORDURA Platform Super Admin",
+  "role": "PLATFORM_SUPER_ADMIN",
+  "tenant_id": null,
+  "tenant_name": null,
+  "is_active": true,
+  "assigned_branch_ids": []
+}
+```
+- **Error Responses:** `401 Unauthorized` (missing, invalid, expired, malformed, or drifted JWT), `403 Forbidden` (inactive user account).
+
+---
+
+## 4. Section B — Intake & Scoped Receipt Endpoints (`Slice 3`, `§13.1`)
+
+### 4.1 Dev Mock Sender Authentication (`ORDURA-DEV-AUTH-v1` — `UD-P2-02 Option A`)
 
 Available **strictly** when `ENVIRONMENT in {"development", "testing"}` AND `ALLOW_DEV_MOCK_PARTNER_AUTH=true`. Fails closed (`ConfigurationError` / `RuntimeError`) in `ENVIRONMENT="production"` or any invalid environment.
 
@@ -72,7 +190,7 @@ Available **strictly** when `ENVIRONMENT in {"development", "testing"}` AND `ALL
 
 ---
 
-### 3.2 `POST /api/v1/ingest/{source_code}`
+### 4.2 `POST /api/v1/ingest/{source_code}`
 
 Single unified intake gateway for all partner webhook event types (`ORDER_UPSERT` and `STATUS_CHANGE`).
 
@@ -95,7 +213,7 @@ Single unified intake gateway for all partner webhook event types (`ORDER_UPSERT
 
 ---
 
-### 3.3 `GET /api/v1/ingest/events/{raw_event_id}`
+### 4.3 `GET /api/v1/ingest/events/{raw_event_id}`
 
 Authenticated, tenant- and integration-scoped receipt lookup (`UD-P2-03 Option A`). Possessing a `raw_event_id` alone grants zero access.
 
@@ -123,11 +241,11 @@ Authenticated, tenant- and integration-scoped receipt lookup (`UD-P2-03 Option A
 
 ---
 
-## 4. Section B — Restaurant Dashboard Read Endpoints (`Slice 6`, `§13.2`)
+## 5. Section C — Restaurant Dashboard Read Endpoints (`Slice 6` & `Pre-Phase 3 Slice 4`)
 
-### 4.1 Authentication, RBAC & RLS Guard (`UD-P2-04 Option A`, `S6-D5`)
+### 5.1 Authentication, RBAC & RLS Guard (`UD-P2-04 Option A`, `S6-D5`)
 
-All four Restaurant Dashboard Read endpoints require `Authorization: Bearer <access_jwt>` enforced by `require_tenant_dashboard_user`:
+All five Restaurant Dashboard Read endpoints (`GET /api/v1/branches`, `GET /api/v1/integrations/active`, `GET /api/v1/orders`, `GET /api/v1/orders/{order_id}`, `GET /api/v1/orders/{order_id}/history`) require `Authorization: Bearer <access_jwt>` enforced by `require_tenant_dashboard_user`:
 
 1. **Fast-Fail JWT Validation:** Missing, malformed, expired, or non-`access` JWTs fail immediately with **`401 Unauthorized`** before acquiring a database session.
 2. **Direct `ordura_app` Verification:** Verifies live `session_user == current_user == 'ordura_app'` (`NOBYPASSRLS`, zero `SET ROLE` / `SET LOCAL ROLE`).
@@ -135,13 +253,13 @@ All four Restaurant Dashboard Read endpoints require `Authorization: Bearer <acc
    - Queries `public.users` within transaction-local RLS and verifies strict consistency between JWT `tenant_id` and DB `users.tenant_id` (`401 Unauthorized` on mismatch or missing user).
    - Verifies DB `users.is_active == true` (`403 Forbidden` if disabled).
    - Enforces DB `users.role in {"RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"}` (stale JWT roles never override DB role).
-   - **`PLATFORM_SUPER_ADMIN` ALWAYS receives `403 Forbidden`** on all four endpoints (and `ordura.is_platform_admin` is immediately reset to `'false'`).
+   - **`PLATFORM_SUPER_ADMIN` ALWAYS receives `403 Forbidden`** on all five endpoints (and `ordura.is_platform_admin` is immediately reset to `'false'`).
 4. **Transaction-Local Single-Tenant RLS:** Sets `pg_catalog.set_config('ordura.is_platform_admin', 'false', true)` and `pg_catalog.set_config('ordura.current_tenant_id', str(user.tenant_id), true)` prior to all dashboard queries.
 5. **Branch Scope:** Loads DB-authoritative `assigned_branch_ids` from `public.user_branch_assignments` for `BRANCH_SUPERVISOR`.
 
 ---
 
-### 4.2 `GET /api/v1/branches` (`S6-D1`)
+### 5.2 `GET /api/v1/branches` (`S6-D1`)
 
 Returns all branches authorized for the authenticated restaurant user, without pagination.
 
@@ -175,7 +293,42 @@ Returns all branches authorized for the authenticated restaurant user, without p
 
 ---
 
-### 4.3 `GET /api/v1/orders` (`S6-D2`, `S6-D3`, `S6-D4`)
+### 5.3 `GET /api/v1/integrations/active` (`Pre-Phase 3 Gate — Slice 4`)
+
+Returns the current tenant's active delivery partner integrations using a minimal non-secret allowlist DTO so the dashboard can render partner/source filter options safely.
+
+- **Query Parameters:** None (`tenant_id` and `is_active` override parameters are NOT accepted).
+- **Isolation & Filtering:**
+  - Executes strictly under direct `ordura_app` transaction-local tenant RLS (`ordura.is_platform_admin = 'false'`, `ordura.current_tenant_id = str(principal.tenant_id)`).
+  - Returns only rows belonging to the authenticated tenant where **both** `integrations.is_active = true` and `delivery_partners.is_active = true`.
+  - Excludes inactive integrations, inactive partners, and all other tenants' integrations.
+  - Returns `[]` cleanly when the tenant has no active integrations.
+  - Read-only (`GET` only; no create/update/activate/deactivate/delete operations).
+- **Deterministic Ordering:** `(delivery_partners.code ASC, integrations.id ASC)`.
+- **Response (`200 OK`):** `list[ActiveIntegrationSummaryDTO]` (exact 5 allowlisted fields; zero secrets, zero credentials, zero `source_configs`, zero `adapter_name`):
+```json
+[
+  {
+    "integration_id": "44444444-4444-4444-8444-444444444444",
+    "source_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "source_code": "mock_partner_a",
+    "source_name": "Synthetic Mock Partner A",
+    "is_active": true
+  },
+  {
+    "integration_id": "55555555-5555-4555-8555-555555555555",
+    "source_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "source_code": "mock_partner_b",
+    "source_name": "Synthetic Mock Partner B",
+    "is_active": true
+  }
+]
+```
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden` (`PLATFORM_SUPER_ADMIN` or inactive user).
+
+---
+
+### 5.4 `GET /api/v1/orders` (`S6-D2`, `S6-D3`, `S6-D4`)
 
 Returns a paginated list of canonical orders (`PaginatedResponse[OrderSummaryDTO]`) scoped strictly to the caller's tenant and authorized branches.
 
@@ -236,7 +389,7 @@ Returns a paginated list of canonical orders (`PaginatedResponse[OrderSummaryDTO
 
 ---
 
-### 4.4 `GET /api/v1/orders/{order_id}` (`S6-D2`, `S6-D4`)
+### 5.5 `GET /api/v1/orders/{order_id}` (`S6-D2`, `S6-D4`)
 
 Returns complete canonical details for a single order including current line items ordered by `(line_no ASC, id ASC)`.
 
@@ -301,7 +454,7 @@ Returns complete canonical details for a single order including current line ite
 
 ---
 
-### 4.5 `GET /api/v1/orders/{order_id}/history` (`S6-D2`, `S6-D4`)
+### 5.6 `GET /api/v1/orders/{order_id}/history` (`S6-D2`, `S6-D4`)
 
 Returns the append-only canonical status history for a single order ordered deterministically by `(event_time ASC, received_at ASC, id ASC)`.
 
@@ -358,11 +511,30 @@ Returns the append-only canonical status history for a single order ordered dete
 
 ---
 
-## 5. Explicit Out-of-Scope Boundaries (Phase 2)
+## 6. Explicit Deferred, Future Work & Out-of-Scope Boundaries
 
-The following capabilities are intentionally excluded from Phase 2 and reserved for subsequent approved phases:
-- `STAFF` status mutation endpoints or order editing APIs.
-- `PLATFORM_SUPER_ADMIN` cross-tenant order/branch query APIs.
-- Public HTTP exposure of `order_content_revisions` / `order_content_revision_items`.
-- Manual operator `replay` / `resolve_review` APIs (`TM`).
-- Reporting export endpoints (`Excel` / `CSV` / `PDF` — Phase 4) and production partner webhook signing specifications (`OD-07`).
+The following capabilities are **NOT implemented** in the current mounted API surface:
+
+- **Phase 3 Backend Prep (Planned — Opening of Phase 3, NOT implemented in Pre-Phase 3 Slice 4):**
+  - Catalog CRUD endpoints & services for `menu_items` and `partner_menu_item_mappings`.
+  - `APPLY_EVENT` catalog mapping resolution (after task acceptance checks and before writing `order_items`, with unmatched items preserved as `menu_item_id = NULL`, controlled tenant-scoped RLS backfill, zero changes to `PARSE_RAW`, `content_hash v1`, or append-only `order_content_revision_items`).
+- **Planned (Phase 4 & Phase 5):**
+  - Direct indexed Analytics & BI endpoints (`ADR-005`) and reporting export endpoints (Phase 4).
+  - Demand forecasting & `Rules-First v1` promotional recommendation endpoints (Phase 5).
+- **Deferred / Future Work:**
+  - `OD-05` (customer ratings/reviews) and `Partner C` (`Deferred`).
+  - `PLATFORM_SUPER_ADMIN` cross-tenant management/query portal APIs (`Future Work`).
+  - Manual operator `replay` / `resolve_review` APIs (`TM`) and `Purger` (`Future Work`).
+  - Production webhook signing specification (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`) and `OD-08` (`Future Work`).
+- **Out of Scope (`ADR-001`):**
+  - `origin = STAFF` manual order status mutations, order editing APIs, driver dispatch, or partner menu/price mutations.
+  - Public HTTP exposure of `order_content_revisions` / `order_content_revision_items`.
+
+---
+
+## 7. Revision History
+
+| Version | Date | Scope |
+| :---: | :---: | :--- |
+| `2.0.0` | `2026-12-14` | Initial Phase 2 MVP OpenAPI `3.1` contract covering Intake (`Slice 3`) and Restaurant Dashboard Read APIs (`Slice 6`). |
+| `2.1.0` | `2026-12-17` | Pre-Phase 3 Gate Slice 4 alignment: unified canonical route inventory derived from FastAPI (`2` operational/health + `11` functional = `13` OpenAPI operations; `4` FastAPI docs utilities separated), added `POST /api/v1/auth/logout` & Slice 2 cookie/CSRF auth contracts, documented `tenant_name` on `GET /api/v1/auth/me`, added `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO`), and wired automated drift verification (`scripts/check_api_inventory.py`). |

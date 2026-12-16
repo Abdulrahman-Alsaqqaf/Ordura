@@ -554,6 +554,14 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice3_def07_dev_bootstrap_guards_dry_run_multistage_and_frozen_integrity",
         }
     ),
+    "tests/test_pre_phase3_slice4_api_and_docs_readiness.py": frozenset(
+        {
+            "test_slice4_a_auth_me_tenant_name_rls_and_superadmin_null_offline",
+            "test_slice4_b_active_integrations_rls_isolation_allowlist_and_zero_secrets_offline",
+            "test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline",
+            "test_slice4_d_docs_metadata_alignment_ast_purity_and_frozen_baselines_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

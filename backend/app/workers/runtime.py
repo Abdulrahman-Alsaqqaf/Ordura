@@ -22,14 +22,20 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import inspect
 import logging
-from typing import Awaitable, Callable, Optional, Sequence
+import re
+import signal
+from typing import Any, Awaitable, Callable, Optional, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from backend.app.adapters.registry import DEFAULT_ADAPTER_REGISTRY, AdapterRegistry
 from backend.app.core.config import Settings, resolve_validated_worker_settings
-from backend.app.core.database import initialize_worker_runtime_factories
+from backend.app.core.database import (
+    initialize_worker_runtime_factories,
+    reset_worker_engine_caches,
+)
 from backend.app.core.exceptions import ConfigurationError
 from backend.app.workers.dispatcher import (
     ApplyEventHandler,
@@ -43,8 +49,10 @@ from backend.app.workers.lifecycle import (
     validate_backoff_schedule,
 )
 from backend.app.workers.maintenance import (
+    MAX_RELEASER_GATEWAY_BATCH_SIZE,
     ReaperBatchResult,
     ReleaserBatchResult,
+    ReleaserKeyCursor,
     SweeperBatchResult,
     run_reaper_batch,
     run_releaser_batch,
@@ -52,6 +60,121 @@ from backend.app.workers.maintenance import (
 )
 
 logger = logging.getLogger(__name__)
+
+_PG_URI_CRED_RE = re.compile(
+    r"(postgres(?:ql)?(?:\+asyncpg)?://[^:\s]+:)([^@\s]+)(@)",
+    re.IGNORECASE,
+)
+
+
+def sanitize_worker_error(exc: BaseException) -> str:
+    """Formats an exception message safely without leaking PostgreSQL DSNs or credentials."""
+    raw = str(exc)
+    redacted = _PG_URI_CRED_RE.sub(r"\1<REDACTED>\3", raw)
+    if len(redacted) > 300:
+        redacted = redacted[:297] + "..."
+    return f"{type(exc).__name__}: {redacted}" if redacted else type(exc).__name__
+
+
+def _extract_engine_from_factory(factory: Any) -> Optional[Any]:
+    if factory is None:
+        return None
+    kw = getattr(factory, "kw", None)
+    if isinstance(kw, dict):
+        bound = kw.get("bind")
+        if bound is not None and callable(getattr(bound, "dispose", None)):
+            return bound
+    return None
+
+
+def _collect_unique_disposable_engines(*candidates: Any) -> tuple[Any, ...]:
+    unique: list[Any] = []
+    seen_ids: set[int] = set()
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        if not callable(getattr(candidate, "dispose", None)):
+            continue
+        obj_id = id(candidate)
+        if obj_id not in seen_ids:
+            seen_ids.add(obj_id)
+            unique.append(candidate)
+    return tuple(unique)
+
+
+def install_shutdown_signal_handlers(
+    loop: asyncio.AbstractEventLoop,
+    stop_event: asyncio.Event,
+    *,
+    signals_to_handle: Optional[Sequence[signal.Signals]] = None,
+) -> Callable[[], None]:
+    """
+    Installs idempotent cross-platform `SIGINT`/`SIGTERM` shutdown handlers (`DEF-04`).
+
+    - Uses `loop.add_signal_handler()` where supported (POSIX).
+    - Falls back cleanly to `signal.signal()` + `loop.call_soon_threadsafe()` on platforms
+      where `add_signal_handler` raises `NotImplementedError` (Windows).
+    - Multiple identical or successive signals set `stop_event` once without duplicating cleanup.
+    - Returns a restoration callback that unregisters/restores prior signal handlers cleanly.
+    """
+    if signals_to_handle is None:
+        target_sigs: list[signal.Signals] = [signal.SIGINT]
+        if hasattr(signal, "SIGTERM"):
+            target_sigs.append(signal.SIGTERM)
+    else:
+        target_sigs = list(signals_to_handle)
+
+    triggered = False
+
+    def _trigger_stop(sig_name: str) -> None:
+        nonlocal triggered
+        if triggered or stop_event.is_set():
+            return
+        triggered = True
+        logger.info("Worker received shutdown signal (%s); initiating graceful shutdown.", sig_name)
+        stop_event.set()
+
+    installed_loop_sigs: list[signal.Signals] = []
+    previous_sync_handlers: list[tuple[signal.Signals, Any]] = []
+
+    for sig in target_sigs:
+        sig_name = sig.name
+        try:
+            loop.add_signal_handler(sig, _trigger_stop, sig_name)
+            installed_loop_sigs.append(sig)
+            continue
+        except (NotImplementedError, RuntimeError, ValueError):
+            pass
+
+        try:
+            prev = signal.getsignal(sig)
+
+            def _sync_handler(_signum: int, _frame: Any, _name: str = sig_name) -> None:
+                if loop.is_closed():
+                    return
+                try:
+                    loop.call_soon_threadsafe(_trigger_stop, _name)
+                except RuntimeError:
+                    pass
+
+            signal.signal(sig, _sync_handler)
+            previous_sync_handlers.append((sig, prev))
+        except (ValueError, OSError, RuntimeError):
+            logger.debug("Unable to register signal handler for %s in current context.", sig_name)
+
+    def _restore() -> None:
+        for sig in installed_loop_sigs:
+            try:
+                loop.remove_signal_handler(sig)
+            except (NotImplementedError, RuntimeError, ValueError):
+                pass
+        for sig, prev in previous_sync_handlers:
+            try:
+                signal.signal(sig, prev)
+            except (ValueError, OSError, RuntimeError):
+                pass
+
+    return _restore
 
 
 @dataclass(frozen=True)
@@ -65,11 +188,12 @@ class MaintenanceTickResult:
 
 class WorkerRuntime:
     """
-    Standalone durable worker runtime (`Phase 2 — Slice 4`).
+    Standalone durable worker runtime (`Phase 2 — Slice 4`, hardened in `Pre-Phase 3 Slice 3`).
 
     Separates deterministic test-friendly execution (`run_worker_once`, `run_maintenance_once`)
     from continuous standalone operation (`run_worker_forever`), enforcing `LK-8`, `S4-D2`,
-    and `S4-D4` fail-closed at startup.
+    `S4-D4`, cycle-level exception isolation with bounded backoff, and idempotent graceful
+    shutdown with full `AsyncEngine` disposal (`DEF-04`).
     """
 
     def __init__(
@@ -85,6 +209,8 @@ class WorkerRuntime:
         apply_event_handler: Optional[ApplyEventHandler] = None,
         parse_raw_handler: Optional[ParseRawHandler] = None,
         backoff_schedule_seconds: Optional[Sequence[int]] = None,
+        owned_engines: Optional[Sequence[Any]] = None,
+        _owns_cached_factories: bool = False,
     ) -> None:
         cleaned_worker_id = worker_id.strip() if isinstance(worker_id, str) else ""
         if not cleaned_worker_id or len(cleaned_worker_id) > 128:
@@ -103,6 +229,20 @@ class WorkerRuntime:
         self._heartbeat_engine = heartbeat_autocommit_engine
         self._parse_raw_session_factory = parse_raw_session_factory
         self._t2_session_factory = t2_session_factory
+        self._owns_cached_factories: bool = bool(_owns_cached_factories)
+        self._closed: bool = False
+        self._close_lock: asyncio.Lock = asyncio.Lock()
+        self._releaser_cursor: Optional[ReleaserKeyCursor] = None
+
+        extracted = (
+            _extract_engine_from_factory(queue_session_factory),
+            heartbeat_autocommit_engine,
+            _extract_engine_from_factory(parse_raw_session_factory),
+            _extract_engine_from_factory(t2_session_factory),
+            *(owned_engines or ()),
+        )
+        self._owned_engines: tuple[Any, ...] = _collect_unique_disposable_engines(*extracted)
+
         self._dispatcher = JobDispatcher(
             queue_session_factory=queue_session_factory,
             heartbeat_autocommit_engine=heartbeat_autocommit_engine,
@@ -148,6 +288,7 @@ class WorkerRuntime:
             adapter_registry=adapter_registry,
             apply_event_handler=apply_event_handler,
             backoff_schedule_seconds=validated_backoff,
+            _owns_cached_factories=True,
         )
 
     @property
@@ -161,6 +302,52 @@ class WorkerRuntime:
     @property
     def dispatcher(self) -> JobDispatcher:
         return self._dispatcher
+
+    @property
+    def owned_engines(self) -> tuple[Any, ...]:
+        """Returns the deduplicated tuple of disposable engines owned by this runtime."""
+        return self._owned_engines
+
+    @property
+    def is_closed(self) -> bool:
+        return self._closed
+
+    @property
+    def releaser_cursor(self) -> Optional[ReleaserKeyCursor]:
+        """Current in-memory round-robin keyset cursor for Releaser fairness (`DEF-05`)."""
+        return self._releaser_cursor
+
+    async def close(self) -> int:
+        """
+        Idempotently disposes every `AsyncEngine` owned by this `WorkerRuntime` (`DEF-04`).
+
+        Safe to invoke multiple times (including upon duplicate shutdown signals): each owned
+        engine is disposed at most once. Returns the number of engines disposed on this call.
+        """
+        async with self._close_lock:
+            if self._closed:
+                return 0
+            self._closed = True
+            disposed_count = 0
+            for eng in self._owned_engines:
+                try:
+                    maybe_coro = eng.dispose()
+                    if inspect.isawaitable(maybe_coro):
+                        await maybe_coro
+                    disposed_count += 1
+                except Exception as exc:
+                    logger.warning(
+                        "Error disposing worker engine for '%s': %s",
+                        self._worker_id,
+                        sanitize_worker_error(exc),
+                    )
+            if self._owns_cached_factories:
+                reset_worker_engine_caches()
+            return disposed_count
+
+    async def dispose(self) -> int:
+        """Alias for `await close()`."""
+        return await self.close()
 
     async def run_worker_once(self) -> Optional[DispatchResult]:
         """
@@ -183,12 +370,18 @@ class WorkerRuntime:
         self,
         *,
         reaper_batch_size: int = 100,
-        releaser_batch_size: int = 200,
+        releaser_batch_size: int = MAX_RELEASER_GATEWAY_BATCH_SIZE,
+        releaser_max_pages: int = 1,
+        releaser_max_cycle_seconds: Optional[float] = None,
         sweeper_batch_size: int = 200,
         sweeper_i5_batch_size: int = 200,
         use_reaper_advisory_lock: bool = True,
     ) -> MaintenanceTickResult:
-        """Executes one deterministic pass of Reaper, Releaser, and Sweeper."""
+        """
+        Executes one deterministic pass of Reaper, Releaser, and Sweeper.
+        Persists `self._releaser_cursor` across ticks (`DEF-05`) so waiting keys beyond 200
+        advance fairly across consecutive ticks without starving.
+        """
         reaper_res = await run_reaper_batch(
             self._queue_session_factory,
             batch_size=reaper_batch_size,
@@ -199,7 +392,11 @@ class WorkerRuntime:
         releaser_res = await run_releaser_batch(
             self._queue_session_factory,
             batch_size=releaser_batch_size,
+            after_key=self._releaser_cursor,
+            max_pages=releaser_max_pages,
+            max_cycle_seconds=releaser_max_cycle_seconds,
         )
+        self._releaser_cursor = releaser_res.last_scanned_key
         sweeper_res = await run_sweeper_batch(
             self._queue_session_factory,
             batch_size=sweeper_batch_size,
@@ -232,7 +429,12 @@ class WorkerRuntime:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.warning("Maintenance loop '%s' error: %s", name, type(exc).__name__)
+                logger.warning(
+                    "Maintenance loop '%s' error (worker=%s): %s",
+                    name,
+                    self._worker_id,
+                    sanitize_worker_error(exc),
+                )
 
     async def run_worker_forever(
         self,
@@ -240,15 +442,25 @@ class WorkerRuntime:
         stop_event: Optional[asyncio.Event] = None,
         poll_interval_seconds: float = 0.25,
         enable_maintenance_loops: bool = True,
+        shutdown_timeout_seconds: float = 30.0,
+        error_backoff_base_seconds: float = 1.0,
+        error_backoff_max_seconds: float = 30.0,
+        dispose_on_exit: bool = False,
     ) -> None:
         """
-        Continuous standalone worker loop (`Phase 2 — Slice 4`).
+        Continuous standalone worker loop (`Phase 2 — Slice 4`, hardened in `DEF-04`).
 
-        `S4-D4` Production Backoff Guard:
-        - Accepts NO custom backoff schedule parameter.
-        - Fails closed with `ConfigurationError` if the runtime holds any non-default
-          backoff schedule (custom schedules are restricted strictly to deterministic
-          `ENVIRONMENT='testing'` unit/integration calls).
+        Guarantees:
+        - `S4-D4` Production Backoff Guard: accepts NO custom transient-retry backoff override
+          parameter and fails closed if runtime holds any non-default backoff schedule.
+        - Cycle-level exception isolation (`DEF-04`): catches unexpected `Exception` (NEVER
+          `BaseException`; ALWAYS propagates `asyncio.CancelledError`), logs redacted context,
+          applies bounded exponential backoff to prevent hot spinning, and continues to the
+          next cycle.
+        - Graceful shutdown (`DEF-04`): once `stop_event` is set, stops claiming new cycles,
+          allows any in-flight cycle up to `shutdown_timeout_seconds` to finish cleanly before
+          cancelling safely (leaving incomplete jobs for Lease/Reaper recovery — NEVER marking
+          them `SUCCEEDED`), stops maintenance loops, and optionally disposes owned engines.
         """
         if self._backoff_schedule != DEFAULT_TRANSIENT_BACKOFF_SECONDS:
             raise ConfigurationError(
@@ -261,9 +473,23 @@ class WorkerRuntime:
             raise ValueError(
                 f"poll_interval_seconds must be > 0, got {poll_interval_seconds!r}."
             )
+        if shutdown_timeout_seconds <= 0:
+            raise ValueError(
+                f"shutdown_timeout_seconds must be > 0, got {shutdown_timeout_seconds!r}."
+            )
+        if error_backoff_base_seconds <= 0:
+            raise ValueError(
+                f"error_backoff_base_seconds must be > 0, got {error_backoff_base_seconds!r}."
+            )
+        if error_backoff_max_seconds < error_backoff_base_seconds:
+            raise ValueError(
+                "error_backoff_max_seconds must be >= error_backoff_base_seconds."
+            )
 
         effective_stop = stop_event if stop_event is not None else asyncio.Event()
         maintenance_tasks: list[asyncio.Task[None]] = []
+        in_flight_task: Optional[asyncio.Task[Optional[DispatchResult]]] = None
+        consecutive_errors = 0
 
         if enable_maintenance_loops:
             maintenance_tasks.append(
@@ -280,13 +506,23 @@ class WorkerRuntime:
                     name=f"ordura-reaper-{self._worker_id}",
                 )
             )
+            async def _releaser_step() -> None:
+                res = await run_releaser_batch(
+                    self._queue_session_factory,
+                    batch_size=MAX_RELEASER_GATEWAY_BATCH_SIZE,
+                    after_key=self._releaser_cursor,
+                    max_pages=5,
+                    max_cycle_seconds=5.0,
+                )
+                self._releaser_cursor = res.last_scanned_key
+
             maintenance_tasks.append(
                 asyncio.create_task(
                     self._periodic_loop(
                         name="releaser",
                         interval_seconds=float(self._settings.WORKER_RELEASER_INTERVAL_SECONDS),
                         stop_event=effective_stop,
-                        action=lambda: run_releaser_batch(self._queue_session_factory),
+                        action=_releaser_step,
                     ),
                     name=f"ordura-releaser-{self._worker_id}",
                 )
@@ -319,7 +555,82 @@ class WorkerRuntime:
 
         try:
             while not effective_stop.is_set():
-                result = await self.run_worker_once()
+                in_flight_task = asyncio.create_task(
+                    self.run_worker_once(),
+                    name=f"ordura-cycle-{self._worker_id}",
+                )
+                stop_waiter = asyncio.create_task(effective_stop.wait())
+                try:
+                    done, _ = await asyncio.wait(
+                        {in_flight_task, stop_waiter},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    if not stop_waiter.done():
+                        stop_waiter.cancel()
+                        await asyncio.gather(stop_waiter, return_exceptions=True)
+
+                if in_flight_task not in done:
+                    # Shutdown requested while a cycle is actively in-flight: allow graceful drain
+                    try:
+                        await asyncio.wait_for(
+                            asyncio.shield(in_flight_task),
+                            timeout=shutdown_timeout_seconds,
+                        )
+                    except asyncio.TimeoutError:
+                        logger.warning(
+                            "In-flight worker cycle did not finish within %.2fs shutdown timeout "
+                            "(worker=%s); cancelling safely for Lease/Reaper recovery.",
+                            shutdown_timeout_seconds,
+                            self._worker_id,
+                        )
+                        in_flight_task.cancel()
+                        await asyncio.gather(in_flight_task, return_exceptions=True)
+                    except asyncio.CancelledError:
+                        in_flight_task.cancel()
+                        await asyncio.gather(in_flight_task, return_exceptions=True)
+                        raise
+                    except Exception as exc:
+                        logger.error(
+                            "In-flight worker cycle failed during shutdown (worker=%s): %s",
+                            self._worker_id,
+                            sanitize_worker_error(exc),
+                        )
+                    finally:
+                        in_flight_task = None
+                    break
+
+                # In-flight cycle completed before stop signal
+                try:
+                    result = in_flight_task.result()
+                    consecutive_errors = 0
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    consecutive_errors += 1
+                    backoff_s = min(
+                        error_backoff_max_seconds,
+                        error_backoff_base_seconds * (2 ** (consecutive_errors - 1)),
+                    )
+                    logger.error(
+                        "Unexpected worker cycle error (worker=%s, consecutive_errors=%d, "
+                        "backoff=%.2fs): %s",
+                        self._worker_id,
+                        consecutive_errors,
+                        backoff_s,
+                        sanitize_worker_error(exc),
+                    )
+                    try:
+                        await asyncio.wait_for(effective_stop.wait(), timeout=backoff_s)
+                        break
+                    except asyncio.TimeoutError:
+                        continue
+                finally:
+                    in_flight_task = None
+
+                if effective_stop.is_set():
+                    break
+
                 if result is None:
                     try:
                         await asyncio.wait_for(
@@ -331,11 +642,16 @@ class WorkerRuntime:
                         continue
         finally:
             effective_stop.set()
+            if in_flight_task is not None and not in_flight_task.done():
+                in_flight_task.cancel()
+                await asyncio.gather(in_flight_task, return_exceptions=True)
             for task in maintenance_tasks:
                 if not task.done():
                     task.cancel()
             if maintenance_tasks:
                 await asyncio.gather(*maintenance_tasks, return_exceptions=True)
+            if dispose_on_exit:
+                await self.close()
 
 
 def build_worker_runtime(
@@ -368,12 +684,20 @@ async def run_worker_forever(
     stop_event: Optional[asyncio.Event] = None,
     poll_interval_seconds: float = 0.25,
     enable_maintenance_loops: bool = True,
+    shutdown_timeout_seconds: float = 30.0,
+    error_backoff_base_seconds: float = 1.0,
+    error_backoff_max_seconds: float = 30.0,
+    dispose_on_exit: bool = False,
 ) -> None:
     """Top-level standalone continuous worker entrypoint."""
     await runtime.run_worker_forever(
         stop_event=stop_event,
         poll_interval_seconds=poll_interval_seconds,
         enable_maintenance_loops=enable_maintenance_loops,
+        shutdown_timeout_seconds=shutdown_timeout_seconds,
+        error_backoff_base_seconds=error_backoff_base_seconds,
+        error_backoff_max_seconds=error_backoff_max_seconds,
+        dispose_on_exit=dispose_on_exit,
     )
 
 
@@ -381,6 +705,8 @@ __all__ = [
     "MaintenanceTickResult",
     "WorkerRuntime",
     "build_worker_runtime",
+    "install_shutdown_signal_handlers",
     "run_worker_once",
     "run_worker_forever",
+    "sanitize_worker_error",
 ]

@@ -3,7 +3,7 @@ ORDURA Phase 2 Synthetic MVP Fixtures Seeder (`Phase 2 Plan §10`, `T53`, `UD-P2
 
 Seeds 100% synthetic test entities strictly into the isolated `ordura_test` database
 (port 15432, `ordura_app` role) protected by `tests/db_guard.py`:
-- Platform Super Admin (`platform_super_admin@ordura.synthetic.invalid`)
+- Platform Super Admin (`platform_super_admin@ordura.example`)
 - Tenant Alpha (`Synthetic Restaurant Alpha`) with branches `ALP-RYD-01` & `ALP-RYD-02`,
   `alpha_admin` (`RESTAURANT_ADMIN`), and `alpha_sup_main` (`BRANCH_SUPERVISOR` -> `ALP-RYD-01`)
 - Tenant Beta (`Synthetic Restaurant Beta`) with branch `BET-JED-01` and `beta_admin`
@@ -31,6 +31,7 @@ import os
 from typing import Any, Mapping, Optional
 import uuid
 
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +45,7 @@ from backend.app.core.rls import (
     switch_to_app_role,
 )
 from backend.app.core.security import hash_password
+from backend.app.schemas.auth import LoginRequest
 from tests.db_guard import (
     assert_destructive_ops_allowed,
     assert_safe_test_db_url,
@@ -51,10 +53,15 @@ from tests.db_guard import (
 )
 
 # =============================================================================
-# 1. 100% Synthetic Fixture Specifications (Phase 2 Plan §10 & T53)
+# 1. 100% Synthetic Fixture Specifications (Phase 2 Plan §10, T53 & DEF-06)
 # =============================================================================
 
-SYNTHETIC_EMAIL_DOMAIN: str = "ordura.synthetic.invalid"
+# RFC 2606 reserved synthetic example domain (`DEF-06`):
+# - Empirically accepted by installed `email-validator >= 2.2.0`, `pydantic.EmailStr`,
+#   `LoginRequest`, AND `T53` (whereas `.invalid` and `.test` are rejected by `EmailStr`).
+# - Zero real email provider ownership.
+SYNTHETIC_EMAIL_DOMAIN: str = "ordura.example"
+_EMAIL_STR_ADAPTER: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
 
 # Forbidden real-world vendor names / real email domains for T53 hygiene check
 _FORBIDDEN_REAL_BRANDS: tuple[str, ...] = (
@@ -237,9 +244,11 @@ def assert_seed_env_and_url_guard(
 
 def validate_synthetic_fixture_hygiene(spec: Mapping[str, Any] = SYNTHETIC_FIXTURE_SPEC) -> None:
     """
-    Pure `T53` hygiene guard proving all seed fixture definitions are 100% synthetic:
+    Pure `T53` + `DEF-06` hygiene guard proving all seed fixture definitions are 100% synthetic
+    AND accepted by real `pydantic.EmailStr` and `LoginRequest`:
     - Zero real delivery brand names or personal email providers.
-    - All synthetic user emails end with `@ordura.synthetic.invalid`.
+    - All synthetic user emails end with `@ordura.example` (RFC 2606 reserved synthetic domain).
+    - Every synthetic user email passes `pydantic.EmailStr` and `LoginRequest` validation.
     - Both partners explicitly define `source_config` so configs exist prior to any raw event.
     """
     serialized_lower = json.dumps(spec, ensure_ascii=False).lower()
@@ -256,10 +265,19 @@ def validate_synthetic_fixture_hygiene(spec: Mapping[str, Any] = SYNTHETIC_FIXTU
         spec["tenants"]["beta"]["users"]["admin"]["email"],
     ]
     for email in emails:
-        if not str(email).endswith(f"@{SYNTHETIC_EMAIL_DOMAIN}"):
+        email_str = str(email)
+        if not email_str.endswith(f"@{SYNTHETIC_EMAIL_DOMAIN}"):
             raise ValueError(
-                f"T53 synthetic hygiene violation: email '{email}' must use '@{SYNTHETIC_EMAIL_DOMAIN}'."
+                f"T53 synthetic hygiene violation: email '{email_str}' must use '@{SYNTHETIC_EMAIL_DOMAIN}'."
             )
+        try:
+            _EMAIL_STR_ADAPTER.validate_python(email_str)
+            LoginRequest(email=email_str, password="SyntheticValidationOnly!2026")
+        except ValidationError as exc:
+            raise ValueError(
+                f"T53 / DEF-06 login-compatibility violation: synthetic email '{email_str}' "
+                f"rejected by EmailStr/LoginRequest."
+            ) from exc
 
     for partner_key in ("mock_partner_a", "mock_partner_b"):
         partner_cfg = spec["partners"][partner_key]

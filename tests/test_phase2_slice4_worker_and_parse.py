@@ -1919,6 +1919,7 @@ def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
     """Static AST & source audit across all `backend/app/workers/*.py` modules (reconciled for Slice 5 `S5-D1`)."""
     expected_files = {
         "__init__.py",
+        "__main__.py",
         "lifecycle.py",
         "parse_raw_processor.py",
         "apply_event_processor.py",

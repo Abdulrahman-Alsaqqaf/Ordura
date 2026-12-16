@@ -545,6 +545,15 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice2_g_migration_006_static_orm_parity_and_frozen_001_to_005_untouched",
         }
     ),
+    "tests/test_pre_phase3_slice3_worker_and_dev_runtime.py": frozenset(
+        {
+            "test_slice3_def04_worker_cli_help_import_safety_and_startup_errors",
+            "test_slice3_def04_worker_exception_isolation_backoff_signals_drain_and_engine_disposal",
+            "test_slice3_def05_releaser_fairness_beyond_200_and_401_keys_no_starvation_no_duplicates",
+            "test_slice3_def06_synthetic_email_t53_idempotent_seed_and_real_http_login_e2e",
+            "test_slice3_def07_dev_bootstrap_guards_dry_run_multistage_and_frozen_integrity",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

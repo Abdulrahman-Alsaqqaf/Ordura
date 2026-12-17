@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import hashlib
 import json
-from typing import Any, Literal, Optional, Protocol, Sequence, Tuple, Union
+from typing import Any, Literal, Mapping, Optional, Protocol, Sequence, Tuple, Union
 import uuid
 
 from sqlalchemy import text
@@ -313,13 +313,32 @@ def resolve_status_dedup_key(
     return (fingerprint, "FALLBACK_FINGERPRINT", None)
 
 
-def serialize_canonical_items_for_gateway(items: Sequence[CanonicalOrderItem]) -> str:
+def _format_optional_menu_item_id(
+    resolved_menu_item_ids: Optional[Mapping[int, Optional[uuid.UUID]]],
+    line_no: int,
+) -> Optional[str]:
+    if resolved_menu_item_ids is None:
+        return None
+    menu_item_id = resolved_menu_item_ids.get(int(line_no))
+    if menu_item_id is None:
+        return None
+    if isinstance(menu_item_id, uuid.UUID):
+        return str(menu_item_id)
+    return str(uuid.UUID(str(menu_item_id)))
+
+
+def serialize_canonical_items_for_gateway(
+    items: Sequence[CanonicalOrderItem],
+    *,
+    resolved_menu_item_ids: Optional[Mapping[int, Optional[uuid.UUID]]] = None,
+) -> str:
     """
     Serializes normalized `CanonicalOrderItem` records into the JSON array expected by
     `public.fn_t2_insert_new_order` and `public.fn_t2_archive_and_replace_order_content`.
 
     Preserves exact `S5-D5` values (`item_description` `None` vs `""`, `options` `None` vs `[]`
-    in incoming order) and 3-decimal `NUMERIC(14, 3)` strings.
+    in incoming order), 3-decimal `NUMERIC(14, 3)` strings, and optional resolved canonical
+    `menu_item_id` values (`P3-BP-3`, serialized as UUID string or JSON `null`).
     """
     payload = [
         {
@@ -331,7 +350,10 @@ def serialize_canonical_items_for_gateway(items: Sequence[CanonicalOrderItem]) -
             "quantity": int(item.quantity),
             "line_total": format_decimal_3dp(item.line_total),
             "options": _serialize_options_for_canonical_json(item.options),
-            "menu_item_id": None,
+            "menu_item_id": _format_optional_menu_item_id(
+                resolved_menu_item_ids,
+                int(item.line_no),
+            ),
         }
         for item in sorted(items, key=lambda i: i.line_no)
     ]
@@ -1468,6 +1490,7 @@ async def apply_event(
     resolved_event: ResolvedEvent,
     *,
     precomputed_content_hash: Optional[str] = None,
+    resolved_menu_item_ids: Optional[Mapping[int, Optional[uuid.UUID]]] = None,
     gateway: OrderCoreGateway = DEFAULT_ORDER_CORE_GATEWAY,
 ) -> ApplyResult:
     """
@@ -1713,7 +1736,10 @@ async def apply_event(
             resolved_event,
             target_status=initial_status,
         )
-        items_json = serialize_canonical_items_for_gateway(ev.items)
+        items_json = serialize_canonical_items_for_gateway(
+            ev.items,
+            resolved_menu_item_ids=resolved_menu_item_ids,
+        )
         extras_json = serialize_source_extras_for_gateway(ev.source_extras)
         cancelled_at_param = (
             (ev.cancelled_at or ev.event_time) if initial_status == "CANCELLED" else None
@@ -1803,7 +1829,10 @@ async def apply_event(
     elif content_decision.action == "ARCHIVE_AND_REPLACE":
         if ev.placed_at is None or ev.currency is None or ev.total_amount is None:
             raise ValueError("ORDER_UPSERT replacement requires placed_at, currency, and total_amount.")
-        items_json = serialize_canonical_items_for_gateway(ev.items)
+        items_json = serialize_canonical_items_for_gateway(
+            ev.items,
+            resolved_menu_item_ids=resolved_menu_item_ids,
+        )
         extras_json = serialize_source_extras_for_gateway(ev.source_extras)
         replaced, rev_no = await gateway.archive_and_replace_order_content(
             session,

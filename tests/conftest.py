@@ -581,6 +581,15 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_assets_offline",
         }
     ),
+    "tests/test_phase3_bp3_apply_event_catalog_resolution.py": frozenset(
+        {
+            "test_bp3_a_resolve_branch_trusted_store_propagation_and_resolved_event_compat_offline",
+            "test_bp3_b_catalog_resolution_semantics_oad01_exclusivity_and_separation_offline",
+            "test_bp3_c_option_1a_ordering_branch_failure_safe_skip_and_status_change_offline",
+            "test_bp3_d_content_hash_invariance_replace_and_duplicate_no_rewrite_offline",
+            "test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_unchanged_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

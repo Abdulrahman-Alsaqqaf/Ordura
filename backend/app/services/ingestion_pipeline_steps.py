@@ -53,11 +53,12 @@ from backend.app.schemas.ingestion import (
 
 @dataclass(frozen=True)
 class BranchResolutionResult:
-    """Structured result of `resolve_branch()` (`Branch Resolver`, `D2`)."""
+    """Structured result of `resolve_branch()` (`Branch Resolver`, `D2`, `P3-BP-3`)."""
 
     resolved: bool
     branch_id: Optional[uuid.UUID] = None
     reason_code: Optional[str] = None
+    trusted_external_store_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -414,7 +415,7 @@ def validate_and_normalize_canonical_event(
 
 _RESOLVE_BRANCH_SQL = text(
     """
-    SELECT bpm.branch_id
+    SELECT bpm.branch_id, bpm.external_store_id
     FROM public.branch_partner_mappings bpm
     JOIN public.branches b
       ON b.tenant_id = bpm.tenant_id
@@ -437,12 +438,13 @@ async def resolve_branch(
     external_store_id: str,
 ) -> BranchResolutionResult:
     """
-    Resolves trusted `branch_id` for `(tenant_id, integration_id, external_store_id)` using
+    Resolves trusted `branch_id` and DB-authoritative `trusted_external_store_id`
+    (`bpm.external_store_id`) for `(tenant_id, integration_id, external_store_id)` using
     `public.branch_partner_mappings` joined with `public.branches` under active tenant RLS.
 
     Requires BOTH `bpm.is_active = true` AND `b.is_active = true`. Returns
     `BranchResolutionResult(resolved=False, reason_code='UNMAPPED_STORE')` on absence or
-    deactivation (`D2`).
+    deactivation (`D2`). NEVER falls back to an unverified raw `external_store_id` value.
     """
     cleaned_store_id = _normalize_nfc_trimmed(external_store_id)
     if not cleaned_store_id:
@@ -450,6 +452,7 @@ async def resolve_branch(
             resolved=False,
             branch_id=None,
             reason_code="UNMAPPED_STORE",
+            trusted_external_store_id=None,
         )
 
     row = (
@@ -468,12 +471,23 @@ async def resolve_branch(
             resolved=False,
             branch_id=None,
             reason_code="UNMAPPED_STORE",
+            trusted_external_store_id=None,
         )
+
+    # Extract trusted_external_store_id strictly from matched `bpm.external_store_id` column
+    # (never falls back to unverified input; remains None if absent in legacy test doubles).
+    raw_trusted_store = row.get("external_store_id")
+    trusted_store_id: Optional[str] = None
+    if raw_trusted_store is not None:
+        cleaned_trusted = str(raw_trusted_store).strip()
+        if cleaned_trusted:
+            trusted_store_id = cleaned_trusted
 
     return BranchResolutionResult(
         resolved=True,
         branch_id=uuid.UUID(str(row["branch_id"])),
         reason_code=None,
+        trusted_external_store_id=trusted_store_id,
     )
 
 
@@ -575,10 +589,11 @@ def build_resolved_event(
     event_ordinal: int,
     received_at: datetime,
     ordering_key: Optional[str] = None,
+    trusted_external_store_id: Optional[str] = None,
 ) -> ResolvedEvent:
     """
     Constructs the immutable `ResolvedEvent` delivered from `T2` pre-`L1` steps to
-    `Order Management` (`Pipeline §11.2`).
+    `Order Management` (`Pipeline §11.2`, `P3-BP-3`).
     """
     if not status_mapping.mapped:
         raise ValueError(
@@ -598,6 +613,7 @@ def build_resolved_event(
         branch_id=branch_id,
         source_id=source_id,
         integration_id=integration_id,
+        trusted_external_store_id=trusted_external_store_id,
         event=normalized_event,
         source_config=config_snapshot,
         canonical_status=status_mapping.canonical_status,

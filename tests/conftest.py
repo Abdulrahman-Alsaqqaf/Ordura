@@ -562,6 +562,16 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice4_d_docs_metadata_alignment_ast_purity_and_frozen_baselines_offline",
         }
     ),
+    "tests/test_phase3_bp1_catalog_normalization_and_items.py": frozenset(
+        {
+            "test_bp1_a_catalog_name_normalization_oad01_arabic_unicode_whitespace_and_cf_matrix",
+            "test_bp1_b_external_item_id_normalization_oad01_preserves_semantics_and_inbound_unchanged",
+            "test_bp1_c_catalog_schemas_validation_extra_forbid_and_nullable_clear_semantics",
+            "test_bp1_d_catalog_service_sql_column_grants_rls_filtering_and_conflict_handling_offline",
+            "test_bp1_e_catalog_http_rbac_oad02_and_gap06_app_state_settings_offline",
+            "test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

@@ -1,11 +1,11 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.1.0` (Pre-Phase 3 Gate — OpenAPI `3.1` Parity; extends Phase 2 Contract `2.0.0`)\
+> **Contract Version:** `2.2.0` (Phase 3 Backend Prep — `P3-BP-1` OpenAPI `3.1` Parity; extends Pre-Phase 3 Contract `2.1.0`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
-> **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`, `Pre-Phase 3 Decision Freeze v1.0`\
+> **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`, `Pre-Phase 3 Decision Freeze v1.0`, `docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md` (`OAD-01..OAD-07`)\
 > **Base API Prefix:** `/api/v1`\
 > **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
-> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`
+> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py`, `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`, and `tests/test_phase3_bp1_catalog_normalization_and_items.py`
 
 ---
 
@@ -44,12 +44,12 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `11` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 11`) | `13` | Yes |
+| `functional_business_routes` | Functional Business APIs | `15` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 15`) | `17` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
-> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Since Phase 2 closure, Pre-Phase 3 Slice 2 added `POST /api/v1/auth/logout` and Slice 4 added `GET /api/v1/integrations/active`, bringing the authoritative OpenAPI set to **`13` operations** (**`2` operational/health probes** + **`11` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
+> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Pre-Phase 3 Slices 2 & 4 added `POST /api/v1/auth/logout` and `GET /api/v1/integrations/active` (`13` OpenAPI operations), and Phase 3 Backend Prep Slice `P3-BP-1` added the 4 canonical catalog menu-item routes under `/api/v1/catalog/items*`, bringing the authoritative OpenAPI set to **`17` operations** (**`2` operational/health probes** + **`15` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
 
 ### 2.2 Operational & Health Probe Routes (Public / Non-Business)
 
@@ -76,6 +76,10 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `GET` | `/api/v1/orders` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Paginated, filtered, deterministically sorted tenant orders (`OrderSummaryDTO`) |
 | `GET` | `/api/v1/orders/{order_id}` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Full canonical order detail + current line items (`OrderDetailDTO`, `OrderItemDTO`) |
 | `GET` | `/api/v1/orders/{order_id}/history` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Chronological append-only order status history (`OrderStatusHistoryEntryDTO`) |
+| `GET` | `/api/v1/catalog/items` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (read-only; `403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List paginated tenant canonical menu items (`PaginatedResponse[MenuItemDTO]`) with `is_active`, `category`, and escaped `search` filters |
+| `GET` | `/api/v1/catalog/items/{menu_item_id}` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (read-only; `403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Retrieve a single tenant canonical menu item (`MenuItemDTO`) |
+| `POST` | `/api/v1/catalog/items` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (`tenant_id` derived server-side) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Create a tenant canonical menu item (`201 Created`, `MenuItemDTO`; `409 Conflict` on duplicate `internal_sku`) |
+| `PATCH` | `/api/v1/catalog/items/{menu_item_id}` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (no `tenant_id` mutation) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Partially update or activate/deactivate a tenant canonical menu item (`200 OK`, `MenuItemDTO`; `409 Conflict` on duplicate `internal_sku`, `422` on empty body or forbidden field) |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)
@@ -92,7 +96,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 > **Explicit Route Restrictions:**
 > - **NO** `/api/v1/ingest/{source_code}/orders` or `/api/v1/ingest/{source_code}/status` sub-routes exist (`UD-P2-03 Option A`).
 > - **NO** write/mutation routes exist on `/api/v1/orders`, `/api/v1/branches`, or `/api/v1/integrations` (`STAFF` order mutations are permanently out of scope per `ADR-001`; integration management is outside this contract).
-> - **NO** client-supplied `tenant_id` query parameter override exists on `/api/v1/auth/me` or any Restaurant Dashboard Read endpoint (`UD-P2-04 Option A`).
+> - **NO** `DELETE` route exists on `/api/v1/catalog/items` (items are deactivated exclusively via `PATCH /api/v1/catalog/items/{menu_item_id}` with `{"is_active": false}`, preserving `ON DELETE RESTRICT` integrity and Migration 005 column-level least privilege).
+> - **NO** client-supplied `tenant_id` query parameter or JSON body override exists on `/api/v1/auth/me`, Restaurant Dashboard Read endpoints (`UD-P2-04 Option A`), or `/api/v1/catalog/items*` (`OAD-02`).
 
 ### 2.5 Inventory Drift Verification
 
@@ -511,13 +516,52 @@ Returns the append-only canonical status history for a single order ordered dete
 
 ---
 
-## 6. Explicit Deferred, Future Work & Out-of-Scope Boundaries
+## 6. Section D — Canonical Catalog Menu Items Endpoints (`Phase 3 Backend Prep — P3-BP-1`)
+
+All four catalog menu-item routes under `/api/v1/catalog/` (`OAD-06`) execute strictly under direct `ordura_app` transaction-local single-tenant RLS (`ordura.is_platform_admin = 'false'`, `ordura.current_tenant_id = str(principal.tenant_id)`), derive `tenant_id` exclusively from the DB-verified authenticated principal, and enforce `OAD-02` RBAC:
+- **`RESTAURANT_ADMIN`:** Read & Write (`GET`, `POST`, `PATCH`).
+- **`BRANCH_SUPERVISOR`:** Read-only (`GET /items`, `GET /items/{menu_item_id}` allowed; `POST` and `PATCH` rejected with **`403 Forbidden`** via `require_restaurant_admin_user`).
+- **`PLATFORM_SUPER_ADMIN`:** Always rejected with **`403 Forbidden`** (RLS cleared).
+
+### 6.1 `GET /api/v1/catalog/items`
+
+Returns paginated tenant-owned canonical menu items (`PaginatedResponse[MenuItemDTO]`) ordered deterministically by `(is_active DESC, canonical_name_ar ASC, id ASC)`.
+
+- **Query Parameters:** `page` (`>= 1`, default `1`), `page_size` (`1..100`, default `20`), `is_active` (`bool`), `category` (exact match, max 100 chars), `search` (escaped `ILIKE` substring match across `internal_sku`, `canonical_name_ar`, `canonical_name_en`, max 128 chars).
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden`, `422 Unprocessable Entity`.
+
+### 6.2 `GET /api/v1/catalog/items/{menu_item_id}`
+
+Returns a single tenant-owned canonical menu item (`MenuItemDTO` — exact 8 public fields; internal `tenant_id` excluded).
+
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (non-existent or foreign-tenant item hidden by RLS), `422 Unprocessable Entity`.
+
+### 6.3 `POST /api/v1/catalog/items` (`RESTAURANT_ADMIN` only)
+
+Creates a new tenant-owned canonical menu item (`201 Created`, `MenuItemDTO`) via SQLAlchemy Core `INSERT` strictly on the 6 columns granted to `ordura_app` in Migration 005 (`tenant_id`, `internal_sku`, `canonical_name_ar`, `canonical_name_en`, `category`, `is_active`).
+
+- **Request Body (`MenuItemCreateRequest`, `extra="forbid"`):** `internal_sku` (required, 1..64), `canonical_name_ar` (required, 1..255), `canonical_name_en` (optional, max 255), `category` (optional, max 100), `is_active` (optional strict `bool`, default `true`).
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden`, `409 Conflict` (`uq_menu_items_tenant_sku`), `422 Unprocessable Entity`.
+
+### 6.4 `PATCH /api/v1/catalog/items/{menu_item_id}` (`RESTAURANT_ADMIN` only)
+
+Partially updates or activates/deactivates a tenant-owned canonical menu item (`200 OK`, `MenuItemDTO`) via SQLAlchemy Core `UPDATE` strictly on the 5 columns granted to `ordura_app` in Migration 005 (`internal_sku`, `canonical_name_ar`, `canonical_name_en`, `category`, `is_active`). NEVER mutates `id`, `tenant_id`, `created_at`, or `updated_at` (`trg_touch_updated_at` updates `updated_at`).
+
+- **Request Body (`MenuItemUpdateRequest`, `extra="forbid"`):** At least one of the 5 updatable fields must be supplied (`{}` rejected with `422`). Explicit `null` is rejected for `internal_sku`, `canonical_name_ar`, and `is_active`, and permitted for nullable `canonical_name_en` and `category` to clear them to `NULL`.
+- **Error Responses:** `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict` (`uq_menu_items_tenant_sku`), `422 Unprocessable Entity`.
+
+---
+
+## 7. Explicit Deferred, Future Work & Out-of-Scope Boundaries
 
 The following capabilities are **NOT implemented** in the current mounted API surface:
 
-- **Phase 3 Backend Prep (Planned — Opening of Phase 3, NOT implemented in Pre-Phase 3 Slice 4):**
-  - Catalog CRUD endpoints & services for `menu_items` and `partner_menu_item_mappings`.
-  - `APPLY_EVENT` catalog mapping resolution (after task acceptance checks and before writing `order_items`, with unmatched items preserved as `menu_item_id = NULL`, controlled tenant-scoped RLS backfill, zero changes to `PARSE_RAW`, `content_hash v1`, or append-only `order_content_revision_items`).
+- **Phase 3 Backend Prep — Remaining Slices (Planned, NOT implemented in `P3-BP-1`):**
+  - `P3-BP-2`: Trusted store discovery (`GET /api/v1/catalog/stores`) and partner item mapping management (`GET/POST/PATCH /api/v1/catalog/mappings` under Option A).
+  - `P3-BP-3`: Trusted store propagation (`bpm.external_store_id`) and `APPLY_EVENT` catalog mapping resolution (`Option 1A`, keeping `OrderItemDTO`, `PARSE_RAW`, `content_hash v1`, and append-only `order_content_revision_items` unchanged).
+- **Deferred Phase 3 Catalog Items (`OAD-07 A1` & `OAD-04`):**
+  - `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — deferred outside `P3-BP-1..3`).
+  - `P3-BP-4` controlled historical backfill (`OAD-04` — deferred outside `P3-BP-1..3`).
 - **Planned (Phase 4 & Phase 5):**
   - Direct indexed Analytics & BI endpoints (`ADR-005`) and reporting export endpoints (Phase 4).
   - Demand forecasting & `Rules-First v1` promotional recommendation endpoints (Phase 5).
@@ -532,9 +576,10 @@ The following capabilities are **NOT implemented** in the current mounted API su
 
 ---
 
-## 7. Revision History
+## 8. Revision History
 
 | Version | Date | Scope |
 | :---: | :---: | :--- |
 | `2.0.0` | `2026-12-14` | Initial Phase 2 MVP OpenAPI `3.1` contract covering Intake (`Slice 3`) and Restaurant Dashboard Read APIs (`Slice 6`). |
 | `2.1.0` | `2026-12-17` | Pre-Phase 3 Gate Slice 4 alignment: unified canonical route inventory derived from FastAPI (`2` operational/health + `11` functional = `13` OpenAPI operations; `4` FastAPI docs utilities separated), added `POST /api/v1/auth/logout` & Slice 2 cookie/CSRF auth contracts, documented `tenant_name` on `GET /api/v1/auth/me`, added `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO`), and wired automated drift verification (`scripts/check_api_inventory.py`). |
+| `2.2.0` | `2026-12-17` | Phase 3 Backend Prep `P3-BP-1` alignment: added 4 canonical catalog menu-item endpoints under `/api/v1/catalog/items*` (`GET`, `GET/{id}`, `POST`, `PATCH`; zero `DELETE`) with `OAD-02` RBAC (`require_restaurant_admin_user`) and `GAP-06` app-state settings alignment (`2` operational/health + `15` functional = `17` OpenAPI operations; `4` FastAPI docs utilities separated). |

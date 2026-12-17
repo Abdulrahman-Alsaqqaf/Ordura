@@ -6,6 +6,13 @@ from backend.app.schemas.auth import (
     LogoutResponse,
     TokenResponse,
 )
+from backend.app.schemas.catalog import (
+    MenuItemCreateRequest,
+    MenuItemDTO,
+    MenuItemListFilterParams,
+    MenuItemUpdateRequest,
+    PaginatedMenuItemsResponse,
+)
 from backend.app.schemas.integration import ActiveIntegrationSummaryDTO
 
 __all__ = [
@@ -14,4 +21,9 @@ __all__ = [
     "LogoutResponse",
     "CurrentUserResponse",
     "ActiveIntegrationSummaryDTO",
+    "MenuItemDTO",
+    "MenuItemCreateRequest",
+    "MenuItemUpdateRequest",
+    "MenuItemListFilterParams",
+    "PaginatedMenuItemsResponse",
 ]

@@ -1,0 +1,2991 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ORDURA Ingestion & Analytics API",
+    "description": "ORDURA - Order Data Integration & Analytics Platform for Multi-Delivery Restaurants",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Root Health",
+          "Health"
+        ],
+        "summary": "Application & Database Health Check",
+        "description": "Returns current server status, environment, and PostgreSQL connection health.",
+        "operationId": "get_health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Health",
+          "Health"
+        ],
+        "summary": "Application & Database Health Check",
+        "description": "Returns current server status, environment, and PostgreSQL connection health.",
+        "operationId": "get_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Authenticate user, create server-side session, and set HttpOnly refresh cookie",
+        "description": "Authenticates a user via email and password using non-blocking Argon2id (`asyncio.to_thread`).\n\nSecurity controls (`DEF-02`, `DEF-03`, `Decision Freeze §3`):\n- Enforces `Origin` allowlist when an `Origin` header is present.\n- Enforces process-local bounded rate limiting (HTTP `429` + `Retry-After`).\n- Runs Argon2id verification against a cached dummy hash when user is absent and checks\n  `is_active` strictly AFTER password verification, returning identical generic `401`\n  across unknown email, wrong password, and inactive account.\n- Persists only hashed refresh token / JTI / CSRF token via `fn_auth_create_session` and\n  delivers the refresh token strictly inside an `HttpOnly` host-only cookie (never JSON).",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Rotate HttpOnly refresh cookie atomically and issue a new access token",
+        "description": "Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived access token.\n\nSecurity controls (`DEF-02`, `DEF-03`, `§4.4`, `§6`):\n- Rejects missing/disallowed `Origin`, missing/mismatched `ordura_csrf_token` cookie or\n  `X-CSRF-Token` header, or missing `ordura_refresh_token` cookie with HTTP `403`.\n- Handles malformed UUIDs and missing/invalid JWT claims safely as `401` (ZERO `500`s).\n- Executes pre-tenant-context atomic rotation and Token Reuse Detection via\n  `fn_auth_rotate_refresh_session` (`FOR UPDATE` family lock), supporting both\n  `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`) and tenant users without `BYPASSRLS`.\n- Explicitly commits revocation transactions (e.g. `TOKEN_REUSE_DETECTED`) strictly BEFORE\n  raising generic `HTTPException(401)` so revocation is durable across independent connections.\n- Rotates ONLY `ordura_refresh_token`; keeps `ordura_csrf_token` unchanged for the session.",
+        "operationId": "refresh_token_api_v1_auth_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Revoke current refresh session family and clear auth cookies",
+        "description": "Revokes the current session family via `fn_auth_revoke_session` and clears BOTH\n`ordura_refresh_token` (`Path=/api/v1/auth`, `HttpOnly=True`) and `ordura_csrf_token`\n(`Path=/`, `HttpOnly=False`) with exact matching host-only attributes (`§4.5`, `§14.2`).\n\nIdempotency & Security Contract (`§14.2`):\n- Missing or disallowed `Origin` -> HTTP `403` ALWAYS.\n- When `ordura_refresh_token` cookie IS present -> `ordura_csrf_token` cookie, `X-CSRF-Token`\n  header, and DB `csrf_token_hash` MUST all match (else `403`); already-revoked sessions\n  still clear both cookies and return `200` idempotently.\n- When `ordura_refresh_token` cookie is absent (repeated logout after cookies were cleared)\n  with a valid `Origin` -> clears both cookies defensively and returns safe `200`.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get authenticated user profile, tenant name, and assigned branches",
+        "description": "Returns the profile of the currently authenticated user with assigned branches\nand, for tenant-scoped identities, the display name of their authorized tenant.\n\nSecurity & Isolation (`Pre-Phase 3 Gate — Slice 4`):\n- Resolves `tenant_name` strictly from DB-verified `current_user.tenant_id` under\n  direct `ordura_app` transaction-local single-tenant RLS (`ordura.is_platform_admin = 'false'`\n  and `ordura.current_tenant_id = str(current_user.tenant_id)`).\n- NEVER accepts a client-supplied `tenant_id` and NEVER bypasses RLS.\n- For `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`), returns explicit `tenant_name: null`\n  without querying `public.tenants`.",
+        "operationId": "get_current_user_profile_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ingest/{source_code}": {
+      "post": {
+        "tags": [
+          "Ingestion"
+        ],
+        "summary": "Unified partner webhook ingestion endpoint",
+        "description": "Single durable intake endpoint for all partner webhook events (`ORDER_UPSERT` and `STATUS_CHANGE`). Applies Pre-Auth + SourceConfig readiness gate (`UD-P2-05`), single-process MVP rate limiting (`A9`), syntactic JSON/depth checks, and atomic `T1`/`T1r` persistence under `ordura_app` RLS.",
+        "operationId": "ingest_partner_webhook_api_v1_ingest__source_code__post",
+        "parameters": [
+          {
+            "name": "source_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingest/events/{raw_event_id}": {
+      "get": {
+        "tags": [
+          "Ingestion"
+        ],
+        "summary": "Authenticated integration-scoped raw event receipt lookup",
+        "description": "Returns the 8 approved metadata/counter fields for an ingested `raw_event_id` strictly scoped to the authenticated sender's `(tenant_id, integration_id)`. Returns 404 for unknown, Cross-Tenant, or Cross-Integration IDs.",
+        "operationId": "get_ingested_event_receipt_api_v1_ingest_events__raw_event_id__get",
+        "parameters": [
+          {
+            "name": "raw_event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Raw Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/branches": {
+      "get": {
+        "tags": [
+          "Branches"
+        ],
+        "summary": "List authorized restaurant branches",
+        "description": "Returns all authorized branches for the authenticated restaurant user ordered deterministically by `(code ASC, id ASC)`. Includes inactive branches (`is_active=false`) so historical order branch attribution remains visible. Restricted strictly to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (`PLATFORM_SUPER_ADMIN` receives 403 Forbidden).",
+        "operationId": "list_branches_api_v1_branches_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BranchSummaryDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Branches Api V1 Branches Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Role not permitted (`PLATFORM_SUPER_ADMIN`) or inactive user."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/integrations/active": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "List active delivery partner integrations for the authenticated tenant",
+        "description": "Returns active delivery partner integrations belonging strictly to the authenticated restaurant tenant ordered deterministically by `(source_code ASC, integration_id ASC)`. Exposes only minimal display and source-filtering fields (`ActiveIntegrationSummaryDTO`) with zero secrets, credentials, or raw `source_configs`. Restricted strictly to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` under direct `ordura_app` tenant RLS (`PLATFORM_SUPER_ADMIN` receives 403 Forbidden).",
+        "operationId": "list_active_integrations_api_v1_integrations_active_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActiveIntegrationSummaryDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Active Integrations Api V1 Integrations Active Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Role not permitted (`PLATFORM_SUPER_ADMIN`) or inactive user."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List paginated tenant orders with filtering and deterministic sorting",
+        "description": "Returns paginated canonical order summaries strictly scoped to the authenticated restaurant tenant and authorized branches. Supports repeated `status` parameters (CSV not supported), mutually exclusive `source_code` / `source_id`, inclusive timezone-aware `placed_from` / `placed_to`, `external_order_id` substring `search`, quality/conflict flags, and deterministic sorting on `placed_at | updated_at | total_amount` with `orders.id` tie-breaker.",
+        "operationId": "list_orders_api_v1_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1-based page number.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "1-based page number."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size (1..100).",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Page size (1..100)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "NEW",
+                      "PENDING_CONFIRMATION",
+                      "PREPARING",
+                      "READY",
+                      "OUT_FOR_DELIVERY",
+                      "DELIVERED",
+                      "CANCELLED"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional canonical order status filter. Repeat query parameter for multiple values (`?status=PREPARING&status=READY`); comma-separated CSV is not supported.",
+              "title": "Status"
+            },
+            "description": "Optional canonical order status filter. Repeat query parameter for multiple values (`?status=PREPARING&status=READY`); comma-separated CSV is not supported."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional branch UUID filter. Must belong to the authenticated tenant and be assigned for `BRANCH_SUPERVISOR`; unauthorized, foreign, or non-existent UUIDs receive a unified 403 Forbidden.",
+              "title": "Branch Id"
+            },
+            "description": "Optional branch UUID filter. Must belong to the authenticated tenant and be assigned for `BRANCH_SUPERVISOR`; unauthorized, foreign, or non-existent UUIDs receive a unified 403 Forbidden."
+          },
+          {
+            "name": "source_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional delivery partner source code (mutually exclusive with `source_id`).",
+              "title": "Source Code"
+            },
+            "description": "Optional delivery partner source code (mutually exclusive with `source_id`)."
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional delivery partner UUID (mutually exclusive with `source_code`).",
+              "title": "Source Id"
+            },
+            "description": "Optional delivery partner UUID (mutually exclusive with `source_code`)."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional case-insensitive substring search against `external_order_id`.",
+              "title": "Search"
+            },
+            "description": "Optional case-insensitive substring search against `external_order_id`."
+          },
+          {
+            "name": "placed_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional inclusive lower bound on `placed_at` (timezone-aware TIMESTAMPTZ required).",
+              "title": "Placed From"
+            },
+            "description": "Optional inclusive lower bound on `placed_at` (timezone-aware TIMESTAMPTZ required)."
+          },
+          {
+            "name": "placed_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional inclusive upper bound on `placed_at` (timezone-aware TIMESTAMPTZ required).",
+              "title": "Placed To"
+            },
+            "description": "Optional inclusive upper bound on `placed_at` (timezone-aware TIMESTAMPTZ required)."
+          },
+          {
+            "name": "has_quality_warning",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter on `orders.has_quality_warning`.",
+              "title": "Has Quality Warning"
+            },
+            "description": "Optional filter on `orders.has_quality_warning`."
+          },
+          {
+            "name": "status_conflict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter on `orders.status_conflict`.",
+              "title": "Status Conflict"
+            },
+            "description": "Optional filter on `orders.status_conflict`."
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "placed_at",
+                "updated_at",
+                "total_amount"
+              ],
+              "type": "string",
+              "description": "Whitelisted sort field: `placed_at` | `updated_at` | `total_amount`.",
+              "default": "placed_at",
+              "title": "Sort By"
+            },
+            "description": "Whitelisted sort field: `placed_at` | `updated_at` | `total_amount`."
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "desc",
+                "asc"
+              ],
+              "type": "string",
+              "description": "Sort direction: `desc` | `asc` (always paired with deterministic `orders.id` tie-breaker).",
+              "default": "desc",
+              "title": "Sort Order"
+            },
+            "description": "Sort direction: `desc` | `asc` (always paired with deterministic `orders.id` tie-breaker)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_OrderSummaryDTO_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter."
+          },
+          "422": {
+            "description": "Invalid query parameter (unsupported `sort_by`/`sort_order`, invalid or CSV `status`, both `source_code` and `source_id`, naive or reversed `placed_from`/`placed_to`)."
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get canonical order details and current items",
+        "description": "Returns the complete canonical order detail including current line items ordered by `line_no ASC`. Returns 404 Not Found for non-existent or foreign-tenant orders (via RLS) and 403 Forbidden for same-tenant orders outside a `BRANCH_SUPERVISOR`'s assigned branches.",
+        "operationId": "get_order_detail_api_v1_orders__order_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch."
+          },
+          "404": {
+            "description": "Order not found or belongs to another tenant (hidden by RLS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/history": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get chronological append-only order status history",
+        "description": "Returns all recorded status history entries for an order ordered deterministically by `(event_time ASC, received_at ASC, id ASC)`, including both applied transitions (`applied=true`) and recorded-only events (`applied=false` with `ignored_reason`).",
+        "operationId": "get_order_status_history_api_v1_orders__order_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderStatusHistoryEntryDTO"
+                  },
+                  "title": "Response Get Order Status History Api V1 Orders  Order Id  History Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch."
+          },
+          "404": {
+            "description": "Order not found or belongs to another tenant (hidden by RLS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/items": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List paginated tenant canonical menu items",
+        "description": "Returns paginated tenant-owned canonical menu items strictly scoped to the authenticated restaurant tenant under direct `ordura_app` PostgreSQL RLS. Supports optional filtering by `is_active`, exact `category`, and escaped substring `search` across `internal_sku`, `canonical_name_ar`, and `canonical_name_en`. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.",
+        "operationId": "list_menu_items_api_v1_catalog_items_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1-based page number.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "1-based page number."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size (1..100).",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Page size (1..100)."
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter on `menu_items.is_active`.",
+              "title": "Is Active"
+            },
+            "description": "Optional filter on `menu_items.is_active`."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional exact category filter (trimmed NFC).",
+              "title": "Category"
+            },
+            "description": "Optional exact category filter (trimmed NFC)."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional escaped case-insensitive substring search against `internal_sku`, `canonical_name_ar`, and `canonical_name_en`.",
+              "title": "Search"
+            },
+            "description": "Optional escaped case-insensitive substring search against `internal_sku`, `canonical_name_ar`, and `canonical_name_en`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_MenuItemDTO_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`) or inactive user account."
+          },
+          "422": {
+            "description": "Invalid query parameter."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Create a tenant canonical menu item",
+        "description": "Creates a new tenant-owned canonical menu item (`RESTAURANT_ADMIN` only). Derives `tenant_id` exclusively from the authenticated principal and persists strictly the 6 columns granted to `ordura_app` in Migration 005. Returns `409 Conflict` if `internal_sku` already exists for the tenant.",
+        "operationId": "create_menu_item_api_v1_catalog_items_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+          },
+          "409": {
+            "description": "Duplicate `internal_sku` for the authenticated tenant."
+          },
+          "422": {
+            "description": "Validation error or forbidden extra field in request body."
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/items/{menu_item_id}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Get a single tenant canonical menu item",
+        "description": "Returns a single tenant-owned canonical menu item by UUID under direct `ordura_app` PostgreSQL RLS. Returns `404 Not Found` for non-existent or foreign-tenant items. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.",
+        "operationId": "get_menu_item_api_v1_catalog_items__menu_item_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "menu_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`) or inactive user account."
+          },
+          "404": {
+            "description": "Menu item not found or belongs to another tenant (hidden by RLS)."
+          },
+          "422": {
+            "description": "Invalid UUID path parameter."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Partially update or activate/deactivate a tenant canonical menu item",
+        "description": "Partially updates a tenant-owned canonical menu item (`RESTAURANT_ADMIN` only), including activation/deactivation via `is_active`. Emits SQL `UPDATE` strictly on the 5 columns granted to `ordura_app` in Migration 005. Rejects empty bodies or forbidden extra fields with `422`, duplicate `internal_sku` with `409`, and missing/foreign items with `404`.",
+        "operationId": "update_menu_item_api_v1_catalog_items__menu_item_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "menu_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Menu Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+          },
+          "404": {
+            "description": "Menu item not found or belongs to another tenant (hidden by RLS)."
+          },
+          "409": {
+            "description": "Duplicate `internal_sku` for the authenticated tenant."
+          },
+          "422": {
+            "description": "Empty body, invalid value, or forbidden extra field."
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/stores": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List trusted delivery partner stores for catalog mapping",
+        "description": "Returns trusted tenant store mappings (`branch_partner_mappings`) using a safe, secret-free allowlist DTO (`TrustedStoreDTO`). `BRANCH_SUPERVISOR` is strictly restricted to assigned branches; unauthorized, foreign-tenant, or non-existent `branch_id` filters receive a unified `403 Forbidden` (zero branch oracle). `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.",
+        "operationId": "list_trusted_stores_api_v1_catalog_stores_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "integration_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by tenant integration UUID.",
+              "title": "Integration Id"
+            },
+            "description": "Optional filter by tenant integration UUID."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by branch UUID. Must belong to the tenant and be assigned for `BRANCH_SUPERVISOR` (unified `403` otherwise).",
+              "title": "Branch Id"
+            },
+            "description": "Optional filter by branch UUID. Must belong to the tenant and be assigned for `BRANCH_SUPERVISOR` (unified `403` otherwise)."
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter on `branch_partner_mappings.is_active`.",
+              "title": "Is Active"
+            },
+            "description": "Optional filter on `branch_partner_mappings.is_active`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrustedStoreDTO"
+                  },
+                  "title": "Response List Trusted Stores Api V1 Catalog Stores Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter."
+          },
+          "422": {
+            "description": "Invalid query parameter."
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/mappings": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List paginated partner menu item mappings",
+        "description": "Returns paginated partner menu item mappings strictly scoped to the authenticated tenant under direct `ordura_app` RLS. `BRANCH_SUPERVISOR` is restricted to mappings belonging to assigned branches (`403` on unauthorized/foreign/non-existent `branch_id`). Existing mappings remain readable for audit and deactivation even if their store or parent branch later became inactive.",
+        "operationId": "list_partner_mappings_api_v1_catalog_mappings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1-based page number.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "1-based page number."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size (1..100).",
+              "default": 20,
+              "title": "Page Size"
+            },
+            "description": "Page size (1..100)."
+          },
+          {
+            "name": "integration_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by tenant integration UUID.",
+              "title": "Integration Id"
+            },
+            "description": "Optional filter by tenant integration UUID."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by branch UUID (via `branch_partner_mappings`). Unified `403` for unassigned, foreign-tenant, or non-existent UUIDs.",
+              "title": "Branch Id"
+            },
+            "description": "Optional filter by branch UUID (via `branch_partner_mappings`). Unified `403` for unassigned, foreign-tenant, or non-existent UUIDs."
+          },
+          {
+            "name": "external_store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 150
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional exact filter by trusted `external_store_id`.",
+              "title": "External Store Id"
+            },
+            "description": "Optional exact filter by trusted `external_store_id`."
+          },
+          {
+            "name": "menu_item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by target canonical `menu_item_id`.",
+              "title": "Menu Item Id"
+            },
+            "description": "Optional filter by target canonical `menu_item_id`."
+          },
+          {
+            "name": "match_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "EXTERNAL_ID",
+                    "NORMALIZED_NAME"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter by match method (`EXTERNAL_ID` | `NORMALIZED_NAME`).",
+              "title": "Match Method"
+            },
+            "description": "Optional filter by match method (`EXTERNAL_ID` | `NORMALIZED_NAME`)."
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter on `partner_menu_item_mappings.is_active`.",
+              "title": "Is Active"
+            },
+            "description": "Optional filter on `partner_menu_item_mappings.is_active`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_PartnerMappingDTO_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter."
+          },
+          "422": {
+            "description": "Invalid query parameter."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Create a store-scoped partner menu item mapping (Option A)",
+        "description": "Creates a new partner menu item mapping (`RESTAURANT_ADMIN` only) using strictly the 8 columns granted to `ordura_app` in Migration 005. Requires both the referenced store mapping (`branch_partner_mappings.is_active = true`) and its parent branch (`branches.is_active = true`) to be active. Under Option A, attempting to create a duplicate scope key (even when an existing row is inactive) returns `409 Conflict` directing the caller to update/reactivate in place via `PATCH`.",
+        "operationId": "create_partner_mapping_api_v1_catalog_mappings_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerMappingCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerMappingDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+          },
+          "404": {
+            "description": "Integration, trusted store mapping, or catalog menu item not found."
+          },
+          "409": {
+            "description": "Duplicate mapping scope key (Option A — use PATCH to update/reactivate) OR store/parent branch is inactive."
+          },
+          "422": {
+            "description": "Validation error, invalid `OAD-01` key, match_method coupling mismatch, or forbidden extra field."
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/mappings/{mapping_id}": {
+      "patch": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Update menu_item_id and/or activate/deactivate a partner mapping in place (Option A)",
+        "description": "Updates a partner menu item mapping in place (`RESTAURANT_ADMIN` only) strictly over the 2 columns granted to `ordura_app` in Migration 005 (`menu_item_id`, `is_active`). Deactivation alone (`{\"is_active\": false}` without changing `menu_item_id`) is always permitted regardless of store/branch activity. Reactivating (`is_active = true`) or changing `menu_item_id` requires both the store mapping and parent branch to be active.",
+        "operationId": "update_partner_mapping_api_v1_catalog_mappings__mapping_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mapping_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Mapping Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerMappingUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerMappingDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+          },
+          "404": {
+            "description": "Mapping or target catalog menu item not found (or belongs to another tenant)."
+          },
+          "409": {
+            "description": "Store mapping or parent branch is inactive (blocks reactivation or menu_item_id reassignment; deactivation alone remains permitted)."
+          },
+          "422": {
+            "description": "Empty body, explicit null on non-nullable field, or attempt to modify immutable scope/identity columns."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActiveIntegrationSummaryDTO": {
+        "properties": {
+          "integration_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Integration Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "integration_id",
+          "source_id",
+          "source_code",
+          "source_name",
+          "is_active"
+        ],
+        "title": "ActiveIntegrationSummaryDTO",
+        "description": "Minimal non-secret active delivery partner integration summary returned by\n`GET /api/v1/integrations/active`.\n\nAllowlisted fields aligned 1-to-1 with physical columns of `public.integrations`\njoined with `public.delivery_partners`:\n- `integration_id`: `integrations.id`\n- `source_id`: `integrations.source_id` (`delivery_partners.id`)\n- `source_code`: `delivery_partners.code` (filter key for `GET /api/v1/orders?source_code=...`)\n- `source_name`: `delivery_partners.name` (human-readable partner display name)\n- `is_active`: `integrations.is_active` (always `true` for active endpoint results)\n\nStrictly forbids extra/secret fields (`extra=\"forbid\"`)."
+      },
+      "BranchSummaryDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "city",
+          "is_active"
+        ],
+        "title": "BranchSummaryDTO",
+        "description": "Authorized restaurant branch summary returned by `GET /api/v1/branches` (`S6-D1`).\n\nMatches physical columns of `public.branches` (`id`, `code`, `name`, `city`,\n`district`, `is_active`). Returns both active and inactive branches so historical\norders remain attributable."
+      },
+      "CurrentUserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          },
+          "tenant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Name",
+            "description": "Display name of the authenticated user's restaurant tenant, or null for platform-level users"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "assigned_branch_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Assigned Branch Ids",
+            "description": "List of branch IDs this user is authorized to supervise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "full_name",
+          "role",
+          "is_active"
+        ],
+        "title": "CurrentUserResponse",
+        "description": "Authenticated user profile with tenant display name and assigned branches."
+      },
+      "DatabaseHealth": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "details"
+        ],
+        "title": "DatabaseHealth"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseHealth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "environment",
+          "version",
+          "database"
+        ],
+        "title": "HealthResponse"
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Password",
+            "description": "Plaintext user password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "description": "User login request payload."
+      },
+      "LogoutResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "logged_out"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LogoutResponse",
+        "description": "Generic safe response for POST /api/v1/auth/logout."
+      },
+      "MenuItemCreateRequest": {
+        "properties": {
+          "internal_sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Internal Sku"
+          },
+          "canonical_name_ar": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Canonical Name Ar"
+          },
+          "canonical_name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Name En"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "internal_sku",
+          "canonical_name_ar"
+        ],
+        "title": "MenuItemCreateRequest",
+        "description": "Request contract for `POST /api/v1/catalog/items`.\n\nForbids extra fields (including `id`, `tenant_id`, `created_at`, `updated_at`)."
+      },
+      "MenuItemDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "internal_sku": {
+            "type": "string",
+            "title": "Internal Sku"
+          },
+          "canonical_name_ar": {
+            "type": "string",
+            "title": "Canonical Name Ar"
+          },
+          "canonical_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Name En"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "internal_sku",
+          "canonical_name_ar",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MenuItemDTO",
+        "description": "Public representation of a tenant-owned canonical menu item (`public.menu_items`).\n\nExposes strictly 8 allowlisted fields and excludes internal `tenant_id`."
+      },
+      "MenuItemUpdateRequest": {
+        "properties": {
+          "internal_sku": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Internal Sku"
+          },
+          "canonical_name_ar": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Canonical Name Ar"
+          },
+          "canonical_name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Name En"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MenuItemUpdateRequest",
+        "description": "Partial update & activation/deactivation request for `PATCH /api/v1/catalog/items/{menu_item_id}`.\n\n- Covers strictly the 5 columns granted for `ordura_app` UPDATE in Migration 005.\n- All 5 fields are optional when omitted (`model_fields_set` tracks explicitly supplied fields).\n- `internal_sku`, `canonical_name_ar`, and `is_active` are strictly NON-NULLABLE in both\n  OpenAPI 3.1 schema and runtime validation (`null` rejected with `422`).\n- `canonical_name_en` and `category` remain nullable so explicit `null` clears them to `NULL`.\n- Rejects empty update payloads (`{}`) and any forbidden/unknown extra fields (`422`)."
+      },
+      "OrderDetailDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "external_order_id": {
+            "type": "string",
+            "title": "External Order Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Branch Id"
+          },
+          "branch_code": {
+            "type": "string",
+            "title": "Branch Code"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "PENDING_CONFIRMATION",
+              "PREPARING",
+              "READY",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Placed At"
+          },
+          "status_event_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Event Time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total_amount": {
+            "type": "string",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Total Amount",
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500"
+          },
+          "items_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Items Count"
+          },
+          "has_quality_warning": {
+            "type": "boolean",
+            "title": "Has Quality Warning"
+          },
+          "status_conflict": {
+            "type": "boolean",
+            "title": "Status Conflict"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "source_status_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Status Raw"
+          },
+          "status_received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Received At"
+          },
+          "status_origin": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "STAFF"
+            ],
+            "title": "Status Origin"
+          },
+          "subtotal_amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "example": "80.000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtotal Amount",
+            "description": "Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null."
+          },
+          "discount_total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "example": "80.000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Total",
+            "description": "Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null."
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "example": "80.000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Fee",
+            "description": "Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null."
+          },
+          "tax_total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "example": "80.000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Total",
+            "description": "Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null."
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version"
+          },
+          "source_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Updated At"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "cancel_reason_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason Raw"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItemDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "external_order_id",
+          "source_id",
+          "source_code",
+          "source_name",
+          "branch_id",
+          "branch_code",
+          "branch_name",
+          "status",
+          "placed_at",
+          "status_event_time",
+          "updated_at",
+          "currency",
+          "total_amount",
+          "items_count",
+          "has_quality_warning",
+          "status_conflict",
+          "received_at",
+          "status_received_at",
+          "status_origin"
+        ],
+        "title": "OrderDetailDTO",
+        "description": "Full canonical order detail returned by `GET /api/v1/orders/{order_id}` (`S6-D4`).\n\nExtends `OrderSummaryDTO` with the 12 additional verified `public.orders` columns\nplus `items` ordered by `line_no ASC`. Strictly excludes `raw_payload`, `source_extras`,\n`content_hash`, `content_hash_version`, `tenant_id`, and `integration_id`."
+      },
+      "OrderItemDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "line_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Line No"
+          },
+          "external_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "item_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Description"
+          },
+          "unit_price": {
+            "type": "string",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Unit Price",
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "line_total": {
+            "type": "string",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Line Total",
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "line_no",
+          "item_name",
+          "unit_price",
+          "quantity",
+          "line_total"
+        ],
+        "title": "OrderItemDTO",
+        "description": "Canonical order line-item snapshot returned inside `OrderDetailDTO.items` (`S6-D4`).\n\nMatches physical columns of `public.order_items` excluding internal `tenant_id`,\n`order_id`, and deferred `menu_item_id` (`B-3` / `OD-01`)."
+      },
+      "OrderStatusHistoryEntryDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "PENDING_CONFIRMATION",
+              "PREPARING",
+              "READY",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "previous_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "PENDING_CONFIRMATION",
+                  "PREPARING",
+                  "READY",
+                  "OUT_FOR_DELIVERY",
+                  "DELIVERED",
+                  "CANCELLED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Status"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "STAFF"
+            ],
+            "title": "Origin"
+          },
+          "source_status_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Status Raw"
+          },
+          "mapping_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Version"
+          },
+          "event_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Event Time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "clock_skew_ms": {
+            "type": "integer",
+            "title": "Clock Skew Ms"
+          },
+          "applied": {
+            "type": "boolean",
+            "title": "Applied"
+          },
+          "transition_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NORMAL",
+                  "SKIPPED_STATES"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transition Kind"
+          },
+          "ignored_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "TIME_ANOMALY",
+                  "SAME_STATUS",
+                  "ALREADY_FINAL",
+                  "CROSS_ORIGIN_FINAL_CONFLICT",
+                  "BACKWARD_TRANSITION",
+                  "OUT_OF_ORDER_EVENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "origin",
+          "event_time",
+          "received_at",
+          "clock_skew_ms",
+          "applied"
+        ],
+        "title": "OrderStatusHistoryEntryDTO",
+        "description": "Append-only canonical status history entry returned by `GET /api/v1/orders/{order_id}/history`.\n\nMatches exact 12 fields specified in `Phase 2 Plan §7 (Slice 6)` verified against\n`public.order_status_history`. Ordered deterministically by\n`(event_time ASC, received_at ASC, id ASC)`."
+      },
+      "OrderSummaryDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "external_order_id": {
+            "type": "string",
+            "title": "External Order Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Branch Id"
+          },
+          "branch_code": {
+            "type": "string",
+            "title": "Branch Code"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "PENDING_CONFIRMATION",
+              "PREPARING",
+              "READY",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Placed At"
+          },
+          "status_event_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Status Event Time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total_amount": {
+            "type": "string",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Total Amount",
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500"
+          },
+          "items_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Items Count"
+          },
+          "has_quality_warning": {
+            "type": "boolean",
+            "title": "Has Quality Warning"
+          },
+          "status_conflict": {
+            "type": "boolean",
+            "title": "Status Conflict"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "external_order_id",
+          "source_id",
+          "source_code",
+          "source_name",
+          "branch_id",
+          "branch_code",
+          "branch_name",
+          "status",
+          "placed_at",
+          "status_event_time",
+          "updated_at",
+          "currency",
+          "total_amount",
+          "items_count",
+          "has_quality_warning",
+          "status_conflict"
+        ],
+        "title": "OrderSummaryDTO",
+        "description": "Canonical order summary returned in `GET /api/v1/orders` (`PaginatedResponse[OrderSummaryDTO]`).\n\nMatches physical columns of `public.orders` joined with `public.branches` and\n`public.delivery_partners`, plus aggregated `items_count`. Strictly excludes\n`raw_payload`, `source_extras`, `content_hash`, `content_hash_version`, `tenant_id`,\nand `integration_id`."
+      },
+      "PaginatedResponse_MenuItemDTO_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MenuItemDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[MenuItemDTO]"
+      },
+      "PaginatedResponse_OrderSummaryDTO_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderSummaryDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[OrderSummaryDTO]"
+      },
+      "PaginatedResponse_PartnerMappingDTO_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerMappingDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[PartnerMappingDTO]"
+      },
+      "PartnerMappingCreateRequest": {
+        "properties": {
+          "integration_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Integration Id"
+          },
+          "external_store_id": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "External Store Id"
+          },
+          "menu_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Item Id"
+          },
+          "match_method": {
+            "type": "string",
+            "enum": [
+              "EXTERNAL_ID",
+              "NORMALIZED_NAME"
+            ],
+            "title": "Match Method"
+          },
+          "external_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Item Id"
+          },
+          "raw_item_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Item Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "integration_id",
+          "external_store_id",
+          "menu_item_id",
+          "match_method"
+        ],
+        "title": "PartnerMappingCreateRequest",
+        "description": "Request contract for `POST /api/v1/catalog/mappings` (`P3-BP-2`, Option A).\n\n- Enforces `OAD-01` key normalization & strict `match_method` coupling:\n  * `match_method = \"EXTERNAL_ID\"`: requires valid `external_item_id` normalized via\n    `normalize_optional_external_item_id()` and requires `raw_item_name = None`.\n  * `match_method = \"NORMALIZED_NAME\"`: requires `external_item_id = None` and valid\n    `raw_item_name` whose deterministic key is computed via `normalize_catalog_item_name()`.\n- Forbids `tenant_id`, `id`, `normalized_name_key`, `created_at`, `updated_at`, or any extra field."
+      },
+      "PartnerMappingDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "integration_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Integration Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Branch Id"
+          },
+          "branch_code": {
+            "type": "string",
+            "title": "Branch Code"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "external_store_id": {
+            "type": "string",
+            "title": "External Store Id"
+          },
+          "match_method": {
+            "type": "string",
+            "enum": [
+              "EXTERNAL_ID",
+              "NORMALIZED_NAME"
+            ],
+            "title": "Match Method"
+          },
+          "external_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Item Id"
+          },
+          "normalized_name_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Name Key"
+          },
+          "menu_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Item Id"
+          },
+          "menu_item_sku": {
+            "type": "string",
+            "title": "Menu Item Sku"
+          },
+          "menu_item_name_ar": {
+            "type": "string",
+            "title": "Menu Item Name Ar"
+          },
+          "menu_item_is_active": {
+            "type": "boolean",
+            "title": "Menu Item Is Active"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "integration_id",
+          "source_id",
+          "source_code",
+          "source_name",
+          "branch_id",
+          "branch_code",
+          "branch_name",
+          "external_store_id",
+          "match_method",
+          "menu_item_id",
+          "menu_item_sku",
+          "menu_item_name_ar",
+          "menu_item_is_active",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PartnerMappingDTO",
+        "description": "Safe, secret-free partner menu item mapping DTO returned by `/api/v1/catalog/mappings`.\n\nExposes strictly allowlisted display and mapping identity fields; excludes internal\n`tenant_id`, `source_configs`, `adapter_name`, and all credentials/secrets."
+      },
+      "PartnerMappingUpdateRequest": {
+        "properties": {
+          "menu_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Item Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PartnerMappingUpdateRequest",
+        "description": "In-place update request for `PATCH /api/v1/catalog/mappings/{mapping_id}` (`Option A`).\n\n- Covers strictly the 2 columns granted for `ordura_app` UPDATE in Migration 005:\n  `menu_item_id` and `is_active`.\n- Both fields are optional when omitted (`model_fields_set` tracks supplied fields) and\n  strictly NON-NULLABLE in both OpenAPI 3.1 schema and runtime validation (`null` -> `422`).\n- Rejects empty body (`{}`) and any identity/scope or extra field (`422` via `extra=\"forbid\"`)."
+      },
+      "ReceiptResponse": {
+        "properties": {
+          "raw_event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raw Event Id"
+          },
+          "derived_state": {
+            "type": "string",
+            "title": "Derived State"
+          },
+          "final_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Reason"
+          },
+          "succeeded_jobs_count": {
+            "type": "integer",
+            "title": "Succeeded Jobs Count"
+          },
+          "rejected_jobs_count": {
+            "type": "integer",
+            "title": "Rejected Jobs Count"
+          },
+          "cancelled_jobs_count": {
+            "type": "integer",
+            "title": "Cancelled Jobs Count"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw_event_id",
+          "derived_state",
+          "final_reason",
+          "succeeded_jobs_count",
+          "rejected_jobs_count",
+          "cancelled_jobs_count",
+          "received_at",
+          "updated_at"
+        ],
+        "title": "ReceiptResponse",
+        "description": "Strictly scoped receipt response for `GET /api/v1/ingest/events/{raw_event_id}`.\n\nContains ONLY the 8 approved metadata & counter fields (`§13.1`).\nNEVER exposes `raw_payload`, `filtered_headers`, signatures, credentials, or DB metadata."
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Access token expiration in seconds"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "user_id",
+          "email",
+          "full_name",
+          "role"
+        ],
+        "title": "TokenResponse",
+        "description": "Token response returned upon successful login or refresh.\n\nNEVER includes `refresh_token` or `csrf_token` (transported exclusively via cookies)."
+      },
+      "TrustedStoreDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "integration_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Integration Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_code": {
+            "type": "string",
+            "title": "Source Code"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Branch Id"
+          },
+          "branch_code": {
+            "type": "string",
+            "title": "Branch Code"
+          },
+          "branch_name": {
+            "type": "string",
+            "title": "Branch Name"
+          },
+          "external_store_id": {
+            "type": "string",
+            "title": "External Store Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "branch_is_active": {
+            "type": "boolean",
+            "title": "Branch Is Active"
+          },
+          "integration_is_active": {
+            "type": "boolean",
+            "title": "Integration Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "integration_id",
+          "source_id",
+          "source_code",
+          "source_name",
+          "branch_id",
+          "branch_code",
+          "branch_name",
+          "external_store_id",
+          "is_active",
+          "branch_is_active",
+          "integration_is_active"
+        ],
+        "title": "TrustedStoreDTO",
+        "description": "Safe, secret-free trusted store discovery DTO returned by `GET /api/v1/catalog/stores`.\n\nExposes strictly display/filtering fields derived from `branch_partner_mappings` joined\nwith `integrations`, `delivery_partners`, and `branches`. Explicitly excludes `tenant_id`,\n`source_configs`, `adapter_name`, `clock_skew_suspected`, and all credentials/secrets."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

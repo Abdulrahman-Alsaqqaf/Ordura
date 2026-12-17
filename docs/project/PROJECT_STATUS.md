@@ -1,7 +1,7 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**\
-> **تاريخ التحديث الأخير:** 2026-12-17 (`Pre-Phase 3 Gate — Slice 4`) | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (Isolated `127.0.0.1:15432 / ordura_test`, Stopped) | **المستودع الرسمي:** `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`
+> **تاريخ التحديث الأخير:** 2026-12-17 (`Pre-Phase 3 Gate — Closed & Merged via PR #3`) | **بيئة الفحص:** Windows 11 / Local Bare-Metal / Python 3.13 / PostgreSQL 18.4 (`127.0.0.1:15432 / ordura_test` & `127.0.0.1:5432 / ordura_dev`) | **المستودع الرسمي:** `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`
 
 ---
 
@@ -9,23 +9,23 @@
 
 | المؤشر | القيمة الفعلية | الحالة (Status) |
 | :--- | :--- | :---: |
-| **المرحلة الحالية** | **Pre-Phase 3 Gate — Stabilization & Readiness (`Slices 1–4`)** (بناءً على إغلاق ودمج `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)` في `main` عبر **PR #1**؛ اكتمل تنفيذ والتزام واعتماد الشرائح `Slice 1 @ 2707dfa` و`Slice 2 @ 281a8eb` و`Slice 3 @ 7ee43b0` و`Slice 4 @ a5477b5` على فرع `feat/pre-phase3-slice4-api-docs-readiness` — **تبقى بوابة Pre-Phase 3 مفتوحة حتى اكتمال التحقق الحي المستقل للترحيلين `005–006` وإغلاق البوابة رسمياً**) | `In Progress — Slices 1–4 Committed & Approved; Live 005–006 Pending` |
-| **المستودع الرسمي على GitHub (`origin/main`)** | `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git` — `main @ 5c0cac87` (`PR #1` مدموج في `2026-12-15T00:06:41Z`؛ حذف فرع الدمج `integration/ordura-phase2-slice6` بعد التحقق؛ حفظ تاريخ Git المُنقَّى واجتياز التحقق من الخصوصية التاريخية؛ نسخة `Stage G v2` متحقَّق منها بشكل مستقل؛ الاستنساخ المحلي الرسمي النظيف جاهز؛ تسليم المستودع مكتمل باستثناء إجراء المالك الإداري لتغيير الظهور) | `Handover Complete` |
+| **المرحلة الحالية** | **Pre-Phase 3 Gate (`Slices 1–4`): Closed — Completed & Merged** عبر **PR #3** (`Create a merge commit`، `802df158582d64a2899dd844da417a2332d1d0b3`، دامجاً `Slice 1 @ 2707dfa` و`Slice 2 @ 281a8eb` و`Slice 3 @ 7ee43b0` و`Slice 4 @ a5477b5` وCommit التصحيح التوثيقي `e3b2e88` مع توثيق التحقق الحي للترحيلين `005–006`؛ استناداً إلى دمج `Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)` سابقاً عبر **PR #1**). **المرحلة التالية المعتمدة:** **`Phase 3 — Backend Prep`** (لم يبدأ تنفيذ `Phase 3` بعد) | `Closed — Completed & Merged (PR #3)` |
+| **المستودع الرسمي على GitHub (`origin/main`)** | `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git` — `main @ 802df158582d64a2899dd844da417a2332d1d0b3` (**PR #3** مدموج بـ `Create a merge commit` في `2026-12-17T04:04:42+03:00` دمجاً لبوابة `Pre-Phase 3 Gate Slices 1–4`؛ سبقه **PR #1** `5c0cac87` في `2026-12-15T00:06:41Z` مع حفظ تاريخ Git المُنقَّى ونسخة `Stage G v2` وإتمام تسليم المستودع باستثناء إجراء المالك الإداري لتغيير الظهور) | `Synced & Merged (PR #3)` |
 | **ظهور المستودع (`Repository Visibility`)** | `Public — temporary administrative state; owner action pending to restore Private.` (شأن إداري مستقل لدى مالك المستودع لا يمنع إتمام وإغلاق تسليم المستودع) | `Public (Temporary Administrative State)` |
 | **المرحلة السابقة** | **Phase 1 – Database Foundation** (تأسيس قاعدة البيانات والأدوار والعزل وحراس `F-08..F-14`) | `Completed (Approved)` |
 | **حالة معايير القبول (`AC-DB-01 .. AC-DB-12`)** | جميع المعايير الاثني عشر ومعايير `F-14` مستوفاة ومثبتة بأدلة مصدرية واختبارية | `Implemented (Verified)` |
 | **Baseline اختبارات Phase 1 التاريخية (`180` حالة / `12` وحدة)** | `77/77` Offline · `9/9` PoC مستقل · `49/49` F-14 · `172 passed, 3 expected skipped` توافق حي · `5/5` Slice 4 تاريخياً (`0 failed`) | `Implemented (Passing)` |
 | **خادم الـ API ومسار اتصال التطبيق (`F-14`)** | الجرد الموحّد في `docs/api/phase2_backend_api_contract.md` (`v2.1.0`): **`13` عملية OpenAPI `3.1.0`** (**`2`** مساري صحة تشغيلية `/health`, `/api/v1/health` + **`11`** مسار أعمال وظيفي تشمل `/api/v1/auth/{login,refresh,logout,me}` مع `tenant_name`، و`/api/v1/ingest/*`، و`/api/v1/branches`، و`/api/v1/integrations/active`، و`/api/v1/orders*`) + **`4`** مسارات توثيق FastAPI منفصلة، محروسة بـ `APP_DATABASE_URL` المباشر (`ordura_app`) دون fallback ودون `SET LOCAL ROLE` ومُتحقق منها آلياً عبر `scripts/check_api_inventory.py` | `Implemented (Hardened & Parity-Verified)` |
-| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | آخر حالة مثبتة لقاعدة البيانات هي `Final Clean Restore REV_004` (`9c0d1e2f3a04`، `20` جدولاً فارغاً) في ختام `Stage 6-B-2 Run 3`؛ وأثبتت `Stage 6-B-3 v2` على مستوى نظام التشغيل (`Option A` دون تشغيل PostgreSQL أو إعادة فحص محتوى القاعدة) توقف الخادم وتحرير المنفذ `15432` وحفظ `PGDATA`/`DPAPI` (`ordura_dev:5432` لم تُلمس) | `Verified (Isolated & Stopped)` |
-| **الجداول المطبّقة على `ordura_test`** | **`20` جدولاً تطبيقياً** بعد `Migration 004` (`18` من Phase 1 + `order_content_revisions` + `order_content_revision_items`) إضافةً إلى `alembic_version`؛ الحالة النظيفة `REV_004` بلا صفوف (Phase 1 وحده كان `18` جدولاً تطبيقياً عند `003`) | `Implemented (Migrated)` |
-| **سياسات العزل (`RLS`) والأدوار الـ 7** | `ENABLE + FORCE RLS` على جميع الجداول التطبيقية (`18` في Phase 1 ثم `20` بعد `Migration 004`)، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وفصل 7 أدوار عبر `Bootstrap Path A`، وتدقيق `65/65` سياسة RLS بالخصائص الخمس في `Stage 6-B-0` | `Implemented (Verified)` |
-| **ترحيلات Alembic (Migrations)** | السلسلة الخطية المجمدة `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03) → 004 (9c0d1e2f3a04) → 005 (a1b2c3d4e505) → 006 (b2c3d4e5f606)` بحارس `ordura_migrator` (`F-08`/`F-09`)؛ الترحيلان `005` و`006` متحقق منهما Offline بانتظار تصريح التحقق الحي المستقل | `001–004 Live Verified · 005–006 Offline Verified` |
+| **قاعدة الاختبار المعزولة (`127.0.0.1:15432 / ordura_test`)** | في ختام `Phase 2 Slice 6` أُثبتت الحالة النظيفة `Final Clean Restore REV_004` (`9c0d1e2f3a04`، `20` جدولاً فارغاً) وإيقاف الخادم (`Stage 6-B-3 v2`)؛ ولاحقاً ضمن `Pre-Phase 3 Gate` يوثّق تقرير **Slice 2** الترقية الحية على `ordura_test @ 127.0.0.1:15432` من `REV_005` إلى `REV_006`، ونجاح `alembic current` و`alembic check`، بالإضافة إلى اختبارات التراجع وإعادة الترقية | `Verified (REV_006 Live Migration Documented)` |
+| **الجداول المطبّقة على `ordura_test`** | خط أساس `Phase 2` الموثّق في `REV_004` ضمّ **`20` جدولاً تطبيقياً** (`18` من Phase 1 + `order_content_revisions` + `order_content_revision_items`) إضافةً إلى `alembic_version`، وتوسّع في `Pre-Phase 3 Gate` عبر `Migration 005` (`menu_items`, `partner_menu_item_mappings`) و`Migration 006` (`auth_sessions`, `auth_refresh_tokens`) | `Implemented (Migrated)` |
+| **سياسات العزل (`RLS`) والأدوار** | `ENABLE + FORCE RLS` على الجداول التطبيقية، وتجميد `partner_api_credentials` (`0` سياسات، `GRANT = NONE`)، وتدقيق `65/65` سياسة RLS بالخصائص الخمس في `Stage 6-B-0` (`REV_004` بـ `7` أدوار)، ومع إضافة `ordura_definer_auth` في `Migration 006` أُثبتت الأدوار الثمانية (`8` أدوار) حياً على `ordura_dev @ 127.0.0.1:5432` ضمن ملحق التحقق الحي لـ **Slice 3** | `Implemented (Verified)` |
+| **ترحيلات Alembic (Migrations)** | السلسلة الخطية المجمدة `001 (314d8a6057e6) → 002 (7a8b9c0d1e02) → 003 (8b9c0d1e2f03) → 004 (9c0d1e2f3a04) → 005 (a1b2c3d4e505) → 006 (b2c3d4e5f606)` بحارس `ordura_migrator` (`F-08`/`F-09`)؛ التحقق الحي لـ `001–004` موثّق سابقاً على `ordura_test`، والتحقق الحي لـ `005–006` موثّق ومكتمل على البيئتين بشكل منفصل: على `ordura_test @ 127.0.0.1:15432` (تقرير Slice 2: ترقية حية `REV_005 → REV_006` و`alembic current`/`alembic check` واختبارات التراجع وإعادة الترقية) وعلى `ordura_dev @ 127.0.0.1:5432` (ملحق Slice 3: Bootstrap حتى `REV_006`، التحقق من الأدوار الثمانية، و`alembic check`) | `001–006 Live Verified (Documented)` |
 | **حالة Phase 2 (`Slice 1–6`)** | Slice 1: `0ca8f06` (`ef6fc84`) · Slice 2: `8106878` (`9c65b3f`) · Slice 3: `7346901` (`528908e`) · Slice 4: `cfd6283` (`cfa1bdd`) · Slice 5: `c223705` (`03b558d`) · Slice 6: `b1264fb` (`45a9902`) — مدموجة رسمياً في `origin/main @ 5c0cac87` (انظر القسم `5-A`) | `Completed & Integrated (PR #1)` |
 | **اختبارات Slice 4** | Offline `184/184` (مصفوفة الانحدار الكاملة) · Live `6/6` · `I2 Live Rollback Probe` ناجح في `TP`/`TF`/`Reaper` · الثوابت `I1/I2/I3/I5` دون مخالفات | `Implemented (Passing)` |
 | **اختبارات Slice 5** | Offline `202/202` (`150` دالة مسجلة، و`9/9` Slice 5، و`python -O`، و`F-14 G6`) · Live `4/4` (`Run 2`) · Extended Probes `5/5` (`Run 3`: `A..E`) · `Per-Tenant RLS` (`6/6` مستأجرين) و`I1..I7`/`I10` بالاتجاهين (`0` مخالفات) | `Implemented (Passing)` |
 | **اختبارات Slice 6** | `Stage 6-A` Offline `208/208` (`6/6` Slice 6، و`python -O`، و`F-14 G6`) · إجمالي التحقق الحي المجمّع ضمن إغلاق Slice 6: **`70/70`** على `PostgreSQL 18.4 / REV_004` (`Stage 6-B-1 Run 5`: `4/4` بوابة Slice 6 الحية بما فيها السيناريوهات الـ `16` + `Stage 6-B-2 Run 3`: `66/66` مصفوفة انحدار حية متوافقة مع `REV_004` لـ `Phase 1 & Phase 2` عبر `11/11` حزمة، مع استبعاد موثق لـ `12` اختباراً تاريخياً قبل `REV_004` ونطاق `PoC`) · Commit `b1264fb` | `Implemented (Passing)` |
 | **حالة نماذج المرحلة 1 (`SQLAlchemy 2.0`)** | بناء وتوحيد كافة النماذج الـ **`18`** في `backend/app/models/` (`8` أصلية + `10` جديدة لـ `Integration`, `Ingestion`, `Order Core`) | `Implemented (Tested)` |
-| **تسلسل المراحل المتبقية والخطوة التالية** | اعتُمد تسلسل المراحل في `Pre-Phase 3 Decision Freeze v1.0`: إتمام التحقق الحي المستقل للترحيلين `005–006` والإغلاق الرسمي لـ **`Pre-Phase 3 Gate (Slices 1–4)`**، ثم فتح **`Phase 3`** بحزمة **`Phase 3 Backend Prep`** (`menu_items` و`partner_menu_item_mappings` CRUD + حل الربط داخل `APPLY_EVENT`) قبل شاشات الكتالوج في الواجهة العربية RTL، يليها `Phase 4` (بيانات 180 يوماً اصطناعية + تحليلات `ADR-005`)، و`Phase 5` (تنبؤ `SeasonalNaive(7)`/`StatsForecast` + توصيات `Rules-First v1`)، و`Phase 6` (عرض سحابي تجريبي بـ Docker + HTTPS). | `Pre-Phase 3 Gate Open — Awaiting Live 005–006 Verification & Gate Closure` |
+| **تسلسل المراحل المتبقية والخطوة التالية** | أُغلقت بوابة **`Pre-Phase 3 Gate (Slices 1–4)`** رسمياً ودُمجت في `main` عبر **PR #3** (`802df158582d64a2899dd844da417a2332d1d0b3`). **المرحلة التالية المعتمدة (`Not Started` — لم يبدأ تنفيذ Phase 3 بعد):** **`Phase 3 — Backend Prep`** (إدارة `menu_items` و`partner_menu_item_mappings` عبر CRUD، ثم تنفيذ `Catalog Mapping Resolution` داخل `APPLY_EVENT` قبل شاشات الكتالوج في الواجهة العربية RTL)، يليها `Phase 4` (بيانات 180 يوماً اصطناعية + تحليلات `ADR-005`)، و`Phase 5` (تنبؤ `SeasonalNaive(7)`/`StatsForecast` + توصيات `Rules-First v1`)، و`Phase 6` (عرض سحابي تجريبي بـ Docker + HTTPS). | `Pre-Phase 3 Gate Closed — Next: Phase 3 Backend Prep (Not Started)` |
 
 ---
 
@@ -199,21 +199,30 @@
   - جرى الحفاظ على تاريخ Git المُنقَّى واجتياز التحقق من الخصوصية التاريخية وبقاء النسخة الاحتياطية `Stage G v2` متحقَّقاً منها بشكل مستقل.
   - **حالة التسليم النهائية:** يُعد تسليم المستودع الرسمي مكتملاً بالكامل (`Repository Handover Complete`)، مع بقاء التغيير الإداري لظهور المستودع لدى المالك كإجراء إداري مستقل معلّق فقط.
 
-> **حدود الإثبات والفصل بين الحالات:** اكتمل تنفيذ واعتماد ودمج جميع مراحل **`Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)`** رسمياً في **`origin/main @ 5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** على GitHub. وتُفصّل الشرائح اللاحقة ضمن `Pre-Phase 3 Gate` في القسم `5-B` أدناه، مع بقاء التحقق الحي المستقل للترحيلين `005–006` والإغلاق الرسمي لبوابة ما قبل المرحلة الثالثة معلّقَين حتى استيفائهما.
+> **حدود الإثبات والفصل بين الحالات:** اكتمل تنفيذ واعتماد ودمج جميع مراحل **`Phase 0.5` و`Phase 1` و`Phase 2 (Slices 1–6)`** رسمياً في **`origin/main @ 5c0cac87fa6c4e4c1cbaf9d2c4d26ee9584375a1`** على GitHub. وتُفصّل شرائح **`Pre-Phase 3 Gate (Slices 1–4)`** المغلقة والمدمجة لاحقاً في `main` عبر **PR #3** (`802df158582d64a2899dd844da417a2332d1d0b3`) في القسم `5-B` أدناه.
 
 ---
 
-## 5-B. حالة بوابة ما قبل المرحلة 3 (`Pre-Phase 3 Gate — Slices 1–4: In Progress`)
+## 5-B. حالة بوابة ما قبل المرحلة 3 (`Pre-Phase 3 Gate — Slices 1–4: Closed — Completed & Merged`)
 
+- **الحالة الرسمية للبوابة:** **`Pre-Phase 3 Gate (Slices 1–4): Closed — Completed & Merged`**.
 - **المرجع الحاكم:** `ORDURA_Decision_Freeze_Pre_Phase_3_v1.0.md` (مع الإبقاء التام على تجميد `Ingestion Pipeline v0.3.1.1`, `Canonical Order Model`, `Backend Architecture v0.1.2`, `ADR-001..006`, `ERD`, `Migrations 001–006`, `alembic/env.py`, و`tests/db_guard.py`).
-- **حدود التحقق في شرائح البوابة الحالية:** نُفّذت اختبارات Offline / ASGI البنيوية للشرائح `1–4` (إضافةً إلى اختبار `Live RLS Smoke Test` القرائي `6/6 PASS` على `ordura_dev @ 127.0.0.1:5432` خلال مراجعة واعتماد Slice 4) دون تشغيل ترحيلات أو تعديل مخطط `ordura_dev` ودون الاتصال بقاعدة `ordura_test @ 127.0.0.1:15432`؛ وتبقى بوابة `Pre-Phase 3 Gate` مفتوحة حتى اكتمال التحقق الحي المستقل للترحيلين `005–006` وإغلاق البوابة رسمياً.
+- **دمج PR #3 وإغلاق البوابة (`merged = true`):** دُمجت الشرائح الأربع وCommit التصحيح التوثيقي رسمياً في `main` بتاريخ `2026-12-17T04:04:42+03:00` باستخدام `Create a merge commit` بالـ Merge Commit المعتمد: **`802df158582d64a2899dd844da417a2332d1d0b3`** (مع الاحتفاظ بفروع الشرائح الأربع دون حذف).
+- **التحقق الحي لـ `Migrations 005–006` (موثّق ومكتمل مع التمييز الصريح بين البيئتين):**
+  - **`ordura_test @ 127.0.0.1:15432`:** يوثّق تقرير **Slice 2** الترقية الحية من `REV_005` إلى `REV_006`، ونجاح `alembic current` و`alembic check`، بالإضافة إلى اختبارات التراجع وإعادة الترقية.
+  - **`ordura_dev @ 127.0.0.1:5432`:** يوثّق ملحق التحقق الحي لـ **Slice 3** نجاح `Bootstrap` حتى `REV_006`، والتحقق من الأدوار الثمانية (`8` أدوار)، ونجاح `alembic check`.
+- **نتائج اختبارات المشروع الموثّقة وفق نطاقها (دون دمج أعداد المجموعات):**
+  - **`235 passed`** في مصفوفة اختبارات `Offline Regression` المعتمدة.
+  - **`6/6 PASS`** في اختبار `Live RLS Smoke Test` الخاص بـ **Slice 4** (على `ordura_dev @ 127.0.0.1:5432`).
+  - نجاح اختبارات **Slice 4** المركّزة (`4 passed` بالوضعين العادي و`python -O`) وفاحص انحراف جرد الـ API (`scripts/check_api_inventory.py`، `exit 0`) كما هو موثّق في **PR #3**.
 
-| الشريحة | النطاق | Commit / الفرع | الحالة |
+| الشريحة | النطاق | Commit | الحالة |
 | :--- | :--- | :--- | :---: |
-| **Slice 1** | إصلاح `DEF-09` في `RawEvent` (`ix_raw_events_source_id`) وتصميم `Migration 005` (`menu_items`, `partner_menu_item_mappings`, مفاتيح مركبة و`RLS` و`T45`) | `2707dfa` | `Implemented (Offline Verified; Live DB Pending)` |
-| **Slice 2** | `DEF-01/MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id غير حاجب، Rate Limit، عدم التعداد)، `HttpOnly` Refresh Cookie + Double-Submit CSRF + `POST /api/v1/auth/logout` + `Migration 006` (`auth_sessions`, `auth_refresh_tokens`, `ordura_definer_auth`) | `281a8eb` | `Implemented (Offline Verified; Live DB Pending)` |
-| **Slice 3** | `DEF-04` (واجهة CLI للعامل `python -m backend.app.workers` وعزل الاستثناءات والإيقاف اللطيف)، `DEF-05` (عدالة `Releaser` لتجاوز 200 مفتاح)، `DEF-06` (نطاقات البريد التطويري)، و`DEF-07` (`bootstrap_dev_database.py` و`seed_dev_database.py`) | `7ee43b0` | `Implemented (Offline Verified; Live DB Pending)` |
-| **Slice 4** | إضافة `tenant_name` إلى `GET /api/v1/auth/me` (مع `tenant_name: null` لـ `PLATFORM_SUPER_ADMIN` دون استعلام)، وبناء المسار الآمن `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO` دون أسرار)، وتوحيد جرد الـ API مع فاحص الانحراف `scripts/check_api_inventory.py`، ومواءمة البيانات الوصفية للوثائق الوصفية | `a5477b5` (`feat/pre-phase3-slice4-api-docs-readiness`) | `Committed & Architect Approved` |
+| **Slice 1** | إصلاح `DEF-09` في `RawEvent` (`ix_raw_events_source_id`) وتصميم `Migration 005` (`menu_items`, `partner_menu_item_mappings`, مفاتيح مركبة و`RLS` و`T45`) | `2707dfa` | `Closed — Completed & Merged (PR #3)` |
+| **Slice 2** | `DEF-01/MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id غير حاجب، Rate Limit، عدم التعداد)، `HttpOnly` Refresh Cookie + Double-Submit CSRF + `POST /api/v1/auth/logout` + `Migration 006` (`auth_sessions`, `auth_refresh_tokens`, `ordura_definer_auth`) | `281a8eb` | `Closed — Completed & Merged (PR #3)` |
+| **Slice 3** | `DEF-04` (واجهة CLI للعامل `python -m backend.app.workers` وعزل الاستثناءات والإيقاف اللطيف)، `DEF-05` (عدالة `Releaser` لتجاوز 200 مفتاح)، `DEF-06` (نطاقات البريد التطويري)، و`DEF-07` (`bootstrap_dev_database.py` و`seed_dev_database.py`) | `7ee43b0` | `Closed — Completed & Merged (PR #3)` |
+| **Slice 4** | إضافة `tenant_name` إلى `GET /api/v1/auth/me` (مع `tenant_name: null` لـ `PLATFORM_SUPER_ADMIN` دون استعلام)، وبناء المسار الآمن `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO` دون أسرار)، وتوحيد جرد الـ API مع فاحص الانحراف `scripts/check_api_inventory.py`، ومواءمة البيانات الوصفية للوثائق الوصفية | `a5477b5` | `Closed — Completed & Merged (PR #3)` |
+| **تحديث توثيقي قبل الدمج** | مواءمة حالة Slice 4 في `PROJECT_STATUS.md` و`README.md` قبل دمج PR #3 (`Docs-Only`) | `e3b2e88` | `Merged (PR #3)` |
 
 ---
 
@@ -231,31 +240,27 @@
 3. **`OD-03` (`branch_partner_mappings` & `ADR-003`):** نطاق حظر إعادة استخدام `external_store_id` عند تعدد التكاملات لنفس المصدر (`integration_id` مقابل `source_id` عالمياً). `[Pending]`
 4. **بروتوكول توقيع الـ Webhook الإنتاجي النهائي (`OD-07` / `Webhook Signature Protocol`):** يظل كلٌّ من عقد `HMAC` الإنتاجي النهائي، وتشفير `AES-256-GCM`، وجدول `integration_credentials` خارج نطاق المرحلة الثانية ومؤجَّلاً صراحةً (وفق خطة Phase 2 `v1.7.0-draft` و`docs/decisions/open_decisions.md`)؛ وتغطي المرحلة الثانية مصادقة المحاكيات التطويرية مع حارس يمنع استخدامها في الإنتاج. `[Deferred]`
 5. **صيغ تصدير التقارير في لوحة المطعم (Reporting Export Formats):** مجدول للحسم في المرحلة 4 — وحدة التحليلات. `[Pending]`
-6. **ترحيل قاعدة التطوير المحلية (`ordura_dev:5432`) وتطبيق `Path B`:** مؤجلان وخارج نطاق إثبات المرحلة 1 المعزولة (`127.0.0.1:15432 / ordura_test`). `[Deferred]`
+6. **تطبيق `Path B` (كان مؤجلاً مع ترحيل `ordura_dev:5432` خارج نطاق إثبات المرحلة 1 المعزولة):** أُنجز لاحقاً `Bootstrap` لقاعدة التطوير `ordura_dev @ 127.0.0.1:5432` حتى `REV_006` والتحقق من الأدوار الثمانية و`alembic check` ضمن ملحق التحقق الحي لـ `Pre-Phase 3 Slice 3`، بينما يظل `Path B` مؤجلاً خارج النطاق الحالي. `[Path B: Deferred · ordura_dev REV_006: Completed in Slice 3]`
 
 ---
 
 ## 7. آخر نقطة توقف (Last Stopping Point)
 
 - **الوضع التاريخي على `origin/main` (`2026-12-15`):** اكتمل دمج **PR #1** و**PR #2** (`Phase 0.5`, `Phase 1`, `Phase 2 Slices 1–6`) وإغلاق تسليم المستودع الرسمي مع بقاء تغيير ظهور المستودع (`Public — temporary administrative state; owner action pending to restore Private.`) إجراءً إدارياً مستقلاً لدى المالك.
-- **الوضع الحالي على فرع `feat/pre-phase3-slice4-api-docs-readiness` (`2026-12-17` — PR #3):**
-  - اكتمل تنفيذ والتزام جميع شرائح **`Pre-Phase 3 Gate (Slices 1–4)`** بالتسلسل: `Slice 1` (`2707dfa`)، `Slice 2` (`281a8eb`)، `Slice 3` (`7ee43b0`)، و`Slice 4` (`a5477b5`).
-  - نُفّذت **`Slice 4`** والتُزمت في **`a5477b5`** واجتازت **مراجعة واعتماد المعماري** (`Committed & Architect Approved`): إضافة `tenant_name` لـ `/api/v1/auth/me`، ومسار القراءة الآمن `GET /api/v1/integrations/active`، والجرد الموحّد الوحيد للـ API (`docs/api/phase2_backend_api_contract.md` + `scripts/check_api_inventory.py`)، ومواءمة البيانات الوصفية للوثائق الوصفية (`Multi-Tenant Cloud-Based Platform`).
-  - **حدود الإثبات وحالة البوابة:** اجتازت `Slice 4` كامل مصفوفة الاختبارات البنيوية (`Offline / ASGI`) إضافةً إلى اختبار `Live RLS Smoke Test` (`6/6 PASS`) القرائي على `ordura_dev @ 127.0.0.1:5432` دون تشغيل أي ترحيلات Alembic أو تعديل المخطط ودون الاتصال بـ `ordura_test @ 127.0.0.1:15432`. وتبقى **بوابة `Pre-Phase 3 Gate` مفتوحة** حتى اكتمال التحقق الحي المستقل للترحيلين `005–006` وإغلاق البوابة رسمياً.
+- **الوضع الحالي المعتمد على `main` (`2026-12-17` — إغلاق `Pre-Phase 3 Gate` عبر PR #3):**
+  - دُمج **PR #3** رسمياً في `main` بحالة `merged = true` باستخدام `Create a merge commit` بالـ Merge Commit الكامل: **`802df158582d64a2899dd844da417a2332d1d0b3`** (`2026-12-17T04:04:42+03:00`)، دامجاً جميع شرائح `Pre-Phase 3 Gate` (`Slice 1 @ 2707dfa`, `Slice 2 @ 281a8eb`, `Slice 3 @ 7ee43b0`, `Slice 4 @ a5477b5`) وCommit التصحيح التوثيقي (`e3b2e88`).
+  - أُغلقت بوابة **`Pre-Phase 3 Gate (Slices 1–4)`** رسمياً بحالة **`Closed — Completed & Merged`** استناداً إلى التحقق الحي الموثّق لـ `Migrations 005–006` على `ordura_test @ 127.0.0.1:15432` (تقرير Slice 2: ترقية حية `REV_005 → REV_006` و`alembic current`/`alembic check` واختبارات التراجع وإعادة الترقية) وعلى `ordura_dev @ 127.0.0.1:5432` (ملحق Slice 3: Bootstrap حتى `REV_006` والأدوار الثمانية و`alembic check`)، وإلى نتائج الاختبارات الموثّقة وفق نطاقها (`235 passed` في مصفوفة `Offline Regression` المعتمدة، و`6/6 PASS` في `Live RLS Smoke Test` لـ Slice 4، واجتياز اختبارات Slice 4 المركّزة و`API Inventory Drift Check`).
+  - **حالة المرحلة التالية:** لم يبدأ تنفيذ **`Phase 3`** بعد؛ المرحلة التالية المعتمدة هي **`Phase 3 — Backend Prep`** (`Not Started`).
 
 ---
 
 ## 8. تسلسل المراحل المتبقية والخطوة التالية (`Pre-Phase 3 Decision Freeze v1.0`)
 
-- **الحالة (Status):** **`Pre-Phase 3 Gate Open — Slices 1–4 Committed & Architect Approved; Awaiting Live 005–006 Verification & Formal Gate Closure`**
-- **المراحل المكتملة والمدموجة رسمياً في `main`:** `Phase 0.5`، `Phase 1`، `Phase 2 (Slices 1–6)`.
-- **شرائح `Pre-Phase 3 Gate` الملتزمة والمعتمدة على `feat/pre-phase3-slice4-api-docs-readiness` (PR #3):** `Slice 1` (`2707dfa`)، `Slice 2` (`281a8eb`)، `Slice 3` (`7ee43b0`)، `Slice 4` (`a5477b5` — `Committed & Architect Approved`).
-- **المتبقي لإغلاق `Pre-Phase 3 Gate` قبل بدء `Phase 3`:**
-  1. تنفيذ خطة التحقق الحية المستقلة (عند تفويضها) للترحيلين `Migrations 005–006` وسياسات `RLS` الفعلية على `tenants` و`integrations` و`auth_sessions` و`menu_items`.
-  2. الإغلاق الرسمي لبوابة `Pre-Phase 3 Gate` بعد استيفاء التحقق الحي المستقل واعتماد المعماري.
-- **بنود `Phase 3 Backend Prep` (مجدولة لافتتاح المرحلة 3 — خارج نطاق Slice 4):**
-  1. واجهات وخدمات CRUD لجدولي `menu_items` و`partner_menu_item_mappings` تحت `RLS`.
-  2. منطق حل ربط الكتالوج في مسار `APPLY_EVENT` (بعد فحوص قبول المهمة وقبل كتابة `order_items`، دون قراءة للكتالوج في `PARSE_RAW`، مع حفظ الأصناف غير المربوطة بـ `menu_item_id = NULL`، و`Backfill` محكوم تحت `RLS`، دون تعديل `content_hash v1` أو اللقطات التاريخية `order_content_revision_items`).
+- **الحالة (Status):** **`Pre-Phase 3 Gate (Slices 1–4): Closed — Completed & Merged (PR #3 @ 802df158582d64a2899dd844da417a2332d1d0b3) · Next: Phase 3 — Backend Prep (Not Started)`**
+- **المراحل المكتملة والمدموجة رسمياً في `main`:** `Phase 0.5`، `Phase 1`، `Phase 2 (Slices 1–6)` (**PR #1** / **PR #2**)، و**`Pre-Phase 3 Gate (Slices 1–4)`** (**PR #3** @ `802df158582d64a2899dd844da417a2332d1d0b3`: `2707dfa`، `281a8eb`، `7ee43b0`، `a5477b5`، `e3b2e88`).
+- **المرحلة التالية المعتمدة — `Phase 3 — Backend Prep` (`Not Started` — لم يبدأ تنفيذ Phase 3 بعد):**
+  1. إدارة `menu_items` و`partner_menu_item_mappings` عبر واجهات وخدمات **CRUD** تحت `RLS` *(مخطّط — غير منفّذ بعد)*.
+  2. تنفيذ **Catalog Mapping Resolution** داخل مسار `APPLY_EVENT` (بعد فحوص قبول المهمة وقبل كتابة `order_items`، دون قراءة للكتالوج في `PARSE_RAW`، مع حفظ الأصناف غير المربوطة بـ `menu_item_id = NULL`، و`Backfill` محكوم تحت `RLS`، دون تعديل `content_hash v1` أو اللقطات التاريخية `order_content_revision_items`) *(مخطّط — غير منفّذ بعد)*.
 - **المراحل اللاحقة المخططة (`Not Started`):**
   - **`Phase 3`:** لوحة تحكم المطعم العربية RTL (`React + TypeScript + Vite` SPA).
   - **`Phase 4`:** بيانات تاريخية اصطناعية لـ `180` يوماً + واجهات التحليلات و`BI` (`ADR-005`).

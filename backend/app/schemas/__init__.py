@@ -12,6 +12,13 @@ from backend.app.schemas.catalog import (
     MenuItemListFilterParams,
     MenuItemUpdateRequest,
     PaginatedMenuItemsResponse,
+    PaginatedPartnerMappingsResponse,
+    PartnerMappingCreateRequest,
+    PartnerMappingDTO,
+    PartnerMappingListFilterParams,
+    PartnerMappingUpdateRequest,
+    TrustedStoreDTO,
+    TrustedStoreListFilterParams,
 )
 from backend.app.schemas.integration import ActiveIntegrationSummaryDTO
 
@@ -26,4 +33,11 @@ __all__ = [
     "MenuItemUpdateRequest",
     "MenuItemListFilterParams",
     "PaginatedMenuItemsResponse",
+    "TrustedStoreDTO",
+    "TrustedStoreListFilterParams",
+    "PartnerMappingDTO",
+    "PartnerMappingCreateRequest",
+    "PartnerMappingUpdateRequest",
+    "PartnerMappingListFilterParams",
+    "PaginatedPartnerMappingsResponse",
 ]

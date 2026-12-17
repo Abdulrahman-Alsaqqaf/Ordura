@@ -1,22 +1,31 @@
 """
-ORDURA Canonical Catalog Management Endpoints (`/api/v1/catalog` — Phase 3 Backend Prep, P3-BP-1).
+ORDURA Canonical Catalog Management Endpoints (`/api/v1/catalog` — Phase 3 Backend Prep, P3-BP-1 & P3-BP-2).
 
-Exposes strictly FOUR endpoints for tenant-owned canonical menu items (`OAD-02`, `OAD-06`):
+Exposes strictly EIGHT endpoints under `/api/v1/catalog/` (`OAD-02`, `OAD-06`, `OAD-07 A1`):
+P3-BP-1 — Canonical Menu Items:
 1. `GET /api/v1/catalog/items` -> `PaginatedResponse[MenuItemDTO]`
 2. `GET /api/v1/catalog/items/{menu_item_id}` -> `MenuItemDTO`
 3. `POST /api/v1/catalog/items` -> `201 Created` (`MenuItemDTO`)
 4. `PATCH /api/v1/catalog/items/{menu_item_id}` -> `200 OK` (`MenuItemDTO`)
 
+P3-BP-2 — Trusted Stores & Partner Item Mappings (`Option A`; `/unmapped-items` excluded per `OAD-07 A1`):
+5. `GET /api/v1/catalog/stores` -> `list[TrustedStoreDTO]`
+6. `GET /api/v1/catalog/mappings` -> `PaginatedResponse[PartnerMappingDTO]`
+7. `POST /api/v1/catalog/mappings` -> `201 Created` (`PartnerMappingDTO`)
+8. `PATCH /api/v1/catalog/mappings/{mapping_id}` -> `200 OK` (`PartnerMappingDTO`)
+
 Access Control & Isolation Guarantees (`OAD-02`):
 - `RESTAURANT_ADMIN`: full read/write (`GET`, `POST`, `PATCH`) within own tenant RLS.
-- `BRANCH_SUPERVISOR`: read-only (`GET /items`, `GET /items/{menu_item_id}` allowed; `POST` and
-  `PATCH` rejected with `403 Forbidden` via `require_restaurant_admin_user`).
+- `BRANCH_SUPERVISOR`: read-only (`GET /items*` tenant-scoped; `GET /stores` and `GET /mappings`
+  strictly restricted to assigned branches with unified `403` on unauthorized/foreign/non-existent
+  `branch_id` filter; `POST` and `PATCH` rejected with `403 Forbidden` via `require_restaurant_admin_user`).
 - `PLATFORM_SUPER_ADMIN`: rejected with `403 Forbidden` on ALL catalog endpoints (RLS cleared).
-- NO `DELETE` endpoint exists (menu items are deactivated via `PATCH {"is_active": false}`).
+- NO `DELETE` endpoint exists (deactivation uses `PATCH {"is_active": false}`).
 - NO client-supplied `tenant_id` query or body parameter is accepted (`extra="forbid"`).
 
 Architectural Boundaries:
-- Thin HTTP transport layer: delegates all persistence and RLS logic to `CatalogService`.
+- Thin HTTP transport layer: delegates all persistence and RLS logic to `CatalogService` and
+  `PartnerMappingService`.
 - ZERO imports from `adapters`, `workers`, `intake_service`, or `order_management_service`.
 - Zero bare `assert` statements (`python -O` safe).
 """
@@ -37,11 +46,19 @@ from backend.app.api.deps import (
 )
 from backend.app.schemas.catalog import (
     MAX_CATALOG_SEARCH_LENGTH,
+    MAX_EXTERNAL_STORE_ID_LENGTH,
     MAX_MENU_ITEM_CATEGORY_LENGTH,
     MenuItemCreateRequest,
     MenuItemDTO,
     MenuItemListFilterParams,
     MenuItemUpdateRequest,
+    PartnerItemMatchMethod,
+    PartnerMappingCreateRequest,
+    PartnerMappingDTO,
+    PartnerMappingListFilterParams,
+    PartnerMappingUpdateRequest,
+    TrustedStoreDTO,
+    TrustedStoreListFilterParams,
 )
 from backend.app.schemas.common import PaginatedResponse
 from backend.app.schemas.order import TenantDashboardPrincipal
@@ -53,6 +70,15 @@ from backend.app.services.catalog_service import (
     CatalogValidationError,
     default_catalog_service,
 )
+from backend.app.services.partner_mapping_service import (
+    PartnerMappingAccessDeniedError,
+    PartnerMappingConflictError,
+    PartnerMappingEligibilityError,
+    PartnerMappingNotFoundError,
+    PartnerMappingService,
+    PartnerMappingValidationError,
+    default_partner_mapping_service,
+)
 
 router = APIRouter()
 
@@ -60,6 +86,11 @@ router = APIRouter()
 def get_catalog_service() -> CatalogService:
     """FastAPI dependency returning the active CatalogService (overridable in tests)."""
     return default_catalog_service
+
+
+def get_partner_mapping_service() -> PartnerMappingService:
+    """FastAPI dependency returning the active PartnerMappingService (overridable in tests)."""
+    return default_partner_mapping_service
 
 
 def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
@@ -75,6 +106,11 @@ def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]
             }
         )
     return formatted
+
+
+# =============================================================================
+# P3-BP-1 — Canonical Menu Items (`/api/v1/catalog/items*`)
+# =============================================================================
 
 
 @router.get(
@@ -276,6 +312,295 @@ async def update_menu_item(
             detail=exc.message,
         ) from None
     except CatalogAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.message,
+        ) from None
+
+
+# =============================================================================
+# P3-BP-2 — Trusted Stores & Partner Item Mappings (`Option A`)
+# =============================================================================
+
+
+@router.get(
+    "/stores",
+    response_model=list[TrustedStoreDTO],
+    status_code=status.HTTP_200_OK,
+    summary="List trusted delivery partner stores for catalog mapping",
+    description=(
+        "Returns trusted tenant store mappings (`branch_partner_mappings`) using a safe, "
+        "secret-free allowlist DTO (`TrustedStoreDTO`). `BRANCH_SUPERVISOR` is strictly "
+        "restricted to assigned branches; unauthorized, foreign-tenant, or non-existent "
+        "`branch_id` filters receive a unified `403 Forbidden` (zero branch oracle). "
+        "`PLATFORM_SUPER_ADMIN` receives `403 Forbidden`."
+    ),
+    responses={
+        401: {"description": "Missing, invalid, expired, or inconsistent Bearer JWT."},
+        403: {
+            "description": (
+                "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/"
+                "foreign/non-existent `branch_id` filter."
+            )
+        },
+        422: {"description": "Invalid query parameter."},
+    },
+)
+async def list_trusted_stores(
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+    service: PartnerMappingService = Depends(get_partner_mapping_service),
+    integration_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description="Optional filter by tenant integration UUID.",
+    ),
+    branch_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description=(
+            "Optional filter by branch UUID. Must belong to the tenant and be assigned for "
+            "`BRANCH_SUPERVISOR` (unified `403` otherwise)."
+        ),
+    ),
+    is_active: Optional[bool] = Query(
+        default=None,
+        description="Optional filter on `branch_partner_mappings.is_active`.",
+    ),
+) -> list[TrustedStoreDTO]:
+    try:
+        filters = TrustedStoreListFilterParams(
+            integration_id=integration_id,
+            branch_id=branch_id,
+            is_active=is_active,
+        )
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=_format_query_validation_errors(exc),
+        ) from None
+
+    try:
+        return await service.list_trusted_stores(db, principal, filters)
+    except PartnerMappingAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.message,
+        ) from None
+
+
+@router.get(
+    "/mappings",
+    response_model=PaginatedResponse[PartnerMappingDTO],
+    status_code=status.HTTP_200_OK,
+    summary="List paginated partner menu item mappings",
+    description=(
+        "Returns paginated partner menu item mappings strictly scoped to the authenticated "
+        "tenant under direct `ordura_app` RLS. `BRANCH_SUPERVISOR` is restricted to mappings "
+        "belonging to assigned branches (`403` on unauthorized/foreign/non-existent `branch_id`). "
+        "Existing mappings remain readable for audit and deactivation even if their store or "
+        "parent branch later became inactive."
+    ),
+    responses={
+        401: {"description": "Missing, invalid, expired, or inconsistent Bearer JWT."},
+        403: {
+            "description": (
+                "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/"
+                "foreign/non-existent `branch_id` filter."
+            )
+        },
+        422: {"description": "Invalid query parameter."},
+    },
+)
+async def list_partner_mappings(
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+    service: PartnerMappingService = Depends(get_partner_mapping_service),
+    page: int = Query(default=1, ge=1, description="1-based page number."),
+    page_size: int = Query(default=20, ge=1, le=100, description="Page size (1..100)."),
+    integration_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description="Optional filter by tenant integration UUID.",
+    ),
+    branch_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description=(
+            "Optional filter by branch UUID (via `branch_partner_mappings`). Unified `403` "
+            "for unassigned, foreign-tenant, or non-existent UUIDs."
+        ),
+    ),
+    external_store_id: Optional[str] = Query(
+        default=None,
+        max_length=MAX_EXTERNAL_STORE_ID_LENGTH,
+        description="Optional exact filter by trusted `external_store_id`.",
+    ),
+    menu_item_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description="Optional filter by target canonical `menu_item_id`.",
+    ),
+    match_method: Optional[PartnerItemMatchMethod] = Query(
+        default=None,
+        description="Optional filter by match method (`EXTERNAL_ID` | `NORMALIZED_NAME`).",
+    ),
+    is_active: Optional[bool] = Query(
+        default=None,
+        description="Optional filter on `partner_menu_item_mappings.is_active`.",
+    ),
+) -> PaginatedResponse[PartnerMappingDTO]:
+    try:
+        filters = PartnerMappingListFilterParams(
+            page=page,
+            page_size=page_size,
+            integration_id=integration_id,
+            branch_id=branch_id,
+            external_store_id=external_store_id,
+            menu_item_id=menu_item_id,
+            match_method=match_method,
+            is_active=is_active,
+        )
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=_format_query_validation_errors(exc),
+        ) from None
+
+    try:
+        return await service.list_partner_mappings(db, principal, filters)
+    except PartnerMappingAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.message,
+        ) from None
+
+
+@router.post(
+    "/mappings",
+    response_model=PartnerMappingDTO,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a store-scoped partner menu item mapping (Option A)",
+    description=(
+        "Creates a new partner menu item mapping (`RESTAURANT_ADMIN` only) using strictly the "
+        "8 columns granted to `ordura_app` in Migration 005. Requires both the referenced store "
+        "mapping (`branch_partner_mappings.is_active = true`) and its parent branch "
+        "(`branches.is_active = true`) to be active. Under Option A, attempting to create a "
+        "duplicate scope key (even when an existing row is inactive) returns `409 Conflict` "
+        "directing the caller to update/reactivate in place via `PATCH`."
+    ),
+    responses={
+        401: {"description": "Missing, invalid, expired, or inconsistent Bearer JWT."},
+        403: {
+            "description": (
+                "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+            )
+        },
+        404: {
+            "description": "Integration, trusted store mapping, or catalog menu item not found."
+        },
+        409: {
+            "description": (
+                "Duplicate mapping scope key (Option A — use PATCH to update/reactivate) OR "
+                "store/parent branch is inactive."
+            )
+        },
+        422: {
+            "description": (
+                "Validation error, invalid `OAD-01` key, match_method coupling mismatch, or "
+                "forbidden extra field."
+            )
+        },
+    },
+)
+async def create_partner_mapping(
+    payload: PartnerMappingCreateRequest,
+    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    db: AsyncSession = Depends(get_db),
+    service: PartnerMappingService = Depends(get_partner_mapping_service),
+) -> PartnerMappingDTO:
+    try:
+        return await service.create_partner_mapping(db, principal, payload)
+    except PartnerMappingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=exc.message,
+        ) from None
+    except (PartnerMappingConflictError, PartnerMappingEligibilityError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=exc.message,
+        ) from None
+    except PartnerMappingValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from None
+    except PartnerMappingAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.message,
+        ) from None
+
+
+@router.patch(
+    "/mappings/{mapping_id}",
+    response_model=PartnerMappingDTO,
+    status_code=status.HTTP_200_OK,
+    summary="Update menu_item_id and/or activate/deactivate a partner mapping in place (Option A)",
+    description=(
+        "Updates a partner menu item mapping in place (`RESTAURANT_ADMIN` only) strictly over "
+        "the 2 columns granted to `ordura_app` in Migration 005 (`menu_item_id`, `is_active`). "
+        "Deactivation alone (`{\"is_active\": false}` without changing `menu_item_id`) is always "
+        "permitted regardless of store/branch activity. Reactivating (`is_active = true`) or "
+        "changing `menu_item_id` requires both the store mapping and parent branch to be active."
+    ),
+    responses={
+        401: {"description": "Missing, invalid, expired, or inconsistent Bearer JWT."},
+        403: {
+            "description": (
+                "Forbidden role (`BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) or inactive user."
+            )
+        },
+        404: {
+            "description": (
+                "Mapping or target catalog menu item not found (or belongs to another tenant)."
+            )
+        },
+        409: {
+            "description": (
+                "Store mapping or parent branch is inactive (blocks reactivation or menu_item_id "
+                "reassignment; deactivation alone remains permitted)."
+            )
+        },
+        422: {
+            "description": (
+                "Empty body, explicit null on non-nullable field, or attempt to modify immutable "
+                "scope/identity columns."
+            )
+        },
+    },
+)
+async def update_partner_mapping(
+    mapping_id: uuid.UUID,
+    payload: PartnerMappingUpdateRequest,
+    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    db: AsyncSession = Depends(get_db),
+    service: PartnerMappingService = Depends(get_partner_mapping_service),
+) -> PartnerMappingDTO:
+    try:
+        return await service.update_partner_mapping(db, principal, mapping_id, payload)
+    except PartnerMappingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=exc.message,
+        ) from None
+    except (PartnerMappingConflictError, PartnerMappingEligibilityError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=exc.message,
+        ) from None
+    except PartnerMappingValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.message,
+        ) from None
+    except PartnerMappingAccessDeniedError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=exc.message,

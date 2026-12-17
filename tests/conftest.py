@@ -572,6 +572,15 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline",
         }
     ),
+    "tests/test_phase3_bp2_stores_and_mappings.py": frozenset(
+        {
+            "test_bp2_a_schemas_option_a_oad01_coupling_and_patch_openapi_nullability",
+            "test_bp2_b_trusted_stores_and_mappings_rls_branch_isolation_and_anti_oracle_offline",
+            "test_bp2_c_option_a_lifecycle_parent_eligibility_sql_grants_and_unique_classification_offline",
+            "test_bp2_d_http_asgi_rbac_branch_oracle_option_a_and_zero_secrets_offline",
+            "test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_assets_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

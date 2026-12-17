@@ -1678,8 +1678,8 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 15
-    assert snapshot.openapi_total == 17
+    assert len(snapshot.functional_routes) == 19
+    assert snapshot.openapi_total == 21
     assert len(snapshot.docs_utility_routes) == 4
 
     # 2. Exact OpenAPI surface under /api/v1/catalog
@@ -1691,6 +1691,9 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
     assert catalog_paths == {
         "/api/v1/catalog/items": {"get", "post"},
         "/api/v1/catalog/items/{menu_item_id}": {"get", "patch"},
+        "/api/v1/catalog/stores": {"get"},
+        "/api/v1/catalog/mappings": {"get", "post"},
+        "/api/v1/catalog/mappings/{mapping_id}": {"patch"},
     }
     # No client-supplied tenant_id query param on GET /api/v1/catalog/items
     list_param_names = {

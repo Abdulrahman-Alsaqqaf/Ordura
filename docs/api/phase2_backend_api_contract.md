@@ -1,11 +1,11 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.2.0` (Phase 3 Backend Prep — `P3-BP-1` OpenAPI `3.1` Parity; extends Pre-Phase 3 Contract `2.1.0`)\
+> **Contract Version:** `2.3.0` (Phase 3 Backend Prep — `P3-BP-2` OpenAPI `3.1` Parity; extends `P3-BP-1` Contract `2.2.0`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`, `Pre-Phase 3 Decision Freeze v1.0`, `docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md` (`OAD-01..OAD-07`)\
 > **Base API Prefix:** `/api/v1`\
 > **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
-> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py`, `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`, and `tests/test_phase3_bp1_catalog_normalization_and_items.py`
+> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py`, `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`, `tests/test_phase3_bp1_catalog_normalization_and_items.py`, and `tests/test_phase3_bp2_stores_and_mappings.py`
 
 ---
 
@@ -44,12 +44,12 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `15` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 15`) | `17` | Yes |
+| `functional_business_routes` | Functional Business APIs | `19` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 19`) | `21` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
-> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Pre-Phase 3 Slices 2 & 4 added `POST /api/v1/auth/logout` and `GET /api/v1/integrations/active` (`13` OpenAPI operations), and Phase 3 Backend Prep Slice `P3-BP-1` added the 4 canonical catalog menu-item routes under `/api/v1/catalog/items*`, bringing the authoritative OpenAPI set to **`17` operations** (**`2` operational/health probes** + **`15` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
+> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Pre-Phase 3 Slices 2 & 4 reached `13` OpenAPI operations, Phase 3 Backend Prep `P3-BP-1` added 4 menu-item routes (`17` OpenAPI), and `P3-BP-2` added 4 trusted-store and partner-mapping routes under `/api/v1/catalog/stores` and `/api/v1/catalog/mappings*`, bringing the authoritative OpenAPI set to **`21` operations** (**`2` operational/health probes** + **`19` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
 
 ### 2.2 Operational & Health Probe Routes (Public / Non-Business)
 
@@ -80,6 +80,10 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `GET` | `/api/v1/catalog/items/{menu_item_id}` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (read-only; `403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Retrieve a single tenant canonical menu item (`MenuItemDTO`) |
 | `POST` | `/api/v1/catalog/items` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (`tenant_id` derived server-side) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Create a tenant canonical menu item (`201 Created`, `MenuItemDTO`; `409 Conflict` on duplicate `internal_sku`) |
 | `PATCH` | `/api/v1/catalog/items/{menu_item_id}` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (no `tenant_id` mutation) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Partially update or activate/deactivate a tenant canonical menu item (`200 OK`, `MenuItemDTO`; `409 Conflict` on duplicate `internal_sku`, `422` on empty body or forbidden field) |
+| `GET` | `/api/v1/catalog/stores` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped + branch-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (assigned branches only; `403` for `PLATFORM_SUPER_ADMIN` or unauthorized `branch_id`) | Discover trusted delivery partner store mappings (`list[TrustedStoreDTO]`, zero secrets) |
+| `GET` | `/api/v1/catalog/mappings` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped + branch-scoped RLS (via `branch_partner_mappings`) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (assigned branches only; `403` for `PLATFORM_SUPER_ADMIN` or unauthorized `branch_id`) | List paginated partner menu item mappings (`PaginatedResponse[PartnerMappingDTO]`), including mappings of inactive stores/branches for review & deactivation |
+| `POST` | `/api/v1/catalog/mappings` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (`tenant_id` derived server-side) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Create an Option A partner item mapping (`201 Created`, `PartnerMappingDTO`; requires active store & parent branch; `409 Conflict` on duplicate scope key or inactive store/branch) |
+| `PATCH` | `/api/v1/catalog/mappings/{mapping_id}` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (updates strictly `menu_item_id` and/or `is_active`) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Update `menu_item_id` and/or `is_active` in place under Option A (`200 OK`, `PartnerMappingDTO`; deactivation-only always allowed; reactivation or reassignment requires active store & parent branch) |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)
@@ -96,8 +100,9 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 > **Explicit Route Restrictions:**
 > - **NO** `/api/v1/ingest/{source_code}/orders` or `/api/v1/ingest/{source_code}/status` sub-routes exist (`UD-P2-03 Option A`).
 > - **NO** write/mutation routes exist on `/api/v1/orders`, `/api/v1/branches`, or `/api/v1/integrations` (`STAFF` order mutations are permanently out of scope per `ADR-001`; integration management is outside this contract).
-> - **NO** `DELETE` route exists on `/api/v1/catalog/items` (items are deactivated exclusively via `PATCH /api/v1/catalog/items/{menu_item_id}` with `{"is_active": false}`, preserving `ON DELETE RESTRICT` integrity and Migration 005 column-level least privilege).
-> - **NO** client-supplied `tenant_id` query parameter or JSON body override exists on `/api/v1/auth/me`, Restaurant Dashboard Read endpoints (`UD-P2-04 Option A`), or `/api/v1/catalog/items*` (`OAD-02`).
+> - **NO** `DELETE` route exists on `/api/v1/catalog/items` or `/api/v1/catalog/mappings` (items and mappings are deactivated exclusively via `PATCH ... {"is_active": false}`, preserving `ON DELETE RESTRICT` integrity, Option A uniqueness, and Migration 005 column-level least privilege).
+> - **NO** `/api/v1/catalog/unmapped-items` route exists (`OAD-07 A1` — formally deferred outside `P3-BP-1..3`).
+> - **NO** client-supplied `tenant_id` query parameter or JSON body override exists on `/api/v1/auth/me`, Restaurant Dashboard Read endpoints (`UD-P2-04 Option A`), or `/api/v1/catalog/*` (`OAD-02`).
 
 ### 2.5 Inventory Drift Verification
 
@@ -550,14 +555,41 @@ Partially updates or activates/deactivates a tenant-owned canonical menu item (`
 - **Request Body (`MenuItemUpdateRequest`, `extra="forbid"`):** At least one of the 5 updatable fields must be supplied (`{}` rejected with `422`). Explicit `null` is rejected for `internal_sku`, `canonical_name_ar`, and `is_active`, and permitted for nullable `canonical_name_en` and `category` to clear them to `NULL`.
 - **Error Responses:** `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict` (`uq_menu_items_tenant_sku`), `422 Unprocessable Entity`.
 
+### 6.5 `GET /api/v1/catalog/stores` (`P3-BP-2`)
+
+Returns trusted tenant delivery partner stores (`list[TrustedStoreDTO]`) from `branch_partner_mappings` joined with `integrations`, `delivery_partners`, and `branches`, ordered deterministically by `(delivery_partners.code ASC, branches.code ASC, branch_partner_mappings.external_store_id ASC, branch_partner_mappings.id ASC)`.
+
+- **Branch Scope & Anti-Oracle:** `BRANCH_SUPERVISOR` sees assigned branches only; unauthorized, foreign-tenant, or non-existent `branch_id` filters receive a unified **`403 Forbidden`**.
+- **Query Parameters:** `integration_id` (`UUID`), `branch_id` (`UUID`), `is_active` (`bool`).
+- **Response Safety:** Safe 12-field allowlist DTO; zero `tenant_id`, zero `source_configs`, zero `adapter_name`, zero secrets.
+
+### 6.6 `GET /api/v1/catalog/mappings` (`P3-BP-2`)
+
+Returns paginated store-scoped partner menu item mappings (`PaginatedResponse[PartnerMappingDTO]`) strictly scoped to tenant RLS and assigned branches (`BRANCH_SUPERVISOR`). Existing mappings remain readable for audit and deactivation even if their store or parent branch later became inactive.
+
+- **Query Parameters:** `page`, `page_size`, `integration_id`, `branch_id` (unified `403` anti-oracle), `external_store_id`, `menu_item_id`, `match_method` (`EXTERNAL_ID` | `NORMALIZED_NAME`), `is_active`.
+
+### 6.7 `POST /api/v1/catalog/mappings` (`P3-BP-2`, `RESTAURANT_ADMIN` only, Option A)
+
+Creates a store-scoped partner menu item mapping (`201 Created`, `PartnerMappingDTO`) via SQLAlchemy Core `INSERT` strictly over the 8 columns granted to `ordura_app` in Migration 005.
+
+- **Key Normalization (`OAD-01`):** `EXTERNAL_ID` passes `external_item_id` through `normalize_optional_external_item_id()` (requires `raw_item_name = null`); `NORMALIZED_NAME` requires `external_item_id = null` and computes `normalized_name_key = normalize_catalog_item_name(raw_item_name)`.
+- **Parent Eligibility:** Requires BOTH `branch_partner_mappings.is_active = true` AND `branches.is_active = true` (`409 Conflict` otherwise).
+- **Option A Uniqueness:** Duplicate scope key on active OR inactive rows returns **`409 Conflict`** directing caller to update/reactivate in place via `PATCH`.
+
+### 6.8 `PATCH /api/v1/catalog/mappings/{mapping_id}` (`P3-BP-2`, `RESTAURANT_ADMIN` only, Option A)
+
+Updates a partner menu item mapping in place (`200 OK`, `PartnerMappingDTO`) via SQLAlchemy Core `UPDATE` strictly over `{menu_item_id, is_active}` (Migration 005). Both fields are optional when omitted and strictly non-nullable when supplied (`extra="forbid"` rejects identity/scope columns with `422`).
+
+- **Parent Eligibility:** Deactivation alone (`{"is_active": false}` without modifying `menu_item_id`) is ALWAYS allowed regardless of store or parent branch activity. Reactivation (`is_active = true`) or changing `menu_item_id` requires BOTH `branch_partner_mappings.is_active = true` AND `branches.is_active = true` (`409 Conflict` otherwise).
+
 ---
 
 ## 7. Explicit Deferred, Future Work & Out-of-Scope Boundaries
 
 The following capabilities are **NOT implemented** in the current mounted API surface:
 
-- **Phase 3 Backend Prep — Remaining Slices (Planned, NOT implemented in `P3-BP-1`):**
-  - `P3-BP-2`: Trusted store discovery (`GET /api/v1/catalog/stores`) and partner item mapping management (`GET/POST/PATCH /api/v1/catalog/mappings` under Option A).
+- **Phase 3 Backend Prep — Remaining Slice (Planned, NOT implemented in `P3-BP-2`):**
   - `P3-BP-3`: Trusted store propagation (`bpm.external_store_id`) and `APPLY_EVENT` catalog mapping resolution (`Option 1A`, keeping `OrderItemDTO`, `PARSE_RAW`, `content_hash v1`, and append-only `order_content_revision_items` unchanged).
 - **Deferred Phase 3 Catalog Items (`OAD-07 A1` & `OAD-04`):**
   - `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — deferred outside `P3-BP-1..3`).
@@ -583,3 +615,4 @@ The following capabilities are **NOT implemented** in the current mounted API su
 | `2.0.0` | `2026-12-14` | Initial Phase 2 MVP OpenAPI `3.1` contract covering Intake (`Slice 3`) and Restaurant Dashboard Read APIs (`Slice 6`). |
 | `2.1.0` | `2026-12-17` | Pre-Phase 3 Gate Slice 4 alignment: unified canonical route inventory derived from FastAPI (`2` operational/health + `11` functional = `13` OpenAPI operations; `4` FastAPI docs utilities separated), added `POST /api/v1/auth/logout` & Slice 2 cookie/CSRF auth contracts, documented `tenant_name` on `GET /api/v1/auth/me`, added `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO`), and wired automated drift verification (`scripts/check_api_inventory.py`). |
 | `2.2.0` | `2026-12-17` | Phase 3 Backend Prep `P3-BP-1` alignment: added 4 canonical catalog menu-item endpoints under `/api/v1/catalog/items*` (`GET`, `GET/{id}`, `POST`, `PATCH`; zero `DELETE`) with `OAD-02` RBAC (`require_restaurant_admin_user`) and `GAP-06` app-state settings alignment (`2` operational/health + `15` functional = `17` OpenAPI operations; `4` FastAPI docs utilities separated). |
+| `2.3.0` | `2026-12-17` | Phase 3 Backend Prep `P3-BP-2` alignment: added 4 trusted-store and Option A partner-mapping endpoints (`GET /api/v1/catalog/stores`, `GET/POST /api/v1/catalog/mappings`, `PATCH /api/v1/catalog/mappings/{mapping_id}`; zero `DELETE`, `/unmapped-items` excluded per `OAD-07 A1`), bringing the canonical OpenAPI inventory to `2` operational/health + `19` functional = `21` OpenAPI operations (`4` docs utilities separated). |

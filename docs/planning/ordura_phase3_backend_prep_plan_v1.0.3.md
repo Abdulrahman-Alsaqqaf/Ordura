@@ -1,25 +1,25 @@
 # ORDURA — Phase 3 Backend Prep: Final Architecture Decision & Execution Plan v1.0.3 (Final Clarified)
 
-> **نوع الوثيقة:** الخطة المعمارية والتنفيذية النهائية المصحّحة (`v1.0.3 — Final Clarified`)\
-> **وضع المهمة:** **`STRICT READ-ONLY`** — **لم يُمنح التفويض بالتنفيذ البرمجي بعد**\
+> **نوع الوثيقة:** الخطة المعمارية والتنفيذية النهائية المعتمدة (`v1.0.3 — Final Clarified`)\
+> **حالة الوثيقة والتفويض:** **`PLANNING BASELINE APPROVED — IMPLEMENTATION NOT YET AUTHORIZED`** (الاعتماد المعماري لخط أساس التخطيط: **مكتمل في `2026-12-17`** · التفويض بالتنفيذ البرمجي: **معلّق وبانتظار إذن مستقل لـ `P3-BP-1`**)\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **خط الأساس المرجعي المعتمد (`main` نظيف ومتزامن):**
 > - **المستودع الرسمي:** `Ordura-official` (`https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`)
 > - **الفرع و`HEAD` = `origin/main` المحلي:** `main @ c5f71fd44125578d7eb82f9b99f6ac232f9ed466`
-> - **التوضيح الوحيد المضاف على `v1.0.3` (دون إعادة فتح أي قرار آخر):**
->   - الفصل التقني الدقيق بين **استعلام حل الكتالوج** (الذي يُنفّذ قبل `L1` لكل حدث `ORDER_UPSERT` يحمل `trusted_external_store_id` موثوقاً وفق `Option 1A`) وبين **حفظ نتيجة الحل في `Order Core`** (الذي لا يحدث إلا عند إنشاء الطلب أو استبدال محتواه فعلياً، ولا يُعدّل `order_items.menu_item_id` في حالتي `DUPLICATE_IGNORED` و`SAFE_BUMP` حتى لو تغيّرت روابط الكتالوج)، مع ضبط الاختبار المقابل لإثبات عدم تعديل `order_items` دون افتراض عدم تنفيذ استعلام الكتالوج.
+> - **مواءمة ما قبل النشر على `v1.0.3 (Final Clarified)` (دون إعادة فتح قرارات `OAD-01..07` أو تغيير نطاق الشرائح):**
+>   - مواءمة حالة الاعتماد الرسمي لخط أساس التخطيط (`APPROVED: 2026-12-17`) وفصلها بوضوح عن تفويض التنفيذ المعلّق؛ والفصل الدقيق بين فشل حل الفرع (`NEEDS_REVIEW / UNMAPPED_STORE`) وبين التخطّي الآمن لغياب `trusted_external_store_id` الاختياري بعد نجاح حل الفرع؛ وتحديد الفاصل بين سياسة مفاتيح روابط الكتالوج وعقد الاستقبال الوارد القائم؛ واشتراط نشاط المتجر والفرع الأب لإنشاء أو إعادة تفعيل الروابط مع إبقاء المراجعة والتعطيل متاحين دائماً.
 
 ---
 
 ## 1. Executive Decision Summary
 
-تُثبّت هذه النسخة القرارات والتوجهات المعمارية المؤكدة التالية لتنظيم تنفيذ **`Phase 3 — Backend Prep`** فور صدور الاعتماد النهائي والتفويض المستقل لـ **`P3-BP-1`** من المعماري:
+اعتمد **المعماري (`Project Architect`)** رسمياً هذه النسخة **`v1.0.3 (Final Clarified)`** في **`2026-12-17`** بوصفها خط الأساس التخطيطي النهائي لحزمة **`Phase 3 — Backend Prep`**. وتُعدّ القرارات المعمارية **`OAD-01` حتى `OAD-07`** قرارات تخطيطية معتمدة، بينما يبقى البدء بتنفيذ **`P3-BP-1`** محجوباً حتى صدور **تفويض تنفيذ مستقل وصريح**:
 
-| الرمز | الموضوع | القرار التخطيطي المؤكَّد (`v1.0.3 Final Clarified`) |
+| الرمز | الموضوع | القرار التخطيطي المعتمَد (`v1.0.3 Final Clarified`) |
 | :---: | :--- | :--- |
-| **`OAD-01`** | تطبيع أسماء الكتالوج ومعرّفات الشركاء | تطبيع حتمي محافظ بترتيب منقّح من 8 خطوات مع معالجة صريحة لـ `Cf` (`ZWJ`/`ZWNJ` محفوظان)، وفصل كامل عن `normalize_optional_external_item_id()` الحافظ لدلالة المعرّف. |
+| **`OAD-01`** | تطبيع أسماء الكتالوج ومعرّفات الشركاء | تطبيع حتمي محافظ بترتيب منقّح من 8 خطوات لأسماء الكتالوج مع حفظ `ZWJ`/`ZWNJ`، وفصل كامل عن `normalize_optional_external_item_id()` لإعداد روابط الكتالوج (حافظ لدلالة المعرّف مع رفض `ZWJ`/`ZWNJ` و`Bidi`/`Cf` غير الآمنة دون تعديل أو تشديد عقد الاستقبال الوارد القائم). |
 | **`OAD-02`** | صلاحيات الكتالوج (`Catalog RBAC`) | `RESTAURANT_ADMIN`: قراءة وكتابة كاملتان؛ `BRANCH_SUPERVISOR`: قراءة فقط (ضمن الفروع المسندة حيث ينطبق)؛ `PLATFORM_SUPER_ADMIN`: محظور (`403 Forbidden`) مع مسح `RLS`. |
-| **`OAD-03`** | موضع حل الكتالوج في `APPLY_EVENT` | **`Option 1A`** في [`apply_event_processor.py`](../../backend/app/workers/apply_event_processor.py#L678-L708): يُنفّذ استعلام الحل قبل `L1` و`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id` موثوقاً، ولا تُحفظ النتيجة في `Order Core` إلا عند الإنشاء أو الاستبدال الفعلي للمحتوى. |
+| **`OAD-03`** | موضع حل الكتالوج في `APPLY_EVENT` | **`Option 1A`** في [`apply_event_processor.py`](../../backend/app/workers/apply_event_processor.py#L678-L708): بعد نجاح `resolve_branch()` (مع بقاء فشل المتجر/الفرع `NEEDS_REVIEW / UNMAPPED_STORE`)، يُنفّذ استعلام الحل قبل `L1` و`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id` موثوقاً، ولا تُحفظ النتيجة في `Order Core` إلا عند الإنشاء أو الاستبدال الفعلي للمحتوى. |
 | **`OAD-04`** | التعبئة التاريخية (`Historical Backfill`) | **مؤجّلة (`Deferred — P3-BP-4`)**؛ لا `Migration 007` ولا تعديل بيانات تاريخية ولا `UPDATE` لـ `ordura_app` على `Order Core`. |
 | **`OAD-05`** | عقد [`OrderItemDTO`](../../backend/app/schemas/order.py#L226-L245) | يبقى **دون أي تغيير** (`9` حقول دون `menu_item_id`) طوال `P3-BP-1..3`. |
 | **`OAD-06`** | بادئة مسارات الكتالوج | بادئة موحدة `/api/v1/catalog/` للموارد `/items` و`/stores` و`/mappings` مع تحديث الجرد التعاقدي الآلي [`docs/api/phase2_backend_api_contract.md`](../../docs/api/phase2_backend_api_contract.md) وحارس الانحراف [`scripts/check_api_inventory.py`](../../scripts/check_api_inventory.py). |
@@ -98,31 +98,47 @@
 - حفظ التمييز بين التاء المربوطة والهاء (`ة` ≠ `ه`، مثل `بطاطة` ≠ `بطاطه`).
 - حفظ التمييز بين الألف المقصورة والياء (`ى` ≠ `ي`، مثل `مقلى` ≠ `مقلي`).
 
-#### ب. الدالة المستقلة لمعرّفات الشركاء الخارجيين: `normalize_optional_external_item_id(raw: Optional[str]) -> Optional[str]`
+#### ب. الدالة المستقلة لمعرّفات الشركاء الخارجيين في إعداد روابط الكتالوج: `normalize_optional_external_item_id(raw: Optional[str]) -> Optional[str]`
 
-معرّفات الشركاء الخارجيين (`external_item_id`) **ليست أسماء كتالوج** ويجب حفظ دلالتها التمييزية حرفياً بما يتسق تماماً مع عقد المحوّلات القائم ([`base.py:L247-286`](../../backend/app/adapters/base.py#L247-L286) `optional_trimmed_str`) و`Contract Validator` ([`ingestion_pipeline_steps.py:L169-206`](../../backend/app/services/ingestion_pipeline_steps.py#L169-L206) `_normalize_optional_nfc_nonempty`):
+معرّفات الشركاء الخارجيين (`external_item_id`) **ليست أسماء كتالوج** ويجب حفظ دلالتها التمييزية حرفياً؛ كما يجب الفصل الصريح بين **عقد الاستقبال الوارد القائم (`Inbound Ingestion Contract`)** وبين **سياسة إعداد مفاتيح روابط الكتالوج (`Catalog Mapping Configuration Policy`)**:
 
-- إذا `raw is None` → يُرجع `None`.
-- يرفض الأنواع غير النصية (`not isinstance(raw, str)`).
-- يرفض `NUL` (`\x00`) وأي محرف تحكم `Cc` (بما فيها `\n`, `\r`, `\t` داخل المعرّف) وأي محارف `Cs` أو `Cf` الخفية المرفوضة (`Bidi`/`ZWSP`/`BOM`).
-- يطبّق **التطبيع الحدودي المعتمد فقط:** `unicodedata.normalize("NFC", raw).strip()`.
-- يرفض السلسلة الفارغة بعد القص (`""`)، ويفرض الطول الأقصى **`<= 128` حرفاً** (`VARCHAR(128)`).
-- **محظورات قطعية على `normalize_optional_external_item_id()`:**
-  - **لا `casefold()`** (`"Item-AbC"` ≠ `"item-abc"`).
-  - **لا حذف للأصفار البادئة** (`"0042"` تبقى `"0042"` ≠ `"42"`).
-  - **لا حذف أو تعديل لعلامات الترقيم** (`"SKU_01-A/2"` تبقى `"SKU_01-A/2"`).
-  - **لا طيّ أو استبدال للمحارف أو المسافات الداخلية** (`"A  B"` تبقى `"A  B"`).
+> **توضيح فاصل بين السياستين (`OAD-01`):** قد تكون قواعد التحقق من مفاتيح روابط الكتالوج (`Catalog mapping-key validation`) أشد صرامةً من قواعد التحقق في الاستقبال الوارد (`Inbound ingestion validation`). يؤثر هذا الفارق في مطابقة الكتالوج فقط، ولا يجوز أبداً أن يرفض طلباً سليماً أو يغيّر قيمة `external_item_id` الواردة.
 
-#### ج. حالات الاختبار الإلزامية لـ `OAD-01` (تُنفذ في `P3-BP-1`)
+1. **عقد الاستقبال الوارد القائم (يبقى متوافقاً عكسياً دون أي تعديل أو تشديد):**
+   - يُنفّذ حالياً عبر [`optional_trimmed_str`](../../backend/app/adapters/base.py#L247-L286) و[`validate_nonempty_trimmed_str`](../../backend/app/schemas/common.py#L235-L253) و[`CanonicalOrderItem._validate_external_item_id`](../../backend/app/schemas/ingestion.py#L437-L442) و[`_normalize_optional_nfc_nonempty`](../../backend/app/services/ingestion_pipeline_steps.py#L169-L206) (التحقق من النوع، `NFC` والقص الطرفي، عدم الفراغ، رفض `NUL \x00`، وحد الطول `128`).
+   - **يُحظر** تعديل عقد المحوّلات أو `CanonicalEvent` أو `Contract Validator` ضمن هذه الخطة.
+2. **سياسة إعداد روابط الكتالوج (`normalize_optional_external_item_id()`):**
+   - إذا `raw is None` → يُرجع `None`.
+   - يرفض الأنواع غير النصية (`not isinstance(raw, str)`).
+   - يطبّق **التطبيع الحدودي المعتمد فقط:** `unicodedata.normalize("NFC", raw).strip()`.
+   - يرفض السلسلة الفارغة بعد القص (`""`)، ويفرض الطول الأقصى **`<= 128` حرفاً** (`VARCHAR(128)`).
+   - يرفض `NUL` (`\x00`) وأي محرف تحكم `Cc` (بما فيها `\n`, `\r`, `\t` داخل المعرّف) وأحرف البدائل `Cs`.
+   - **معالجة صريحة لأحرف التنسيق `Cf` في المعرّفات المبهمة (`Opaque External Identifiers`):**
+     - رفض محارف التحكم بالاتجاه (`Bidi controls`: `U+061C`, `U+200E`, `U+200F`, `U+202A..U+202E`, `U+2066..U+2069`).
+     - رفض `ZWSP` (`\u200B`) و`BOM` (`\uFEFF`) و`Soft Hyphen` (`\u00AD`) و`Word Joiner` (`\u2060`) وبقية محارف التنسيق الخفية غير المسموحة.
+     - **اعتماد الافتراضي المحافظ برفض `ZWJ` (`\u200D`) و`ZWNJ` (`\u200C`) صراحةً في معرّفات روابط الكتالوج المبهمة** بدلاً من حذفها أو إعادة كتابة المفتاح بصمت *(تختص هذه القاعدة بالمعرّفات المبهمة فقط ولا تغيّر قاعدة أسماء الكتالوج العربية في `§3.1.أ` التي تحفظ `ZWJ`/`ZWNJ`)*.
+   - **محظورات قطعية على `normalize_optional_external_item_id()`:**
+     - **لا `casefold()`** (`"Item-AbC"` ≠ `"item-abc"`).
+     - **لا حذف للأصفار البادئة** (`"0042"` تبقى `"0042"` ≠ `"42"`).
+     - **لا حذف أو تعديل لعلامات الترقيم** (`"SKU_01-A/2"` تبقى `"SKU_01-A/2"`).
+     - **لا طيّ أو استبدال للمحارف أو المسافات الداخلية** (`"A  B"` تبقى `"A  B"`).
+     - **لا حذف أو تعديل صامت لأي محرف في المعرّف**.
+3. **أثر التشديد على مسار `APPLY_EVENT` الوارد:**
+   - إذا ورد بند طلب يحمل `external_item_id` غير `NULL` قبله عقد الاستقبال القائم لكن رفضته سياسة معرّفات الكتالوج (مثلاً احتوى محرف `Cf` أو `ZWJ`/`ZWNJ` أو `Cc` غير `NUL`):
+     - **لا يُرفض الطلب السليم**، وتُحفظ قيمة `external_item_id` الواردة في `CanonicalOrderItem` و`Order Core` كما هي وفق عقد الاستقبال القائم دون إعادة كتابة صامتة.
+     - يُتخطّى حل الكتالوج لذلك البند فقط فيبقى **`menu_item_id = NULL`**.
+     - **يُحظر السقوط (`NO fallback`) إلى `NORMALIZED_NAME`** ما دام `external_item_id` الوارد غير `NULL` حتى لو رفضته سياسة معرّفات الكتالوج.
+
+#### ج. حالات الاختبار الإلزامية لـ `OAD-01` (تُنفذ في `P3-BP-1` و`P3-BP-3`)
 
 | الفئة | أمثلة حالات الاختبار الإلزامية | النتيجة المتوقعة |
 | :--- | :--- | :--- |
 | **عربي — حفظ التمايز** | `"بُرْجَر دجاج"` vs `"برجر دجاج"`؛ `"شاورمـا"` vs `"شاورما"`؛ `"أرز"` vs `"ارز"` vs `"إرز"` vs `"آرز"`؛ `"بطاطة"` vs `"بطاطه"`؛ `"مقلى"` vs `"مقلي"` | جميعها تنتج مفاتيح **مختلفة**؛ صفر حذف أو دمج |
 | **إنجليزي ومختلط + `casefold`** | `"  Chicken\u00A0\tBurger\n\rLarge  "`؛ `"شاورما   BBQ\u00A0Combo"`؛ `"Straße"` | `"chicken burger large"`؛ `"شاورما bbq combo"`؛ `"strasse"` |
 | **Unicode `NFC` vs عدم `NFKC`** | `"Café"` بصيغة `NFD` (`e + \u0301`) vs `NFC` (`é`)؛ رقم أو كسر متوافق مثل `"½"` أو `"²"` أو أشكال العرض العربية `FB50..FDFF` | `NFD` و`NFC` يتطابقان؛ بينما `"½"` لا يتحول إلى `"1/2"` (إثبات عدم استخدام `NFKC`) |
-| **أحرف التنسيق `Cf` (`ZWJ`/`ZWNJ` vs مرفوضة)** | اسم عربي/فارسي يحتوي `ZWNJ` (`\u200C`) أو `ZWJ` (`\u200D`) مقابل رفض `ZWSP` (`\u200B`), `BOM` (`\uFEFF`), `Soft Hyphen` (`\u00AD`), و`Bidi` (`\u202E`, `\u200F`) | حفظ `ZWJ`/`ZWNJ` دون دمج؛ ورفض صريح لكل `Cf` محظورة |
-| **أحرف التحكم والحدود** | `"a\x00b"`, `"a\x07b"`, `"   \u00A0\t\n  "`, `"a" * 256`, `" " * 10 + "a" * 255 + " " * 10` | رفض `NUL`/`Cc`/الفارغ/`256`؛ قبول `255` بعد القص والتوحيد |
-| **معرّف الشريك `normalize_optional_external_item_id`** | `"  00123-AbC_1/2  "`؛ `"A  B"`؛ `"SKU\x001"`؛ `"SKU\n1"`؛ `"   "`؛ `"x" * 129`؛ `None` | `"00123-AbC_1/2"` (حفظ الأصفار والحالة والترقيم)؛ `"A  B"` (بلا طيّ داخلي)؛ رفض `NUL`/تحكم/فارغ/`129`؛ `None -> None` |
+| **أحرف التنسيق `Cf` في أسماء الكتالوج (`ZWJ`/`ZWNJ` vs مرفوضة)** | اسم عربي/فارسي يحتوي `ZWNJ` (`\u200C`) أو `ZWJ` (`\u200D`) مقابل رفض `ZWSP` (`\u200B`), `BOM` (`\uFEFF`), `Soft Hyphen` (`\u00AD`), و`Bidi` (`\u202E`, `\u200F`) | حفظ `ZWJ`/`ZWNJ` دون دمج؛ ورفض صريح لكل `Cf` محظورة |
+| **أحرف التحكم والحدود (أسماء الكتالوج)** | `"a\x00b"`, `"a\x07b"`, `"   \u00A0\t\n  "`, `"a" * 256`, `" " * 10 + "a" * 255 + " " * 10` | رفض `NUL`/`Cc`/الفارغ/`256`؛ قبول `255` بعد القص والتوحيد |
+| **معرّف الشريك `normalize_optional_external_item_id` (إعداد روابط الكتالوج)** | `"  00123-AbC_1/2  "`؛ `"A  B"`؛ `"SKU\x001"`؛ `"SKU\n1"`؛ `"ID\u200B1"`؛ `"ID\u202E1"`؛ `"ID\u200C1"`؛ `"ID\u200D1"`؛ `"   "`؛ `"x" * 129`؛ `None` | `"00123-AbC_1/2"` (حفظ الأصفار والحالة والترقيم)؛ `"A  B"` (بلا طيّ داخلي)؛ رفض `NUL`/`Cc`/`Bidi`/`ZWSP`/`BOM`/`ZWJ`/`ZWNJ`/فارغ/`129`؛ `None -> None` |
 
 ---
 
@@ -145,22 +161,25 @@
 
 ### 3.3 `OAD-03` و`Resolution Semantics` — موضع ودلالات حل الكتالوج في `APPLY_EVENT`
 
-#### أ. الموضع الدقيق (`Option 1A`)
-في [`backend/app/workers/apply_event_processor.py`](../../backend/app/workers/apply_event_processor.py#L678-L730):
-1. إتمام الخطوات `1–6` (`AU-5` ← `canonical_event` ← `SourceConfigSnapshot` ← `Contract Validator` ← `resolve_branch()` الحامل لـ `trusted_external_store_id` ← `map_source_status()` ← بناء `ResolvedEvent`).
-2. **نقطة الإدراج `Option 1A` (مباشرةً بعد `L691` وقبل `L696`):**
+#### أ. الموضع الدقيق (`Option 1A`) والتمييز الصارم بين فشل حل الفرع وغياب `trusted_external_store_id` الاختياري
+في [`backend/app/workers/apply_event_processor.py`](../../backend/app/workers/apply_event_processor.py#L602-L730):
+1. **إتمام الخطوات `1–6` وحفظ سلوك `resolve_branch()` القائم (`Case 1 — Branch Resolution Fails`):**
+   - تنفيذ `AU-5` ← `canonical_event` ← `SourceConfigSnapshot` ← `Contract Validator` ← [`resolve_branch()`](../../backend/app/services/ingestion_pipeline_steps.py#L415-L477) (التي تشترط تطابق صف نشط في `branch_partner_mappings` مع فرع نشط في `branches`: `bpm.is_active = true AND b.is_active = true`).
+   - **الحالة 1 — فشل حل الفرع (`Unmapped / Inactive Store or Branch`):** عند غياب سجل مطابق في `branch_partner_mappings`، أو تعطيل ربط المتجر (`bpm.is_active = false`)، أو تعطيل الفرع الأب (`branches.is_active = false`): **يُحفظ السلوك القائم 100%** في [`apply_event_processor.py:L608-620`](../../backend/app/workers/apply_event_processor.py#L608-L620) بإرجاع **`NEEDS_REVIEW`** مع رمز السبب **`UNMAPPED_STORE`**، وبصفر استعلامات كتالوج وصفر إنشاء أو تحديث في `Order Core`، مع حظر تجاوز التحقق من الفرع أو استخدام قيمة متجر خام غير موثّقة بديلاً عن ربط موثّق.
+   - **مصدر الهوية الموثوقة في المسار الإنتاجي:** عند نجاح `resolve_branch()` في المسار الإنتاجي، تستخرج الدالة `trusted_external_store_id` من عمود `bpm.external_store_id` في صف `branch_partner_mappings` النشط المطابق بالضبط وتملؤه في `ResolvedEvent`؛ ولا يُسمح بأي fallback لقيمة خام غير موثّقة.
+2. **نقطة الإدراج `Option 1A` (مباشرةً بعد `L691` وقبل `L696` — فقط بعد نجاح الخطوات `1–6` وحل الفرع رسمياً):**
    - **إذا `resolved_event.event.kind == "ORDER_UPSERT"` وتوفّر `trusted_external_store_id` الموثوق غير الفارغ:** تنفيذ `SELECT` مجمّع (`Batched SELECT`) عبر `CatalogResolutionService` تحت `ordura_worker_apply` وسياق `RLS` النشط، لإنتاج `resolved_menu_item_ids: Mapping[int, Optional[uuid.UUID]]` (مفهرسة بـ `line_no`) دون أي كتابات ORM معلّقة.
    - **إذا `resolved_event.event.kind == "STATUS_CHANGE"`:** تخطٍّ كامل (`resolved_menu_item_ids = None`، **صفر استعلامات كتالوج**).
-   - **عند غياب `trusted_external_store_id` (`None` أو فارغ):** **يتخطّى المحلّل حل الكتالوج بالكامل** (صفر استعلامات على `partner_menu_item_mappings`) وتُمرَّر قيمة `menu_item_id = NULL` لكل البنود مع **استمرار معالجة الطلب بصورة طبيعية تماماً**؛ ويُحظر البحث عبر متاجر أخرى أو استخدام قيمة `external_store_id` غير موثّقة أو رفض الطلب بسبب غياب هوية المتجر اللازمة للربط. وبذلك يبقى حل الكتالوج **عملية إثراء للطلب لا شرطاً لقبوله**.
+   - **الحالة 2 — نجاح حل الفرع مع غياب `trusted_external_store_id` الاختياري في `ResolvedEvent` (`Compatibility/Fallback Case`):** يوجد الحقل الاختياري `trusted_external_store_id: Optional[str] = None` **حصراً لتوافق الكائنات المبنية مسبقاً والاختبارات** بعد أن تكون هوية الفرع (`branch_id`) قد حُلّت بنجاح وبشكل رسمي، **وليس** لتجاوز متجر غير مربوط أو معطّل. في هذه الحالة فقط، **يتخطّى المحلّل حل الكتالوج بالكامل** (`0` استعلامات على `partner_menu_item_mappings`)، ويبقى `menu_item_id = NULL` لكل البنود، وتستمر معالجة الطلب بصورة طبيعية للفرع المحلول مسبقاً دون رفض الطلب ودون البحث عبر متاجر أخرى.
 3. متابعة الخطوات `7–10` دون تغيير: قفل `L1` ← حساب `content_hash v1` (بلا `menu_item_id`) ← `_assert_no_pending_orm_writes(session)` ← `SAVEPOINT` ← `apply_event(..., resolved_menu_item_ids=...)` ← `RELEASE`/`ROLLBACK TO SAVEPOINT` ← `L3 CAS` + `attempt close` + `L4 derive`.
 
 #### ب. دلالات الحل المُلزِمة (`Resolution Semantics`)
 1. **أهلية الربط (`Active Mapping Only`):** سجل `partner_menu_item_mappings` ذو **`is_active = true`** ضمن `(tenant_id, integration_id, trusted_external_store_id)` فقط هو المؤهل للحل.
-2. **حصرية `EXTERNAL_ID`:** عندما يحمل بند الطلب `external_item_id IS NOT NULL`، يبحث المحلّل **حصراً** في `match_method = 'EXTERNAL_ID'` باستخدام `external_item_id` المطابق.
-3. **منع السقوط إلى الاسم (`No Fallback When External ID Present`):** إذا كان `external_item_id` موجوداً على بند الطلب ولكنه لم يطابق أي ربط نشط، **لا يجوز السقوط (`NO fallback`) إلى مطابقة `NORMALIZED_NAME`** — يبقى البند غير مربوط (`menu_item_id = NULL`).
+2. **حصرية `EXTERNAL_ID`:** عندما يحمل بند الطلب `external_item_id IS NOT NULL`، يبحث المحلّل **حصراً** في `match_method = 'EXTERNAL_ID'` باستخدام المعرّف الصالح وفق `normalize_optional_external_item_id()`.
+3. **منع السقوط إلى الاسم (`No Fallback When External ID Present`):** إذا كان `external_item_id` موجوداً (`IS NOT NULL`) على بند الطلب — سواء لم يطابق أي ربط نشط **أو رفضته سياسة معرّفات الكتالوج الصارمة في `OAD-01`** — **لا يجوز السقوط (`NO fallback`) إلى مطابقة `NORMALIZED_NAME`**؛ يبقى البند غير مربوط (`menu_item_id = NULL`) وتُحفظ قيمة `external_item_id` الواردة كما هي في `Order Core` دون تعديل صامت.
 4. **حصرية `NORMALIZED_NAME` عند الغياب:** يُستخدم `match_method = 'NORMALIZED_NAME'` (عبر `normalize_catalog_item_name(item.item_name)`) **فقط** عندما يكون `external_item_id IS NULL`.
 5. **استبعاد الروابط غير النشطة:** أي ربط بحالة `partner_menu_item_mappings.is_active = false` **غير مؤهل للحل** ويُتجاهل كلياً.
-6. **سلوك عدم التطابق وغياب `trusted_external_store_id` وعدم رفض الطلب:** الصنف غير المطابق (بما في ذلك حالة فشل تطبيع اسم صنف غير مربوط عند غياب `external_item_id`، أو حالة غياب `trusted_external_store_id`) يحتفظ بـ **`order_items.menu_item_id = NULL`**، **ويُحظر تماماً رفض أو تعطيل الطلب بسبب فشل مطابقة الكتالوج أو غياب هوية المتجر اللازمة للربط**.
+6. **سلوك عدم التطابق وفشل تطبيع مفتاح الكتالوج أو غياب `trusted_external_store_id` الاختياري (بعد نجاح حل الفرع):** يحتفظ الصنف بـ **`order_items.menu_item_id = NULL`**، **ويُحظر تماماً رفض أو تعطيل طلب سليم (سبق نجاح `resolve_branch()` له) بسبب عدم مطابقة الكتالوج أو عدم أهلية معرّف/اسم الصنف لمفتاح الكتالوج أو غياب `trusted_external_store_id` الاختياري** *(مع بقاء فشل `resolve_branch()` للمتجر/الفرع غير المربوط أو غير النشط محكوماً بـ `NEEDS_REVIEW / UNMAPPED_STORE` كما في الحالة 1)*.
 7. **الفصل الصريح بين `partner_menu_item_mappings.is_active` و`menu_items.is_active`:**
    - **`partner_menu_item_mappings.is_active`** يتحكم حصراً بـ **أهلية الحل (`Resolution Eligibility`)** داخل `APPLY_EVENT` (الاستعلام يفلتر `pmim.is_active = true` فقط).
    - **`menu_items.is_active`** يتحكم بـ **توافر الصنف وإظهاره في إدارة كتالوج المطعم (`Catalog Availability for Restaurant Management`)**، ولا يوقف بذاته حل الروابط النشطة (متسقاً مع [`menu_models.py:L23-24`](../../backend/app/models/menu_models.py#L23-L24)).
@@ -228,12 +247,12 @@
    - `POST /api/v1/catalog/items` → `201 Created` (`MenuItemDTO`؛ `409` عند تكرار `internal_sku`).
    - `PATCH /api/v1/catalog/items/{menu_item_id}` → `200 OK` (`MenuItemDTO`؛ تحديث الحقول و/أو التفعيل والتعطيل عبر `is_active`؛ `422` لجسم فارغ أو حقل إضافي؛ `409` لتكرار SKU؛ `404` لغير الموجود/مستأجر آخر).
 6. **اعتبارات الأمان و`RLS`:** `RESTAURANT_ADMIN` قراءة وكتابة، `BRANCH_SUPERVISOR` قراءة فقط (`403` على `POST`/`PATCH`)، `PLATFORM_SUPER_ADMIN` محظور (`403`) مع مسح `RLS`، واشتقاق `tenant_id` حصراً من `principal.tenant_id` تحت `ordura_app` و`FORCE RLS`.
-7. **معايير القبول `Offline`:** كامل حالات اختبار `OAD-01` (ترتيب الخطوات الـ 8، حفظ العربية و`ZWJ`/`ZWNJ`، رفض `Cc`/`Bidi`/`ZWSP`/`BOM`، وفصل `normalize_optional_external_item_id()` بحفظ الحالة والأصفار والترقيم)، ومصفوفة `RBAC`، وفحص حصر الأعمدة في `INSERT`/`UPDATE` وغياب `DELETE`، و`scripts/check_api_inventory.py = 0`، و`python -O -m pytest`، وكامل انحدار Offline.
+7. **معايير القبول `Offline`:** كامل حالات اختبار `OAD-01` (ترتيب الخطوات الـ 8 لأسماء الكتالوج، حفظ العربية و`ZWJ`/`ZWNJ`، رفض `Cc`/`Bidi`/`ZWSP`/`BOM`؛ وفي `normalize_optional_external_item_id()` لإعداد روابط الكتالوج: حفظ حالة الأحرف والأصفار البادئة والترقيم والمحارف الداخلية للمعرّفات الصالحة، ورفض المعرّفات غير الآمنة شاملةً `Bidi`/`ZWSP`/`BOM`/`ZWJ`/`ZWNJ`/`Cc` دون تعديل عقد الاستقبال القائم)، ومصفوفة `RBAC`، وفحص حصر الأعمدة في `INSERT`/`UPDATE` وغياب `DELETE`، و`scripts/check_api_inventory.py = 0`، و`python -O -m pytest`، وكامل انحدار Offline.
 8. **معايير القبول الحية المستقبلية على PostgreSQL:** إثبات `INSERT`/`UPDATE`/`SELECT` حياً بدور `ordura_app` على `public.menu_items` تحت `FORCE RLS`، و`409` من `uq_menu_items_tenant_sku`، و`trg_touch_updated_at`، وSQLSTATE `42501` عند محاولة `DELETE` أو تعديل أعمدة محظورة.
 9. **المخاطر والقرارات المفتوحة:** خطر إرسال أعمدة محظورة بـ ORM الافتراضي (مُعالج بفرض Core `insert`/`update` بالأعمدة المسموحة فقط). لا قرارات مفتوحة متبقية لهذه الشريحة.
-10. **العناصر المستبعدة صراحةً:** `/stores`، `/mappings`، `/unmapped-items`، `APPLY_EVENT`، أي `DELETE` endpoint، أي `Migration`، `Backfill`، الواجهة الأمامية، **وأي تعديل على الوثائق الوصفية وحالة المشروع (`PROJECT_STATUS.md`, `PROJECT_ROADMAP.md`, `PROJECT_BRIEF.md`, `open_decisions.md`)**.
+10. **العناصر المستبعدة صراحةً:** `/stores`، `/mappings`، `/unmapped-items`، `APPLY_EVENT`، تعديل عقد الاستقبال الوارد القائم، أي `DELETE` endpoint، أي `Migration`، `Backfill`، الواجهة الأمامية، **وأي تعديل على الوثائق الوصفية وحالة المشروع (`PROJECT_STATUS.md`, `PROJECT_ROADMAP.md`, `PROJECT_BRIEF.md`, `open_decisions.md`)**.
 11. **تعريف الإنجاز:** صفر `assert` أمني، اختبارات Offline شاملة ومسجّلة في `conftest.py`، `check_api_inventory.py = 0`، `git diff --check = 0`، سلامة الأصول المجمدة والوثائق الوصفية، ومراجعة واعتماد المعماري.
-12. **بوابات الاعتماد المعماري:** اعتماد هذه الخطة ثم صدور تفويض مستقل لبدء `P3-BP-1` فقط، ومراجعة واعتماد مخرجات `P3-BP-1` قبل السماح ببدء `P3-BP-2`.
+12. **بوابات الاعتماد المعماري:** خط أساس التخطيط معتمد رسمياً (`2026-12-17`)؛ ويبقى بدء `P3-BP-1` مشروطاً بصدور **تفويض تنفيذ مستقل وصريح لـ `P3-BP-1` فقط**، ومراجعة واعتماد مخرجات `P3-BP-1` قبل السماح ببدء `P3-BP-2`.
 
 ---
 
@@ -253,15 +272,18 @@
    - `GET /api/v1/catalog/stores` → `list[TrustedStoreDTO]` (حقول عرض/تصفية آمنة فقط؛ صفر أسرار أو `source_configs`).
    - `GET /api/v1/catalog/mappings` → `PaginatedResponse[PartnerMappingDTO]` (فلاتر: `integration_id`, `branch_id`, `external_store_id`, `menu_item_id`, `match_method`, `is_active`, `page`, `page_size`).
    - `POST /api/v1/catalog/mappings` → `201 Created` (`PartnerMappingDTO`):
-     - `match_method = "EXTERNAL_ID"`: يمرّر `external_item_id` عبر `normalize_optional_external_item_id()` (بلا casefold ولا تعديل معرّف) مع `raw_item_name = None`.
+     - `match_method = "EXTERNAL_ID"`: يمرّر `external_item_id` عبر `normalize_optional_external_item_id()` (بلا casefold ولا تعديل معرّف، مع رفض المعرّفات غير الآمنة شاملةً `Bidi`/`ZWSP`/`BOM`/`ZWJ`/`ZWNJ`/`Cc`) مع `raw_item_name = None`.
      - `match_method = "NORMALIZED_NAME"`: يشترط `external_item_id = None` ويحسب `normalized_name_key = normalize_catalog_item_name(raw_item_name)`.
-     - يتحقق من وجود `integration_id` و`(integration_id, external_store_id)` النشط في `branch_partner_mappings` و`menu_item_id` ضمن نفس المستأجر.
+     - **أهلية المتجر والفرع الأب (مطابقةً لـ `resolve_branch()`):** يتحقق من وجود `integration_id` و`menu_item_id` ضمن نفس المستأجر، **ومن أن سجل المتجر `(integration_id, external_store_id)` في `branch_partner_mappings` نشط (`bpm.is_active = true`) والفرع الأب المرتبط به في `branches` نشط (`b.is_active = true`) معاً**؛ وإذا كان أيٌّ منهما غير نشط يُرفض الإنشاء (حتى لا يُنشأ ربط يستحيل استخدامه في المحلّل الإنتاجي، دون تعديل `resolve_branch()` أو إضافة أي `Migration`).
      - عند تعارض الفرادة (نشط أو معطّل وفق `Option A`): يعيد `409 Conflict` يوجّه لاستخدام `PATCH`.
-   - `PATCH /api/v1/catalog/mappings/{mapping_id}` → `200 OK` (`PartnerMappingDTO`) لتحديث `menu_item_id` و/أو `is_active` في المكان فقط (يرفض أي حقل هوية آخر بـ `422`).
+   - `PATCH /api/v1/catalog/mappings/{mapping_id}` → `200 OK` (`PartnerMappingDTO`) لتحديث `menu_item_id` و/أو `is_active` في المكان فقط (يرفض أي حقل هوية آخر بـ `422`):
+     - **التعطيل (`is_active = false`):** مسموح لأي ربط قائم **بغضّ النظر عن حالة نشاط المتجر أو الفرع الأب**.
+     - **إعادة التفعيل (`is_active = true`):** تشترط أن يكون كلٌّ من **سجل المتجر (`bpm.is_active = true`) والفرع الأب (`branches.is_active = true`) نشطَين**.
+     - **قراءة الروابط القائمة (`GET /api/v1/catalog/mappings`):** تبقى جميع الروابط القائمة مقروءة بأمان للمراجعة والتعطيل حتى لو أصبح المتجر أو الفرع الأب غير نشط لاحقاً.
 6. **اعتبارات الأمان و`RLS`:** تقييد `BRANCH_SUPERVISOR` في `GET /stores` و`GET /mappings` عبر `JOIN branch_partner_mappings` و`bpm.branch_id IN principal.assigned_branch_ids` مع `403` موحّد لفلتر `branch_id` غير المسند (منع oracle)، و`403` على `POST`/`PATCH`؛ وحظر `PLATFORM_SUPER_ADMIN` (`403`)؛ وصفر أسرار أو `source_configs` في DTOs؛ وحماية عزل المستأجر عبر `FORCE RLS` والمفاتيح المركبة الثلاثة (`fk_pmim_integration`, `fk_pmim_store_mapping`, `fk_pmim_menu_item`).
-7. **معايير القبول `Offline`:** اختبارات `GET /stores` و`GET /mappings` لـ `RESTAURANT_ADMIN` و`BRANCH_SUPERVISOR` (عزل الفروع ومنع oracle)، واختبارات `EXTERNAL_ID` (بما فيها حفظ الأصفار البادئة وحالة الأحرف) و`NORMALIZED_NAME`، ودورة حياة `Option A` الكاملة (`Create → Deactivate → 409 on duplicate → Re-map/Reactivate via PATCH`)، ورفض تعديل حقول الهوية (`422`)، وفحص حصر أعمدة `INSERT`/`UPDATE` وغياب `DELETE`، و`check_api_inventory.py = 0`، و`python -O -m pytest`.
+7. **معايير القبول `Offline`:** اختبارات `GET /stores` و`GET /mappings` لـ `RESTAURANT_ADMIN` و`BRANCH_SUPERVISOR` (عزل الفروع ومنع oracle)، واختبارات `EXTERNAL_ID` (بما فيها حفظ الأصفار البادئة وحالة الأحرف ورفض المعرّفات غير الآمنة عند الإنشاء) و`NORMALIZED_NAME`، ودورة حياة `Option A` الكاملة (`Create → Deactivate → 409 on duplicate → Re-map/Reactivate via PATCH`)، و**اختبارات أهلية المتجر والفرع الأب** (رفض `POST /mappings` ورفض إعادة التفعيل `PATCH is_active=true` عند كون `bpm.is_active=false` أو `branches.is_active=false`؛ ونجاح التعطيل `PATCH is_active=false` ونجاح `GET /mappings` للمراجعة حتى عندما يصبح المتجر أو الفرع الأب غير نشط)، ورفض تعديل حقول الهوية (`422`)، وفحص حصر أعمدة `INSERT`/`UPDATE` وغياب `DELETE`، و`check_api_inventory.py = 0`، و`python -O -m pytest`.
 8. **معايير القبول الحية المستقبلية على PostgreSQL:** إثبات `uq_pmim_scope_external_item_id` و`uq_pmim_scope_normalized_name` (شاملاً الصف المعطّل)، و`fk_pmim_store_mapping` و`fk_pmim_menu_item`، و`42501` عند محاولة `DELETE` أو `UPDATE` لغير `(menu_item_id, is_active)` بدور `ordura_app`، وعزل `FORCE RLS` بين Alpha وBeta.
-9. **المخاطر والقرارات المفتوحة:** عدم السماح بإنشاء ربط جديد لمتجر غير مسجّل أو غير نشط في `branch_partner_mappings` مع إبقاء الروابط القائمة مقروءة وقابلة للتعطيل. لا قرارات مفتوحة متبقية بعد حسم `OAD-07 A1`.
+9. **المخاطر والقرارات المفتوحة:** عدم السماح بإنشاء أو إعادة تفعيل ربط لمتجر أو فرع أب غير نشط (متسقاً مع `resolve_branch()` ودون أي تعارض مع قيود `Migration 005` و`Branch` و`BranchPartnerMapping`)، مع إبقاء الروابط القائمة مقروءة وقابلة للتعطيل دائماً. لا قرارات مفتوحة متبقية بعد حسم `OAD-07 A1`.
 10. **العناصر المستبعدة صراحةً:** **`GET /api/v1/catalog/unmapped-items` مستبعد كلياً (`OAD-07 A1`)**، حل الكتالوج في `APPLY_EVENT`، تعديل `OrderItemDTO`، أي `Migration`، `Backfill`، الواجهة الأمامية، **وأي تعديل على الوثائق الوصفية وحالة المشروع (`PROJECT_STATUS.md`, `PROJECT_ROADMAP.md`, `PROJECT_BRIEF.md`, `open_decisions.md`)**.
 11. **تعريف الإنجاز:** اجتياز اختبارات Offline + `python -O` + `check_api_inventory.py = 0` + `git diff --check = 0` + سلامة الأصول المجمدة والوثائق الوصفية + اعتماد المعماري.
 12. **بوابات الاعتماد المعماري:** اعتماد `P3-BP-1` وتفويض مستقل لفتح فرع `feat/phase3-bp2-stores-and-mappings`، ثم مراجعة واعتماد `P3-BP-2` قبل السماح ببدء `P3-BP-3`.
@@ -276,26 +298,29 @@
    - جديد: `backend/app/services/catalog_resolution_service.py`
    - تعديل: `backend/app/services/ingestion_pipeline_steps.py` (توسيع `_RESOLVE_BRANCH_SQL` لاختيار `bpm.external_store_id` وإضافته لـ `BranchResolutionResult` و`build_resolved_event()`)
    - تعديل: `backend/app/schemas/ingestion.py` (إضافة `trusted_external_store_id: Optional[str] = None` لـ `ResolvedEvent`)
-   - تعديل: `backend/app/workers/apply_event_processor.py` (استدعاء `resolve_order_items_catalog()` بعد الخطوة 6 وقبل `L1`/`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id` موثوقاً؛ وعند غيابه تخطّي حل الكتالوج بـ `menu_item_id = None` للبنود دون رفض الطلب أو البحث عبر متاجر أخرى)
+   - تعديل: `backend/app/workers/apply_event_processor.py` (حفظ `NEEDS_REVIEW / UNMAPPED_STORE` عند فشل `resolve_branch()` بـ 0 استعلامات كتالوج؛ وبعد نجاحه استدعاء `resolve_order_items_catalog()` بعد الخطوة 6 وقبل `L1`/`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id` موثوقاً، مع التخطّي الآمن لغياب الحقل الاختياري بـ `menu_item_id = None` للبنود دون رفض الطلب أو البحث عبر متاجر أخرى)
    - تعديل: `backend/app/services/order_management_service.py` (تمرير `resolved_menu_item_ids: Optional[Mapping[int, Optional[uuid.UUID]]] = None` إلى `apply_event()` و`serialize_canonical_items_for_gateway()` بحيث لا تُكتب في `Order Core` إلا عند الإنشاء `CREATED` أو الاستبدال الفعلي `ARCHIVE_AND_REPLACE`، دون لمس `compute_order_content_hash_v1()`)
    - جديد + تعديل: `tests/test_phase3_bp3_apply_event_catalog_resolution.py` + `tests/conftest.py`.
 4. **الأثر على قاعدة البيانات:** **صفر `Migration`.** قراءة مجمّعة (`Batched SELECT`) بدور `ordura_worker_apply` على `public.partner_menu_item_mappings` تحت `pmim_worker_apply_select_rls` (`Migration 005:L427-430,L470-472`)، وتمرير `menu_item_id` عبر `items_json` لبوابات `fn_t2_insert_new_order` و`fn_t2_archive_and_replace_order_content` القائمة.
 5. **الأثر على الـ API:** **صفر تغيير في مسارات أو عقود API.** يبقى `OrderItemDTO` دون تغيير (`OAD-05`)، ويبقى `PARSE_RAW` بلا أي قراءة للكتالوج.
-6. **اعتبارات الأمان و`RLS`:** تنفيذ `SELECT` المجمّع داخل `worker_rls_transaction` (`ordura_worker_apply`) بتصفية `(tenant_id, integration_id, trusted_external_store_id, is_active = true)` دون أي وصول مباشر لـ `Order Core` (`T45` مصون 100%)، وبصفر كائنات ORM معلّقة قبل `_assert_no_pending_orm_writes(session)` و`SAVEPOINT`. عند غياب `trusted_external_store_id` يتوقف البحث عن الكتالوج دون أي تسريب عبر متاجر أخرى ودون رفض الطلب.
+6. **اعتبارات الأمان و`RLS`:** تنفيذ `SELECT` المجمّع داخل `worker_rls_transaction` (`ordura_worker_apply`) بتصفية `(tenant_id, integration_id, trusted_external_store_id, is_active = true)` دون أي وصول مباشر لـ `Order Core` (`T45` مصون 100%)، وبصفر كائنات ORM معلّقة قبل `_assert_no_pending_orm_writes(session)` و`SAVEPOINT`. يبقى فشل `resolve_branch()` محكوماً بـ `NEEDS_REVIEW / UNMAPPED_STORE` دون كتالوج أو `Order Core`، وعند غياب `trusted_external_store_id` الاختياري بعد نجاح حل الفرع يتوقف البحث عن الكتالوج دون أي تسريب عبر متاجر أخرى ودون رفض الطلب.
 7. **معايير القبول `Offline`:**
    - اختبار كل قاعدة من قواعد `Resolution Semantics` (`§3.3.ب`):
-     - مطابقة `EXTERNAL_ID` (حفظ حالة الأحرف والأصفار البادئة) + إثبات **عدم السقوط** إلى `NORMALIZED_NAME` عند وجود `external_item_id` غير مطابق.
+     - مطابقة `EXTERNAL_ID` (حفظ حالة الأحرف والأصفار البادئة والترقيم والمحارف الداخلية) + إثبات **عدم السقوط** إلى `NORMALIZED_NAME` عند وجود `external_item_id` غير مطابق.
+     - **توافق الاستقبال الوارد مع تشديد سياسة معرّفات الكتالوج (`OAD-01`):** حدث وارد يحمل `external_item_id` غير `NULL` يقبله عقد الاستقبال القائم وترفضه سياسة معرّفات الكتالوج (مثل `ZWJ`/`ZWNJ`/`Bidi`/`Cc` غير `NUL`) يُعالج طبيعياً بعد نجاح حل الفرع، ويُتخطّى حل الكتالوج لذلك البند فقط (`menu_item_id = None`)، **بلا سقوط إلى `NORMALIZED_NAME`**، مع حفظ `external_item_id` الوارد في `Order Core` دون تعديل صامت.
      - مطابقة `NORMALIZED_NAME` عند `external_item_id is None` فقط.
      - `pmim.is_active = false` → `None` حتى لو `menu_items.is_active = true`.
      - `pmim.is_active = true` مع `menu_items.is_active = false` → يُحلّ بنجاح (فصل الأهلية عن توافر الكتالوج).
-     - عدم التطابق أو فشل تطبيع الاسم → `menu_item_id = None` والطلب يُقبل بنجاح.
-     - **غياب `trusted_external_store_id` (`None` أو فارغ):** تخطّي حل الكتالوج بـ **0 استعلامات كتالوج** + `menu_item_id = None` لجميع البنود + استمرار قبول الطلب ومعالجته بنجاح دون البحث في متاجر أخرى أو رفع خطأ.
+     - عدم التطابق أو فشل تطبيع الاسم (عند `external_item_id is None`) → `menu_item_id = None` والطلب يُقبل بنجاح.
+     - **اختبار الحالة 1 — متجر غير مربوط أو ربط/فرع غير نشط (`resolve_branch()` fails):** إرجاع `NEEDS_REVIEW / UNMAPPED_STORE`، **0 استعلامات كتالوج**، و**0 كتابات في `Order Core`** دون أي تجاوز لتحقق الفرع أو استخدام معرّف متجر خام غير موثّق.
+     - **اختبار الحالة 2 — نجاح حل الفرع مع غياب `trusted_external_store_id` الاختياري (`None` أو فارغ):** تخطّي حل الكتالوج بـ **0 استعلامات كتالوج** + `menu_item_id = None` لجميع البنود + استمرار المعالجة الطبيعية للطلب للفرع المحلول مسبقاً دون البحث في متاجر أخرى أو رفض الطلب.
+     - **اختبار الحل الإنتاجي الناجح:** إثبات أن `trusted_external_store_id` مأخوذ حصراً من صف `branch_partner_mappings` النشط المطابق في قاعدة البيانات، وليس من قيمة خام غير موثّقة.
      - **عدم تعديل `order_items` في الحدث المكرر بعد تغيّر الروابط (`DUPLICATE_IGNORED` / `SAFE_BUMP`):** اختبار يثبت أنه عند وصول حدث `ORDER_UPSERT` مطابق في المحتوى (`content_hash v1` متطابق) بعد إنشاء أو تعديل روابط الكتالوج، **لا يُستدعى استبدال المحتوى ولا يتغيّر `order_items.menu_item_id` للطلب القائم — وذلك دون افتراض عدم تنفيذ استعلام الكتالوج قبل `L1`** (إذ يُنفّذ الاستعلام طبيعياً وفق `Option 1A` لكن نتيجته لا تُحفظ في `Order Core` إلا في `CREATED` و`ARCHIVE_AND_REPLACE`).
    - اختبار ترتيب `Option 1A` قبل `L1` و`SAVEPOINT`، و**0 استعلامات كتالوج** في `STATUS_CHANGE`، و**فحص AST لـ `PARSE_RAW`** لإثبات غياب أي قراءة للكتالوج.
-   - اختبار ثبات `content_hash v1` حرفياً مع أو بدون `menu_item_id`، ومساري الإدراج والاستبدال (`insert_new_order` و`archive_and_replace_order_content`)، وبقاء `OrderItemDTO` دون تغيير.
+   - اختبار ثبات `content_hash v1` حرفياً مع أو بدون `menu_item_id`، ومساري الإدراج والاستبدال (`insert_new_order` و`archive_and_replace_order_content`)، وبقاء `OrderItemDTO` دون تغيير، وعدم تعديل عقد الاستقبال الوارد القائم.
    - اجتياز `python -O -m pytest` وكامل انحدار Phase 1 & 2 وPre-Phase 3 و`P3-BP-1..2`.
 8. **معايير القبول الحية المستقبلية على PostgreSQL:** تشغيل `execute_apply_event` حياً بدور `ordura_worker_apply` على `ordura_test:15432` لإثبات حفظ `order_items.menu_item_id` (المطابق و`NULL`) عند الإنشاء والاستبدال الفعلي، وعدم تعديل `order_items.menu_item_id` عند إعادة إرسال حدث مطابق في المحتوى بعد إنشاء ربط جديد (دون افتراض منع استعلام القراءة قبل `L1`)، والعزل عبر `FORCE RLS` و`fk_order_items_menu_item`، وحفظ `order_content_revision_items` كـ Append-Only بالقيمة القديمة عند الاستبدال، و`Idempotency` والتراجع النظيف للـ `SAVEPOINT`، وصفر `deadlocks` وصمود `T45` بـ 4 طبقات.
-9. **المخاطر والقرارات المفتوحة:** حفظ التوافق العكسي مع اختبارات Phase 2 Slice 5 عبر `trusted_external_store_id: Optional[str] = None` مع سلوك التخطّي الآمن (دون استعلام ودون رفض الطلب) عند غيابه، بينما `resolve_branch()` يملؤه دائماً من `bpm.external_store_id`. وبسبب منع `DELETE` ووجود `ON DELETE RESTRICT` على `menu_items`، فإن أي `menu_item_id` مُسترجع قبل `L1` لا يمكن حذفه قبل إدراجه في `order_items`.
+9. **المخاطر والقرارات المفتوحة:** حفظ التوافق العكسي مع اختبارات Phase 2 Slice 5 عبر `trusted_external_store_id: Optional[str] = None` مع سلوك التخطّي الآمن (دون استعلام ودون رفض الطلب) عند غيابه **بعد نجاح حل الفرع فقط**، بينما في المسار الإنتاجي تملؤه `resolve_branch()` دائماً من `bpm.external_store_id` (وتعيد `NEEDS_REVIEW / UNMAPPED_STORE` عند فشل الحل). وبسبب منع `DELETE` ووجود `ON DELETE RESTRICT` على `menu_items`، فإن أي `menu_item_id` مُسترجع قبل `L1` لا يمكن حذفه قبل إدراجه في `order_items`.
 10. **العناصر المستبعدة صراحةً:** أي قراءة كتالوج في `PARSE_RAW`، أي تعديل في `content_hash v1` أو `order_content_revision_items` أو `OrderItemDTO` أو `Migrations 001–006`، أي `Backfill` أو تحديث تلقائي لطلبات قائمة عند تطابق المحتوى، الواجهة الأمامية، **وأي تعديل على الوثائق الوصفية وحالة المشروع (`PROJECT_STATUS.md`, `PROJECT_ROADMAP.md`, `PROJECT_BRIEF.md`, `open_decisions.md`)**.
 11. **تعريف الإنجاز:** اجتياز كامل اختبارات `P3-BP-3` + `python -O` + فحص AST لـ `PARSE_RAW` + انحدار كامل + `git diff --check = 0` + سلامة SHA-256 للأصول المجمدة والوثائق الوصفية + اعتماد المعماري.
 12. **بوابات الاعتماد المعماري:** اعتماد `P3-BP-2` وتفويض مستقل لفتح فرع `feat/phase3-bp3-apply-event-catalog-resolution`، ثم اعتماد `P3-BP-3` قبل الانتقال إلى بوابة التحقق الحية المستقلة.
@@ -320,16 +345,16 @@
 | `backend/app/api/deps.py` | `P3-BP-1` | **تعديل** | إضافة `require_restaurant_admin_user` (`OAD-02`) وإصلاح `GAP-06` في `_extract_dashboard_token_claims`. |
 | `backend/app/api/router.py` | `P3-BP-1` | **تعديل** | ربط `catalog.router` تحت `/catalog`. |
 | `backend/app/schemas/__init__.py` | `P3-BP-1`, `P3-BP-2` | **تعديل** | تصدير مخططات الكتالوج. |
-| `backend/app/services/partner_mapping_service.py` | `P3-BP-2` | **جديد** | اكتشاف `stores` وإدارة `partner_menu_item_mappings` بدورة `Option A` وعزل الفروع. |
+| `backend/app/services/partner_mapping_service.py` | `P3-BP-2` | **جديد** | اكتشاف `stores` وإدارة `partner_menu_item_mappings` بدورة `Option A` وعزل الفروع واشتراط نشاط المتجر والفرع الأب للإنشاء وإعادة التفعيل. |
 | `backend/app/services/catalog_resolution_service.py` | `P3-BP-3` | **جديد** | `resolve_order_items_catalog()` (`Batched SELECT` تحت `ordura_worker_apply` وRLS). |
-| `backend/app/services/ingestion_pipeline_steps.py` | `P3-BP-3` | **تعديل** | اختيار وتمرير `bpm.external_store_id` الموثوق في `resolve_branch()` و`build_resolved_event()`. |
-| `backend/app/schemas/ingestion.py` | `P3-BP-3` | **تعديل** | إضافة `trusted_external_store_id` الاختياري إلى `ResolvedEvent`. |
-| `backend/app/workers/apply_event_processor.py` | `P3-BP-3` | **تعديل** | دمج استعلام حل الكتالوج في موضع `Option 1A` قبل `L1`/`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id`، والتخطّي الآمن عند غيابه. |
+| `backend/app/services/ingestion_pipeline_steps.py` | `P3-BP-3` | **تعديل** | اختيار وتمرير `bpm.external_store_id` الموثوق في `resolve_branch()` و`build_resolved_event()` دون تغيير سلوك `UNMAPPED_STORE` أو عقد الاستقبال. |
+| `backend/app/schemas/ingestion.py` | `P3-BP-3` | **تعديل** | إضافة `trusted_external_store_id` الاختياري إلى `ResolvedEvent` (دون تعديل عقد `external_item_id` الوارد). |
+| `backend/app/workers/apply_event_processor.py` | `P3-BP-3` | **تعديل** | حفظ `NEEDS_REVIEW / UNMAPPED_STORE` عند فشل `resolve_branch()`، وبعد نجاحه دمج استعلام حل الكتالوج في موضع `Option 1A` قبل `L1`/`SAVEPOINT` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id` مع التخطّي الآمن عند غياب الحقل الاختياري. |
 | `backend/app/services/order_management_service.py` | `P3-BP-3` | **تعديل** | تمرير `resolved_menu_item_ids` إلى `serialize_canonical_items_for_gateway()` لحفظها في `Order Core` عند الإنشاء والاستبدال الفعلي فقط (دون لمس `content_hash v1`). |
 | `docs/api/phase2_backend_api_contract.md` | `P3-BP-1`, `P3-BP-2` | **تعديل (جرد تعاقدي آلي فقط)** | تحديث جرد المسارات الموحّد (`15` ثم `19` وظيفي) لاجتياز `scripts/check_api_inventory.py` (`OAD-06`). |
-| `tests/test_phase3_bp1_catalog_normalization_and_items.py` | `P3-BP-1` | **جديد** | اختبارات Offline لـ `P3-BP-1` (شاملة كامل مصفوفة `OAD-01` و`OAD-02`). |
-| `tests/test_phase3_bp2_stores_and_mappings.py` | `P3-BP-2` | **جديد** | اختبارات Offline لـ `P3-BP-2` (`stores`, `mappings`, `Option A`, `BRANCH_SUPERVISOR`). |
-| `tests/test_phase3_bp3_apply_event_catalog_resolution.py` | `P3-BP-3` | **جديد** | اختبارات Offline لـ `P3-BP-3` (دلالات الحل، غياب `trusted_external_store_id`، عدم تعديل `order_items` في الحدث المكرر دون افتراض منع الاستعلام، `Option 1A`، `PARSE_RAW` AST). |
+| `tests/test_phase3_bp1_catalog_normalization_and_items.py` | `P3-BP-1` | **جديد** | اختبارات Offline لـ `P3-BP-1` (شاملة كامل مصفوفة `OAD-01` وفصل سياسة معرّفات الكتالوج، ومصفوفة `OAD-02`). |
+| `tests/test_phase3_bp2_stores_and_mappings.py` | `P3-BP-2` | **جديد** | اختبارات Offline لـ `P3-BP-2` (`stores`, `mappings`, `Option A`, أهلية المتجر والفرع الأب، `BRANCH_SUPERVISOR`). |
+| `tests/test_phase3_bp3_apply_event_catalog_resolution.py` | `P3-BP-3` | **جديد** | اختبارات Offline لـ `P3-BP-3` (دلالات الحل، `UNMAPPED_STORE` مقابل غياب `trusted_external_store_id` الاختياري، توافق `external_item_id` الوارد، عدم تعديل `order_items` في الحدث المكرر دون افتراض منع الاستعلام، `Option 1A`، `PARSE_RAW` AST). |
 | `tests/conftest.py` | `P3-BP-1..3` | **تعديل** | تسجيل دوال الاختبار Offline الجديدة صراحةً في `EXPLICIT_OFFLINE_TESTS_BY_PATH`. |
 | **الوثائق الوصفية وحالة المشروع (4 ملفات موحدة):**<br>`docs/project/PROJECT_STATUS.md`<br>`docs/project/PROJECT_ROADMAP.md`<br>`docs/project/PROJECT_BRIEF.md`<br>`docs/decisions/open_decisions.md` | **مهمة مستقلة بعد بوابة التحقق فقط** | **مجمّدة طوال `P3-BP-1..3` — مؤهّلة للتعديل حصراً في مهمة `Documentation Alignment` منفصلة ومصرّح بها صراحةً بعد بوابة التحقق** | يُمنع تعديل أيٍّ من هذه الملفات الأربعة داخل شرائح التنفيذ `P3-BP-1`, `P3-BP-2`, `P3-BP-3`؛ وتُحدّث دفعةً واحدة بتفويض مستقل بعد إغلاق بوابة التحقق. |
 | **الأصول المعمارية المجمدة دائماً:**<br>`Migrations 001–006`, `alembic/env.py`, `tests/db_guard.py`, `ADR-001..006`, `ERD`, `ORDURA Ingestion Pipeline v0.3.1.1`, `Canonical Order Model`, `ORDURA – Backend Architecture v0.1.2` *(وعقد `OrderItemDTO` خلال `P3-BP-1..3`)* | **جميع المراحل** | **مجمّدة دائماً (`PERMANENTLY FROZEN — NEVER MODIFIED`)** | التحقق ببصمات SHA-256 و`git diff` في كل شريحة وفي مهمة التوثيق اللاحقة. |
@@ -340,9 +365,9 @@
 
 ### 8.1 التحقق `Offline / ASGI` (إلزامي لكل شريحة قبل المراجعة — صفر اتصالات DB)
 
-- **في `P3-BP-1`:** مصفوفة اختبارات `OAD-01` الكاملة (ترتيب الخطوات الـ 8، حفظ العربية و`ZWJ`/`ZWNJ`، رفض `Cc`/`Bidi`/`ZWSP`/`BOM`، وحفظ دلالة المعرّف في `normalize_optional_external_item_id()`)، ومصفوفة `OAD-02` (`401`/`403`/`200`/`201`/`404`/`409`/`422`)، وفحص SQL لحصر الأعمدة وغياب `DELETE`، و`check_api_inventory.py = 0`، و`python -O -m pytest`.
-- **في `P3-BP-2`:** عزل الفروع لـ `BRANCH_SUPERVISOR` في `/stores` و`/mappings` ومنع `branch oracle`، ودورة حياة `Option A` الكاملة، ورفض تعديل أعمدة الهوية في `PATCH`، وخلو DTOs من الأسرار، وتطابق OpenAPI و`check_api_inventory.py = 0`، و`python -O -m pytest`.
-- **في `P3-BP-3`:** كامل قواعد `Resolution Semantics` (شاملةً `No Fallback`، وفصل `pmim.is_active` عن `menu_items.is_active`، وعدم رفض الطلب عند عدم التطابق/فشل التطبيع، والتخطّي الآمن بـ 0 استعلامات عند غياب `trusted_external_store_id` دون رفض الطلب أو البحث في متاجر أخرى، **واختبار صريح يثبت عدم تعديل `order_items.menu_item_id` في حالتي الحدث المكرر `DUPLICATE_IGNORED` و`SAFE_BUMP` بعد تغيّر الروابط دون افتراض عدم تنفيذ استعلام الكتالوج قبل `L1`**)، وترتيب `Option 1A` قبل `L1`/`SAVEPOINT`، وصفر استعلامات في `STATUS_CHANGE`، وفحص AST لـ `PARSE_RAW`، وثبات `content_hash v1` و`OrderItemDTO`، و`python -O -m pytest`.
+- **في `P3-BP-1`:** مصفوفة اختبارات `OAD-01` الكاملة (ترتيب الخطوات الـ 8 لأسماء الكتالوج، حفظ العربية و`ZWJ`/`ZWNJ`، رفض `Cc`/`Bidi`/`ZWSP`/`BOM`؛ وحفظ دلالة المعرّفات الصالحة ورفض المعرّفات غير الآمنة شاملةً `ZWJ`/`ZWNJ` في `normalize_optional_external_item_id()` لإعداد روابط الكتالوج دون مساس بعقد الاستقبال القائم)، ومصفوفة `OAD-02` (`401`/`403`/`200`/`201`/`404`/`409`/`422`)، وفحص SQL لحصر الأعمدة وغياب `DELETE`، و`check_api_inventory.py = 0`، و`python -O -m pytest`.
+- **في `P3-BP-2`:** عزل الفروع لـ `BRANCH_SUPERVISOR` في `/stores` و`/mappings` ومنع `branch oracle`، ودورة حياة `Option A` الكاملة، وأهلية المتجر والفرع الأب (رفض الإنشاء وإعادة التفعيل عند عدم نشاط `bpm` أو `branches` مع بقاء المراجعة والتعطيل متاحين دائماً)، ورفض تعديل أعمدة الهوية في `PATCH`، وخلو DTOs من الأسرار، وتطابق OpenAPI و`check_api_inventory.py = 0`، و`python -O -m pytest`.
+- **في `P3-BP-3`:** كامل قواعد `Resolution Semantics` (شاملةً `No Fallback`، وتوافق الاستقبال الوارد عند ورود `external_item_id` ترفضه سياسة الكتالوج دون رفض الطلب أو تعديل المعرّف أو السقوط لـ `NORMALIZED_NAME`، وفصل `pmim.is_active` عن `menu_items.is_active`، والتمييز الصريح بين الحالة 1 `UNMAPPED_STORE -> NEEDS_REVIEW` بـ 0 استعلامات كتالوج و0 كتابات `Order Core`، والحالة 2 التخطّي الآمن لغياب `trusted_external_store_id` الاختياري بعد نجاح حل الفرع فقط، ومصدر `bpm.external_store_id` الموثوق في الحل الإنتاجي، **واختبار صريح يثبت عدم تعديل `order_items.menu_item_id` في حالتي الحدث المكرر `DUPLICATE_IGNORED` و`SAFE_BUMP` بعد تغيّر الروابط دون افتراض عدم تنفيذ استعلام الكتالوج قبل `L1`**)، وترتيب `Option 1A` قبل `L1`/`SAVEPOINT`، وصفر استعلامات في `STATUS_CHANGE`، وفحص AST لـ `PARSE_RAW`، وثبات `content_hash v1` و`OrderItemDTO`، و`python -O -m pytest`.
 
 ### 8.2 التحقق الحي المستقبلي على `PostgreSQL 18.4` (`Future Authorization Only`)
 
@@ -358,9 +383,10 @@
 | :--- | :---: | :--- |
 | **إرسال أعمدة محظورة من SQLAlchemy ORM تحت `ordura_app`** | خطر تقني (عالٍ) | مغلق تصميمياً عبر فرض Core `insert().values(...)` / `update().values(...)` بقائمة الأعمدة الممنوحة صراحةً في `Migration 005` + اختبار SQL + تحقق حي لاحق. |
 | **تسرّب بيانات فرع غير مسند لـ `BRANCH_SUPERVISOR`** | خطر أمني (عالٍ) | مغلق عبر فرض `JOIN branch_partner_mappings` و`bpm.branch_id IN principal.assigned_branch_ids` و`403` موحّد (منع oracle). |
-| **رفض طلب سليم أو تسريب ربط متجر آخر عند غياب `trusted_external_store_id`** | خطر سلوكي (متوسط) | مغلق صراحةً: التخطّي الآمن (صفر استعلامات، `menu_item_id = NULL`، استمرار معالجة الطلب بنجاح دون البحث في متاجر أخرى). |
+| **الخلط بين فشل حل الفرع (`UNMAPPED_STORE`) وغياب `trusted_external_store_id` الاختياري** | خطر سلوكي (متوسط) | مغلق صراحةً في `§3.3.أ`: فشل `resolve_branch()` (متجر غير مربوط أو ربط/فرع غير نشط) يُبقي `NEEDS_REVIEW / UNMAPPED_STORE` بـ 0 استعلامات كتالوج و0 كتابات `Order Core`؛ بينما التخطّي الآمن لغياب `trusted_external_store_id` الاختياري يسري فقط بعد نجاح حل الفرع رسمياً. |
 | **الخلط بين تنفيذ استعلام الحل وحفظ النتيجة في `DUPLICATE_IGNORED` / `SAFE_BUMP`** | حدود منتج وتنفيذ موثّقة | موضّح صراحةً في `§3.3.ب (8)`: الاستعلام يُنفذ قبل `L1` لكل `ORDER_UPSERT` يحمل `trusted_external_store_id`، لكن الحفظ في `Order Core` يحدث فقط عند الإنشاء أو الاستبدال الفعلي؛ السجلات السابقة تتطلب قراراً وتفويضاً مستقلاً (`P3-BP-4`). |
-| **حظر أعمى لأحرف `Cf` أو تشويه معرّف `external_item_id`** | خطر دلالي (متوسط) | مغلق كلياً عبر حفظ `ZWJ`/`ZWNJ` صراحةً، وفصل `normalize_optional_external_item_id()` دون `casefold`/حذف أصفار/حذف ترقيم/طيّ داخلي. |
+| **حظر أعمى لأحرف `Cf` أو تشويه معرّف `external_item_id` أو كسر توافق الاستقبال** | خطر دلالي وتوافقي (متوسط) | مغلق كلياً في `§3.1`: أسماء الكتالوج العربية تحفظ `ZWJ`/`ZWNJ`؛ ومعرّفات روابط الكتالوج المبهمة تحفظ الدلالة (لا `casefold`/حذف أصفار/ترقيم/طيّ داخلي) وترفض `ZWJ`/`ZWNJ`/`Bidi`/`Cf`؛ بينما يبقى عقد الاستقبال الوارد دون تعديل ولا يُرفض الطلب السليم أو يُسقط لـ `NORMALIZED_NAME` عند عدم أهلية المعرّف للكتالوج. |
+| **إنشاء أو إعادة تفعيل رابط كتالوج لمتجر أو فرع أب غير نشط** | خطر تشغيلي (منخفض) | مغلق صراحةً في `P3-BP-2`: اشتراط `bpm.is_active = true` و`branches.is_active = true` للإنشاء وإعادة التفعيل، مع إبقاء المراجعة والتعطيل متاحين دائماً. |
 | **تقييم `unmapped-items` (`A2` أو `B`) و`Historical Backfill` (`P3-BP-4`)** | قرارات مستقبلية منفصلة | مؤجّلة رسمياً خارج التسلسل الأساسي (`OAD-07 A1` و`OAD-04`) ولا تُفتح إلا بقرار معماري مستقل. |
 | **مهمة المواءمة التوثيقية المستقلة للوثائق الأربع:**<br>• `docs/project/PROJECT_STATUS.md`<br>• `docs/project/PROJECT_ROADMAP.md`<br>• `docs/project/PROJECT_BRIEF.md`<br>• `docs/decisions/open_decisions.md` | مهمة توثيقية مستقلة بعد بوابة التحقق | **مجمّدة بالكامل طوال تنفيذ `P3-BP-1` و`P3-BP-2` و`P3-BP-3`**؛ ومؤهّلة للتعديل حصراً في مهمة `Documentation Alignment` منفصلة ومصرّح بها صراحةً بعد إغلاق بوابة التحقق لـ `Phase 3 Backend Prep` دون المساس بالأصول المعمارية المجمدة دائماً. |
 
@@ -369,8 +395,8 @@
 ## 10. Detailed Recommended Execution Order
 
 ```text
-[1. Architect Final Approval of Plan v1.0.3 (Final Clarified)]
-[2. Separate Explicit Authorization to Start P3-BP-1 ONLY]
+[1. Architect Final Planning Approval — COMPLETED: 2026-12-17]
+[2. Separate Explicit Implementation Authorization for P3-BP-1 — PENDING]
         │
         ▼
 (1) P3-BP-1 — Catalog Normalization (OAD-01) + Menu Items CRUD + Admin RBAC + GAP-06
@@ -416,9 +442,9 @@
 
 ## 11. Final Readiness Assessment
 
-- **الاكتمال النهائي للخطة (`v1.0.3 Final Clarified`):** أُدمج التوضيح التقني الدقيق للتمييز بين تنفيذ استعلام حل الكتالوج قبل `L1` وحفظ نتيجته في `Order Core` (مع ضبط معيار الاختبار المقابل) دون إعادة فتح أي قرار آخر من `OAD-01..07` أو تقسيم الشرائح أو حوكمة الوثائق.
-- **الالتزام بقيود القراءة فقط:** لم يُعدَّل أو يُنشأ أو يُحذف أي ملف داخل المستودع أو خارجه، ولم تُنفّذ أي عملية Git أو قاعدة بيانات أو اختبارات أو تشغيل كود، ولم يبدأ تنفيذ `P3-BP-1`.
-- **نقطة التوقف:** أتوقف هنا بانتظار **الاعتماد النهائي للخطة** ثم صدور **تفويض مستقل وصريح لبدء `P3-BP-1` فقط**.
+- **الاعتماد الرسمي وجاهزية النشر (`v1.0.3 Final Clarified`):** خط أساس التخطيط `v1.0.3 (Final Clarified)` **معتمد رسمياً من المعماري في `2026-12-17`** (`§12`)، وبعد مواءمة ما قبل النشر هذه أصبحت الوثيقة متسقة داخلياً بالكامل وجاهزة للنشر دون تغيير أي من قرارات `OAD-01..07` أو تقسيم الشرائح أو حوكمة الوثائق.
+- **حالة التغييرات المنفّذة فعلياً:** أُنشئت وثيقة التخطيط هذه والتُزم بها واعتمادها عمداً في مهمة التوثيق المستقلة على الفرع `docs/phase3-backend-prep-plan-v1.0.3`؛ **ولم يُعدَّل أي كود تطبيقي، ولم تُجرَ أي تغييرات أو ترحيلات على قاعدة البيانات، ولم تُشغَّل أي اختبارات تطبيقية، ولم يُنشأ أي فرع تنفيذ برمجي، ولم يُمنح أي تفويض لتنفيذ المرحلة الثالثة (`Phase 3`)**.
+- **التفويض المعلّق الوحيد:** يبقى التفويض الوحيد المعلّق هو صدور **إذن تنفيذ مستقل وصريح (`Go-Ahead`) من المعماري لبدء `P3-BP-1` فقط** (على فرع `feat/phase3-bp1-catalog-items`)، ولا تتلقى أي شريحة لاحقة تفويضاً تلقائياً.
 
 ---
 
@@ -467,4 +493,4 @@ Any proposed change to its approved architectural decisions or execution scope r
 
 ---
 
-This approval record supersedes only the original document's statement that final architectural approval is still pending. It does not alter the original architectural content or grant implementation authorization.
+This approval record formally establishes planning baseline approval as complete while preserving the strict boundary that no implementation authorization has been granted.

@@ -2,12 +2,18 @@
 ORDURA Security Core Services.
 
 Provides:
-1. Argon2id Password Hashing & Verification (phase1_schema_spec.md).
-2. PyJWT Access & Refresh Token Creation, Decoding & Validation (with strict token type checking).
-3. Partner API Key Generation & HMAC-SHA256 Verification with External Cryptographic Pepper (ADR-003).
+1. Argon2id Password Hashing & Verification (sync + non-blocking `asyncio.to_thread` wrappers
+   and constant-work dummy hash for login timing equalization).
+2. PyJWT Access & Refresh Token Creation, Decoding & Validation (with explicit algorithm
+   allowlist enforcement, refresh family/JTI claims, and strict token type checking).
+3. Domain-separated HMAC-SHA256 cryptographic digest helpers for refresh tokens, JTIs,
+   and session-bound CSRF tokens (ZERO raw token persistence).
+4. Partner API Key Generation & HMAC-SHA256 Verification with External Cryptographic Pepper (ADR-003).
 """
 
+import asyncio
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import hashlib
 import hmac
 import secrets
@@ -17,9 +23,13 @@ import uuid
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 import jwt
-from jwt.exceptions import ExpiredSignatureError, InvalidTokenError, PyJWTError
+from jwt.exceptions import ExpiredSignatureError, PyJWTError
 
-from backend.app.core.config import settings
+from backend.app.core.config import (
+    Settings,
+    settings,
+    validate_jwt_algorithm,
+)
 
 # Argon2id hasher configured per OWASP recommendations
 _hasher = PasswordHasher(
@@ -30,9 +40,13 @@ _hasher = PasswordHasher(
     type=Type.ID,
 )
 
+_REFRESH_TOKEN_HASH_DOMAIN = b"ordura-auth-refresh-token-v1:"
+_REFRESH_JTI_HASH_DOMAIN = b"ordura-auth-refresh-jti-v1:"
+_CSRF_TOKEN_HASH_DOMAIN = b"ordura-auth-csrf-token-v1:"
+
 
 # =============================================================================
-# 1. Argon2id Password Hashing
+# 1. Argon2id Password Hashing (Sync + Async Non-Blocking + Dummy Timing Hash)
 # =============================================================================
 
 def hash_password(plain_password: str) -> str:
@@ -48,8 +62,29 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+async def hash_password_async(plain_password: str) -> str:
+    """Runs CPU/memory-intensive Argon2id hashing off the asyncio event loop."""
+    return await asyncio.to_thread(hash_password, plain_password)
+
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    """Runs CPU/memory-intensive Argon2id verification off the asyncio event loop."""
+    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+
+
+@lru_cache(maxsize=1)
+def get_dummy_password_hash() -> str:
+    """
+    Returns a cached valid Argon2id hash generated with identical cost parameters.
+
+    Used on unknown-email login attempts so Argon2id executes constant work and
+    reduces timing side channels that could enumerate account existence.
+    """
+    return hash_password("ordura-dummy-timing-equalization-sentinel-v1")
+
+
 # =============================================================================
-# 2. PyJWT Token Management
+# 2. PyJWT Token Management (Explicit Algorithm Allowlist Enforced)
 # =============================================================================
 
 def create_access_token(
@@ -58,10 +93,15 @@ def create_access_token(
     role: str,
     email: str,
     expires_delta: Optional[timedelta] = None,
+    *,
+    settings_obj: Optional[Settings] = None,
 ) -> str:
-    """Generates a signed JWT access token for authenticated API sessions."""
+    """Generates a signed short-lived JWT access token for authenticated API sessions."""
+    cfg = settings_obj if settings_obj is not None else settings
+    algorithm = validate_jwt_algorithm(cfg.JWT_ALGORITHM)
+
     now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    expire = now + (expires_delta or timedelta(minutes=cfg.ACCESS_TOKEN_EXPIRE_MINUTES))
 
     payload: Dict[str, Any] = {
         "jti": str(uuid.uuid4()),
@@ -74,7 +114,7 @@ def create_access_token(
         "exp": int(expire.timestamp()),
     }
 
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(payload, cfg.JWT_SECRET_KEY, algorithm=algorithm)
 
 
 def create_refresh_token(
@@ -83,13 +123,26 @@ def create_refresh_token(
     role: str,
     email: str,
     expires_delta: Optional[timedelta] = None,
+    *,
+    family_id: Optional[Union[str, uuid.UUID]] = None,
+    jti: Optional[Union[str, uuid.UUID]] = None,
+    settings_obj: Optional[Settings] = None,
 ) -> str:
-    """Generates a long-lived signed JWT refresh token for session renewals."""
+    """
+    Generates a signed JWT refresh token bound to a session family (`fam`) and unique `jti`.
+    Transported strictly via `HttpOnly` Cookie — NEVER returned in JSON responses.
+    """
+    cfg = settings_obj if settings_obj is not None else settings
+    algorithm = validate_jwt_algorithm(cfg.JWT_ALGORITHM)
+
     now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS))
+    expire = now + (expires_delta or timedelta(days=cfg.REFRESH_TOKEN_EXPIRE_DAYS))
+    token_jti = str(jti) if jti is not None else str(uuid.uuid4())
+    token_family = str(family_id) if family_id is not None else str(uuid.uuid4())
 
     payload: Dict[str, Any] = {
-        "jti": str(uuid.uuid4()),
+        "jti": token_jti,
+        "fam": token_family,
         "sub": str(subject),
         "tenant_id": str(tenant_id) if tenant_id is not None else None,
         "role": role,
@@ -99,19 +152,36 @@ def create_refresh_token(
         "exp": int(expire.timestamp()),
     }
 
-    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(payload, cfg.JWT_SECRET_KEY, algorithm=algorithm)
 
 
-def decode_token(token: str, expected_type: Optional[str] = None) -> Dict[str, Any]:
+def decode_token(
+    token: str,
+    expected_type: Optional[str] = None,
+    *,
+    settings_obj: Optional[Settings] = None,
+    verify_exp: bool = True,
+) -> Dict[str, Any]:
     """
-    Decodes and validates a JWT token signature and expiration.
-    Optionally enforces matching the 'type' claim ('access' vs 'refresh').
+    Decodes and validates a JWT token signature, explicit allowlisted algorithm,
+    and expiration. Optionally enforces matching the 'type' claim ('access' vs 'refresh').
     """
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("Invalid token")
+
+    cfg = settings_obj if settings_obj is not None else settings
+    algorithm = validate_jwt_algorithm(cfg.JWT_ALGORITHM)
+
     try:
+        header = jwt.get_unverified_header(token)
+        header_alg = header.get("alg")
+        if not isinstance(header_alg, str) or header_alg != algorithm:
+            raise ValueError("Invalid token")
         payload = jwt.decode(
             token,
-            settings.JWT_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
+            cfg.JWT_SECRET_KEY,
+            algorithms=[algorithm],
+            options={"verify_exp": verify_exp, "require": ["sub", "type", "iat", "exp"]},
         )
     except ExpiredSignatureError as exc:
         raise ValueError("Token has expired") from exc
@@ -129,7 +199,50 @@ def decode_token(token: str, expected_type: Optional[str] = None) -> Dict[str, A
 
 
 # =============================================================================
-# 3. Partner API Key & External Pepper Security (ADR-003)
+# 3. Cryptographic Hashing for Refresh Tokens, JTIs & Session-Bound CSRF Tokens
+# =============================================================================
+
+def _domain_hmac_sha256(
+    domain_prefix: bytes,
+    raw_value: str,
+    *,
+    secret_key: Optional[str] = None,
+) -> str:
+    key = (secret_key if secret_key is not None else settings.SECRET_KEY).encode("utf-8")
+    return hmac.new(
+        key,
+        domain_prefix + raw_value.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def hash_refresh_token(raw_refresh_token: str, *, secret_key: Optional[str] = None) -> str:
+    """Computes a 64-hex domain-separated HMAC-SHA256 digest for a refresh token (never store raw)."""
+    return _domain_hmac_sha256(_REFRESH_TOKEN_HASH_DOMAIN, raw_refresh_token, secret_key=secret_key)
+
+
+def hash_refresh_jti(jti: Union[str, uuid.UUID], *, secret_key: Optional[str] = None) -> str:
+    """Computes a 64-hex domain-separated HMAC-SHA256 digest for a refresh token JTI."""
+    return _domain_hmac_sha256(_REFRESH_JTI_HASH_DOMAIN, str(jti), secret_key=secret_key)
+
+
+def generate_csrf_token() -> str:
+    """Generates a 256-bit CSPRNG URL-safe CSRF token bound to a server-side session."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_csrf_token(raw_csrf_token: str, *, secret_key: Optional[str] = None) -> str:
+    """Computes a 64-hex domain-separated HMAC-SHA256 digest for a session-bound CSRF token."""
+    return _domain_hmac_sha256(_CSRF_TOKEN_HASH_DOMAIN, raw_csrf_token, secret_key=secret_key)
+
+
+def constant_time_equals(a: str, b: str) -> bool:
+    """Compares two strings in constant time."""
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
+# =============================================================================
+# 4. Partner API Key & External Pepper Security (ADR-003)
 # =============================================================================
 
 def generate_partner_api_key(environment: str = "live") -> Tuple[str, str, str]:
@@ -143,7 +256,8 @@ def generate_partner_api_key(environment: str = "live") -> Tuple[str, str, str]:
     # Format: ord_<env>_<6-hex> e.g. ord_live_a1b2c3 (15 chars <= 16 chars)
     prefix_random = secrets.token_hex(3)
     key_prefix = f"ord_{env_code}_{prefix_random}"
-    assert len(key_prefix) <= 16, f"key_prefix '{key_prefix}' exceeds 16 chars column limit"
+    if len(key_prefix) > 16:
+        raise ValueError(f"key_prefix '{key_prefix}' exceeds 16 chars column limit")
 
     # 32 bytes of secure random entropy (43 URL-safe chars)
     secret_part = secrets.token_urlsafe(32)

@@ -3,13 +3,15 @@
 from backend.app.schemas.auth import (
     CurrentUserResponse,
     LoginRequest,
-    RefreshTokenRequest,
+    LogoutResponse,
     TokenResponse,
 )
+from backend.app.schemas.integration import ActiveIntegrationSummaryDTO
 
 __all__ = [
     "LoginRequest",
     "TokenResponse",
-    "RefreshTokenRequest",
+    "LogoutResponse",
     "CurrentUserResponse",
+    "ActiveIntegrationSummaryDTO",
 ]

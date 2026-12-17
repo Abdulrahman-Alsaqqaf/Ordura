@@ -12,6 +12,7 @@ Provides:
 """
 
 from dataclasses import dataclass
+import json
 from typing import AsyncGenerator, List, Optional, Sequence
 import uuid
 
@@ -20,7 +21,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.config import settings
 from backend.app.core.database import AsyncSessionLocal
+from backend.app.core.rate_limit import sanitize_ip_address, sanitize_user_agent
 from backend.app.core.rls import (
     SETTING_PLATFORM_ADMIN,
     clear_rls_context,
@@ -69,8 +72,11 @@ async def log_security_event(
     Writes an append-only security audit log entry within the current transaction.
     Uses parameterized SQL without RETURNING to avoid triggering SELECT RLS policies
     when current_tenant_id is not yet set (such as unauthenticated login attempts).
+    Sanitizes `ip_address` (strict IPv4/IPv6 or NULL) and `user_agent` (control-char
+    stripped & truncated to 255 chars) as defense-in-depth before persistence.
     """
-    import json
+    safe_ip = sanitize_ip_address(ip_address)
+    safe_ua = sanitize_user_agent(user_agent)
     await session.execute(
         text("""
             INSERT INTO security_audit_logs (
@@ -85,8 +91,8 @@ async def log_security_event(
             "tenant_id": tenant_id,
             "actor_type": actor_type,
             "actor_id": str(actor_id),
-            "ip_address": ip_address,
-            "user_agent": user_agent,
+            "ip_address": safe_ip,
+            "user_agent": safe_ua,
             "action": action,
             "resource_type": resource_type,
             "resource_id": str(resource_id) if resource_id is not None else None,
@@ -102,8 +108,9 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
-    Authenticates the request via Bearer JWT, sets the RLS context for the session,
-    and returns the active User object with assigned branches attached.
+    Authenticates the request via Bearer JWT, verifies DB-authoritative `role` and
+    NULL-safe `tenant_id` parity against `public.users`, sets the RLS context for the
+    session, and returns the User object with assigned branches attached (`DEF-03`).
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -114,9 +121,15 @@ async def get_current_user(
     if auth_header is None:
         raise credentials_exception
 
+    active_settings = (
+        getattr(request.app.state, "settings", settings)
+        if getattr(request, "app", None) is not None
+        else settings
+    )
+
     token = auth_header.credentials
     try:
-        payload = decode_token(token, expected_type="access")
+        payload = decode_token(token, expected_type="access", settings_obj=active_settings)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -124,40 +137,77 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    user_id_str = payload.get("sub")
+    user_id_raw = payload.get("sub")
     role = payload.get("role")
-    tenant_id_str = payload.get("tenant_id")
+    tenant_id_raw = payload.get("tenant_id")
 
-    if not user_id_str or not role:
+    if (
+        not isinstance(user_id_raw, str)
+        or not user_id_raw.strip()
+        or not isinstance(role, str)
+        or role not in _KNOWN_USER_ROLES
+    ):
         raise credentials_exception
 
     try:
-        user_id = uuid.UUID(user_id_str)
-        tenant_id = uuid.UUID(tenant_id_str) if tenant_id_str else None
-    except (ValueError, TypeError) as exc:
+        user_id = uuid.UUID(user_id_raw)
+        if tenant_id_raw is None:
+            tenant_id = None
+        elif isinstance(tenant_id_raw, str) and tenant_id_raw.strip():
+            tenant_id = uuid.UUID(tenant_id_raw)
+        else:
+            raise credentials_exception
+    except (ValueError, TypeError, AttributeError) as exc:
         raise credentials_exception from exc
 
-    # Enforce RLS context on session based on user role
+    # Structural claim validation before touching PostgreSQL
+    if role == "PLATFORM_SUPER_ADMIN" and tenant_id is not None:
+        raise credentials_exception
+    if role != "PLATFORM_SUPER_ADMIN" and tenant_id is None:
+        raise credentials_exception
+
+    if not db.in_transaction():
+        await db.begin()
+
+    # Enforce RLS context on session based on validated token claims
     await switch_to_app_role(db)
     if role == "PLATFORM_SUPER_ADMIN":
         await set_platform_admin_context(db, enforce_role=False)
-    elif tenant_id is not None:
-        await set_tenant_context(db, tenant_id, enforce_role=False)
+        user_query = select(User).where(User.id == user_id, User.tenant_id.is_(None))
     else:
-        raise credentials_exception
+        await set_config_param(db, SETTING_PLATFORM_ADMIN, "false")
+        await set_tenant_context(db, tenant_id, enforce_role=False)
+        user_query = select(User).where(User.id == user_id, User.tenant_id == tenant_id)
 
-    # Query user within active RLS context
-    result = await db.execute(select(User).where(User.id == user_id))
+    # Query user within active RLS context and verify DB-authoritative role & NULL-safe tenant_id
+    result = await db.execute(user_query)
     user = result.scalar_one_or_none()
 
     if user is None:
+        await clear_rls_context(db)
         raise credentials_exception
 
-    # Fetch assigned branch IDs for supervisors or users
-    assignments_res = await db.execute(
-        select(UserBranchAssignment.branch_id).where(UserBranchAssignment.user_id == user_id)
-    )
-    assigned_branch_ids = [row[0] for row in assignments_res.fetchall()]
+    if user.role != role or user.tenant_id != tenant_id:
+        await clear_rls_context(db)
+        raise credentials_exception
+
+    if (user.role == "PLATFORM_SUPER_ADMIN" and user.tenant_id is not None) or (
+        user.role != "PLATFORM_SUPER_ADMIN" and user.tenant_id is None
+    ):
+        await clear_rls_context(db)
+        raise credentials_exception
+
+    # Fetch assigned branch IDs strictly for tenant-scoped users
+    if user.tenant_id is not None:
+        assignments_res = await db.execute(
+            select(UserBranchAssignment.branch_id).where(
+                UserBranchAssignment.tenant_id == user.tenant_id,
+                UserBranchAssignment.user_id == user.id,
+            )
+        )
+        assigned_branch_ids = [row[0] for row in assignments_res.fetchall()]
+    else:
+        assigned_branch_ids = []
     setattr(user, "assigned_branch_ids", assigned_branch_ids)
 
     return user

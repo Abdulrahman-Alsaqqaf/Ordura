@@ -463,6 +463,10 @@ class RawEvent(Base):
             name="ck_raw_events_purge_sync",
         ),
         Index(
+            "ix_raw_events_source_id",
+            "source_id",
+        ),
+        Index(
             "idx_raw_events_purge_90d",
             "received_at",
             postgresql_where=text("raw_payload IS NOT NULL"),

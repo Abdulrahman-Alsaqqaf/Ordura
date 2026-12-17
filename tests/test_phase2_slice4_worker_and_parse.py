@@ -508,7 +508,15 @@ async def test_slice4_backoff_guard_s4_d4_and_forever_loop_protection():
         assert exc_info.value.reason_code == "INVALID_BACKOFF_SCHEDULE"
 
     # Production & development reject custom backoff fail-closed (even if explicitly passed)
-    prod_cfg = Settings(ENVIRONMENT="production")
+    prod_cfg = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        DEBUG=False,
+        SECRET_KEY="SyntheticProdAppKey!9f8e7d6c5b4a3210fedcba987654",
+        JWT_SECRET_KEY="SyntheticProdJwtKey!1a2b3c4d5e6f7890abcdef123456",
+        PARTNER_KEY_PEPPER_V1="SyntheticProdPepKey!0192837465abcfed0987654321ab",
+        CORS_ORIGINS=["https://app.ordura.example"],
+    )
     dev_cfg = Settings(ENVIRONMENT="development")
     test_cfg = Settings(ENVIRONMENT="testing")
 
@@ -841,7 +849,15 @@ async def test_slice4_tf_transient_failure_backoff_exhaustion_and_lease_lost():
             _never_open,  # type: ignore[arg-type]
             job=job_lost,
             backoff_schedule_seconds=(0, 0, 0, 0),
-            settings_obj=Settings(ENVIRONMENT="production"),
+            settings_obj=Settings(
+                _env_file=None,
+                ENVIRONMENT="production",
+                DEBUG=False,
+                SECRET_KEY="SyntheticProdAppKey!9f8e7d6c5b4a3210fedcba987654",
+                JWT_SECRET_KEY="SyntheticProdJwtKey!1a2b3c4d5e6f7890abcdef123456",
+                PARTNER_KEY_PEPPER_V1="SyntheticProdPepKey!0192837465abcfed0987654321ab",
+                CORS_ORIGINS=["https://app.ordura.example"],
+            ),
         )
     assert exc_info.value.reason_code == "BACKOFF_OVERRIDE_FORBIDDEN_OUTSIDE_TESTING"
     assert called is False
@@ -1903,6 +1919,7 @@ def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
     """Static AST & source audit across all `backend/app/workers/*.py` modules (reconciled for Slice 5 `S5-D1`)."""
     expected_files = {
         "__init__.py",
+        "__main__.py",
         "lifecycle.py",
         "parse_raw_processor.py",
         "apply_event_processor.py",

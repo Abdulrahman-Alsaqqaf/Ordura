@@ -14,12 +14,20 @@ from backend.app.models import (
     SecurityAuditLog,
     OrderContentRevision,
     OrderContentRevisionItem,
+    MenuItem,
+    PartnerMenuItemMapping,
+    AuthSession,
+    AuthRefreshToken,
 )
 
-# Phase 2 Plan v1.7.0-draft §11.7 — Explicit Catalog Baseline Pinning:
-# Preserve historical REV_003 (18 tables / 16 functions) distinct from current REV_004 ORM (20 tables / 20 functions).
+# Explicit Catalog Baseline Pinning:
+# Preserve historical REV_003 (18 tables / 16 functions), REV_004 (20 tables / 20 functions),
+# and REV_005 (22 tables / 20 functions) distinct from current Pre-Phase 3 Gate REV_006
+# ORM metadata (24 tables / 23 functions).
 REV_003_ID = "8b9c0d1e2f03"
 REV_004_ID = "9c0d1e2f3a04"
+REV_005_ID = "a1b2c3d4e505"
+REV_006_ID = "b2c3d4e5f606"
 
 REV_003_HISTORICAL_TABLES: frozenset[str] = frozenset(
     {
@@ -61,6 +69,29 @@ REV_004_ADDED_FUNCTIONS: frozenset[str] = frozenset(
 )
 REV_004_CURRENT_TABLES: frozenset[str] = REV_003_HISTORICAL_TABLES | REV_004_ADDED_TABLES
 REV_004_EXPECTED_FUNCTION_COUNT: int = 20
+REV_005_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "menu_items",
+        "partner_menu_item_mappings",
+    }
+)
+REV_005_CURRENT_TABLES: frozenset[str] = REV_004_CURRENT_TABLES | REV_005_ADDED_TABLES
+REV_005_EXPECTED_FUNCTION_COUNT: int = 20
+REV_006_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "auth_sessions",
+        "auth_refresh_tokens",
+    }
+)
+REV_006_ADDED_FUNCTIONS: frozenset[str] = frozenset(
+    {
+        "fn_auth_create_session",
+        "fn_auth_rotate_refresh_session",
+        "fn_auth_revoke_session",
+    }
+)
+REV_006_CURRENT_TABLES: frozenset[str] = REV_005_CURRENT_TABLES | REV_006_ADDED_TABLES
+REV_006_EXPECTED_FUNCTION_COUNT: int = 23
 
 
 def test_mapper_configuration_integrity():
@@ -87,8 +118,8 @@ def test_all_eight_models_registered_in_metadata():
 
 def test_all_eighteen_mvp_models_registered_in_metadata():
     """
-    Verify Phase 1 historical REV_003 catalog baseline (18 tables / 16 functions) remains intact
-    and distinct from current Phase 2 REV_004 ORM metadata (20 tables / 20 functions) per §11.7.
+    Verify historical REV_003 (18 tables / 16 functions) and REV_004 (20 tables / 20 functions)
+    baselines remain intact and distinct from current REV_005 ORM metadata (22 tables / 20 functions).
     """
     registered_tables = set(Base.metadata.tables.keys())
 
@@ -97,14 +128,29 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert REV_003_EXPECTED_FUNCTION_COUNT == 16
     assert REV_003_HISTORICAL_TABLES.issubset(registered_tables)
 
-    # 2. Current Phase 2 REV_004 ORM metadata baseline (20 tables / 20 functions per §11.7)
-    assert registered_tables - REV_003_HISTORICAL_TABLES == REV_004_ADDED_TABLES
-    assert registered_tables == REV_004_CURRENT_TABLES
-    assert len(registered_tables) == 20
+    # 2. Historical Phase 2 REV_004 baseline (20 tables / 20 functions)
+    assert REV_004_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_004_CURRENT_TABLES) == 20
     assert REV_003_EXPECTED_FUNCTION_COUNT + len(REV_004_ADDED_FUNCTIONS) == REV_004_EXPECTED_FUNCTION_COUNT
     assert REV_004_EXPECTED_FUNCTION_COUNT == 20
     assert OrderContentRevision.__tablename__ == "order_content_revisions"
     assert OrderContentRevisionItem.__tablename__ == "order_content_revision_items"
+
+    # 3. Historical Pre-Phase 3 Gate REV_005 baseline (22 tables / 20 functions)
+    assert REV_005_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_005_CURRENT_TABLES) == 22
+    assert REV_005_EXPECTED_FUNCTION_COUNT == 20
+    assert MenuItem.__tablename__ == "menu_items"
+    assert PartnerMenuItemMapping.__tablename__ == "partner_menu_item_mappings"
+
+    # 4. Current Pre-Phase 3 Gate REV_006 ORM metadata baseline (24 tables / 23 functions)
+    assert registered_tables - REV_005_CURRENT_TABLES == REV_006_ADDED_TABLES
+    assert registered_tables == REV_006_CURRENT_TABLES
+    assert len(registered_tables) == 24
+    assert REV_005_EXPECTED_FUNCTION_COUNT + len(REV_006_ADDED_FUNCTIONS) == REV_006_EXPECTED_FUNCTION_COUNT
+    assert REV_006_EXPECTED_FUNCTION_COUNT == 23
+    assert AuthSession.__tablename__ == "auth_sessions"
+    assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
 
 
 def test_tenants_table_structure():

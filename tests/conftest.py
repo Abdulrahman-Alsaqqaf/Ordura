@@ -519,6 +519,49 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice6_ast_boundaries_no_set_role_and_f14_zero_pg_offline",
         }
     ),
+    "tests/test_pre_phase3_slice1_catalog_and_def09.py": frozenset(
+        {
+            "test_def09_raw_event_orm_has_ix_raw_events_source_id_matching_migration_004",
+            "test_slice1_catalog_models_schema_uniqueness_and_zero_sawarnings",
+            "test_slice1_catalog_and_order_items_composite_fks_and_nullable_menu_item_id",
+            "test_slice1_frozen_migrations_001_to_004_and_content_hash_v1_unchanged",
+            "test_slice1_migration_005_static_ddl_rls_least_privilege_and_t45_parity",
+            "test_slice1_migration_005_static_fail_closed_downgrade_symmetry",
+            "test_slice1_remediation_a_option_a_unique_indexes_no_is_active_and_parity",
+            "test_slice1_remediation_b_pmim_integration_store_index_orm_and_migration_parity",
+            "test_slice1_remediation_c_t45_four_layer_table_and_column_privilege_assertions",
+            "test_slice1_remediation_d_ordura_app_column_level_grants_and_identity_protection",
+            "test_slice1_t45_postgresql18_maintain_privilege_and_upgrade_downgrade_symmetry",
+        }
+    ),
+    "tests/test_pre_phase3_slice2_auth_security.py": frozenset(
+        {
+            "test_slice2_a_production_config_secrets_jwt_alg_and_cors_fail_closed",
+            "test_slice2_b_login_argon2id_nonblocking_enumeration_ratelimit_and_sanitization",
+            "test_slice2_c_jwt_and_get_current_user_drift_null_and_malformed_claims_no_500",
+            "test_slice2_d_refresh_rotation_replay_revocation_concurrency_cookie_and_no_raw_storage",
+            "test_slice2_e_platform_super_admin_login_refresh_before_tenant_context_and_rls_t45",
+            "test_slice2_f_origin_csrf_and_logout_idempotency",
+            "test_slice2_g_migration_006_static_orm_parity_and_frozen_001_to_005_untouched",
+        }
+    ),
+    "tests/test_pre_phase3_slice3_worker_and_dev_runtime.py": frozenset(
+        {
+            "test_slice3_def04_worker_cli_help_import_safety_and_startup_errors",
+            "test_slice3_def04_worker_exception_isolation_backoff_signals_drain_and_engine_disposal",
+            "test_slice3_def05_releaser_fairness_beyond_200_and_401_keys_no_starvation_no_duplicates",
+            "test_slice3_def06_synthetic_email_t53_idempotent_seed_and_real_http_login_e2e",
+            "test_slice3_def07_dev_bootstrap_guards_dry_run_multistage_and_frozen_integrity",
+        }
+    ),
+    "tests/test_pre_phase3_slice4_api_and_docs_readiness.py": frozenset(
+        {
+            "test_slice4_a_auth_me_tenant_name_rls_and_superadmin_null_offline",
+            "test_slice4_b_active_integrations_rls_isolation_allowlist_and_zero_secrets_offline",
+            "test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline",
+            "test_slice4_d_docs_metadata_alignment_ast_purity_and_frozen_baselines_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —
@@ -766,6 +809,15 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_phase2_slice6_orders_api_and_e2e_gate.py",
         "test_live_slice6_exit_gate_scenario_14d_fail_closed_downgrade_004_under_migrator",
     ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    # Pre-Phase 3 Gate Slice 2 Live / Deferred PostgreSQL tests (NEVER executed offline)
+    (
+        "tests/test_pre_phase3_slice2_auth_security.py",
+        "test_live_slice2_migration_006_rls_gateway_t45_and_downgrade_on_isolated_pg_15432",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_pre_phase3_slice2_auth_security.py",
+        "test_live_slice2_platform_super_admin_and_tenant_rotation_reuse_logout_e2e",
+    ): ("app", "alembic"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

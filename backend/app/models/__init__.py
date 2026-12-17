@@ -1,20 +1,26 @@
 """
 SQLAlchemy 2.0 Models Package for ORDURA.
 
-Exports the declarative Base and all 20 registered application-scope models
-(Phase 1 Foundation + Phase 2 Migration 004 / UD-P2-01 Approved Option A):
-- 19 Active Domain Tables:
+Exports the declarative Base and all 24 registered application-scope models
+(Phase 1 Foundation + Phase 2 Migration 004 + Pre-Phase 3 Gate Migrations 005 & 006):
+- 23 Active Domain Tables:
   * IAM & Partner Mapping (8): Tenant, Branch, User, UserBranchAssignment,
     DeliveryPartner, Integration, BranchPartnerMapping, SecurityAuditLog
   * Ingestion & Durable Queue (6): SourceStatusMappingVersion, SourceStatusMappingEntry,
     SourceConfig, RawEvent, ProcessingJob, JobAttemptHistory
   * Order Core (5): Order, OrderItem, OrderStatusHistory,
     OrderContentRevision, OrderContentRevisionItem
+  * Canonical Menu Catalog (2): MenuItem, PartnerMenuItemMapping
+  * Auth Sessions & Refresh Rotation (2): AuthSession, AuthRefreshToken
 - 1 Quarantined Legacy Table (retained in Base.metadata without DROP):
   * PartnerApiCredential (GRANT = NONE, ENABLE + FORCE RLS, 0 policies)
 """
 
 from backend.app.core.database import Base
+from backend.app.models.auth_session_models import (
+    AuthRefreshToken,
+    AuthSession,
+)
 from backend.app.models.branch import Branch
 from backend.app.models.branch_partner_mapping import BranchPartnerMapping
 from backend.app.models.delivery_partner import DeliveryPartner
@@ -25,6 +31,10 @@ from backend.app.models.ingestion_models import (
     SourceConfig,
     SourceStatusMappingEntry,
     SourceStatusMappingVersion,
+)
+from backend.app.models.menu_models import (
+    MenuItem,
+    PartnerMenuItemMapping,
 )
 from backend.app.models.order_models import (
     Order,
@@ -65,4 +75,10 @@ __all__ = [
     "OrderStatusHistory",
     "OrderContentRevision",
     "OrderContentRevisionItem",
+    # Canonical Menu Catalog (2 active — Pre-Phase 3 Gate / Migration 005)
+    "MenuItem",
+    "PartnerMenuItemMapping",
+    # Auth Sessions & Refresh Rotation (2 active — Pre-Phase 3 Gate / Migration 006)
+    "AuthSession",
+    "AuthRefreshToken",
 ]

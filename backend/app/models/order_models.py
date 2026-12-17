@@ -45,6 +45,7 @@ from backend.app.core.database import Base
 if TYPE_CHECKING:
     from backend.app.models.branch import Branch
     from backend.app.models.delivery_partner import DeliveryPartner
+    from backend.app.models.menu_models import MenuItem
     from backend.app.models.partner_integration import Integration
     from backend.app.models.tenant import Tenant
     from backend.app.models.user import User
@@ -309,9 +310,10 @@ class Order(Base):
 
 class OrderItem(Base):
     """
-    Canonical order line-item snapshot (12 physical columns, `IDM-3`, `B-3`).
-    `menu_item_id` is retained as a plain nullable UUID without a foreign key in MVP
-    because `menu_items` is deferred outside MVP (`MVP Scope v0.1.1-draft §6.1`).
+    Canonical order line-item snapshot (12 physical columns, `IDM-3`).
+    `menu_item_id` remains optional/nullable for unmapped items and enforces a tenant-scoped
+    Composite FK `(tenant_id, menu_item_id) -> menu_items(tenant_id, id) ON DELETE RESTRICT`
+    (Pre-Phase 3 Gate / Migration 005). `content_hash v1` excludes `menu_item_id`.
     """
 
     __tablename__ = "order_items"
@@ -363,7 +365,7 @@ class OrderItem(Base):
         JSONB,
         nullable=True,
     )
-    # Optional catalog link (plain nullable UUID in MVP; `menu_items` table deferred per B-3/MVP Scope §6.1)
+    # Optional tenant-scoped catalog link (NULL permitted for unmapped items; Migration 005)
     menu_item_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
         nullable=True,
@@ -374,6 +376,12 @@ class OrderItem(Base):
             ["tenant_id", "order_id"],
             ["orders.tenant_id", "orders.id"],
             name="fk_order_items_order",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "menu_item_id"],
+            ["menu_items.tenant_id", "menu_items.id"],
+            name="fk_order_items_menu_item",
             ondelete="RESTRICT",
         ),
         UniqueConstraint("order_id", "line_no", name="uq_order_items_order_line"),
@@ -392,12 +400,19 @@ class OrderItem(Base):
             "options IS NULL OR jsonb_typeof(options) = 'array'",
             name="ck_order_items_options_array",
         ),
+        # Analytical & catalog-backfill index on tenant-scoped canonical menu item
+        Index("idx_order_items_tenant_menu_item", "tenant_id", "menu_item_id"),
     )
 
     order: Mapped["Order"] = relationship(
         "Order",
         back_populates="items",
         foreign_keys=[tenant_id, order_id],
+    )
+    menu_item: Mapped[Optional["MenuItem"]] = relationship(
+        "MenuItem",
+        foreign_keys=[tenant_id, menu_item_id],
+        overlaps="items,order",
     )
 
     def __repr__(self) -> str:

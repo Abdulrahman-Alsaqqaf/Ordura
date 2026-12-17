@@ -28,6 +28,7 @@ Required environment variables:
 - `ORDURA_WORKER_APPLY_PASSWORD`
 """
 
+import argparse
 import asyncio
 import json
 import os
@@ -59,6 +60,7 @@ LOGIN_ROLE_ENV_MAP: Dict[str, str] = {
 NOLOGIN_DEFINER_ROLES = (
     "ordura_definer_order_core",
     "ordura_definer_releaser",
+    "ordura_definer_auth",
 )
 
 NON_OWNER_ROLES = (
@@ -68,9 +70,20 @@ NON_OWNER_ROLES = (
     "ordura_worker_apply",
     "ordura_definer_order_core",
     "ordura_definer_releaser",
+    "ordura_definer_auth",
 )
 
 ALL_MVP_ROLES = ("ordura_migrator",) + NON_OWNER_ROLES
+
+SYNC_DEFINER_ALLOWED_REVISIONS = frozenset(
+    {
+        "7a8b9c0d1e02",  # REV_002
+        "8b9c0d1e2f03",  # REV_003
+        "9c0d1e2f3a04",  # REV_004
+        "a1b2c3d4e505",  # REV_005
+        "b2c3d4e5f606",  # REV_006
+    }
+)
 
 PHASE1_DOMAIN_TABLES = (
     "tenants",
@@ -219,7 +232,7 @@ async def run_bootstrap(admin_url: str | None = None) -> dict:
 
         await conn.execute(
             """
-            GRANT ordura_definer_order_core, ordura_definer_releaser
+            GRANT ordura_definer_order_core, ordura_definer_releaser, ordura_definer_auth
             TO ordura_migrator WITH INHERIT FALSE, SET TRUE, ADMIN FALSE
             """
         )
@@ -348,7 +361,9 @@ async def run_bootstrap(admin_url: str | None = None) -> dict:
         # Assert invariants fail-closed
         assert schema_owner == "ordura_migrator", f"Unexpected schema owner: {schema_owner}"
         assert migrator_db_create is False, "ordura_migrator still has CREATE ON DATABASE!"
-        assert len(role_rows) == 7, f"Expected 7 roles, found {len(role_rows)}"
+        assert len(role_rows) == len(ALL_MVP_ROLES), (
+            f"Expected {len(ALL_MVP_ROLES)} roles, found {len(role_rows)}"
+        )
         for r in role_rows:
             assert r["rolsuper"] is False
             assert r["rolinherit"] is False
@@ -361,6 +376,7 @@ async def run_bootstrap(admin_url: str | None = None) -> dict:
         expected_memberships = {
             ("ordura_definer_order_core", "ordura_migrator", False, True, False),
             ("ordura_definer_releaser", "ordura_migrator", False, True, False),
+            ("ordura_definer_auth", "ordura_migrator", False, True, False),
         }
         actual_memberships = {
             (
@@ -396,8 +412,247 @@ async def run_bootstrap(admin_url: str | None = None) -> dict:
         await conn.close()
 
 
+async def run_sync_definer_roles(admin_url: str | None = None) -> dict:
+    """
+    Narrow, idempotent Path A (SUPERUSER) helper for provisioning/hardening ONLY
+    `ordura_definer_auth` on an already-bootstrapped isolated `ordura_test` database
+    (`REV_002` through `REV_006`, e.g. `REV_005 / a1b2c3d4e505`).
+
+    Strictly preserves:
+    - All existing table/schema/function ownership (`ordura_migrator`).
+    - All existing login role passwords and attributes (does NOT require login passwords).
+    - Existing `ordura_definer_order_core` and `ordura_definer_releaser` memberships & grants.
+    """
+    expected_port = get_expected_isolated_port()
+    allowed_admin_users = get_allowed_functional_session_users()
+
+    raw_url = (admin_url or _require_env("ORDURA_BOOTSTRAP_ADMIN_URL")).strip()
+    dsn = raw_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+
+    target_db = assert_safe_test_db_url(
+        dsn,
+        scope="functional",
+        expected_port=expected_port,
+        allowed_users=allowed_admin_users,
+    )
+
+    conn = await asyncpg.connect(dsn, timeout=10)
+    try:
+        identity = await assert_safe_live_db(
+            conn,
+            scope="functional",
+            expected_port=expected_port,
+            allowed_users=allowed_admin_users,
+            allowed_current_users=allowed_admin_users,
+        )
+
+        is_super = await conn.fetchval(
+            "SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user"
+        )
+        if not is_super:
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Requires SUPERUSER account, "
+                f"got '{identity.current_user}'."
+            )
+
+        alembic_rev = await conn.fetchval(
+            "SELECT version_num FROM public.alembic_version LIMIT 1"
+        )
+        if alembic_rev not in SYNC_DEFINER_ALLOWED_REVISIONS:
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Expected post-bootstrap revision in "
+                f"{sorted(SYNC_DEFINER_ALLOWED_REVISIONS)}, found '{alembic_rev}'."
+            )
+
+        schema_owner = await conn.fetchval(
+            """
+            SELECT pg_catalog.pg_get_userbyid(nspowner)
+            FROM pg_catalog.pg_namespace
+            WHERE nspname = 'public'
+            """
+        )
+        if schema_owner != "ordura_migrator":
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Schema public must be owned by ordura_migrator, "
+                f"found '{schema_owner}'."
+            )
+
+        # Ensure prerequisite base roles already exist (never mutates their passwords/grants)
+        existing_base_roles = {
+            r["rolname"]
+            for r in await conn.fetch(
+                "SELECT rolname FROM pg_catalog.pg_roles WHERE rolname = ANY($1::text[])",
+                [
+                    "ordura_migrator",
+                    "ordura_app",
+                    "ordura_worker_queue",
+                    "ordura_worker_parse",
+                    "ordura_worker_apply",
+                    "ordura_definer_order_core",
+                    "ordura_definer_releaser",
+                ],
+            )
+        }
+        missing_base = {
+            "ordura_migrator",
+            "ordura_app",
+            "ordura_worker_queue",
+            "ordura_worker_parse",
+            "ordura_worker_apply",
+            "ordura_definer_order_core",
+            "ordura_definer_releaser",
+        } - existing_base_roles
+        if missing_base:
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Missing prerequisite ORDURA roles: {sorted(missing_base)}."
+            )
+
+        db_ident = _quote_ident(identity.database)
+
+        # 1. Create or harden `ordura_definer_auth` (NOLOGIN, NO password, NOBYPASSRLS, NOINHERIT)
+        await _ensure_role(conn, "ordura_definer_auth", can_login=False)
+
+        # 2. Enforce database, schema, alembic_version, and default privilege hygiene for `ordura_definer_auth`
+        await conn.execute(f"REVOKE ALL ON DATABASE {db_ident} FROM ordura_definer_auth")
+        await conn.execute("REVOKE ALL ON SCHEMA public FROM ordura_definer_auth")
+        await conn.execute("GRANT USAGE ON SCHEMA public TO ordura_definer_auth")
+        await conn.execute("REVOKE ALL ON TABLE public.alembic_version FROM ordura_definer_auth")
+        await conn.execute(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE ordura_definer_auth "
+            "REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC"
+        )
+        await conn.execute(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE ordura_definer_auth IN SCHEMA public "
+            "REVOKE ALL ON FUNCTIONS FROM PUBLIC"
+        )
+
+        # 3. Clean any stray memberships strictly involving `ordura_definer_auth`, then grant ONLY
+        #    `GRANT ordura_definer_auth TO ordura_migrator WITH INHERIT FALSE, SET TRUE, ADMIN FALSE`
+        auth_def_memberships = await conn.fetch(
+            """
+            SELECT r.rolname AS role_name, m.rolname AS member_name
+            FROM pg_catalog.pg_auth_members am
+            JOIN pg_catalog.pg_roles r ON r.oid = am.roleid
+            JOIN pg_catalog.pg_roles m ON m.oid = am.member
+            WHERE r.rolname = 'ordura_definer_auth' OR m.rolname = 'ordura_definer_auth'
+            """
+        )
+        for row in auth_def_memberships:
+            await conn.execute(
+                f"REVOKE {_quote_ident(row['role_name'])} FROM {_quote_ident(row['member_name'])}"
+            )
+
+        await conn.execute(
+            """
+            GRANT ordura_definer_auth
+            TO ordura_migrator WITH INHERIT FALSE, SET TRUE, ADMIN FALSE
+            """
+        )
+
+        # 4. Fail-closed verification of `ordura_definer_auth` and all existing definer memberships
+        auth_role = await conn.fetchrow(
+            """
+            SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb,
+                   rolcanlogin, rolbypassrls, rolreplication
+            FROM pg_catalog.pg_roles
+            WHERE rolname = 'ordura_definer_auth'
+            """
+        )
+        if auth_role is None:
+            raise RuntimeError("FAIL-CLOSED SYNC-DEFINER: ordura_definer_auth not found after creation.")
+        for flag in (
+            "rolsuper",
+            "rolinherit",
+            "rolcreaterole",
+            "rolcreatedb",
+            "rolcanlogin",
+            "rolbypassrls",
+            "rolreplication",
+        ):
+            if auth_role[flag] is not False:
+                raise RuntimeError(
+                    f"FAIL-CLOSED SYNC-DEFINER: ordura_definer_auth.{flag} must be False, got {auth_role[flag]!r}."
+                )
+
+        has_schema_create = await conn.fetchval(
+            "SELECT pg_catalog.has_schema_privilege('ordura_definer_auth', 'public', 'CREATE')"
+        )
+        has_schema_usage = await conn.fetchval(
+            "SELECT pg_catalog.has_schema_privilege('ordura_definer_auth', 'public', 'USAGE')"
+        )
+        has_db_create = await conn.fetchval(
+            "SELECT pg_catalog.has_database_privilege('ordura_definer_auth', current_database(), 'CREATE')"
+        )
+        if has_schema_create or not has_schema_usage or has_db_create:
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Invalid schema/db privileges on ordura_definer_auth "
+                f"(schema_usage={has_schema_usage}, schema_create={has_schema_create}, db_create={has_db_create})."
+            )
+
+        membership_rows = await conn.fetch(
+            """
+            SELECT r.rolname AS role_name, m.rolname AS member_name,
+                   am.inherit_option, am.set_option, am.admin_option
+            FROM pg_catalog.pg_auth_members am
+            JOIN pg_catalog.pg_roles r ON r.oid = am.roleid
+            JOIN pg_catalog.pg_roles m ON m.oid = am.member
+            WHERE r.rolname = ANY($1::text[]) OR m.rolname = ANY($1::text[])
+            ORDER BY r.rolname, m.rolname
+            """,
+            list(ALL_MVP_ROLES),
+        )
+        expected_memberships = {
+            ("ordura_definer_order_core", "ordura_migrator", False, True, False),
+            ("ordura_definer_releaser", "ordura_migrator", False, True, False),
+            ("ordura_definer_auth", "ordura_migrator", False, True, False),
+        }
+        actual_memberships = {
+            (
+                m["role_name"],
+                m["member_name"],
+                bool(m["inherit_option"]),
+                bool(m["set_option"]),
+                bool(m["admin_option"]),
+            )
+            for m in membership_rows
+        }
+        if actual_memberships != expected_memberships:
+            raise RuntimeError(
+                f"FAIL-CLOSED SYNC-DEFINER: Unexpected role memberships: {sorted(actual_memberships)}"
+            )
+
+        return {
+            "status": "SUCCESS",
+            "mode": "sync-definer-roles",
+            "database": target_db,
+            "port": identity.server_port,
+            "alembic_version": alembic_rev,
+            "public_schema_owner": schema_owner,
+            "ordura_definer_auth": dict(auth_role),
+            "ordura_definer_auth_has_public_usage": bool(has_schema_usage),
+            "ordura_definer_auth_has_public_create": bool(has_schema_create),
+            "ordura_definer_auth_has_db_create": bool(has_db_create),
+            "memberships": [dict(m) for m in membership_rows],
+        }
+    finally:
+        await conn.close()
+
+
 def main() -> None:
-    report = asyncio.run(run_bootstrap())
+    parser = argparse.ArgumentParser(description="ORDURA isolated DB role bootstrap utility.")
+    parser.add_argument(
+        "--sync-definer-roles",
+        action="store_true",
+        help=(
+            "Idempotently provision/harden ONLY ordura_definer_auth on an already-bootstrapped "
+            "isolated ordura_test DB (REV_002–REV_006) without modifying existing roles or tables."
+        ),
+    )
+    args = parser.parse_args()
+    if args.sync_definer_roles:
+        report = asyncio.run(run_sync_definer_roles())
+    else:
+        report = asyncio.run(run_bootstrap())
     print(json.dumps(report, indent=2, default=str))
 
 

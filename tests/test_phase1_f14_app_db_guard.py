@@ -58,6 +58,7 @@ from sqlalchemy.pool import NullPool
 from backend.app.core.config import (
     REQUIRED_APP_DB_ROLE,
     Settings,
+    settings,
     normalize_async_database_url,
     resolve_app_database_url,
     validate_app_database_url,
@@ -258,15 +259,21 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         "'raw_events','processing_jobs','job_attempt_history',"
         "'orders','order_items','order_status_history'}; "
         "rev004_added = {'order_content_revisions','order_content_revision_items'}; "
+        "rev005_added = {'menu_items','partner_menu_item_mappings'}; "
+        "rev006_added = {'auth_sessions','auth_refresh_tokens'}; "
         "registered = set(Base.metadata.tables.keys()); "
         "assert len(rev003_tables) == 18; "
         "assert rev003_tables.issubset(registered), f'Missing historical REV_003 tables: {rev003_tables - registered}'; "
-        "assert registered - rev003_tables == rev004_added, f'Unexpected table delta: {registered - rev003_tables}'; "
-        "assert registered == (rev003_tables | rev004_added); "
-        "assert len(registered) == 20, f'Expected 20 REV_004 tables, got {len(registered)}'; "
+        "rev004_tables = rev003_tables | rev004_added; "
+        "assert rev004_tables.issubset(registered), f'Missing historical REV_004 tables: {rev004_tables - registered}'; "
+        "rev005_tables = rev004_tables | rev005_added; "
+        "assert rev005_tables.issubset(registered), f'Missing historical REV_005 tables: {rev005_tables - registered}'; "
+        "assert registered - rev005_tables == rev006_added, f'Unexpected table delta: {registered - rev005_tables}'; "
+        "assert registered == (rev005_tables | rev006_added); "
+        "assert len(registered) == 24, f'Expected 24 REV_006 tables, got {len(registered)}'; "
         "asyncio.run(engine.dispose()); "
         "assert app is not None; "
-        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=' + str(len(registered)))"
+        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006_TABLES=' + str(len(registered)))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", probe_code],
@@ -279,7 +286,7 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         timeout=30,
     )
     assert proc.returncode == 0, f"Offline import failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004_TABLES=20" in proc.stdout
+    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006_TABLES=24" in proc.stdout
 
 
 # =============================================================================
@@ -772,14 +779,18 @@ async def test_f14_c3_live_auth_endpoints_cannot_bypass_guard(
     Proves authentication routes (`/api/v1/auth/login`, `/api/v1/auth/me`, `/api/v1/auth/refresh`):
     1. Fail closed BEFORE touching PostgreSQL when `APP_DATABASE_URL` is missing (with live `postgres`
        in `DATABASE_URL`) or when `APP_DATABASE_URL` points to `postgres`.
-    2. Execute cleanly under direct `ordura_app` (verified via read-only 401 lookups that leave
-       0 new rows in `ordura_test`).
+    2. Enforce the Slice 2 Cookie-only + Double-Submit CSRF + Origin refresh contract (never
+       accepting `json={"refresh_token": ...}` without cookies).
+    3. Execute cleanly under direct `ordura_app` via `switch_to_app_role` + `fn_auth_rotate_refresh_session`
+       (returning `401` for an unknown session family).
     """
     admin_url = _require_isolated_admin_url()
     assert app_db_url.startswith("postgresql+asyncpg://ordura_app:")
 
     probe_user_id = uuid.uuid4()
     probe_tenant_id = uuid.uuid4()
+    probe_csrf = "f14-probe-csrf-token-value-1234567890"
+    allowed_origin = "http://localhost:5173"
     access_tok = create_access_token(
         subject=probe_user_id,
         tenant_id=probe_tenant_id,
@@ -792,6 +803,14 @@ async def test_f14_c3_live_auth_endpoints_cannot_bypass_guard(
         role="RESTAURANT_ADMIN",
         email="f14-probe@ordura.test",
     )
+    refresh_headers = {
+        "Origin": allowed_origin,
+        "X-CSRF-Token": probe_csrf,
+        "Cookie": (
+            f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_tok}; "
+            f"{settings.AUTH_CSRF_COOKIE_NAME}={probe_csrf}"
+        ),
+    }
 
     try:
         # 1. Missing APP_DATABASE_URL with live postgres DATABASE_URL -> fail closed on login & /me
@@ -811,7 +830,7 @@ async def test_f14_c3_live_auth_endpoints_cannot_bypass_guard(
                 headers={"Authorization": f"Bearer {access_tok}"},
             )
 
-        # 2. APP_DATABASE_URL pointing to live postgres -> fail closed on login & refresh
+        # 2. APP_DATABASE_URL pointing to live postgres -> fail closed on login & Cookie+CSRF refresh
         monkeypatch.setenv("APP_DATABASE_URL", admin_url)
         reset_app_engine_cache()
 
@@ -824,10 +843,10 @@ async def test_f14_c3_live_auth_endpoints_cannot_bypass_guard(
         with pytest.raises(RuntimeError, match=r"FAIL-CLOSED APP DB GUARD \(F-14\)"):
             await client.post(
                 "/api/v1/auth/refresh",
-                json={"refresh_token": refresh_tok},
+                headers=refresh_headers,
             )
 
-        # 3. Direct ordura_app -> read-only /me and /refresh execute switch_to_app_role + RLS cleanly (401, 0 writes)
+        # 3. Direct ordura_app -> /me and Cookie+CSRF /refresh execute switch_to_app_role + RLS cleanly (401)
         monkeypatch.setenv("APP_DATABASE_URL", app_db_url)
         reset_app_engine_cache()
 
@@ -837,9 +856,16 @@ async def test_f14_c3_live_auth_endpoints_cannot_bypass_guard(
         )
         assert r_me.status_code == 401
 
-        r_ref = await client.post(
+        # Legacy JSON-only refresh contract without cookies/Origin/CSRF is rejected with 403
+        r_legacy_json = await client.post(
             "/api/v1/auth/refresh",
             json={"refresh_token": refresh_tok},
+        )
+        assert r_legacy_json.status_code == 403
+
+        r_ref = await client.post(
+            "/api/v1/auth/refresh",
+            headers=refresh_headers,
         )
         assert r_ref.status_code == 401
     finally:

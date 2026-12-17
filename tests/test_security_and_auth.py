@@ -34,6 +34,7 @@ from sqlalchemy import text
 from backend.app.api.deps import require_roles
 from backend.app.core.config import settings
 from backend.app.core.database import AsyncSessionLocal
+from backend.app.core.rate_limit import auth_rate_limiter
 from backend.app.core.rls import (
     APP_ROLE_NAME,
     set_platform_admin_context,
@@ -76,6 +77,42 @@ def _require_direct_app_for_auth() -> str:
         allowed_users={APP_ROLE_NAME},
     )
     return url
+
+
+_AUTH_TEST_ORIGIN = "http://localhost:5173"
+
+
+def _extract_set_cookie(response, cookie_name: str) -> str:
+    headers = response.headers.get_list("set-cookie")
+    for hdr in headers:
+        if hdr.startswith(f"{cookie_name}="):
+            return hdr
+    raise AssertionError(f"Missing Set-Cookie header for {cookie_name!r}; got {headers!r}")
+
+
+def _cookie_value(set_cookie_header: str) -> str:
+    return set_cookie_header.split(";", 1)[0].split("=", 1)[1].strip().strip('"')
+
+
+def _assert_login_auth_cookies(response) -> tuple[str, str]:
+    """Asserts Slice 2 Double-Submit CSRF + HttpOnly Refresh Cookie attributes and returns both values."""
+    ref_hdr = _extract_set_cookie(response, settings.AUTH_REFRESH_COOKIE_NAME)
+    ref_low = ref_hdr.lower()
+    assert "httponly" in ref_low
+    assert f"path={settings.AUTH_REFRESH_COOKIE_PATH.lower()}" in ref_low
+    assert "samesite=lax" in ref_low
+    assert "domain=" not in ref_low
+    assert "max-age=" in ref_low
+
+    csrf_hdr = _extract_set_cookie(response, settings.AUTH_CSRF_COOKIE_NAME)
+    csrf_low = csrf_hdr.lower()
+    assert "httponly" not in csrf_low
+    assert f"path={settings.AUTH_CSRF_COOKIE_PATH.lower()}" in csrf_low
+    assert "samesite=lax" in csrf_low
+    assert "domain=" not in csrf_low
+    assert "max-age=" in csrf_low
+
+    return _cookie_value(ref_hdr), _cookie_value(csrf_hdr)
 
 
 # =============================================================================
@@ -185,6 +222,7 @@ async def auth_test_context():
     """
     expected_port = get_expected_isolated_port()
     _require_direct_app_for_auth()
+    auth_rate_limiter.reset()
 
     tag = uuid.uuid4().hex[:8]
     t_id = uuid.uuid4()
@@ -304,6 +342,7 @@ async def test_auth_fixture_guard_failure_leaves_zero_partial_rows(monkeypatch):
     """
     expected_port = get_expected_isolated_port()
     _require_direct_app_for_auth()
+    auth_rate_limiter.reset()
 
     async def _count_all_tables() -> dict[str, int]:
         tables = ("tenants", "branches", "users", "user_branch_assignments", "security_audit_logs")
@@ -339,7 +378,7 @@ async def test_auth_fixture_guard_failure_leaves_zero_partial_rows(monkeypatch):
 # =============================================================================
 
 async def test_api_login_restaurant_admin_success(auth_test_context):
-    """Test successful login for restaurant admin and verify tenant-scoped security audit logs."""
+    """Test successful login for restaurant admin, Slice 2 cookies, and tenant-scoped audit logs."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.post(
@@ -348,14 +387,19 @@ async def test_api_login_restaurant_admin_success(auth_test_context):
                 "email": auth_test_context["admin_email"],
                 "password": auth_test_context["password"],
             },
+            headers={"Origin": _AUTH_TEST_ORIGIN},
         )
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data
-    assert "refresh_token" in data
+    assert "refresh_token" not in data
+    assert "csrf_token" not in data
     assert data["token_type"] == "bearer"
     assert data["role"] == "RESTAURANT_ADMIN"
     assert data["tenant_id"] == str(auth_test_context["tenant_id"])
+    refresh_val, csrf_val = _assert_login_auth_cookies(response)
+    assert len(refresh_val) > 20
+    assert len(csrf_val) >= 32
 
     # Verify audit log recorded and readable strictly under tenant RLS context via direct ordura_app
     async with AsyncSessionLocal() as session:
@@ -372,7 +416,7 @@ async def test_api_login_restaurant_admin_success(auth_test_context):
 
 
 async def test_api_login_super_admin_success(auth_test_context):
-    """Test successful login for platform super admin (tenant_id is None)."""
+    """Test successful login for platform super admin (tenant_id is None) and Slice 2 cookies."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.post(
@@ -381,11 +425,15 @@ async def test_api_login_super_admin_success(auth_test_context):
                 "email": auth_test_context["super_admin_email"],
                 "password": auth_test_context["password"],
             },
+            headers={"Origin": _AUTH_TEST_ORIGIN},
         )
     assert response.status_code == 200
     data = response.json()
+    assert "refresh_token" not in data
+    assert "csrf_token" not in data
     assert data["role"] == "PLATFORM_SUPER_ADMIN"
     assert data["tenant_id"] is None
+    _assert_login_auth_cookies(response)
 
 
 async def test_api_login_case_insensitive_email(auth_test_context):
@@ -398,8 +446,13 @@ async def test_api_login_case_insensitive_email(auth_test_context):
                 "email": auth_test_context["admin_email"].upper(),
                 "password": auth_test_context["password"],
             },
+            headers={"Origin": _AUTH_TEST_ORIGIN},
         )
     assert response.status_code == 200
+    data = response.json()
+    assert "refresh_token" not in data
+    assert "csrf_token" not in data
+    _assert_login_auth_cookies(response)
 
 
 async def test_api_login_wrong_password(auth_test_context):
@@ -414,7 +467,7 @@ async def test_api_login_wrong_password(auth_test_context):
             },
         )
     assert response.status_code == 401
-    assert "Invalid email or password" in response.json()["detail"]
+    assert response.json() == {"detail": "Invalid email or password"}
 
     # Verify audit log failure under tenant RLS context
     async with AsyncSessionLocal() as session:
@@ -431,7 +484,7 @@ async def test_api_login_wrong_password(auth_test_context):
 
 
 async def test_api_login_unknown_email(auth_test_context):
-    """Test login failure on non-existent email and verify audit log."""
+    """Test login failure on non-existent email returns generic non-enumerating 401."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.post(
@@ -442,10 +495,11 @@ async def test_api_login_unknown_email(auth_test_context):
             },
         )
     assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid email or password"}
 
 
 async def test_api_login_inactive_account(auth_test_context):
-    """Test login blocked for deactivated user accounts (HTTP 403)."""
+    """Test deactivated accounts return the exact same generic HTTP 401 (anti-enumeration DEF-03)."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.post(
@@ -455,42 +509,234 @@ async def test_api_login_inactive_account(auth_test_context):
                 "password": auth_test_context["password"],
             },
         )
-    assert response.status_code == 403
-    assert "Account is disabled" in response.json()["detail"]
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid email or password"}
 
 
 async def test_api_token_refresh_flow(auth_test_context):
-    """Test refresh token workflow and token type rejection."""
+    """Test Cookie-only + Double-Submit CSRF refresh rotation, F5 survival, and rejection cases."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
-        # 1. Login to get token pair
+        # 1. Login to establish HttpOnly refresh cookie + JS-readable CSRF cookie (zero JSON secrets)
         login_resp = await client.post(
             "/api/v1/auth/login",
             json={
                 "email": auth_test_context["admin_email"],
                 "password": auth_test_context["password"],
             },
+            headers={"Origin": _AUTH_TEST_ORIGIN},
         )
+        assert login_resp.status_code == 200
         tokens = login_resp.json()
-        refresh_token = tokens["refresh_token"]
+        assert "refresh_token" not in tokens
+        assert "csrf_token" not in tokens
         access_token = tokens["access_token"]
+        refresh_1, csrf_1 = _assert_login_auth_cookies(login_resp)
+        client.cookies.clear()
 
-        # 2. Refresh tokens
+        # 2. Reject missing Origin, disallowed Origin, missing CSRF header/cookie, or JSON-only payload (403)
+        for bad_hdrs in (
+            {
+                "X-CSRF-Token": csrf_1,
+                "Cookie": f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; {settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}",
+            },
+            {
+                "Origin": "https://evil.example.net",
+                "X-CSRF-Token": csrf_1,
+                "Cookie": f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; {settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}",
+            },
+            {
+                "Origin": _AUTH_TEST_ORIGIN,
+                "Cookie": f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; {settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}",
+            },
+            {
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}",
+            },
+            {
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": "wrong-csrf-token",
+                "Cookie": f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; {settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}",
+            },
+        ):
+            r_bad = await client.post("/api/v1/auth/refresh", headers=bad_hdrs)
+            assert r_bad.status_code == 403
+
+        r_json_only = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": refresh_1},
+            headers={"Origin": _AUTH_TEST_ORIGIN},
+        )
+        assert r_json_only.status_code == 403
+
+        # 3. Simulate F5 reload: drop in-memory access_token, recover csrf_1 from ordura_csrf_token cookie
         refresh_resp = await client.post(
             "/api/v1/auth/refresh",
-            json={"refresh_token": refresh_token},
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
         )
         assert refresh_resp.status_code == 200
         new_tokens = refresh_resp.json()
         assert "access_token" in new_tokens
+        assert "refresh_token" not in new_tokens
+        assert "csrf_token" not in new_tokens
         assert new_tokens["access_token"] != access_token
 
-        # 3. Reject access token supplied as refresh token
+        # Verify refresh cookie rotated while CSRF cookie stays stable across rotation
+        ref2_hdr = _extract_set_cookie(refresh_resp, settings.AUTH_REFRESH_COOKIE_NAME)
+        refresh_2 = _cookie_value(ref2_hdr)
+        assert refresh_2 != refresh_1
+        csrf_set_headers = [
+            h
+            for h in refresh_resp.headers.get_list("set-cookie")
+            if h.startswith(f"{settings.AUTH_CSRF_COOKIE_NAME}=")
+        ]
+        assert csrf_set_headers == [], "CSRF cookie must remain unchanged across refresh rotations"
+        client.cookies.clear()
+
+        # 4. Second refresh using the SAME csrf_1 cookie/header and rotated refresh_2 succeeds
+        refresh_resp_2 = await client.post(
+            "/api/v1/auth/refresh",
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_2}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
+        )
+        assert refresh_resp_2.status_code == 200
+        client.cookies.clear()
+
+        # 5. Reject access token supplied in refresh cookie -> 401
         bad_refresh = await client.post(
             "/api/v1/auth/refresh",
-            json={"refresh_token": access_token},
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={access_token}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
         )
         assert bad_refresh.status_code == 401
+
+
+async def test_api_logout_flow(auth_test_context):
+    """Test POST /api/v1/auth/logout CSRF enforcement, family revocation, cookie clearing, and idempotency."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        login_resp = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": auth_test_context["admin_email"],
+                "password": auth_test_context["password"],
+            },
+            headers={"Origin": _AUTH_TEST_ORIGIN},
+        )
+        assert login_resp.status_code == 200
+        refresh_1, csrf_1 = _assert_login_auth_cookies(login_resp)
+        client.cookies.clear()
+
+        # 1. Reject bad Origin or mismatched/missing CSRF -> 403 (session remains active)
+        assert (
+            await client.post(
+                "/api/v1/auth/logout",
+                headers={
+                    "Origin": "https://evil.example.net",
+                    "X-CSRF-Token": csrf_1,
+                    "Cookie": (
+                        f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                        f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                    ),
+                },
+            )
+        ).status_code == 403
+        assert (
+            await client.post(
+                "/api/v1/auth/logout",
+                headers={
+                    "Origin": _AUTH_TEST_ORIGIN,
+                    "X-CSRF-Token": "wrong-csrf-token",
+                    "Cookie": (
+                        f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                        f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                    ),
+                },
+            )
+        ).status_code == 403
+
+        # 2. Valid logout revokes family and clears BOTH cookies at their exact paths
+        r_logout = await client.post(
+            "/api/v1/auth/logout",
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
+        )
+        assert r_logout.status_code == 200
+        assert r_logout.json() == {"status": "logged_out"}
+
+        del_ref = _extract_set_cookie(r_logout, settings.AUTH_REFRESH_COOKIE_NAME).lower()
+        assert "max-age=0" in del_ref
+        assert f"path={settings.AUTH_REFRESH_COOKIE_PATH.lower()}" in del_ref
+        assert "httponly" in del_ref
+        assert "domain=" not in del_ref
+
+        del_csrf = _extract_set_cookie(r_logout, settings.AUTH_CSRF_COOKIE_NAME).lower()
+        assert "max-age=0" in del_csrf
+        assert f"path={settings.AUTH_CSRF_COOKIE_PATH.lower()}" in del_csrf
+        assert "httponly" not in del_csrf
+        assert "domain=" not in del_csrf
+
+        # 3. Repeated logout (with revoked cookie AND without cookie) -> safe idempotent 200
+        r_repeat_with_cookie = await client.post(
+            "/api/v1/auth/logout",
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
+        )
+        assert r_repeat_with_cookie.status_code == 200
+        assert r_repeat_with_cookie.json() == {"status": "logged_out"}
+
+        r_repeat_no_cookie = await client.post(
+            "/api/v1/auth/logout",
+            headers={"Origin": _AUTH_TEST_ORIGIN},
+        )
+        assert r_repeat_no_cookie.status_code == 200
+        assert r_repeat_no_cookie.json() == {"status": "logged_out"}
+
+        # 4. Refreshing with the revoked token now fails with 401
+        r_post_logout = await client.post(
+            "/api/v1/auth/refresh",
+            headers={
+                "Origin": _AUTH_TEST_ORIGIN,
+                "X-CSRF-Token": csrf_1,
+                "Cookie": (
+                    f"{settings.AUTH_REFRESH_COOKIE_NAME}={refresh_1}; "
+                    f"{settings.AUTH_CSRF_COOKIE_NAME}={csrf_1}"
+                ),
+            },
+        )
+        assert r_post_logout.status_code == 401
 
 
 async def test_api_get_current_user_profile(auth_test_context):

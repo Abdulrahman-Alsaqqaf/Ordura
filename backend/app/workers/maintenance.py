@@ -29,6 +29,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 import json
+import time
 from typing import Any, Optional, Sequence
 import uuid
 
@@ -48,6 +49,22 @@ from backend.app.workers.lifecycle import (
 # Deterministic signed 64-bit advisory lock key reserved for ORDURA Reaper batch coordination.
 # Optimization only — correctness is independently guaranteed by `FOR UPDATE SKIP LOCKED` + triggers.
 REAPER_ADVISORY_LOCK_KEY: int = 0x4F52445552415250  # "ORDURARP" in ASCII hex (fits signed int64)
+
+# Hard ceiling on distinct order keys sent in a single call to `fn_filter_existing_order_keys(jsonb)`.
+MAX_RELEASER_GATEWAY_BATCH_SIZE: int = 200
+
+
+@dataclass(frozen=True)
+class ReleaserKeyCursor:
+    """
+    Deterministic 4-tuple keyset pagination cursor for fair round-robin `Releaser` sweeps (`DEF-05`).
+    Held strictly in worker memory (zero DB schema/migration changes required).
+    """
+
+    tenant_id: uuid.UUID
+    source_id: uuid.UUID
+    integration_id: uuid.UUID
+    external_order_id: str
 
 
 # =============================================================================
@@ -70,13 +87,16 @@ class ReaperBatchResult:
 
 @dataclass(frozen=True)
 class ReleaserBatchResult:
-    """Structured summary of one `run_releaser_batch()` cycle."""
+    """Structured summary of one `run_releaser_batch()` cycle (`DEF-05` keyset pagination aware)."""
 
     candidate_keys: int
     matched_keys: int
     released: int
     reconciled_raw_events: int
     job_ids: tuple[uuid.UUID, ...]
+    pages_scanned: int = 1
+    last_scanned_key: Optional[ReleaserKeyCursor] = None
+    wrapped_around: bool = False
 
 
 @dataclass(frozen=True)
@@ -340,6 +360,22 @@ _RELEASER_SELECT_CANDIDATE_KEYS_SQL = text(
     """
 )
 
+# Keyset continuation query (`DEF-05`): deterministic tuple comparison avoids OFFSET drift
+# and guarantees fair round-robin progress beyond the first 200 waiting keys.
+_RELEASER_SELECT_CANDIDATE_KEYS_AFTER_SQL = text(
+    """
+    SELECT DISTINCT tenant_id, source_id, integration_id, external_order_id
+    FROM public.processing_jobs
+    WHERE state = 'WAITING_FOR_ORDER'
+      AND release_count = 0
+      AND external_order_id IS NOT NULL
+      AND (tenant_id, source_id, integration_id, external_order_id)
+          > (:after_tenant_id, :after_source_id, :after_integration_id, :after_external_order_id)
+    ORDER BY tenant_id ASC, source_id ASC, integration_id ASC, external_order_id ASC
+    LIMIT :batch_size
+    """
+)
+
 # Narrow 4-key SECURITY DEFINER gateway (`ordura_definer_releaser`, `T45`)
 _RELEASER_FILTER_EXISTING_ORDERS_SQL = text(
     """
@@ -389,107 +425,188 @@ _RELEASER_UPDATE_QUEUED_SQL = text(
 async def run_releaser_batch(
     queue_session_factory: async_sessionmaker[AsyncSession],
     *,
-    batch_size: int = 200,
+    batch_size: int = MAX_RELEASER_GATEWAY_BATCH_SIZE,
+    after_key: Optional[ReleaserKeyCursor] = None,
+    max_pages: int = 1,
+    max_cycle_seconds: Optional[float] = None,
 ) -> ReleaserBatchResult:
     """
     Checks `WAITING_FOR_ORDER` jobs (`release_count = 0`) against existing order keys via
     `public.fn_filter_existing_order_keys(jsonb)` (`T45` — zero direct access to `public.orders`)
     and releases matched jobs once (`release_count = 1`, `WR-2` / `IDM-8`), then reconciles
     affected `raw_events` in ascending UUID order under `L4` (`TX-3`).
+
+    Fairness & Anti-Starvation (`DEF-05`):
+    - Enforces `1 <= batch_size <= 200` so no single gateway request exceeds 200 keys.
+    - Uses deterministic 4-tuple keyset pagination (`(tenant_id, source_id, integration_id,
+      external_order_id) > after_key`) instead of OFFSET so concurrent additions/releases
+      never shift page boundaries or silently drop keys.
+    - Persists `last_scanned_key` when a full page (`len == batch_size`) is scanned and wraps
+      cleanly (`last_scanned_key = None`, `wrapped_around = True`) upon reaching the sorted tail.
+    - Deduplicates checked keys within a cycle (`seen_keys`) and honors `max_pages` and optional
+      `max_cycle_seconds` so Releaser never starves other workers.
     """
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-        raise ValueError(f"batch_size must be a positive integer, got {batch_size!r}.")
+    if (
+        isinstance(batch_size, bool)
+        or not isinstance(batch_size, int)
+        or batch_size < 1
+        or batch_size > MAX_RELEASER_GATEWAY_BATCH_SIZE
+    ):
+        raise ValueError(
+            f"batch_size must be an integer between 1 and {MAX_RELEASER_GATEWAY_BATCH_SIZE}, "
+            f"got {batch_size!r}."
+        )
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or max_pages < 1:
+        raise ValueError(f"max_pages must be a positive integer, got {max_pages!r}.")
+    if max_cycle_seconds is not None and (
+        isinstance(max_cycle_seconds, bool) or max_cycle_seconds <= 0
+    ):
+        raise ValueError(f"max_cycle_seconds must be > 0 when set, got {max_cycle_seconds!r}.")
 
-    async with queue_session_factory() as session:
-        async with worker_rls_transaction(session, expected_role=WORKER_QUEUE_ROLE_NAME):
-            candidate_rows = (
-                await session.execute(
-                    _RELEASER_SELECT_CANDIDATE_KEYS_SQL,
-                    {"batch_size": batch_size},
-                )
-            ).mappings().all()
+    deadline = (time.monotonic() + max_cycle_seconds) if max_cycle_seconds is not None else None
+    cursor: Optional[ReleaserKeyCursor] = after_key
+    seen_keys: set[ReleaserKeyCursor] = set()
 
-            if not candidate_rows:
-                return ReleaserBatchResult(
-                    candidate_keys=0,
-                    matched_keys=0,
-                    released=0,
-                    reconciled_raw_events=0,
-                    job_ids=(),
-                )
+    total_candidates = 0
+    total_matched = 0
+    total_reconciled = 0
+    all_released_ids: list[uuid.UUID] = []
+    pages_scanned = 0
+    wrapped_around = False
+    wrapped_this_call = False
 
-            candidate_payload = [
-                {
-                    "tenant_id": str(r["tenant_id"]),
-                    "source_id": str(r["source_id"]),
-                    "integration_id": str(r["integration_id"]),
-                    "external_order_id": str(r["external_order_id"]),
-                }
-                for r in candidate_rows
-            ]
+    while pages_scanned < max_pages:
+        if deadline is not None and pages_scanned > 0 and time.monotonic() >= deadline:
+            break
 
-            matched_rows = (
-                await session.execute(
-                    _RELEASER_FILTER_EXISTING_ORDERS_SQL,
-                    {"keys_json": json.dumps(candidate_payload, separators=(",", ":"))},
-                )
-            ).mappings().all()
+        async with queue_session_factory() as session:
+            async with worker_rls_transaction(session, expected_role=WORKER_QUEUE_ROLE_NAME):
+                if cursor is not None:
+                    candidate_rows = (
+                        await session.execute(
+                            _RELEASER_SELECT_CANDIDATE_KEYS_AFTER_SQL,
+                            {
+                                "after_tenant_id": cursor.tenant_id,
+                                "after_source_id": cursor.source_id,
+                                "after_integration_id": cursor.integration_id,
+                                "after_external_order_id": cursor.external_order_id,
+                                "batch_size": batch_size,
+                            },
+                        )
+                    ).mappings().all()
+                else:
+                    candidate_rows = (
+                        await session.execute(
+                            _RELEASER_SELECT_CANDIDATE_KEYS_SQL,
+                            {"batch_size": batch_size},
+                        )
+                    ).mappings().all()
 
-            if not matched_rows:
-                return ReleaserBatchResult(
-                    candidate_keys=len(candidate_rows),
-                    matched_keys=0,
-                    released=0,
-                    reconciled_raw_events=0,
-                    job_ids=(),
-                )
+                pages_scanned += 1
 
-            matched_payload = [
-                {
-                    "tenant_id": str(r["tenant_id"]),
-                    "source_id": str(r["source_id"]),
-                    "integration_id": str(r["integration_id"]),
-                    "external_order_id": str(r["external_order_id"]),
-                }
-                for r in matched_rows
-            ]
+                if not candidate_rows:
+                    if cursor is not None and not wrapped_this_call:
+                        # Reached tail after prior cursor (e.g. exact multiple of batch_size or
+                        # tail rows vanished): wrap cleanly to start without losing progress.
+                        cursor = None
+                        wrapped_around = True
+                        wrapped_this_call = True
+                        if pages_scanned < max_pages:
+                            continue
+                    else:
+                        cursor = None
+                    break
 
-            locked_jobs = (
-                await session.execute(
-                    _RELEASER_LOCK_MATCHED_WAITING_SQL,
-                    {
-                        "matched_keys_json": json.dumps(matched_payload, separators=(",", ":")),
-                        "batch_size": batch_size,
-                    },
-                )
-            ).mappings().all()
+                page_keys: list[ReleaserKeyCursor] = []
+                fresh_payload: list[dict[str, str]] = []
+                for r in candidate_rows:
+                    key_obj = ReleaserKeyCursor(
+                        tenant_id=uuid.UUID(str(r["tenant_id"])),
+                        source_id=uuid.UUID(str(r["source_id"])),
+                        integration_id=uuid.UUID(str(r["integration_id"])),
+                        external_order_id=str(r["external_order_id"]),
+                    )
+                    page_keys.append(key_obj)
+                    if key_obj not in seen_keys:
+                        seen_keys.add(key_obj)
+                        fresh_payload.append(
+                            {
+                                "tenant_id": str(key_obj.tenant_id),
+                                "source_id": str(key_obj.source_id),
+                                "integration_id": str(key_obj.integration_id),
+                                "external_order_id": key_obj.external_order_id,
+                            }
+                        )
 
-            released_ids: list[uuid.UUID] = []
-            affected_raw_event_ids: set[uuid.UUID] = set()
+                total_candidates += len(fresh_payload)
 
-            for job_row in locked_jobs:
-                job_id = uuid.UUID(str(job_row["id"]))
-                raw_event_id = uuid.UUID(str(job_row["raw_event_id"]))
-                upd = await session.execute(
-                    _RELEASER_UPDATE_QUEUED_SQL,
-                    {"job_id": job_id},
-                )
-                if upd.scalar_one_or_none() is not None:
-                    released_ids.append(job_id)
-                    affected_raw_event_ids.add(raw_event_id)
+                if fresh_payload:
+                    matched_rows = (
+                        await session.execute(
+                            _RELEASER_FILTER_EXISTING_ORDERS_SQL,
+                            {"keys_json": json.dumps(fresh_payload, separators=(",", ":"))},
+                        )
+                    ).mappings().all()
 
-            reconciled_count = 0
-            for raw_id in sorted(affected_raw_event_ids, key=lambda u: str(u)):
-                await reconcile_raw_event_under_l4(session, raw_event_id=raw_id)
-                reconciled_count += 1
+                    if matched_rows:
+                        total_matched += len(matched_rows)
+                        matched_payload = [
+                            {
+                                "tenant_id": str(r["tenant_id"]),
+                                "source_id": str(r["source_id"]),
+                                "integration_id": str(r["integration_id"]),
+                                "external_order_id": str(r["external_order_id"]),
+                            }
+                            for r in matched_rows
+                        ]
 
-            return ReleaserBatchResult(
-                candidate_keys=len(candidate_rows),
-                matched_keys=len(matched_rows),
-                released=len(released_ids),
-                reconciled_raw_events=reconciled_count,
-                job_ids=tuple(released_ids),
-            )
+                        locked_jobs = (
+                            await session.execute(
+                                _RELEASER_LOCK_MATCHED_WAITING_SQL,
+                                {
+                                    "matched_keys_json": json.dumps(
+                                        matched_payload, separators=(",", ":")
+                                    ),
+                                    "batch_size": batch_size,
+                                },
+                            )
+                        ).mappings().all()
+
+                        affected_raw_event_ids: set[uuid.UUID] = set()
+                        for job_row in locked_jobs:
+                            job_id = uuid.UUID(str(job_row["id"]))
+                            raw_event_id = uuid.UUID(str(job_row["raw_event_id"]))
+                            upd = await session.execute(
+                                _RELEASER_UPDATE_QUEUED_SQL,
+                                {"job_id": job_id},
+                            )
+                            if upd.scalar_one_or_none() is not None:
+                                all_released_ids.append(job_id)
+                                affected_raw_event_ids.add(raw_event_id)
+
+                        for raw_id in sorted(affected_raw_event_ids, key=lambda u: str(u)):
+                            await reconcile_raw_event_under_l4(session, raw_event_id=raw_id)
+                            total_reconciled += 1
+
+                if len(candidate_rows) < batch_size:
+                    # Completed the sorted sweep through the tail -> wrap cursor for next cycle
+                    cursor = None
+                    wrapped_around = True
+                    break
+                else:
+                    # Full page scanned -> advance cursor strictly past last key on this page
+                    cursor = page_keys[-1]
+
+    return ReleaserBatchResult(
+        candidate_keys=total_candidates,
+        matched_keys=total_matched,
+        released=len(all_released_ids),
+        reconciled_raw_events=total_reconciled,
+        job_ids=tuple(all_released_ids),
+        pages_scanned=pages_scanned,
+        last_scanned_key=cursor,
+        wrapped_around=wrapped_around,
+    )
 
 
 # =============================================================================

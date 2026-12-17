@@ -123,7 +123,7 @@ Ordura-main/
 | **Phase 0 — Foundation & PoC Gate** | **Completed** | Bare-metal local environment, FastAPI core, `/health`, `tests/db_guard.py`, PoC gate |
 | **Phase 1 — Database Foundation** | **Completed (Approved)** | 7 isolated DB roles, `ENABLE + FORCE RLS`, Migrations `001–003`, `AC-DB-01..12`, `F-08..F-14` guards |
 | **Phase 2 — Backend Core & Order Processing (`Slices 1–6`)** | **Completed (Approved)** | Migration `004`, Partner A/B adapters, Intake API, Durable Worker (`PARSE_RAW` & `APPLY_EVENT`), Order Core (`content_hash v1`, revisions), 4 Dashboard Read APIs, OpenAPI `3.1` contract. Verified with `208/208` Offline and `70/70` `REV_004` Live tests on isolated PostgreSQL `18.4`; merged locally into `main` |
-| **Pre-Phase 3 Gate (`Slices 1–4`)** | **In Progress (Offline Verified)** | Slice 1 (`Migration 005` catalog DB + `DEF-09`), Slice 2 (Auth/CORS/Cookies/CSRF + `Migration 006`), Slice 3 (Worker CLI, Releaser fairness, Dev Bootstrap/Seed), Slice 4 (`/auth/me` `tenant_name`, `GET /api/v1/integrations/active`, canonical API inventory + drift check, docs metadata alignment — awaiting review & live DB verification) |
+| **Pre-Phase 3 Gate (`Slices 1–4`)** | **Open (Slices 1–4 Committed; Live `005–006` Pending)** | Slice 1 (`2707dfa`, `Migration 005` catalog DB + `DEF-09`), Slice 2 (`281a8eb`, Auth/CORS/Cookies/CSRF + `Migration 006`), Slice 3 (`7ee43b0`, Worker CLI, Releaser fairness, Dev Bootstrap/Seed), Slice 4 (`a5477b5`, `/auth/me` `tenant_name`, `GET /api/v1/integrations/active`, canonical API inventory + drift check, docs metadata alignment — **Committed & Architect Approved**). Remaining before formal gate closure: independent live DB verification of `Migrations 005–006` and official gate closure |
 | **Phases 3–6 — Dashboard, Analytics, Forecasting & Cloud Demo** | **Not Started (Planned)** | Deferred pending formal Pre-Phase 3 Gate closure; see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) |
 
 ---
@@ -235,7 +235,7 @@ Use the links below as entry points; see [`docs/README.md`](./docs/README.md) fo
 Key remaining pre-production / future-work requirements:
 
 1. **Live Database Verification & Gate Closure (`Pre-Phase 3 Gate`):**
-   - `DEF-01 / MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id off-loop, process-local rate limiting, cookie/CSRF session rotation), `DEF-04..07`, and `DEF-09` have been implemented and offline-verified in Pre-Phase 3 Slices 1–4, with live PostgreSQL verification of `Migrations 005–006` and RLS policies pending separate authorization.
+   - `DEF-01 / MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id off-loop, process-local rate limiting, cookie/CSRF session rotation), `DEF-04..07`, `DEF-09`, and Slice 4 API/docs readiness (`Committed & Architect Approved` at `a5477b5`) have been implemented and offline-verified in Pre-Phase 3 Slices 1–4, with independent live PostgreSQL verification of `Migrations 005–006` and formal `Pre-Phase 3 Gate` closure remaining pending.
 2. **`OD-07` — Production Webhook Signature Protocol (`Future Work`):**
    - Implement the final production partner webhook signing contract (`HMAC` signature verification, `AES-256-GCM` secret encryption at rest, and `integration_credentials` storage). Current intake uses dev-only mock authentication (`ORDURA-DEV-AUTH-v1`), which fails closed in `ENVIRONMENT="production"` (`UD-P2-02 Option A`).
 3. **Commercial / Multi-Instance Operational Controls (`Future Work`):**

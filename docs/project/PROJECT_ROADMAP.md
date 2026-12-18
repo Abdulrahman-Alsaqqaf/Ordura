@@ -115,7 +115,8 @@
 * **المؤجَّل بوضوح (غير منفّذ):** `P3-BP-4 — Historical Backfill` (`OAD-04`)، ومسار `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)، وأي `Migration 007` مستقبلية (تحتاج قراراً معمارياً مستقلاً).
 * **ملاحظة موضع الشيفرة:** شيفرة `P3-BP-1..3` (`HEAD = 6e375a3`) موجودة على الفرع البعيد `integration/phase3-backend-prep-candidate`، ولم يُوثَّق دمجها في `main` ضمن هذه الوثيقة.
 
-#### ب. `Phase 3 Frontend` — `Not Started (Ready for Planning/Authorization)`* **مخرجات الواجهة الأمامية (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
+#### ب. `Phase 3 Frontend` — `Not Started (Ready for Planning/Authorization)`
+* **مخرجات الواجهة الأمامية (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
   - تسجيل الدخول وإدارة الجلسات (`access_token` في الذاكرة + `HttpOnly` Refresh Cookie + CSRF).
   - مستكشف الطلبات وتفاصيل الطلب والخط الزمني للحالات مع فلاتر الفروع والشركاء النشطين (`GET /api/v1/integrations/active`).
   - شاشات إدارة `menu_items` وربط أصناف `Partner A` و`Partner B`.

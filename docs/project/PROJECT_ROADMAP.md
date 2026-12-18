@@ -1,7 +1,7 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.0.0` (محدّثة ومتوافقة مع `Pre-Phase 3 Decision Freeze v1.0`) | **تاريخ التحديث:** `2026-12-17` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **الإصدار:** `2.1.0` (محدّثة ومتوافقة مع `Pre-Phase 3 Decision Freeze v1.0` وإغلاق `Phase 3 Backend Prep` وبوابة التحقق الحي) | **تاريخ التحديث:** `2026-12-18` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
 > **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn
 
 ---
@@ -25,12 +25,17 @@
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Pre-Phase 3 Gate: Stabilization & Readiness (Slices 1–4; 005–006)    │ [In Progress — Pending Gate Closure]
+│ Pre-Phase 3 Gate: Stabilization & Readiness (Slices 1–4; 005–006)    │ [Closed — Completed & Merged (PR #3)]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 3: Arabic Restaurant Dashboard (RTL SPA + Backend Prep CRUD)   │ [Not Started (Planned)]
+│ Phase 3 Backend Prep: P3-BP-1..3 + Live Gate B0-Template→B2          │ [CLOSED — APPROVED — VERIFIED]
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ Phase 3 Frontend: Arabic RTL SPA (Ready for planning/auth.)          │ [Not Started — Not Yet Authorized]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
@@ -83,21 +88,34 @@
 ---
 
 ### بوابة ما قبل المرحلة 3: التثبيت والجاهزية المشتركة (`Pre-Phase 3 Gate — Slices 1–4`)
-* **الحالة:** `In Progress — Offline Verification Complete across Slices 1–4; Live DB Verification & Formal Gate Closure Pending`
+* **الحالة:** **`Closed — Completed & Merged (PR #3 @ 802df158582d64a2899dd844da417a2332d1d0b3)`** — أُغلقت البوابة رسمياً في `2026-12-17` بعد دمج الشرائح الأربع (`Slice 1 @ 2707dfa` و`Slice 2 @ 281a8eb` و`Slice 3 @ 7ee43b0` و`Slice 4 @ a5477b5` وCommit التصحيح التوثيقي `e3b2e88`) وتوثيق التحقق الحي لـ `Migrations 005–006` (انظر التمييز بين البيئات في `PROJECT_STATUS.md §5-B`).
 * **المخرجات حسب الشرائح:**
-  1. **Slice 1 — Canonical Catalog DB Foundation (`2707dfa`):** إصلاح `DEF-09` في `RawEvent` وتصميم `Migration 005` لجداول `menu_items` و`partner_menu_item_mappings` والقيود المركبة و`RLS` (متحقق منها Offline؛ التطبيق الحي بانتظار تصريح مستقل).
+  1. **Slice 1 — Canonical Catalog DB Foundation (`2707dfa`):** إصلاح `DEF-09` في `RawEvent` وتصميم `Migration 005` لجداول `menu_items` و`partner_menu_item_mappings` والقيود المركبة و`RLS` (متحقق منها Offline عند كتابتها؛ ووُثّق لاحقاً تطبيقها الحي ضمن إغلاق هذه البوابة، ثم على القالب `REV_006` ضمن بوابة التحقق الحي لـ `Phase 3 Backend Prep` — انظر القسم التالي).
   2. **Slice 2 — Auth & Security Stabilization (`281a8eb`):** `DEF-01 / MR-03`, `DEF-02` (`CORS_ORIGINS`), `DEF-03` (Argon2id خارج حلقة الأحداث، Rate Limiting محلي، منع التعداد، منع 500 على UUID غير صالح)، `HttpOnly` Refresh Cookie + Double-Submit CSRF + `POST /api/v1/auth/logout` + `Migration 006` (جلسات المصادقة والتدوير الذري وكشف إعادة الاستخدام).
   3. **Slice 3 — Worker & Developer Runtime (`7ee43b0`):** `DEF-04` (واجهة CLI للعامل `python -m backend.app.workers` وعزل الاستثناءات والإيقاف اللطيف)، `DEF-05` (عدالة `Releaser` لتجاوز 200 مفتاح دون تجويع)، `DEF-06` (نطاقات بريد تطويري مقبولة لـ `EmailStr`)، و`DEF-07` (`scripts/bootstrap_dev_database.py` و`scripts/seed_dev_database.py`).
-  4. **Slice 4 — API Readiness & Documentation Alignment (`Under Review`):** إضافة `tenant_name` إلى `GET /api/v1/auth/me`، وبناء المسار الآمن `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO` دون أي أسرار)، وتوحيد جرد الـ API مع فاحص الانحراف الآلي `scripts/check_api_inventory.py`، ومواءمة البيانات الوصفية للوثائق الوصفية.
-* **شرط الانتقال إلى المرحلة 3:** إغلاق مراجعة المعماري لـ Slice 4 واجتياز خطة التحقق الحية المستقلة لقاعدة البيانات قبل فتح المرحلة 3.
+  4. **Slice 4 — API Readiness & Documentation Alignment (`a5477b5` — `Closed — Completed & Merged (PR #3)`):** إضافة `tenant_name` إلى `GET /api/v1/auth/me`، وبناء المسار الآمن `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO` دون أي أسرار)، وتوحيد جرد الـ API مع فاحص الانحراف الآلي `scripts/check_api_inventory.py`، ومواءمة البيانات الوصفية للوثائق الوصفية.
+* **شرط الانتقال إلى المرحلة 3 (`مُستوفى`):** أُغلقت مراجعة المعماري لـ Slice 4 ودُمج `PR #3` وأُغلقت البوابة؛ ثم نُفّذت `Phase 3 Backend Prep` واجتازت بوابة التحقق الحي المستقلة (انظر القسم التالي).
 
 ---
 
 ### المرحلة 3: لوحة تحكم المطعم العربية (`Phase 3 — Arabic Restaurant Dashboard`)
-* **الحالة:** `Not Started (Planned)`
-* **تُفتتح أولاً بحزمة `Phase 3 Backend Prep` (ليست منفذة بعد):**
-  - واجهات وخدمات CRUD لكتالوج الأصناف الموحد (`menu_items`) وربط أصناف الشركاء (`partner_menu_item_mappings`) تحت `RLS`.
-  - منطق حل ربط الكتالوج داخل مسار `APPLY_EVENT` (بعد فحوص القبول وقبل كتابة `order_items`، دون قراءة للكتالوج في `PARSE_RAW`، مع حفظ الأصناف غير المربوطة بـ `menu_item_id = NULL` ودعم `Backfill` محكوم دون تعديل `content_hash v1` أو `order_content_revision_items`).
+* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED` · `Phase 3 Frontend (Arabic RTL SPA): Not Started — Ready for Planning/Authorization (Not Yet Authorized)`
+* **التسلسل التالي:** `Phase 3 Backend Prep CLOSED → Ready for Phase 3 Frontend (Arabic RTL SPA)`. الجاهزية للانتقال **لا تعني تفويضاً بالتنفيذ**؛ تحتاج الواجهة الأمامية إلى تخطيط وقرار معماري وتفويض مستقلين.
+
+#### أ. `Phase 3 Backend Prep` — `CLOSED — APPROVED — VERIFIED`
+
+| الشريحة | النطاق | الحالة |
+| :--- | :--- | :---: |
+| **`P3-BP-1`** (`0ca6f6f`) | `Catalog Normalization` (`OAD-01`) + `Menu Items CRUD` + `Admin RBAC` (`OAD-02`) + `GAP-06` | `Completed` |
+| **`P3-BP-2`** (`4ec3e84`) | `Trusted Stores & Partner Mapping Management` (`Option A`؛ `/unmapped-items` خارج النطاق وفق `OAD-07 A1`) | `Completed` |
+| **`P3-BP-3`** (`6e375a3`) | `Trusted Store Propagation & APPLY_EVENT Catalog Resolution` (`Option 1A` — `OAD-03`) | `Completed` |
+
+* **بوابة التحقق الحي لـ PostgreSQL (`B0-Template → B0 → B1 → B2`) — `CLOSED — PASS`:** `B0-Template` PASS (بناء القالب `ordura_test_rev006_template` على `REV_006`) → `B0` PASS (فحص قراءة فقط للهوية والأدوار و`RLS`) → `B1` PASS (`13/13` اختباراً حياً عبر `AUTH02` و`AUTH03` + `23/23` انحدار إلزامي في `AUTH03`) → `B2` PASS (`Final Clean Restore` وإيقاف PostgreSQL المعزول). التفاصيل في `PROJECT_STATUS.md §5-C`.
+* **حدود النطاق:** هذا الإغلاق يخص `Phase 3 Backend Prep` فقط، ولا يعني تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. لم تتطلب الشرائح `P3-BP-1..3` أي `Migration 007`؛ تبقى `Migrations 001–006` آخر سلسلة معتمدة.
+* **المؤجَّل بوضوح (غير منفّذ):** `P3-BP-4 — Historical Backfill` (`OAD-04`)، ومسار `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)، وأي `Migration 007` مستقبلية (تحتاج قراراً معمارياً مستقلاً).
+* **ملاحظة موضع الشيفرة:** شيفرة `P3-BP-1..3` (`HEAD = 6e375a3`) موجودة على الفرع البعيد `integration/phase3-backend-prep-candidate`، ولم يُوثَّق دمجها في `main` ضمن هذه الوثيقة.
+
+#### ب. `Phase 3 Frontend` — `Not Started (Ready for Planning/Authorization)`
 * **مخرجات الواجهة الأمامية (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
   - تسجيل الدخول وإدارة الجلسات (`access_token` في الذاكرة + `HttpOnly` Refresh Cookie + CSRF).
   - مستكشف الطلبات وتفاصيل الطلب والخط الزمني للحالات مع فلاتر الفروع والشركاء النشطين (`GET /api/v1/integrations/active`).
@@ -135,6 +153,7 @@
 ## 3. التصنيف الصريح للعناصر غير المنفذة (`Deferred`, `Future Work`, `Out of Scope`)
 
 ### أ. مؤجّل (`Deferred`)
+* **`P3-BP-4 — Historical Backfill` (`OAD-04`)** و**`GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)** وأي **`Migration 007`** مستقبلية: غير منفّذة وتحتاج قراراً معمارياً وتفويضاً مستقلين.
 * **`OD-05` — تقييمات ومراجعات العملاء (`Customer Ratings & Reviews`):** خارج مسار التنفيذ الحالي ومؤجّل صراحةً.
 * **`Partner C`:** خارج مسار التنفيذ الحالي ومؤجّل صراحةً (مع تغطية الحالات المتخطّاة وإرجاع `NULL` عبر محولات واختبارات `Partner A/B`).
 
@@ -159,3 +178,4 @@
 | :---: | :---: | :--- |
 | `1.0.0` | `2026-11-12` | الخارطة الأولية من 5 مراحل (`Phase 0: Foundation`، `Phase 1: Tenants/RLS`، `Phase 2: Single-Partner Pilot`، `Phase 3: Multi-Partner Adapters`، `Phase 4: Analytics/ML/React`، `Phase 5: Hardening`). نُفّذت قدرات `Partner A` و`Partner B` ومحرك الحالات فعلياً ضمن `Phase 2 (Slices 1–6)`. |
 | `2.0.0` | `2026-12-17` | مواءمة البيانات الوصفية والحالة ضمن `Pre-Phase 3 Gate — Slice 4` وفق `Pre-Phase 3 Decision Freeze v1.0`: تثبيت التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**، وتحديث حالة `Phase 0–2` كمكتملة و`Pre-Phase 3 Gate` كجارية قيد الإغلاق، واعتماد تسلسل `Phase 3–6` (مع `Phase 3 Backend Prep` للكتالوج)، وتصنيف العناصر غير المنفذة صراحةً كـ `Deferred` / `Future Work` / `Out of Scope`. |
+| `2.1.0` | `2026-12-18` | `Stage C — Post-Gate Documentation Alignment`: تصحيح حالة `Pre-Phase 3 Gate` إلى `Closed — Completed & Merged (PR #3)`، وإغلاق `Phase 3 Backend Prep` (`P3-BP-1..3`) بحالة `CLOSED — APPROVED — VERIFIED` بعد بوابة التحقق الحي `B0-Template → B0 → B1 → B2` (`PASS`)، وتحديد التسلسل التالي (`Ready for Phase 3 Frontend — Arabic RTL SPA`، غير مصرّح بتنفيذه بعد)، وإبقاء `P3-BP-4` و`/unmapped-items` (`OAD-07 A1`) وأي `Migration 007` مؤجّلة. تحديث توثيقي فقط دون أي تغيير في الشيفرة أو القرارات المعمارية. |

@@ -13,6 +13,7 @@ Covers:
 4. `test_bp1_d_catalog_service_sql_column_grants_rls_filtering_and_conflict_handling_offline`
 5. `test_bp1_e_catalog_http_rbac_oad02_and_gap06_app_state_settings_offline`
 6. `test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline`
+7. `test_bp1_g_catalog_http_422_status_backward_compat_offline`
 
 Execution Mode Guarantee:
 - Runs 100% Offline / ASGI (`@pytest.mark.structural`, registered per-function in
@@ -29,9 +30,12 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
 import re
+from types import SimpleNamespace
 from typing import Any, Optional
 import uuid
+import warnings
 
+from fastapi import status as fastapi_status
 from fastapi.security import HTTPAuthorizationCredentials
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
@@ -44,6 +48,7 @@ from backend.app.api.deps import (
     _extract_dashboard_token_claims,
     get_db,
 )
+from backend.app.api.v1 import catalog as catalog_api
 from backend.app.core.config import Settings
 from backend.app.core.database import engine as app_engine_proxy
 from backend.app.core.rls import SETTING_PLATFORM_ADMIN, SETTING_TENANT_ID
@@ -1668,7 +1673,7 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
     - `OrderItemDTO` remains unchanged (`9` fields, NO `menu_item_id`, `OAD-05`).
     - Zero bare `assert` and zero executable `SET ROLE` / `DELETE` in all P3-BP-1 production modules.
     - All 20 permanently frozen baselines + approved plan `v1.0.3` remain byte-for-byte unchanged.
-    - All 6 P3-BP-1 tests are explicitly registered in `tests/conftest.py`.
+    - All 7 P3-BP-1 tests are explicitly registered in `tests/conftest.py`.
     """
     assert app_engine_proxy.is_initialized is False
 
@@ -1846,6 +1851,99 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
             "test_bp1_d_catalog_service_sql_column_grants_rls_filtering_and_conflict_handling_offline",
             "test_bp1_e_catalog_http_rbac_oad02_and_gap06_app_state_settings_offline",
             "test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline",
+            "test_bp1_g_catalog_http_422_status_backward_compat_offline",
         }
     )
+
+
+# =============================================================================
+# 7. HTTP 422 Backward Compatibility Across Starlette Versions
+# =============================================================================
+
+
+@pytest.mark.structural
+def test_bp1_g_catalog_http_422_status_backward_compat_offline():
+    """
+    Verifies backward compatibility of the HTTP 422 status constant in `catalog.py`:
+    - Uses `HTTP_422_UNPROCESSABLE_CONTENT` when present on the status module.
+    - Falls back cleanly to literal `422` when `HTTP_422_UNPROCESSABLE_CONTENT` is absent.
+    - Never touches deprecated `HTTP_422_UNPROCESSABLE_ENTITY` (zero deprecation warnings).
+    - All 7 validation HTTPException call sites in `catalog.py` use `HTTP_422_STATUS_CODE`.
+    """
+    assert app_engine_proxy.is_initialized is False
+
+    # 1. Present case: reads HTTP_422_UNPROCESSABLE_CONTENT directly (proven with sentinel)
+    assert (
+        catalog_api._resolve_http_422_status(
+            SimpleNamespace(HTTP_422_UNPROCESSABLE_CONTENT=422)
+        )
+        == 422
+    )
+    assert (
+        catalog_api._resolve_http_422_status(
+            SimpleNamespace(HTTP_422_UNPROCESSABLE_CONTENT=4220)
+        )
+        == 4220
+    )
+
+    # Real FastAPI/Starlette status module: returns 422 with zero deprecation warnings
+    with warnings.catch_warnings(record=True) as caught_real:
+        warnings.simplefilter("always")
+        resolved_real = catalog_api._resolve_http_422_status(fastapi_status)
+    assert resolved_real == 422
+    assert caught_real == []
+    assert catalog_api.HTTP_422_STATUS_CODE == 422
+
+    # 2. Absent case (older Starlette without HTTP_422_UNPROCESSABLE_CONTENT): falls back to 422
+    class _LegacyStatusNoDeprecatedAccess:
+        def __getattr__(self, name: str) -> Any:
+            if name == "HTTP_422_UNPROCESSABLE_ENTITY":
+                raise AssertionError(
+                    "Deprecated HTTP_422_UNPROCESSABLE_ENTITY must never be accessed"
+                )
+            raise AttributeError(name)
+
+    with warnings.catch_warnings(record=True) as caught_fallback:
+        warnings.simplefilter("always")
+        assert catalog_api._resolve_http_422_status(SimpleNamespace()) == 422
+        assert (
+            catalog_api._resolve_http_422_status(
+                SimpleNamespace(HTTP_422_UNPROCESSABLE_ENTITY=422)
+            )
+            == 422
+        )
+        assert (
+            catalog_api._resolve_http_422_status(_LegacyStatusNoDeprecatedAccess())
+            == 422
+        )
+    assert caught_fallback == []
+
+    # 3. AST verification on catalog.py: zero direct status.HTTP_422_* accesses; 7 compat usages
+    catalog_path = REPO_ROOT / "backend" / "app" / "api" / "v1" / "catalog.py"
+    tree = ast.parse(catalog_path.read_text(encoding="utf-8"), filename=str(catalog_path))
+
+    direct_422_attrs = [
+        node.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "status"
+        and node.attr in {"HTTP_422_UNPROCESSABLE_CONTENT", "HTTP_422_UNPROCESSABLE_ENTITY"}
+    ]
+    assert direct_422_attrs == []
+
+    http_422_status_calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "HTTPException"
+        and any(
+            kw.arg == "status_code"
+            and isinstance(kw.value, ast.Name)
+            and kw.value.id == "HTTP_422_STATUS_CODE"
+            for kw in node.keywords
+        )
+    ]
+    assert len(http_422_status_calls) == 7
     assert app_engine_proxy.is_initialized is False

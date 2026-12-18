@@ -83,6 +83,20 @@ from backend.app.services.partner_mapping_service import (
 router = APIRouter()
 
 
+def _resolve_http_422_status(status_module: object = status) -> int:
+    """
+    Returns HTTP 422 status code across modern and older Starlette releases.
+
+    Uses ``HTTP_422_UNPROCESSABLE_CONTENT`` when defined by the installed
+    FastAPI/Starlette version and falls back to literal ``422`` when absent,
+    never accessing the deprecated ``HTTP_422_UNPROCESSABLE_ENTITY`` attribute.
+    """
+    return int(getattr(status_module, "HTTP_422_UNPROCESSABLE_CONTENT", 422))
+
+
+HTTP_422_STATUS_CODE: int = _resolve_http_422_status()
+
+
 def get_catalog_service() -> CatalogService:
     """FastAPI dependency returning the active CatalogService (overridable in tests)."""
     return default_catalog_service
@@ -165,7 +179,7 @@ async def list_menu_items(
         )
     except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=_format_query_validation_errors(exc),
         ) from None
 
@@ -253,7 +267,7 @@ async def create_menu_item(
         ) from None
     except CatalogValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=exc.message,
         ) from None
     except CatalogAccessDeniedError as exc:
@@ -308,7 +322,7 @@ async def update_menu_item(
         ) from None
     except CatalogValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=exc.message,
         ) from None
     except CatalogAccessDeniedError as exc:
@@ -374,7 +388,7 @@ async def list_trusted_stores(
         )
     except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=_format_query_validation_errors(exc),
         ) from None
 
@@ -458,7 +472,7 @@ async def list_partner_mappings(
         )
     except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=_format_query_validation_errors(exc),
         ) from None
 
@@ -528,7 +542,7 @@ async def create_partner_mapping(
         ) from None
     except PartnerMappingValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=exc.message,
         ) from None
     except PartnerMappingAccessDeniedError as exc:
@@ -597,7 +611,7 @@ async def update_partner_mapping(
         ) from None
     except PartnerMappingValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=HTTP_422_STATUS_CODE,
             detail=exc.message,
         ) from None
     except PartnerMappingAccessDeniedError as exc:

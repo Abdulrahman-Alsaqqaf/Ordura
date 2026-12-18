@@ -570,6 +570,7 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_bp1_d_catalog_service_sql_column_grants_rls_filtering_and_conflict_handling_offline",
             "test_bp1_e_catalog_http_rbac_oad02_and_gap06_app_state_settings_offline",
             "test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline",
+            "test_bp1_g_catalog_http_422_status_backward_compat_offline",
         }
     ),
     "tests/test_phase3_bp2_stores_and_mappings.py": frozenset(

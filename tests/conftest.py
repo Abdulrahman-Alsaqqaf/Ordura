@@ -847,6 +847,59 @@ PER_TEST_REQUIRED_DSNS: dict[tuple[str, str], tuple[DsnKind, ...]] = {
         "tests/test_pre_phase3_slice2_auth_security.py",
         "test_live_slice2_platform_super_admin_and_tenant_rotation_reuse_logout_e2e",
     ): ("app", "alembic"),
+    # Phase 3 Backend Prep Live PostgreSQL 18.4 Verification Gate (strictly Stage B1; NEVER executed offline)
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_s0_preflight_rev006_8_roles_datacl_and_force_rls",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_01_ordura_app_column_grants_and_catalog_services_crud",
+    ): ("alembic", "app"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_02_force_rls_alpha_beta_isolation_and_8_catalog_routes_rbac",
+    ): ("app",),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_03_deny_delete_and_protected_columns_sqlstate_42501",
+    ): ("app",),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_04_option_a_partial_unique_indexes_and_check_constraints",
+    ): ("app",),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_05_composite_fks_and_rls_aware_on_delete_restrict",
+    ): ("alembic", "app", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l1_06_worker_apply_select_only_rls_and_parse_queue_42501",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_01_apply_event_catalog_resolution_semantics_oad01_and_unmapped_store",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_02_created_archive_replace_and_rls_aware_append_only_triggers",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_03_duplicate_ignored_and_safe_bump_preserve_menu_item_id_and_hash",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_04_idempotency_savepoint_and_deterministic_l3_cas0_rollback",
+    ): ("app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_05_l1_l2_concurrency_exact_pg_locks_proof_and_zero_deadlocks",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
+    (
+        "tests/test_phase3_live_catalog_and_apply_event_gate.py",
+        "test_live_p3_l2_06_t45_four_layers_60_live_denials_and_parse_raw_zero_catalog",
+    ): ("alembic", "app", "worker_queue", "worker_parse", "worker_apply"),
 }
 
 # Fixtures that imply live DB/app-stack interaction (FORBIDDEN on `@pytest.mark.structural` tests)

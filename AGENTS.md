@@ -135,7 +135,7 @@
 
 ## 9. Version Control & Git Collaboration Protocol
 
-1. **Branch Protection:** الفرع `main` محمي؛ يُحظر الالتزام أو الدفع المباشر إلى `main`، ويُحظر استخدام `git reset --hard` أو حذف الفروع أو `Force Push`.
+1. **سياسة الفرع `main` (`Main Branch Policy`):** يُحظر الالتزام أو الدفع المباشر (`Direct Push`) إلى `main` كسياسة عمل إلزامية للفريق والوكلاء، وليست حماية تقنية مفعّلة حالياً في GitHub (`main.protected = false` ولا توجد Rulesets مفعّلة). كما يُحظر استخدام `git reset --hard` أو حذف الفروع أو `Force Push`.
 2. **Branch Naming Standard:**
    - الميزات: `feat/<component>-<short-description>`
    - الإصلاحات: `fix/<topic-or-issue>`

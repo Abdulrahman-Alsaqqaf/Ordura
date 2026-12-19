@@ -34,7 +34,7 @@
 
 ## 3. دورة العمل المعتمدة (`Branch → Commit → Push → PR → Review`)
 
-1. **حماية الفرع `main`:** يُحظر الدفع المباشر (`Direct Push`) أو الالتزام المباشر على `main`. كما يُحظر استخدام `git reset --hard` أو حذف فروع مرجعية أو `Force Push`.
+1. **سياسة عدم الدفع المباشر إلى `main` (`Team Policy`):** يُحظر الدفع المباشر (`Direct Push`) أو الالتزام المباشر على `main` كسياسة عمل إلزامية للفريق والوكلاء، وليست حماية تقنية مفعّلة حالياً في إعدادات GitHub (`main.protected = false` ولا توجد Rulesets مفعّلة). كما يُحظر استخدام `git reset --hard` أو حذف فروع مرجعية أو `Force Push`.
 2. **إنشاء فرع من أحدث `origin/main`:**
    - الميزات: `feat/<component>-<short-description>`
    - الإصلاحات: `fix/<topic-or-issue>`

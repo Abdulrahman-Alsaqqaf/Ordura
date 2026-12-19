@@ -72,22 +72,43 @@ password_encryption = scram-sha-256
 4. **`Migration 002` (`7a8b9c0d1e02`):** يشترط في حارسه (`L155–L185`) وجود **عضويتين فقط بالضبط** على `ordura_migrator` هما `ordura_definer_order_core` و`ordura_definer_releaser`؛ لذلك يجب سحب عضوية `ordura_definer_auth` مؤقتاً قبل `002`!
 5. **`Migration 006` (`b2c3d4e5f606`):** يشترط وجود `ordura_definer_auth` وعضويته `SET`-only إلى `ordura_migrator`؛ لذلك نعيد تفعيلها بعد `005` عبر `scripts/bootstrap_db_roles.py --sync-definer-roles`.
 
-### 4.1 ضبط متغيرات الجلسة في ذاكرة PowerShell فقط (بلا ملف `.env`)
+### 4.1 ضبط متغيرات الجلسة في ذاكرة PowerShell فقط (بلا ملف `.env` وبلا أسرار في سجل الأوامر)
+
+> **تنبيه أمني:** نفّذ جميع خطوات إعداد `ordura_test` داخل **جلسة PowerShell مؤقتة ومستقلة** تُغلَق فور الانتهاء. يُمنع كتابة أي كلمة مرور فعلية أو DSN يحتوي على كلمة مرور مباشرةً داخل أوامر PowerShell أو ملفات الأوامر حتى لا تُحفظ في سجل `PSReadLine`.
 
 ```powershell
+# يُنصح بتعطيل حفظ سجل الأوامر داخل هذه الجلسة المؤقتة فقط:
+Set-PSReadLineOption -HistorySaveStyle SaveNothing
+
 $env:ENVIRONMENT = "testing"
 $env:ORDURA_ISOLATED_PG_PORT = "15432"
 $env:ORDURA_TEST_DB = "ordura_test"
 
-# استبدل القيم النائبة بكلمات مرور عشوائية قوية محفوظة خارج Git:
-$env:ORDURA_BOOTSTRAP_ADMIN_URL   = "postgresql://postgres:<ADMIN_PW>@127.0.0.1:15432/ordura_test"
-$env:ORDURA_MIGRATOR_PASSWORD     = "<TEST_MIGRATOR_PW>"
-$env:ORDURA_APP_PASSWORD          = "<TEST_APP_PW>"
-$env:ORDURA_WORKER_QUEUE_PASSWORD = "<TEST_QUEUE_PW>"
-$env:ORDURA_WORKER_PARSE_PASSWORD = "<TEST_PARSE_PW>"
-$env:ORDURA_WORKER_APPLY_PASSWORD = "<TEST_APPLY_PW>"
-$env:ALEMBIC_DATABASE_URL         = "postgresql+asyncpg://ordura_migrator:$($env:ORDURA_MIGRATOR_PASSWORD)@127.0.0.1:15432/ordura_test"
+# دالة محلية لقراءة الأسرار تفاعلياً دون إظهارها أو تسجيلها في سجل PowerShell
+# (يمكن أيضاً جلبها من مخزن أسرار مشفّر خارج Git مثل Windows DPAPI).
+function Read-OrduraSecret([string]$Prompt) {
+    $sec = Read-Host -Prompt $Prompt -AsSecureString
+    try {
+        return [System.Net.NetworkCredential]::new('', $sec).Password
+    } finally {
+        $sec.Dispose()
+    }
+}
+
+$adminPw = Read-OrduraSecret "postgres admin password (127.0.0.1:15432)"
+$env:ORDURA_MIGRATOR_PASSWORD     = Read-OrduraSecret "ordura_migrator password"
+$env:ORDURA_APP_PASSWORD          = Read-OrduraSecret "ordura_app password"
+$env:ORDURA_WORKER_QUEUE_PASSWORD = Read-OrduraSecret "ordura_worker_queue password"
+$env:ORDURA_WORKER_PARSE_PASSWORD = Read-OrduraSecret "ordura_worker_parse password"
+$env:ORDURA_WORKER_APPLY_PASSWORD = Read-OrduraSecret "ordura_worker_apply password"
+
+# تجميع الـ DSNs في الذاكرة مع ترميز المحارف الخاصة، دون كتابة أي سر كنص صريح داخل الأمر:
+$env:ORDURA_BOOTSTRAP_ADMIN_URL = "postgresql://postgres:$([System.Uri]::EscapeDataString($adminPw))@127.0.0.1:15432/ordura_test"
+$env:ALEMBIC_DATABASE_URL       = "postgresql+asyncpg://ordura_migrator:$([System.Uri]::EscapeDataString($env:ORDURA_MIGRATOR_PASSWORD))@127.0.0.1:15432/ordura_test"
+Remove-Variable adminPw -ErrorAction SilentlyContinue
 ```
+
+*(لا يُكتب أي متغير من متغيرات `ordura_test` في ملف `.env` أو في متغيرات البيئة الدائمة للنظام.)*
 
 ### 4.2 الخطوة A: إنشاء `ordura_test` وتجهيز `ordura_migrator` و`ordura_app` لما قبل `Migration 001`
 
@@ -98,16 +119,23 @@ $env:ALEMBIC_DATABASE_URL         = "postgresql+asyncpg://ordura_migrator:$($env
 CREATE DATABASE ordura_test ENCODING 'UTF8';
 ```
 
-ثم اتصل بقاعدة **`ordura_test`** على المنفذ **`15432`** ونفّذ (مع استبدال القيم النائبة):
+ثم اتصل بقاعدة **`ordura_test`** على المنفذ **`15432`** عبر `psql.exe` وأنشئ الدورين **دون** تمرير كلمات مرور داخل أوامر SQL حتى لا تُسجَّل في سجل `psql` أو سجلات الخادم:
 
 ```sql
-CREATE ROLE ordura_migrator WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION PASSWORD '<TEST_MIGRATOR_PW>';
-CREATE ROLE ordura_app      WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION PASSWORD '<TEST_APP_PW>';
+CREATE ROLE ordura_migrator WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION;
+CREATE ROLE ordura_app      WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION;
 
 ALTER SCHEMA public OWNER TO ordura_migrator;
 GRANT CONNECT ON DATABASE ordura_test TO ordura_migrator, ordura_app;
 -- عضوية مؤقتة حصرية لسطر 203 في Migration 001 المجمدة (يسحبها bootstrap_db_roles.py بعد 001 مباشرة):
 GRANT ordura_app TO ordura_migrator WITH INHERIT FALSE, SET FALSE, ADMIN TRUE;
+```
+
+بعد ذلك، داخل جلسة `psql` التفاعلية نفسها، عيّن كلمتي المرور باستخدام أمر `\password` التفاعلي (يطلب كلمة المرور بشكل مخفي ويرسل مُحقِّق `SCRAM-SHA-256` مُشتقّاً على طرف العميل دون حفظ النص الصريح في سجل `psql` أو السجلات النصية)، مع مطابقة القيمتين اللتين أُدخلتا في القسم `4.1` لـ `ORDURA_MIGRATOR_PASSWORD` و`ORDURA_APP_PASSWORD`:
+
+```sql
+\password ordura_migrator
+\password ordura_app
 ```
 
 ### 4.3 الخطوة B: تطبيق `Migration 001` (`314d8a6057e6`) ثم `bootstrap_db_roles.py`
@@ -223,20 +251,30 @@ CREATE DATABASE ordura_test WITH TEMPLATE ordura_test_rev006_template ENCODING '
 
 2. **إعادة إحكام `pg_database.datacl` على `ordura_test` الجديدة** (مهم: `CREATE DATABASE ... WITH TEMPLATE` لا ينسخ صلاحيات مستوى قاعدة البيانات نفسها — أعد تنفيذ أوامر القسم `4.6`).
 3. **إعادة التحقق** من `alembic current`, `alembic check`, خلو الجداول الـ `24`, و`S0`.
-4. **إيقاف المثيل المعزول وتنظيف متغيرات الجلسة:**
+4. **إيقاف المثيل المعزول وتنظيف كامل متغيرات جلسة PowerShell (ثم إغلاق الجلسة المؤقتة):**
 
 ```powershell
 & "$pgBin\pg_ctl.exe" -D $pgData stop -m fast
 
 foreach ($var in @(
+    "ENVIRONMENT","DEBUG",
+    "ORDURA_ISOLATED_PG_PORT","ORDURA_TEST_DB","POSTGRES_DB","POSTGRES_PORT",
+    "DATABASE_URL","ORDURA_TEST_DATABASE_URL","ORDURA_POC_DATABASE_URL",
     "ORDURA_BOOTSTRAP_ADMIN_URL","ORDURA_MIGRATOR_PASSWORD","ORDURA_APP_PASSWORD",
     "ORDURA_WORKER_QUEUE_PASSWORD","ORDURA_WORKER_PARSE_PASSWORD","ORDURA_WORKER_APPLY_PASSWORD",
     "ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATABASE_URL",
-    "WORKER_PARSE_DATABASE_URL","WORKER_APPLY_DATABASE_URL"
+    "WORKER_PARSE_DATABASE_URL","WORKER_APPLY_DATABASE_URL",
+    "ORDURA_ALLOW_DESTRUCTIVE_TEST_OPS","ORDURA_ALLOW_SLICE4_003_TESTS"
 )) {
     Remove-Item "Env:$var" -ErrorAction SilentlyContinue
 }
+
+# تنظيف أي متغيرات نصية مؤقتة استُخدمت داخل هذه الجلسة وإزالة الدالة المساعدة:
+Remove-Variable adminPw,pgBin,pgData,pgLog -ErrorAction SilentlyContinue
+Remove-Item Function:\Read-OrduraSecret -ErrorAction SilentlyContinue
 ```
+
+> **ممارسة مُوصى بها:** يجب تنفيذ إعداد قاعدة الاختبار وتشغيلها داخل **جلسة PowerShell مؤقتة** تُغلَق بالكامل فور الانتهاء من خطوات التنظيف أعلاه، لضمان عدم تسرب أي متغيرات اختبار أو أسرار أو إعدادات منفذ `15432` إلى أوامر التطوير اللاحقة.
 
 ---
 

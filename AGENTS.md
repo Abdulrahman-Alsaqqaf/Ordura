@@ -1,166 +1,155 @@
 # AGENTS.md — ORDURA AI Agent Operating Manual
-> **Unified Agent Directives & Engineering Guardrails**  
-> **Applies to:** Antigravity, Claude Code, OpenAI Codex, Cursor, and any autonomous AI coding assistant.  
-> **Version:** 1.0.0 | **Last Updated:** 2026-12-14 | **Target Environment:** Windows 11 / Local Bare-Metal
+> **Unified Agent Directives, Scope Discipline & Engineering Guardrails**
+> **Applies to:** Antigravity, Claude Code, OpenAI Codex, Cursor, and any autonomous AI coding assistant.
+> **Version:** 2.0.0 | **Last Updated:** 2026-12-19 | **Official Classification:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**
 
 ---
 
-## 1. Developer Interaction Protocol (بروتوكول التواصل الإلزامي)
+## 1. Developer Interaction & Scope Governance Protocol (بروتوكول التواصل وحوكمة النطاق)
 
 > [!IMPORTANT]
-> **Mandatory Communication Language & Approval Policy:**
-> 1. **التواصل باللغة العربية:** يجب على وكيل الذكاء الاصطناعي (AI Agent) التحدث والتواصل مع المطور باللغة العربية الواضحة، مع استخدام المصطلحات التقنية الإنجليزية بدقة (مثل: `Webhooks`, `Composite Foreign Keys`, `Row-Level Security`, `Alembic Migrations`).
-> 2. **الشرح قبل التنفيذ:** يجب شرح كل خطوة أو تعديل مقترح بوضوح للمطور **قبل** الشروع في تنفيذه، وتوضيح الملفات المتأثرة.
-> 3. **منع افتراض الموافقة المسبقة:** يُحظر تماماً افتراض موافقة المطور دون إذن صريح وواضح، خاصة في التعديلات الهيكلية، أو عمليات الترحيل (Migrations)، أو تغييرات قاعدة البيانات.
-> 4. **الشفافية في الإبلاغ:** في حال وجود أي غموض، أو تعارض تقني، أو مخاطر أمنية، يجب إيقاف العمل فوراً وإبلاغ المطور بالتفاصيل والبدائل المتاحة.
+> **السياسة التشغيلية المعتمدة لعمل الوكلاء:**
+> **مرونة في التحليل والاقتراح، وانضباط في التنفيذ، وموافقة معمارية قبل توسيع النطاق.**
+
+1. **التواصل باللغة العربية:** يجب التواصل مع المطور باللغة العربية الواضحة مع استخدام المصطلحات التقنية الإنجليزية بدقة (مثل: `Webhooks`, `Composite Foreign Keys`, `Row-Level Security`, `Alembic Migrations`, `OpenAPI`).
+2. **المرونة في التحليل والاقتراح:** يُسمح للوكلاء باستكشاف المستودع، وقراءة الشيفرة والوثائق، وتحليل المشكلات، واقتراح التحسينات أو الإصلاحات المعمارية بحرية في وضع القراءة والتحليل.
+3. **الانضباط في التنفيذ (Bounded Execution):** يُحصر التنفيذ والتعديل حصراً ضمن نطاق المهمة المصرّح به صراحةً.
+4. **موافقة معمارية قبل توسيع النطاق:** عند اكتشاف خلل أو حاجة لتغيير خارج نطاق المهمة المعتمدة، يجب عرضها بوضوح متضمّنةً:
+   - **السبب الجذري (`Root Cause`)**
+   - **الحل المقترح (`Proposed Solution`)**
+   - **المخاطر والأثر (`Risks & Impact`)**
+   - **خطة التحقق والاختبارات (`Validation Plan`)**
+   ويُحظر تماماً تنفيذ أي تغيير خارج النطاق تلقائياً قبل الحصول على موافقة معمارية صريحة.
+5. **منع افتراض الموافقة المسبقة:** يُحظر افتراض موافقة المطور خاصةً في التعديلات الهيكلية، أو تغييرات قاعدة البيانات والترحيلات (`Migrations`)، أو تعديل الأصول المجمدة، أو دمج `Pull Requests`.
+6. **الشفافية والتوقف عند الغموض:** عند وجود تعارض تقني، أو مخاطر أمنية، أو تعارض مع أصل مجمد، أوقف التنفيذ وأبلغ المطور بالتفاصيل والبدائل دون محاولة التفاف.
 
 ---
 
-## 2. Project Overview & Architecture Identity
+## 2. Project Overview & Actual Architecture Baseline
 
-**ORDURA** is an **Order Data Integration & Analytics Platform** designed for multi-delivery restaurant brands. It serves as a unified operational data hub that ingests, cleanses, standardizes, and analyzes lifecycle events and ratings from multiple external delivery partner platforms.
+**ORDURA** هي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** لتكامل بيانات الطلبات والتحليلات التشغيلية للمطاعم متعددة تطبيقات التوصيل.
 
-### Core Philosophy: Mini Enterprise Architecture
-- **Architectural Pattern:** **Modular Monolith** (Python 3.13.1 + FastAPI).
-- **Design Principle:** Professional, scalable, and lean enterprise-grade architecture **without** premature microservices complexity.
-- **Explicitly Deferred Infrastructure:** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Spark, and Kubernetes are deferred for MVP/v1.0. Per `ADR-006`, background webhook processing does **not** use `FastAPI BackgroundTasks`; instead, it relies on a **PostgreSQL Durable Job Queue** (`processing_jobs` with `FOR UPDATE SKIP LOCKED` and atomic `T1/T1r` raw event + job persistence) executed by a standalone `WorkerRuntime` (`backend/app/workers/runtime.py`) handling `PARSE_RAW` and `APPLY_EVENT` stages, lease/heartbeat `CAS` fencing, and `Reaper`/`Releaser`/`Sweeper` maintenance loops across role-isolated database connections.
-- **Frontend:** React + TypeScript (Single-Page Application dashboard for restaurant and platform admins).
-- **Data & ML Processing:** Python, SQL, Pandas, and Scikit-learn (for demand forecasting and promotional recommendation pilot models).
-
-### The Five Functional Components:
-1. **Component 1 — Data Integration & Standardization:** Webhook ingestion gateway, partner signature verification, payload deduplication, and isolated partner adapters converting raw payloads to canonical DTOs.
-2. **Component 2 — Data Engineering & Pipeline:** Idempotent event processing, independent timestamp preservation, out-of-order state resolution, and event logging.
-3. **Component 3 — Database Management & Data Modeling:** Relational schema modeling, multi-tenant isolation, PostgreSQL Row-Level Security (RLS), and Alembic version control.
-4. **Component 4 — Analytics & Business Intelligence:** On-the-fly indexed SQL queries, stage-duration calculations, cancellation attribution, and restaurant performance metrics.
-5. **Component 5 — Machine Learning & Promotional Recommendations:** Lightweight, runnable Scikit-learn models for baseline demand forecasting and data-driven promotional suggestions.
+### Core Architecture: Modular Monolith
+- **Architectural Pattern:** **Modular Monolith** (`Python 3.13` + `FastAPI` + `SQLAlchemy 2.0 Async` + `Pydantic v2` + `PostgreSQL 18.4`).
+- **Durable Queue (`ADR-006`):** لا يستخدم المشروع `FastAPI BackgroundTasks` لمعالجة الـ Webhooks؛ بل يعتمد على طابور مهام دائم في PostgreSQL (`processing_jobs` عبر `FOR UPDATE SKIP LOCKED` ومعاملات `T1/T1r` الذرية) ينفّذه العامل المستقل `WorkerRuntime` (`python -m backend.app.workers` / `backend/app/workers/runtime.py`) لمراحل `PARSE_RAW` و`APPLY_EVENT` مع حراسة `CAS` و`Heartbeat` وحلقات الصيانة (`Reaper`, `Releaser`, `Sweeper`).
+- **Database Schema Baseline:** السلسلة الخطية المجمدة **`Migrations 001 → 006`** (**`REV_006 = b2c3d4e5f606`**، لا توجد `Migration 007`)، بإجمالي **`24` جدولاً تطبيقياً** (`23` نشطاً + جدول `partner_api_credentials` المعزول بـ `GRANT = NONE` و`0` سياسات) و**`8` أدوار PostgreSQL** معزولة (`5` `LOGIN` + `3` `NOLOGIN` لبوابات `SECURITY DEFINER`) و`ENABLE + FORCE RLS`.
+- **Canonical API Contract (`v2.3.0`):** `docs/api/phase2_backend_api_contract.md` يضم **`21` عملية OpenAPI `3.1.0`** (`2` مساري صحة تشغيلية + `19` مسار أعمال وظيفي) إضافةً إلى `4` مسارات توثيق FastAPI منفصلة، ويُتحقق منها آلياً عبر `scripts/check_api_inventory.py`.
+- **Frontend Status:** يحتوي `frontend/` حالياً على حزمة التسليم والتوثيق **`Documentation Handoff v1.1`** فقط (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`). لم يبدأ تنفيذ React/Vite (`Slice F0`) بعد، وتبقى حالة **`Frontend Live Mode = Not Verified`**.
+- **Explicitly Deferred Infrastructure:** `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), و`OD-07` (توقيع Webhook الإنتاجي).
 
 ---
 
-## 3. Verified Local Development Environment
+## 3. Environment & Database Separation Rules
 
-Any AI agent must respect the exact host environment specifications:
-- **Operating System:** Windows 11 Pro (x86_64)
-- **Project Root Directory:** `D:\Projects\Ordura`
-- **Python Version:** `3.13.1` (Active virtual environment at `D:\Projects\Ordura\venv`)
-- **Database Engine:** PostgreSQL `18.4` (Listening on `localhost:5432`, Database: `ordura_dev`)
-- **Node.js Version:** `24.18.0`
-- **Git Version:** `2.47.1` (Default branch in docs: `main`)
-- **Containerization:** **None** (Direct bare-metal local execution; Docker is NOT used).
+تجنّب تماماً افتراض مسارات محلية خاصة بجهاز مطور معيّن؛ استخدم دائماً مسارات نسبية من جذر المستودع (`<REPO_ROOT>`) وبيئة `Python 3.13` الافتراضية النشطة:
 
----
-
-## 4. Mandatory Reading Order (Orientation Protocol)
-
-Before inspecting, writing, or modifying any code, the AI agent **MUST** review the following files in strict sequence:
-1. `AGENTS.md` (This file — Universal guardrails).
-2. `docs/project/PROJECT_STATUS.md` (Current factual state, completed tasks, and next immediate step).
-3. `docs/project/PROJECT_BRIEF.md` (Domain scope, boundaries, personas, and partner integration roles).
-4. `docs/architecture/system_design.md` (Detailed system architecture v2.0).
-5. Approved Architectural Decision Records in `docs/decisions/`:
-   - `ADR-001`: Platform Scope & Modular Monolith Stack.
-   - `ADR-002`: Webhook Ingestion & Polling Deferral.
-   - `ADR-003`: Dedicated Partner API Keys & Branch Mapping.
-   - `ADR-004`: Out-of-Order Events, Deduplication & State Resolution.
-   - `ADR-005`: Direct Indexed Analytics Queries.
-   - `ADR-006`: Durable PostgreSQL Job Queue & Tenant-Scoped `Integration` Entity.
-6. `docs/decisions/open_decisions.md` (Catalog of pending design decisions).
+- **Runtime:** Python `3.13` + PostgreSQL `18.4` (تشغيل محلي مباشر `Bare-Metal` على Windows 11 دون Docker في التطوير والاختبار الحالي، مع تشغيل Offline CI على Linux في GitHub Actions).
+- **Strict Database Separation (حظر الخلط بين قواعد البيانات):**
+  - **قاعدة التطوير المحلية:** `ordura_dev` على **`127.0.0.1:5432`** (`ENVIRONMENT=development`) — محروسة بـ `scripts/dev_db_guard.py` ودليل `docs/development/ordura_dev_bootstrap_and_seed.md`.
+  - **قاعدة الاختبار المعزولة:** `ordura_test` على **`127.0.0.1:15432`** (`ENVIRONMENT=testing`) — محروسة بـ `tests/db_guard.py` (`scope="functional"`) وأدلة `docs/development/ordura_test_isolated_setup.md` و`docs/development/phase3_live_postgresql_test_runbook.md`.
+  - **قاعدة PoC المستقلة:** `ordura_poc_test` على **`127.0.0.1:15432`** (`ORDURA_POC_DATABASE_URL`, `scope="poc"`).
+  - **ممنوع قطعاً** خلط أو توحيد DSNs بين `ordura_dev:5432` و`ordura_test:15432`، أو وضع بيانات `ordura_test:15432` في `.env`.
+- **Line Endings:** يفرض `.gitattributes` نهايات الأسطر `LF` عبر جميع الأنظمة لضمان تطابق بصمات `SHA-256` للملفات المجمدة.
 
 ---
 
-## 5. Invariant Architecture & Security Guardrails
+## 4. Mandatory Reading Order (بروتوكول الاستيعاب قبل التنفيذ)
 
-The AI agent must enforce the following non-negotiable architectural and security principles across all tasks:
-
-### A. System Boundaries & Read-Only Ingestion (ADR-001)
-- **External Partner Delivery Apps are the Single Source of Truth** for operational order state, dispatching, drivers, and GPS tracking.
-- ORDURA is strictly an **ingestion and analytics repository**. ORDURA does NOT dispatch drivers, assign orders, control partner logistics, or mutate partner menus/prices.
-
-### B. Multi-Tenancy Hierarchy & Composite Foreign Keys
-- A restaurant organization is a `Tenant` (`tenants`).
-- A restaurant has multiple geographical branches (`branches`).
-- Roles:
-  - `Platform Super Admin`: Global cross-tenant governance and partner ingestion monitoring.
-  - `Restaurant Admin`: Access to all branches belonging exclusively to their `tenant_id`.
-  - `Branch Supervisor`: Authorized to oversee one or multiple assigned branches **strictly within the same restaurant (`tenant_id`)**.
-- **Composite Foreign Key Requirement:** All associations linking users to branches (`user_branch_assignments` or similar) **MUST** enforce composite foreign keys referencing `(tenant_id, branch_id)`. Linking a user to a branch belonging to another tenant is structurally forbidden by schema constraints.
-
-### C. Partner Integration & Store Mapping Rules (ADR-003)
-- `DeliveryPartner` (`delivery_partners`) is an independent platform-level entity.
-- **MVP Rule:** Exactly **one active branch mapping per restaurant per delivery partner** at any given time.
-- **Store ID Reusability Ban:** An `external_store_id` previously registered for a specific delivery partner **CAN NEVER be reused or reassigned**, even if the original mapping is deactivated (`is_active = false`). This preserves absolute audit trail integrity.
-- **Partner API Key Security:**
-  - Partner integration secrets MUST NEVER be stored in plain text.
-  - Secret credentials are authenticated via `HMAC-SHA256` hashing with a cryptographic **Pepper stored outside the database** (in environment variables).
-  - Credentials table must include a `pepper_version` integer to facilitate seamless zero-downtime key and pepper rotation.
-  - Partner keys grant **Least Privilege write-only permissions** to ingest webhooks for active mapped branches. Partners have zero read access to tenant dashboards or other delivery partners.
-
-### D. PostgreSQL Row-Level Security (RLS) Fail-Closed Standard
-- Tenant data isolation is enforced at the database layer via PostgreSQL RLS policies.
-- Every tenant-scoped query must execute within an active transaction where `tenant_id` is injected via `SET LOCAL ordura.current_tenant_id = '...'` or `set_config('ordura.current_tenant_id', '...', true)`.
-- **Fail-Closed Guarantee:** If the tenant context is absent or empty, RLS policies must default to denying all access (returning 0 rows / raising an error).
-- The application database user must be a dedicated, non-superuser role without `BYPASSRLS` privileges.
-
-### E. Idempotency, Timestamping & State Resolution (ADR-004)
-- **Order Deduplication:** Enforced by unique constraint `UNIQUE(delivery_partner_id, external_order_id)`.
-- **Event Deduplication:** When provided by the partner, `external_event_id` is authoritative via `UNIQUE(delivery_partner_id, external_event_id) WHERE external_event_id IS NOT NULL`.
-- **Missing External Event ID:** Use payload hashing within a sliding window (2-5 minutes) as a heuristic mitigation helper against network retries. Never merge distinct events.
-- **Independent Timestamps:** All events in `order_status_events` must store both `event_timestamp` (source time in UTC) and `received_at` (server arrival in UTC).
-- **Terminal States & No Regressions:** Once an order reaches `DELIVERED` or `CANCELLED`, `current_status` can NEVER transition back to an earlier state. Out-of-order events must be logged in `order_status_events` with `is_anomaly = true` without corrupting `orders.current_status`.
-- **Missing Intermediate States:** If intermediate lifecycle events are skipped by the partner, analytics queries must return `NULL` for missing durations rather than fabricating estimates.
+قبل تعديل الشيفرة أو الوثائق، راجع حسب نطاق مهمتك:
+1. `AGENTS.md` (هذا الملف).
+2. `docs/project/PROJECT_STATUS.md` (الحالة الفعلية المدمجة على `main` ونقطة التوقف).
+3. `docs/README.md` (فهرس الوثائق والتمييز بين النشط والمجمد).
+4. `docs/project/PROJECT_BRIEF.md` و`docs/project/PROJECT_ROADMAP.md`.
+5. المرجعيات المعمارية المجمدة عند الحاجة في `docs/architecture/` و`docs/decisions/` (`ADR-001` .. `ADR-006`) و`docs/decisions/open_decisions.md`.
+6. `docs/api/phase2_backend_api_contract.md` (لأي عمل يمس الـ API أو الواجهة الأمامية).
 
 ---
 
-## 6. Database & Alembic Migration Guardrails
+## 5. Frozen Assets & SHA-256 Protection (قيد صارم)
 
-1. **NO Manual DDL:** Never execute raw `CREATE TABLE`, `ALTER TABLE`, or `DROP TABLE` statements directly in PostgreSQL.
-2. **NO Unauthorized Migrations:** Never run `alembic upgrade head`, `alembic revision`, or apply schema modifications without explicit developer approval.
-3. **Model-First Workflow:** Every schema change must be authored as a SQLAlchemy 2.0 model in `backend/app/models/`, reviewed, and then autogenerated via Alembic.
-4. **Reversible Migrations:** Every migration script must implement a clean, tested `downgrade()` function matching the `upgrade()` logic.
+يُحظر تماماً تعديل أو إعادة تنسيق أو إعادة تسمية أو تحريك أي أصل مجمّد دون **موافقة معمارية مستقلة وصريحة**، كما يُحظر تماماً تعديل أي بصمة `SHA-256` ثابتة داخل الاختبارات لتجاوز فشل:
+
+1. **ملفات التوثيق المجمدة المحمية ببصمات `SHA-256` (`13` ملفاً):**
+   - `docs/decisions/ADR-001-platform-scope-and-core-stack.md` .. `ADR-006-durable-pg-queue-and-tenant-integration.md` (`6`)
+   - `docs/planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md` و`docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md` (`2`)
+   - `docs/architecture/ordura_ingestion_pipeline_v0.3.1.1.docx`, `ordura_canonical_order_model_v1.1.docx`, `ORDURA – Backend Architecture & Project Structure v0.1.md`, `ORDURA – Database Design & ERD v0.1.md` (`4`)
+   - `docs/academic/ordura_graduation_project_report_v6.docx` (`1` — أرشيف ثنائي مجمّد)
+2. **الأصول البرمجية والترحيلات المحمية ببصمات `SHA-256` (`8` ملفات):**
+   - `alembic/env.py`
+   - `tests/db_guard.py`
+   - الترحيلات الستة المجمدة في `alembic/versions/` (`001` إلى `006`).
+
+عند رصد تناقض بين وثيقة نشطة وأصل مجمّد، صحّح الوثيقة النشطة فقط إذا كان ذلك مدعوماً بالقرارات المعتمدة، وإلا فسجّل التناقض في التقرير دون لمس الأصل المجمّد.
 
 ---
 
-## 7. Code Quality, Testing & TDD Workflow
+## 6. Invariant Architecture & Security Guardrails
 
-1. **Test-Driven Slices:** Build features in thin, verifiable vertical slices. Write or update tests in `tests/` before declaring work finished.
-2. **Async HTTP Testing:** Use `httpx.AsyncClient` with `ASGITransport(app=app)` as established in `tests/conftest.py`.
-3. **Execution Command:** Execute tests using the project virtual environment:
+### A. System Boundaries (`ADR-001`)
+- أنظمة شركات التوصيل الخارجية هي **Single Source of Truth** للعمليات الميدانية والسائقين و`GPS`.
+- ORDURA مستودع تكامل وتوحيد وكتالوج وتحليلات فقط؛ يُمنع تغيير حالة الطلب يدوياً (`origin = STAFF`) أو تعديل قوائم/أسعار الشركاء أو إضافة متطلبات اشتراكات/فوترة تجارية.
+
+### B. Multi-Tenancy, RBAC & Composite Foreign Keys
+- الأدوار الرسمية الثلاثة للتطبيق: `PLATFORM_SUPER_ADMIN`, `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`.
+- جميع الروابط المقيّدة بالمستأجر (مثل `user_branch_assignments`، و`branch_partner_mappings`، و`partner_menu_item_mappings`، و`order_items`) تفرض **Composite Foreign Keys** تشمل `tenant_id` لمنع أي ربط عابر للمستأجرين على مستوى المخطط.
+
+### C. PostgreSQL Row-Level Security (`FORCE RLS`) & Role Isolation (`F-08` / `F-14` / `T45`)
+- جميع الجداول التطبيقية الـ `24` تعمل تحت **`ENABLE + FORCE RLS`** بنموذج **Fail-Closed** (`SET LOCAL ordura.current_tenant_id` داخل المعاملة).
+- **قيد `F-14` غير قابل للتخفيف:** يتصل كل مسار مباشرةً بدوره المخصص (`ordura_app`, `ordura_migrator`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`) دون أي fallback إلى `DATABASE_URL` ودون أي `SET ROLE` أو `SET LOCAL ROLE`.
+- يُحظر تماماً تجاوز حراس قاعدة البيانات (`tests/db_guard.py`, `scripts/dev_db_guard.py`) أو تخفيف فحوصات `F-14` أو `T45`.
+
+### D. Idempotency, Timestamps & State Resolution (`ADR-004` / `ADR-006`)
+- حفظ الطوابع الزمنية المستقلة (`event_timestamp` و`received_at` بتوقيت UTC) في سجل تاريخي غير قابل للتعديل (`order_status_history`) دون ارتداد الحالات النهائية (`DELIVERED`, `CANCELLED`).
+- استخدام `content_hash v1` و`order_content_revisions` (بلا `raw_payload` أو `source_extras` أو PII) مع عزل `SAVEPOINT Option B`.
+- المصادقة الإنتاجية للـ Webhooks (`OD-07`) مؤجلة كـ `Future Work`؛ و`ORDURA-DEV-AUTH-v1` مخصصة لبيئة التطوير فقط وتفشل مغلقةً في `production`.
+
+---
+
+## 7. Database & Alembic Migration Guardrails
+
+1. **NO Manual DDL:** يُحظر تنفيذ `CREATE TABLE` أو `ALTER TABLE` أو `DROP TABLE` يدوياً في PostgreSQL.
+2. **NO Unauthorized Migrations or Destructive DB Ops:** يُحظر تشغيل `alembic upgrade`, `alembic downgrade`, `alembic revision`, أو أي عمليات قاعدة بيانات مدمرة دون موافقة صريحة؛ و**يُحظر تنفيذها تماماً لمجرد التحقق من مهمة توثيقية**.
+3. **Linear Migration Chain — NO Unauthorized `alembic merge heads`:** تحافظ ORDURA على سلسلة ترحيلات خطية (`001 → 006`). يُحظر تنفيذ `alembic merge heads` دون مبرر معماري واضح وموافقة صريحة.
+4. **Model-First & Reversible:** أي ترحيل مستقبلي مصرّح به يبدأ من نماذج `backend/app/models/`، ويُطبّق بدور `ordura_migrator` حصراً (`ALEMBIC_DATABASE_URL`)، ويجب أن يتضمن `downgrade()` قابلة للتراجع ومغلقة الفشل.
+
+---
+
+## 8. Verification & Testing Rules
+
+1. **Offline Tests (الأمر الوحيد المعتمد):**
    ```powershell
-   .\venv\Scripts\pytest
+   python scripts/run_offline_tests.py
    ```
-4. **Preserve Documentation & Comments:** Maintain existing docstrings, inline comments, and type hints. Do not perform sweeping refactors on working code.
+   - يشغّل بالضبط الدوال الأساسية الـ **`200`** المسجلة في `tests/conftest.py::EXPLICIT_OFFLINE_TESTS_BY_PATH` دون PostgreSQL ودون `.env`/DSNs.
+   - لا تستخدم `pytest` العام أو الجزئي (`-k`, `-m`) كبديل عن المشغّل المعتمد.
+2. **API Inventory Drift Check:**
+   ```powershell
+   python scripts/check_api_inventory.py
+   ```
+   - يتحقق دون قاعدة بيانات من تطابق المسارات المسجّلة في FastAPI مع `docs/api/phase2_backend_api_contract.md` (`operational=2, functional=19, openapi_total=21, docs_utility=4`).
+3. **Live & PoC Tests:**
+   - اختبارات `Live` (`98` دالة أساسية على `ordura_test @ 127.0.0.1:15432`) واختبارات `PoC` (`9` دوال أساسية على `ordura_poc_test @ 127.0.0.1:15432`) **لا تُشغَّل** دون تجهيزاتها وحراساتها وتفويضها المستقل.
+4. **Diff Hygiene:** نفّذ `git diff --check` قبل الالتزام وتأكد من خلو ملفات Markdown من أي تصنيف تجاري محظور.
 
 ---
 
-## 8. Version Control & Git Collaboration Protocol
+## 9. Version Control & Git Collaboration Protocol
 
-1. **Branch Protection:** The target repository branch is `main`. Direct commits or pushes to `main` are strictly forbidden.
+1. **سياسة الفرع `main` (`Main Branch Policy`):** يُحظر الالتزام أو الدفع المباشر (`Direct Push`) إلى `main` كسياسة عمل إلزامية للفريق والوكلاء، وليست حماية تقنية مفعّلة حالياً في GitHub (`main.protected = false` ولا توجد Rulesets مفعّلة). كما يُحظر استخدام `git reset --hard` أو حذف الفروع أو `Force Push`.
 2. **Branch Naming Standard:**
-   - Features: `feat/<component>-<short-description>`
-   - Bug fixes: `fix/<issue-number>-<short-description>`
-   - Documentation: `docs/<topic>`
-   - Refactoring: `refactor/<target>`
-3. **Commit Messages:** Use Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
-4. **Secrets Hygiene:** Never commit `.env`, credentials, private keys, or dump files. Inspect `git status` thoroughly.
-
----
-
-## 9. Handoff & Documentation Integrity Duties
-
-At the conclusion of any task, the AI agent must:
-1. Update `docs/project/PROJECT_STATUS.md` to reflect actual completed items, current blocking points, and next steps.
-2. If an architectural decision was finalized, document it via a new ADR in `docs/decisions/` and update `docs/decisions/open_decisions.md` and `docs/README.md`.
-3. Inform the developer clearly of what was created, tested, and any remaining open items.
+   - الميزات: `feat/<component>-<short-description>`
+   - الإصلاحات: `fix/<topic-or-issue>`
+   - التوثيق: `docs/<topic>`
+   - الاختبارات: `test/<topic>`
+   - إعادة الهيكلة: `refactor/<target>`
+3. **Commit Messages & PRs:** استخدم Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`) وافتح Pull Request نحو `main` مستخدماً `.github/PULL_REQUEST_TEMPLATE.md` دون دمج ذاتي قبل المراجعة والاعتماد.
+4. **Secrets Hygiene:** لا تلتزم بـ `.env` أو كلمات مرور أو مفاتيح خاصة أو مخرجات مؤقتة.
 
 ---
 
 ## 10. File & Directory Naming Policy
 
-All AI coding agents **MUST** enforce the repository naming policy defined in [`docs/standards/naming_conventions.md`](./docs/standards/naming_conventions.md):
-
-1. **Read before creating or renaming:** Consult `docs/standards/naming_conventions.md` before creating or renaming any file or directory.
-2. **Follow the standard and its exceptions:** Apply `lowercase_snake_case` to new files and directories while strictly respecting all documented tool, ADR, Alembic, and frozen-baseline exceptions.
-3. **No ad-hoc or arbitrary names:** Never create files with arbitrary names or suffixes such as `(1)`, `final_final`, or `new_version`.
-4. **Protect existing files:** Never automatically rename or delete existing files because of legacy naming; existing and frozen files require explicit separate authorization.
-5. **Maintain reference integrity on authorized renames:** When explicitly authorized to rename a file, search the repository and update all affected mutable links, paths, and imports.
-6. **Stop on ambiguity:** If naming, placement, or exception applicability is unclear, pause immediately and request developer review before proceeding.
-
+يلتزم جميع الوكلاء بسياسة التسمية في [`docs/standards/naming_conventions.md`](./docs/standards/naming_conventions.md):
+1. اعتماد `lowercase_snake_case` لكل ملف أو مجلد جديد مع احترام الاستثناءات الموثّقة (`README.md`, `AGENTS.md`, `ADR-###-...`, قوالب Alembic، وملفات `.github/` القياسية).
+2. منع الأسماء العشوائية أو اللواحق مثل `(1)` أو `final_final`.
+3. عدم إعادة تسمية أو حذف الملفات القائمة أو المجمدة دون تفويض صريح ومستقل وتحديث كافة المراجع المتأثرة.

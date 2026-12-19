@@ -1,6 +1,6 @@
 # وثيقة التصميم المعماري لنظام ORDURA (الإصدار 2.0 — وثيقة وصفية مبكرة محدّثة البيانات الوصفية)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** متخصصة في تكامل بيانات الطلبات والتحليلات للمطاعم متعددة شركات التوصيل (`Order Data Integration & Analytics Platform`).\
-> **تاريخ الاعتماد المبدئي:** `2026-10-26` | **آخر مواءمة للبيانات الوصفية:** `2026-12-17` (`Pre-Phase 3 Gate — Slice 4`)\
+> **تاريخ الاعتماد المبدئي:** `2026-10-26` | **آخر مواءمة للبيانات الوصفية:** `2026-12-19` (`PR2 — Documentation Alignment فوق main @ 02546f2`)\
 > **الحالة:** وثيقة تصميم معماري وصفية مبكرة (`Descriptive Architecture Overview — v2.0 Metadata Aligned`). تُحفظ تفاصيلها المفاهيمية تاريخياً، بينما تحكم المرجعيات المجمدة تفاصيل التنفيذ الفعلي.\
 > **النسخة المؤرشفة السابقة:** تم أرشفة الإصدار 1.0 التشغيلي في [`docs/architecture/archive/design_v1_archive.md`](./archive/design_v1_archive.md).\
 > **سجلات القرارات المعمارية المعتمدة والمجمدة:** [`ADR-001`](../decisions/ADR-001-platform-scope-and-core-stack.md) \| [`ADR-002`](../decisions/ADR-002-webhook-ingestion-and-polling-deferral.md) \| [`ADR-003`](../decisions/ADR-003-partner-api-key-and-branch-mapping.md) \| [`ADR-004`](../decisions/ADR-004-out-of-order-events-and-state-resolution.md) \| [`ADR-005`](../decisions/ADR-005-direct-indexed-analytics-queries.md) \| [`ADR-006`](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md)\
@@ -8,12 +8,12 @@
 > **سجل متابعة القرارات:** [`docs/decisions/open_decisions.md`](../decisions/open_decisions.md).
 
 > [!NOTE]
-> **ملاحظة المواءمة المعمارية والحالة الفعلية (`2026-12-17` — `Pre-Phase 3 Decision Freeze v1.0`):**
+> **ملاحظة المواءمة المعمارية والحالة الفعلية (`2026-12-19` — `main @ 02546f2`):**
 > - **التصنيف الرسمي:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو فئات مدفوعة، مع استمرار العزل متعدد المستأجرين و`PostgreSQL FORCE RLS` وصلاحيات الفروع كما هي.
-> - **البنية التشغيلية الفعلية (تحلّ محل المسودات المبكرة داخل النص أدناه):** استُبدل استخدام `FastAPI BackgroundTasks` المذكور تاريخياً في §4 بطابور مهام دائم في PostgreSQL (`processing_jobs` عبر `FOR UPDATE SKIP LOCKED`) وعامل مستقل `WorkerRuntime` وفق [`ADR-006`](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md)؛ كما تستخدم البيئة الفعلية `Python 3.13.1` و`PostgreSQL 18.4` و`8` أدوار معزولة وترحيلات `Migrations 001–006` وحالات الطلب السبع المعتمدة في `Canonical Order Model` (`NEW`, `PENDING_CONFIRMATION`, `PREPARING`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`).
-> - **الكتالوج الموحد للأصناف:** تأسّست جداول `menu_items` و`partner_menu_item_mappings` في `Migration 005` (`Pre-Phase 3 Slice 1`)، فيما تظل واجهات CRUD وحل الربط داخل `APPLY_EVENT` مجدولةً لـ **`Phase 3 Backend Prep`** (غير منفّذة بعد).
-> - **العناصر غير المنفّذة وتصنيفها الصريح:** `OD-05` (تقييمات العملاء) و`Partner C` مصنّفان **`Deferred`**؛ لوحة `PLATFORM_SUPER_ADMIN` و`TM` و`Purger` و`OD-07` (HMAC/`AES-256-GCM` الإنتاجي) و`OD-08` مصنّفة **`Future Work`**؛ تغيير حالة الطلب يدوياً (`origin = STAFF`) مصنّف **`Out of Scope`** وفق `ADR-001`.
-> - **خارطة الطريق وجرد الواجهات المعتمدان:** راجع [`docs/project/PROJECT_ROADMAP.md`](../project/PROJECT_ROADMAP.md) (`v2.0.0`) و[`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) و[`docs/api/phase2_backend_api_contract.md`](../api/phase2_backend_api_contract.md) (`v2.1.0`).
+> - **البنية التشغيلية الفعلية (تحلّ محل المسودات المبكرة داخل النص أدناه):** استُبدل استخدام `FastAPI BackgroundTasks` المذكور تاريخياً في §4 بطابور مهام دائم في PostgreSQL (`processing_jobs` عبر `FOR UPDATE SKIP LOCKED`) وعامل مستقل `WorkerRuntime` (`python -m backend.app.workers`) وفق [`ADR-006`](../decisions/ADR-006-durable-pg-queue-and-tenant-integration.md)؛ كما تستخدم البيئة الفعلية `Python 3.13` و`PostgreSQL 18.4` و`8` أدوار معزولة وترحيلات `Migrations 001–006` (`REV_006 = b2c3d4e5f606`، بلا `Migration 007`) وحالات الطلب السبع المعتمدة في `Canonical Order Model` (`NEW`, `PENDING_CONFIRMATION`, `PREPARING`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`).
+> - **الكتالوج الموحد للأصناف (`Phase 3 Backend Prep`):** تأسّست جداول `menu_items` و`partner_menu_item_mappings` في `Migration 005`، واكتمل ودُمج تنفيذ واجهات الكتالوج الثمانية وحل الربط داخل `APPLY_EVENT` (`P3-BP-1..3` — `Option 1A`) في `main` عبر **PR #7** و**PR #8**؛ بينما تظل الواجهة الأمامية `Phase 3 Frontend` (`Slice F0`) غير مبدوءة (حزمة تسليم توثيقية `v1.1` فقط في `frontend/` عبر **PR #10** و`Frontend Live Mode = Not Verified`).
+> - **العناصر غير المنفّذة وتصنيفها الصريح:** `P3-BP-4` (`Historical Backfill` / `OAD-04`) و`/api/v1/catalog/unmapped-items` (`OAD-07 A1`) و`OD-05` (تقييمات العملاء) و`Partner C` مصنّفة **`Deferred`**؛ لوحة `PLATFORM_SUPER_ADMIN` و`TM` و`Purger` و`OD-07` (HMAC/`AES-256-GCM` الإنتاجي) و`OD-08` مصنّفة **`Future Work`**؛ تغيير حالة الطلب يدوياً (`origin = STAFF`) مصنّف **`Out of Scope`** وفق `ADR-001`.
+> - **خارطة الطريق وجرد الواجهات المعتمدان:** راجع [`docs/project/PROJECT_ROADMAP.md`](../project/PROJECT_ROADMAP.md) (`v2.3.0`) و[`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) و[`docs/api/phase2_backend_api_contract.md`](../api/phase2_backend_api_contract.md) (`v2.3.0` — `21` عملية OpenAPI).
 
 ---
 
@@ -346,7 +346,7 @@ ORDURA لا تصدر أوامر لتغيير حالة الطلب، بل تتفا
 
 ## 10. مراحل التنفيذ ومعايير النجاح (Phased Roadmap — السجل التاريخي الأولي)
 
-> **تحديث حالة خارطة الطريق (`2026-12-17`):** يوثّق هذا القسم التخطيط الأولي لـ `v2.0` (`2026-10-26`) لأغراض الحفظ التاريخي فقط. اكتملت المراحل `Phase 0` و`Phase 1` و`Phase 2 (Slices 1–6)` فعلياً، وتُدار `Pre-Phase 3 Gate` والمراحل المتبقية (`Phase 3` إلى `Phase 6`) وفق الخارطة المحدثة في [`docs/project/PROJECT_ROADMAP.md`](../project/PROJECT_ROADMAP.md) (`v2.0.0`) والحالة الفعلية في [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md).
+> **تحديث حالة خارطة الطريق (`2026-12-19`):** يوثّق هذا القسم التخطيط الأولي لـ `v2.0` (`2026-10-26`) لأغراض الحفظ التاريخي فقط. اكتملت ودُمجت فعلياً المراحل `Phase 0` و`Phase 1` و`Phase 2 (Slices 1–6)` و`Pre-Phase 3 Gate (Slices 1–4)` و`Phase 3 Backend Prep (P3-BP-1..3)`، وتُدار المراحل المتبقية (`Phase 3 Frontend` إلى `Phase 6`) وفق الخارطة المحدثة في [`docs/project/PROJECT_ROADMAP.md`](../project/PROJECT_ROADMAP.md) (`v2.3.0`) والحالة الفعلية في [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md).
 
 تم ترتيب المراحل وفق منهجيتي `planning-and-task-breakdown` و `incremental-implementation` كشرائح برمجية تراكمية رأسية تضمن التحقق من مسار العمل الفعلي بأسرع وتيرة:
 
@@ -428,3 +428,4 @@ ORDURA لا تصدر أوامر لتغيير حالة الطلب، بل تتفا
 | :---: | :---: | :--- |
 | `2.0` | `2026-10-26` | صياغة وثيقة التصميم المعماري الوصفية الإصدار 2.0 بعد أرشفة الإصدار 1.0 التشغيلي. |
 | `2.0 (Metadata Aligned)` | `2026-12-17` | مواءمة البيانات الوصفية ضمن `Pre-Phase 3 Gate — Slice 4`: تثبيت التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**، وإضافة مرجع `ADR-006` والمرجعيات الحاكمة المجمدة، وتوضيح الفروق مع التنفيذ الفعلي (`WorkerRuntime`، `Migrations 001–006`، تصنيف `Deferred`/`Future Work`/`Out of Scope`) مع حفظ النص التاريخي لـ `v2.0` دون محوه. |
+| `2.0 (Metadata Re-Aligned)` | `2026-12-19` | تحديث ملاحظات المواءمة لخط أساس `main @ 02546f2` (اكتمال ودمج `Phase 3 Backend Prep` وعقد `API v2.3.0` / `21` عملية OpenAPI وحزمة تسليم `frontend/` `v1.1`) دون تغيير النص التاريخي الوصفي أو المرجعيات المجمدة. |

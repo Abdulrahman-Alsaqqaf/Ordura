@@ -16,7 +16,7 @@
 
 | العنصر | القيمة المعتمدة | المرجع المصدري |
 | :--- | :--- | :--- |
-| **نظام التشغيل والبيئة** | Windows 11 Pro (تشغيل محلي مباشر `Bare-Metal` بلا Docker)، Python `3.13.1` (`.\venv`) | [`AGENTS.md`](../../AGENTS.md) |
+| **نظام التشغيل والبيئة** | Windows 11 Pro (تشغيل محلي مباشر `Bare-Metal` بلا Docker)، Python `3.13.x` داخل بيئة افتراضية محلية `.\venv` تُنشأ في النسخة النظيفة (راجع القسم `3` لتسجيل الإصدار الفعلي) | [`AGENTS.md`](../../AGENTS.md) · [`requirements.txt`](../../requirements.txt) |
 | **محرك قاعدة البيانات** | **PostgreSQL `18.4`** (مثيل معزول مستقل عن خدمة التطوير) | [`tests/test_phase3_live_catalog_and_apply_event_gate.py`](../../tests/test_phase3_live_catalog_and_apply_event_gate.py) |
 | **المضيف والمنفذ المعزول** | **`127.0.0.1:15432`** (الافتراضي في `DEFAULT_ISOLATED_PG_PORT = 15432`) | [`tests/db_guard.py`](../../tests/db_guard.py) |
 | **قاعدة الاختبار المستهدفة** | **`ordura_test`** (القائمة البيضاء الحصرية لنطاق `scope="functional"`) | `ALLOWED_FUNCTIONAL_TEST_DBS` في [`tests/db_guard.py`](../../tests/db_guard.py) |
@@ -106,9 +106,56 @@ $env:WORKER_APPLY_DATABASE_URL = "postgresql+asyncpg://ordura_worker_apply:<SECR
 
 ---
 
-## 3. خطوات التحقق والجمع والتشغيل (`Execution`)
+## 3. إعداد بيئة Python والاعتماديات (`Python Environment Setup`)
 
-### 3.1 الخطوة 1: التحقق من هوية قاعدة الاختبار قبل التشغيل
+لا تتضمن النسخة النظيفة المستنسخة من المستودع (`Clean Clone`) مجلد `.\venv` (إذ يُستبعد `venv/` عبر [`.gitignore`](../../.gitignore)). لذا يجب إنشاء البيئة الافتراضية وتثبيت الاعتماديات داخل جذر المستودع قبل جمع أو تشغيل أي اختبارات:
+
+> **الفصل الإلزامي بين مواصفة `AGENTS.md` وإصدار بيئة التشغيل الفعلية:** يذكر ملف [`AGENTS.md`](../../AGENTS.md) مواصفة تاريخية (`Python 3.13.1`)، بينما استُخدمت في تشغيلات سابقة بيئة بإصدار فعلي مختلف (`Python 3.13.18`). لا يُفترَض تطابق رقم الإصدار الفرعي (`Patch Version`) تلقائياً؛ بل يجب دائماً استخراج وتسجيل رقم إصدار Python الدقيق من بيئة التشغيل الفعلية المستخدمة في كل جولة تحقق (`.\venv\Scripts\python.exe --version`).
+
+### 3.1 فحص إصدارات Python المثبتة على Windows
+
+تحقق من إصدارات Python المثبتة ومساراتها الفعلية عبر `Python Launcher` على Windows:
+
+```powershell
+py -0p
+```
+
+تأكد من توفر إصدار متوافق من سلسلة `Python 3.13` قبل إنشاء البيئة الافتراضية.
+
+### 3.2 إنشاء البيئة الافتراضية داخل المستودع النظيف
+
+من جذر المستودع، أنشئ البيئة الافتراضية المحلية `.\venv` باستخدام فرع `Python 3.13`:
+
+```powershell
+py -3.13 -m venv .\venv
+```
+
+### 3.3 تثبيت الاعتماديات من `requirements.txt`
+
+ثبّت جميع اعتماديات المشروع المعتمدة من [`requirements.txt`](../../requirements.txt) حصراً داخل البيئة الافتراضية الجديدة:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 3.4 التحقق من إصدار Python والاعتماديات بعد التثبيت
+
+بعد اكتمال التثبيت (ودون فتح أي اتصال بقاعدة البيانات)، تحقّق من إصدار Python الدقيق في البيئة الفعلية وسلامة الاعتماديات المثبتة وسجّل المخرج ضمن أدلة التشغيل:
+
+```powershell
+.\venv\Scripts\python.exe --version
+.\venv\Scripts\python.exe -m pytest --version
+.\venv\Scripts\python.exe -m alembic --version
+.\venv\Scripts\python.exe -m pip check
+```
+
+> **تفضيل `.\venv\Scripts\python.exe -m pytest`:** تعتمد كافة أوامر الاختبار في هذا الدليل استدعاء `.\venv\Scripts\python.exe -m pytest` صراحةً بدلاً من الاعتماد على مشغّل `pytest` وحده، لضمان استخدام مفسّر البيئة الافتراضية نفسها (`sys.executable`) في تشغيل الاختبارات وفي استدعاء `alembic check` الفرعي داخل `S0`، وتجنّب أي التباس مع بيئات Python أخرى على النظام.
+
+---
+
+## 4. خطوات التحقق والجمع والتشغيل (`Execution`)
+
+### 4.1 الخطوة 1: التحقق من هوية قاعدة الاختبار قبل التشغيل
 
 قبل تشغيل أي اختبار يكتب بيانات اصطناعية:
 1. تحقق من أن مثيل PostgreSQL `18.4` المعزول يعمل على `127.0.0.1:15432` (وليس `5432`)، وأن متغيرات الـ DSN الخمسة مضبوطة في ذاكرة الجلسة وتشير حصراً إلى `127.0.0.1:15432/ordura_test` بأسماء الأدوار الخمسة المطابقة.
@@ -129,22 +176,22 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
 3. نفّذ أولاً اختبار الفحص القبلي للقراءة فقط **`S0`** (`0` كتابات على القاعدة) للتحقق الحي من هوية القاعدة (`LiveDbIdentity` عبر الأدوار الخمسة)، و`alembic_version = b2c3d4e5f606`، و`python -m alembic check` (`0` انحراف)، والأدوار الثمانية، والعضويات الثلاث، و`pg_database.datacl`، وتفعيل `ENABLE + FORCE RLS` على الجداول الـ `24`:
 
 ```powershell
-.\venv\Scripts\pytest -v tests/test_phase3_live_catalog_and_apply_event_gate.py -k "test_live_p3_s0_preflight"
+.\venv\Scripts\python.exe -m pytest -v tests/test_phase3_live_catalog_and_apply_event_gate.py -k "test_live_p3_s0_preflight"
 ```
 
 > **قاعدة إيقاف:** إذا فشل `S0` لأي سبب، **توقف فوراً ولا تشغّل `L1-*` أو `L2-*`** حتى تُعالَج حالة البيئة أو يُفوَّض إجراء استعادة نظيفة من `ordura_test_rev006_template`.
 
-### 3.2 الخطوة 2: جمع الاختبارات دون تنفيذ (`pytest --collect-only`)
+### 4.2 الخطوة 2: جمع الاختبارات دون تنفيذ (`pytest --collect-only`)
 
 للتحقق من اكتشاف الاختبارات الثلاثة عشر بدقة دون تنفيذها (مع بقاء التزام `conftest.py` بفحص أي متغير DSN موجود في البيئة عند الاستيراد):
 
 ```powershell
-.\venv\Scripts\pytest --collect-only -q tests/test_phase3_live_catalog_and_apply_event_gate.py
+.\venv\Scripts\python.exe -m pytest --collect-only -q tests/test_phase3_live_catalog_and_apply_event_gate.py
 ```
 
 المخرج المتوقع: **`13 tests collected`** مطابقةً للجدول أدناه.
 
-### 3.3 فهرس الاختبارات الحية الثلاثة عشر ومتطلبات الـ DSN الدقيقة لكل اختبار
+### 4.3 فهرس الاختبارات الحية الثلاثة عشر ومتطلبات الـ DSN الدقيقة لكل اختبار
 
 جميع المتطلبات أدناه مسجّلة حرفياً في `tests/conftest.py::PER_TEST_REQUIRED_DSNS` وتُفرض تلقائياً قبل إعداد أي `fixture`:
 
@@ -164,21 +211,21 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
 | 12 | **`L2-05`** | `test_live_p3_l2_05_l1_l2_concurrency_exact_pg_locks_proof_and_zero_deadlocks` | `ALEMBIC`, `APP`, `WORKER_QUEUE`, `WORKER_PARSE`, `WORKER_APPLY` | يلتزم ببيانات تزامن اصطناعية (`NullPool`, `delta_deadlocks == 0`) |
 | 13 | **`L2-06`** | `test_live_p3_l2_06_t45_four_layers_60_live_denials_and_parse_raw_zero_catalog` | `ALEMBIC`, `APP`, `WORKER_QUEUE`, `WORKER_PARSE`, `WORKER_APPLY` | يلتزم ببيانات الأساس؛ 60 مسبر رفض `42501` تتراجع |
 
-### 3.4 الخطوة 3: تشغيل الاختبارات الحية الثلاثة عشر صراحةً
+### 4.4 الخطوة 3: تشغيل الاختبارات الحية الثلاثة عشر صراحةً
 
 لتشغيل الحزمة الحية الكاملة (`13` اختباراً — جميعها تحمل الوسم `@pytest.mark.db_integration`):
 
 ```powershell
-.\venv\Scripts\pytest -v -rs -m db_integration tests/test_phase3_live_catalog_and_apply_event_gate.py
+.\venv\Scripts\python.exe -m pytest -v -rs -m db_integration tests/test_phase3_live_catalog_and_apply_event_gate.py
 ```
 
 ولتشغيل اختبار واحد محدد عند التشخيص (مع استبدال اسم الدالة من الجدول أعلاه):
 
 ```powershell
-.\venv\Scripts\pytest -v tests/test_phase3_live_catalog_and_apply_event_gate.py::test_live_p3_l1_05_composite_fks_and_rls_aware_on_delete_restrict
+.\venv\Scripts\python.exe -m pytest -v tests/test_phase3_live_catalog_and_apply_event_gate.py::test_live_p3_l1_05_composite_fks_and_rls_aware_on_delete_restrict
 ```
 
-### 3.5 الفرق بين الاختبارات `Offline` والاختبارات `Live` (نموذج `Fail-Closed Default-Require`)
+### 4.5 الفرق بين الاختبارات `Offline` والاختبارات `Live` (نموذج `Fail-Closed Default-Require`)
 
 | البُعد | الاختبارات `Offline` (`@pytest.mark.structural`) | الاختبارات الحية `Live` (`@pytest.mark.db_integration`) |
 | :--- | :--- | :--- |
@@ -188,7 +235,7 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
 | **نطاق التحقق** | منطق التطبيع، المخططات، `ASGI`، توليد SQL، جرد OpenAPI، نقاء AST، وبصمات الملفات المجمدة | صلاحيات PostgreSQL الحقيقية (`relacl`/`attacl`/`datacl`)، `FORCE RLS`، الفهارس والقيود المركبة، `ON DELETE RESTRICT`، `Append-Only`، `T2`/`SAVEPOINT`/`CAS=0`، وأقفال `pg_locks` بـ `0` `deadlocks` |
 | **ملاحظة حول `PoC`** | — | اختبارات `tests/poc/test_phase05_poc_gate.py` لها نطاق مستقل (`@pytest.mark.poc_db_integration` و`ORDURA_POC_DATABASE_URL` على `ordura_poc_test`) ولا تُخلَط بـ `ordura_test` |
 
-### 3.6 قراءة النتائج والتعامل مع الفشل
+### 4.6 قراءة النتائج والتعامل مع الفشل
 
 - **نتيجة الاجتياز الكاملة:** يجب أن ينتهي التشغيل بـ **`13 passed`** مع **`0 failed` و`0 errors` و`0 skipped`**. أي اختبار في حالة `ERROR` أو `SKIPPED` يُعد فشلاً للبوابة لأن التخطي الصامت محظور بموجب `F-14`.
 - **تصنيف الأعطال وإجراء التعامل معها:**
@@ -197,7 +244,7 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
   3. **فشل أحد اختبارات `L1-*` أو `L2-*` (تأكيد منطقي أو `SQLSTATE` مثل `42501` / `23505` / `23503` / `23514` / `P0001` / `40P01`):** **الإجراء:** سجّل اسم الدالة الفاشلة ورسالة الفشل ورمز `SQLSTATE` بدقة؛ لا تُعدّل الترحيلات المجمدة أو `tests/db_guard.py` ولا تُضعف التأكيدات؛ وتذكّر أن الصفوف الاصطناعية الملتزم بها من التشغيل الفاشل تبقى في `ordura_test` وتتطلب استعادة نظيفة مفوَّضة قبل إعادة تشغيل بوابة كاملة.
   4. **فشل تزامن أو مهلة في `L2-05`:** تأكد من عدم وجود جلسات مفتوحة أو عمليات متنافسة أخرى على `ordura_test:15432` (إذ يتحقق `L2-05` من `NullPool`، وأقفال `hashtextextended(ordering_key, 0)` في `pg_locks`، وبقاء `delta_deadlocks == 0`).
 
-### 3.7 تنظيف جلسة التشغيل والاستعادة النظيفة (`B2` — بتفويض مستقل)
+### 4.7 تنظيف جلسة التشغيل والاستعادة النظيفة (`B2` — بتفويض مستقل)
 
 1. **تنظيف ذاكرة جلسة PowerShell فوراً بعد انتهاء التشغيل:**
 

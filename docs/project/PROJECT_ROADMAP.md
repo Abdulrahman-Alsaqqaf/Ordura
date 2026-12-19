@@ -1,7 +1,7 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.1.0` (محدّثة ومتوافقة مع `Pre-Phase 3 Decision Freeze v1.0` وإغلاق `Phase 3 Backend Prep` وبوابة التحقق الحي) | **تاريخ التحديث:** `2026-12-18` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **الإصدار:** `2.2.0` (محدّثة ومتوافقة مع `Pre-Phase 3 Decision Freeze v1.0` ودمج `PR #6 / PR #7 / PR #8` في `main @ 9e347f8`) | **تاريخ التحديث:** `2026-12-19` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
 > **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn
 
 ---
@@ -30,7 +30,7 @@
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 3 Backend Prep: P3-BP-1..3 + Live Gate B0-Template→B2          │ [CLOSED — APPROVED — VERIFIED]
+│ Phase 3 Backend Prep: P3-BP-1..3 + Live Suite (PR #7 & PR #8)        │ [CLOSED — VERIFIED & MERGED IN MAIN]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
@@ -99,21 +99,25 @@
 ---
 
 ### المرحلة 3: لوحة تحكم المطعم العربية (`Phase 3 — Arabic Restaurant Dashboard`)
-* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED` · `Phase 3 Frontend (Arabic RTL SPA): Not Started — Ready for Planning/Authorization (Not Yet Authorized)`
-* **التسلسل التالي:** `Phase 3 Backend Prep CLOSED → Ready for Phase 3 Frontend (Arabic RTL SPA)`. الجاهزية للانتقال **لا تعني تفويضاً بالتنفيذ**؛ تحتاج الواجهة الأمامية إلى تخطيط وقرار معماري وتفويض مستقلين.
+* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED & MERGED IN MAIN (PR #7 @ e51592c & PR #8 @ 9e347f8)` · `Phase 3 Frontend (Arabic RTL SPA): Not Started — Ready for Planning/Authorization (Not Yet Authorized)`
+* **التسلسل التالي:** `Phase 3 Backend Prep CLOSED & MERGED (main @ 9e347f8) → Ready for Phase 3 Frontend (Arabic RTL SPA)`. الجاهزية للانتقال **لا تعني تفويضاً بالتنفيذ**؛ تحتاج الواجهة الأمامية إلى تخطيط وقرار معماري وتفويض مستقلين.
 
-#### أ. `Phase 3 Backend Prep` — `CLOSED — APPROVED — VERIFIED`
+#### أ. `Phase 3 Backend Prep` — `CLOSED — APPROVED — VERIFIED & MERGED IN MAIN`
 
-| الشريحة | النطاق | الحالة |
-| :--- | :--- | :---: |
-| **`P3-BP-1`** (`0ca6f6f`) | `Catalog Normalization` (`OAD-01`) + `Menu Items CRUD` + `Admin RBAC` (`OAD-02`) + `GAP-06` | `Completed` |
-| **`P3-BP-2`** (`4ec3e84`) | `Trusted Stores & Partner Mapping Management` (`Option A`؛ `/unmapped-items` خارج النطاق وفق `OAD-07 A1`) | `Completed` |
-| **`P3-BP-3`** (`6e375a3`) | `Trusted Store Propagation & APPLY_EVENT Catalog Resolution` (`Option 1A` — `OAD-03`) | `Completed` |
+| الشريحة / الحزمة | النطاق | الدمج في `main` | الحالة |
+| :--- | :--- | :--- | :---: |
+| **`P3-BP-1`** (`0ca6f6f`) | `Catalog Normalization` (`OAD-01`) + `Menu Items CRUD` + `Admin RBAC` (`OAD-02`) + `GAP-06` + اختبارات `Offline` (`7`) | **PR #7** (`e51592c`) | `Merged in main` |
+| **`P3-BP-2`** (`4ec3e84`) | `Trusted Stores & Partner Mapping Management` (`Option A`؛ `/unmapped-items` خارج النطاق وفق `OAD-07 A1`) + اختبارات `Offline` (`5`) | **PR #7** (`e51592c`) | `Merged in main` |
+| **`P3-BP-3`** (`6e375a3` + `2db0447`) | `Trusted Store Propagation & APPLY_EVENT Catalog Resolution` (`Option 1A` — `OAD-03`) + توافق `HTTP 422` + اختبارات `Offline` (`5`) | **PR #7** (`e51592c`) | `Merged in main` |
+| **حزمة التحقق الحي (`13` اختباراً)** (`063e88a`) | `tests/test_phase3_live_catalog_and_apply_event_gate.py` + تسجيلات `tests/conftest.py` (`PER_TEST_REQUIRED_DSNS`) | **PR #8** (`9e347f8`) | `Merged in main` |
 
-* **بوابة التحقق الحي لـ PostgreSQL (`B0-Template → B0 → B1 → B2`) — `CLOSED — PASS`:** `B0-Template` PASS (بناء القالب `ordura_test_rev006_template` على `REV_006`) → `B0` PASS (فحص قراءة فقط للهوية والأدوار و`RLS`) → `B1` PASS (`13/13` اختباراً حياً عبر `AUTH02` و`AUTH03` + `23/23` انحدار إلزامي في `AUTH03`) → `B2` PASS (`Final Clean Restore` وإيقاف PostgreSQL المعزول). التفاصيل في `PROJECT_STATUS.md §5-C`.
-* **حدود النطاق:** هذا الإغلاق يخص `Phase 3 Backend Prep` فقط، ولا يعني تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. لم تتطلب الشرائح `P3-BP-1..3` أي `Migration 007`؛ تبقى `Migrations 001–006` آخر سلسلة معتمدة.
+* **سجل الدمج المتحقَّق منه على `origin/main` (`9e347f8e1914eb2615ebda7a093299aee72a7298`):**
+  - **PR #6** (`1745062d32d802d3b2d2d1529d73913ae4ef52c3`): مواءمة التوثيق بعد إغلاق البوابة (`Documentation Alignment`).
+  - **PR #7** (`e51592c5c2deb32550cdd681e6e75502dbb888d4`): دمج `P3-BP-1..3` واختبارات `Offline` الخاصة بها وتحديث عقد الـ API (`v2.3.0` — `21` عملية OpenAPI: `2` صحة + `19` أعمال وظيفية).
+  - **PR #8** (`9e347f8e1914eb2615ebda7a093299aee72a7298`): دمج حزمة اختبارات PostgreSQL الحية الـ `13` في `main`.
+* **بوابة التحقق الحي لـ PostgreSQL (`B0-Template → B0 → B1 → B2`) — `CLOSED — PASS` (نُفِّذت قبل PR #8):** `B0-Template` PASS (بناء القالب `ordura_test_rev006_template` على `REV_006`) → `B0` PASS (فحص قراءة فقط للهوية والأدوار و`RLS`) → `B1` PASS (`13/13` اختباراً حياً عبر `AUTH02` و`AUTH03` + `23/23` انحدار إلزامي في `AUTH03`) → `B2` PASS (`Final Clean Restore` وإيقاف PostgreSQL المعزول). حدث نجاح `B1` هذا **قبل دمج PR #8** ولم يُعِد PR #8 تشغيل الاختبارات الحية. التفاصيل في [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (`§5-C`)، ودليل التشغيل المستقل في [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
+* **حدود النطاق:** هذا الإغلاق والدمج يخصان `Phase 3 Backend Prep` فقط، ولا يعنيان تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. لم تُنشأ `Migration 007`؛ تبقى `Migrations 001–006` (`REV_006 = b2c3d4e5f606`) السلسلة المعتمدة.
 * **المؤجَّل بوضوح (غير منفّذ):** `P3-BP-4 — Historical Backfill` (`OAD-04`)، ومسار `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)، وأي `Migration 007` مستقبلية (تحتاج قراراً معمارياً مستقلاً).
-* **ملاحظة موضع الشيفرة:** شيفرة `P3-BP-1..3` (`HEAD = 6e375a3`) موجودة على الفرع البعيد `integration/phase3-backend-prep-candidate`، ولم يُوثَّق دمجها في `main` ضمن هذه الوثيقة.
 
 #### ب. `Phase 3 Frontend` — `Not Started (Ready for Planning/Authorization)`
 * **مخرجات الواجهة الأمامية (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
@@ -179,3 +183,4 @@
 | `1.0.0` | `2026-11-12` | الخارطة الأولية من 5 مراحل (`Phase 0: Foundation`، `Phase 1: Tenants/RLS`، `Phase 2: Single-Partner Pilot`، `Phase 3: Multi-Partner Adapters`، `Phase 4: Analytics/ML/React`، `Phase 5: Hardening`). نُفّذت قدرات `Partner A` و`Partner B` ومحرك الحالات فعلياً ضمن `Phase 2 (Slices 1–6)`. |
 | `2.0.0` | `2026-12-17` | مواءمة البيانات الوصفية والحالة ضمن `Pre-Phase 3 Gate — Slice 4` وفق `Pre-Phase 3 Decision Freeze v1.0`: تثبيت التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**، وتحديث حالة `Phase 0–2` كمكتملة و`Pre-Phase 3 Gate` كجارية قيد الإغلاق، واعتماد تسلسل `Phase 3–6` (مع `Phase 3 Backend Prep` للكتالوج)، وتصنيف العناصر غير المنفذة صراحةً كـ `Deferred` / `Future Work` / `Out of Scope`. |
 | `2.1.0` | `2026-12-18` | `Stage C — Post-Gate Documentation Alignment`: تصحيح حالة `Pre-Phase 3 Gate` إلى `Closed — Completed & Merged (PR #3)`، وإغلاق `Phase 3 Backend Prep` (`P3-BP-1..3`) بحالة `CLOSED — APPROVED — VERIFIED` بعد بوابة التحقق الحي `B0-Template → B0 → B1 → B2` (`PASS`)، وتحديد التسلسل التالي (`Ready for Phase 3 Frontend — Arabic RTL SPA`، غير مصرّح بتنفيذه بعد)، وإبقاء `P3-BP-4` و`/unmapped-items` (`OAD-07 A1`) وأي `Migration 007` مؤجّلة. تحديث توثيقي فقط دون أي تغيير في الشيفرة أو القرارات المعمارية. |
+| `2.2.0` | `2026-12-19` | مواءمة ما بعد الدمج (`Post-Merge Documentation Alignment`): توثيق دمج **PR #6** (`1745062`)، و**PR #7** (`e51592c` — شرائح `P3-BP-1..3` واختباراتها `Offline` وعقد الـ API `v2.3.0`)، و**PR #8** (`9e347f8` — حزمة اختبارات PostgreSQL الحية الـ `13`) في `main @ 9e347f8e1914eb2615ebda7a093299aee72a7298`، مع التمييز الصريح بأن نجاح `B1` (`13/13` عبر `AUTH02`/`AUTH03`) سبق PR #8 ولم يُعِد PR #8 تشغيلها، والربط بدليل التشغيل المستقل `docs/development/phase3_live_postgresql_test_runbook.md` دون تغيير أي قرار معماري مجمد. |

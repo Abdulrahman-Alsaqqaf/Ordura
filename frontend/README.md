@@ -46,7 +46,18 @@ git checkout -b feat/frontend-foundation origin/main
 ## 3. حدود العمل الإلزامية
 
 - **حصر كامل داخل `frontend/**`:** يُمنع تعديل أي ملف خارج `frontend/**` (بما في ذلك `backend/**`، `alembic/**`، `tests/**`، `scripts/**`، `docs/**`، و`.gitignore` الجذري).
-- أنشئ **`frontend/.gitignore`** في `Slice F0` لتجاهل `node_modules/`, `dist/`, `.vite/`, `coverage/`, `*.tsbuildinfo`, `.env*`.
+- أنشئ **`frontend/.gitignore`** في `Slice F0` لتجاهل مخرجات البناء وملفات البيئة المحلية والأسرار (`.env`, `.env.*` مثل `.env.local`) مع **استثناء `!.env.example` صراحةً** لضمان بقاء `frontend/.env.example` قابلاً للتتبع في Git:
+
+```gitignore
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+```
 - **الأدوار الرسمية الثلاثة فقط:** `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN` (تغطيها 4 حسابات تجريبية في `Mock Mode` مطابقة `1:1` لـ [`scripts/seed_dev_database.py`](../scripts/seed_dev_database.py) + حالة `Vitest Override` لمشرف بلا فروع).
 - **المسار الافتراضي `/`:** يعيد توجيه `RESTAURANT_ADMIN` و`BRANCH_SUPERVISOR` إلى **`/orders`** (بلا Dashboard بأرقام غير مدعومة)، ويعيد توجيه `PLATFORM_SUPER_ADMIN` إلى `/platform-unavailable`، وغير المصادَق إلى `/login`.
 - **استبعادات صارمة:** لا استدعاء لـ `/api/v1/ingest/*` من المتصفح، لا `DELETE` على الكتالوج/الروابط، لا `/api/v1/catalog/unmapped-items` (مؤجّل وفق `OAD-07 A1` — وهو مختلف تماماً عن `OD-07` الخاص بتوقيع Webhook الإنتاجي)، لا `menu_item_id` داخل `OrderItemDTO`، لا تغيير حالة طلب يدوياً (`origin = STAFF`)، لا أرقام وهمية في `/analytics` و`/forecasting`، وتأجيل `ECharts`.

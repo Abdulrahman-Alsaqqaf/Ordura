@@ -248,9 +248,21 @@
 
 ## 6. استراتيجية `Mock Mode` أولاً مقابل حدود `Frontend Live Mode`
 
-### 6.1 متغيرات البيئة (داخل `frontend/.env.example`)
+### 6.1 متغيرات البيئة (داخل `frontend/.env.example`) وقواعد `frontend/.gitignore`
 - `VITE_DATA_MODE=mock` *(القيمة الافتراضية المعتمدة؛ القيم المسموحة حصراً: `mock` | `live` مع فشل مغلق لأي قيمة أخرى)*
 - `VITE_API_BASE_URL=` *(فارغ افتراضياً لاستخدام Vite Dev Proxy)*
+- **قواعد `frontend/.gitignore` المعتمدة في `Slice F0`:** تتجاهل مخرجات البناء وملفات البيئة المحلية والأسرار (`.env`, `.env.*` مثل `.env.local`) مع **استثناء `!.env.example` صراحةً** حتى يظل قالب `frontend/.env.example` قابلاً للتتبع في Git:
+
+```gitignore
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+```
 
 ### 6.2 الحسابات التجريبية في `Mock Mode` (مطابقة `1:1` لـ `scripts/seed_dev_database.py`)
 تُفصل بوضوح **الأدوار الرسمية الثلاثة (`3 Roles`)** عن **الحسابات التجريبية الأربعة (`4 Accounts`)** المبذورة فعلياً في [`scripts/seed_dev_database.py`](../scripts/seed_dev_database.py):
@@ -345,7 +357,7 @@ npm -v
 - [ ] العمل نُفِّذ على فرع `feat/frontend-foundation` المتفرّع مباشرةً من أحدث `origin/main` دون تعديل `main` مباشرةً أو لمس `docs/frontend-foundation-handoff`.
 - [ ] نجاح `git diff --check` (`exit code = 0`) بصفر مسافات لاحقة (`trailing whitespace`) وصفر أخطاء تنسيق.
 - [ ] بقاء [`frontend/openapi/ordura_api_v2.3.0.json`](./openapi/ordura_api_v2.3.0.json) دون أي تعديل يدوي.
-- [ ] وجود `frontend/.gitignore` يغطي `node_modules/`, `dist/`, `.vite/`, `coverage/`, `*.tsbuildinfo`, `.env*`.
+- [ ] وجود `frontend/.gitignore` يغطي `node_modules/`, `dist/`, `.vite/`, `coverage/`, `*.tsbuildinfo`, `.env`, `.env.*` مع استثناء `!.env.example` صراحةً (إثبات أن `frontend/.env.example` ليس ضمن الملفات المتجاهَلة وقابل للتتبع في Git، بينما تظل `.env` و`.env.local` وملفات الأسرار المحلية متجاهَلة).
 - [ ] خلو جميع ملفات `*.md` داخل `frontend/**` من مصطلح البرمجيات كخدمة التجاري المحظور (لضمان اجتياز `test_slice4_d`)، والالتزام بالتوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**.
 - [ ] التزام تام بـ `lowercase_snake_case` لملفات التطبيق ومكوناته واختباراته و`PascalCase` لمكونات React (مع احترام استثناءات أدوات البناء القياسية في §7.2).
 - [ ] تسجيل إصداري `node -v` و`npm -v` الفعليين، وتوليد أنواع TypeScript من `frontend/openapi/ordura_api_v2.3.0.json`، ونجاح `tsc --noEmit` و`npm run build` بصفر أخطاء.

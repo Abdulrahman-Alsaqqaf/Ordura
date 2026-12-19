@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 import uuid
 
 from pydantic import ValidationError
@@ -72,6 +72,9 @@ from backend.app.schemas.ingestion import (
     ApplyResult,
     CanonicalEvent,
     build_ordering_key,
+)
+from backend.app.services.catalog_resolution_service import (
+    resolve_order_items_catalog,
 )
 from backend.app.services.ingestion_pipeline_steps import (
     build_resolved_event,
@@ -680,6 +683,7 @@ async def execute_apply_event(
                     branch_id=branch_res.branch_id,
                     source_id=job.source_id,
                     integration_id=job.integration_id,
+                    trusted_external_store_id=branch_res.trusted_external_store_id,
                     normalized_event=normalized_event,
                     config_snapshot=config_snapshot,
                     status_mapping=status_res,
@@ -689,6 +693,27 @@ async def execute_apply_event(
                     received_at=job.raw_received_at,
                     ordering_key=expected_ordering_key,
                 )
+
+                # -------------------------------------------------------------
+                # Step 6b — Catalog Resolution (`OAD-03 Option 1A`):
+                #           Executes strictly AFTER Steps 1-6 and BEFORE `L1`,
+                #           `content_hash v1`, and `SAVEPOINT` for `ORDER_UPSERT`
+                #           events carrying a trusted `trusted_external_store_id`.
+                #           Skipped with 0 queries for `STATUS_CHANGE` or when
+                #           optional `trusted_external_store_id` is absent.
+                # -------------------------------------------------------------
+                resolved_menu_item_ids: Optional[Mapping[int, Optional[uuid.UUID]]] = None
+                if (
+                    resolved_event.event.kind == "ORDER_UPSERT"
+                    and resolved_event.trusted_external_store_id is not None
+                ):
+                    resolved_menu_item_ids = await resolve_order_items_catalog(
+                        session,
+                        tenant_id=resolved_event.tenant_id,
+                        integration_id=resolved_event.integration_id,
+                        trusted_external_store_id=resolved_event.trusted_external_store_id,
+                        items=resolved_event.event.items,
+                    )
 
                 # -------------------------------------------------------------
                 # Step 7 — Acquire transactional advisory lock `L1` BEFORE `SAVEPOINT`
@@ -725,6 +750,7 @@ async def execute_apply_event(
                         session,
                         resolved_event,
                         precomputed_content_hash=precomputed_hash,
+                        resolved_menu_item_ids=resolved_menu_item_ids,
                         gateway=gateway,
                     )
                 except BaseException:

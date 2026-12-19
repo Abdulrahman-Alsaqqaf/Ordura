@@ -941,9 +941,11 @@ class ResolvedEvent(BaseModel):
     """
     Immutable, fully resolved event delivered to `Order Management` inside `T2` (`Pipeline §11.2`).
 
-    Carries the trusted identity context `(tenant_id, branch_id, source_id, integration_id)`,
-    normalized UTC event, consistent `SourceConfigSnapshot`, optional mapped canonical status
-    with `mapping_version`, traceability references, and verified `ordering_key`.
+    Carries the trusted identity context `(tenant_id, branch_id, source_id, integration_id)` and
+    optional DB-authoritative `trusted_external_store_id` (populated from `bpm.external_store_id`
+    upon successful `resolve_branch()`, kept optional for backward compatibility), normalized UTC
+    event, consistent `SourceConfigSnapshot`, optional mapped canonical status with
+    `mapping_version`, traceability references, and verified `ordering_key`.
 
     Note: Final `content_hash v1` is computed downstream by `Order Management` (Slice 5) after `L1`.
     """
@@ -954,6 +956,7 @@ class ResolvedEvent(BaseModel):
     branch_id: uuid.UUID
     source_id: uuid.UUID
     integration_id: uuid.UUID
+    trusted_external_store_id: Optional[str] = None
     event: NormalizedCanonicalEvent
     source_config: SourceConfigSnapshot
     canonical_status: Optional[CanonicalOrderStatus] = None
@@ -963,6 +966,24 @@ class ResolvedEvent(BaseModel):
     event_ordinal: int
     received_at: datetime
     ordering_key: str
+
+    @field_validator("trusted_external_store_id", mode="before")
+    @classmethod
+    def _validate_trusted_external_store_id(cls, value: Any) -> Optional[str]:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("'trusted_external_store_id' must be a string or None.")
+        if "\x00" in value:
+            raise ValueError("'trusted_external_store_id' must not contain NUL bytes.")
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        return validate_nonempty_trimmed_str(
+            cleaned,
+            field_name="trusted_external_store_id",
+            max_length=150,
+        )
 
     @field_validator("mapping_version", mode="before")
     @classmethod

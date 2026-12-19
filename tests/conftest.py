@@ -562,6 +562,35 @@ EXPLICIT_OFFLINE_TESTS_BY_PATH: dict[str, frozenset[str]] = {
             "test_slice4_d_docs_metadata_alignment_ast_purity_and_frozen_baselines_offline",
         }
     ),
+    "tests/test_phase3_bp1_catalog_normalization_and_items.py": frozenset(
+        {
+            "test_bp1_a_catalog_name_normalization_oad01_arabic_unicode_whitespace_and_cf_matrix",
+            "test_bp1_b_external_item_id_normalization_oad01_preserves_semantics_and_inbound_unchanged",
+            "test_bp1_c_catalog_schemas_validation_extra_forbid_and_nullable_clear_semantics",
+            "test_bp1_d_catalog_service_sql_column_grants_rls_filtering_and_conflict_handling_offline",
+            "test_bp1_e_catalog_http_rbac_oad02_and_gap06_app_state_settings_offline",
+            "test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_offline",
+            "test_bp1_g_catalog_http_422_status_backward_compat_offline",
+        }
+    ),
+    "tests/test_phase3_bp2_stores_and_mappings.py": frozenset(
+        {
+            "test_bp2_a_schemas_option_a_oad01_coupling_and_patch_openapi_nullability",
+            "test_bp2_b_trusted_stores_and_mappings_rls_branch_isolation_and_anti_oracle_offline",
+            "test_bp2_c_option_a_lifecycle_parent_eligibility_sql_grants_and_unique_classification_offline",
+            "test_bp2_d_http_asgi_rbac_branch_oracle_option_a_and_zero_secrets_offline",
+            "test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_assets_offline",
+        }
+    ),
+    "tests/test_phase3_bp3_apply_event_catalog_resolution.py": frozenset(
+        {
+            "test_bp3_a_resolve_branch_trusted_store_propagation_and_resolved_event_compat_offline",
+            "test_bp3_b_catalog_resolution_semantics_oad01_exclusivity_and_separation_offline",
+            "test_bp3_c_option_1a_ordering_branch_failure_safe_skip_and_status_change_offline",
+            "test_bp3_d_content_hash_invariance_replace_and_duplicate_no_rewrite_offline",
+            "test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_unchanged_offline",
+        }
+    ),
 }
 
 # 4. Exact Per-Test & Per-Module DSN Requirements (Matches Actual Connections Used —

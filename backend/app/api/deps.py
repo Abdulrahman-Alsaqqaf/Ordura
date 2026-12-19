@@ -266,10 +266,14 @@ class _ValidatedDashboardTokenClaims:
 
 def _extract_dashboard_token_claims(
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(http_bearer),
+    request: Request = None,  # type: ignore[assignment]
 ) -> _ValidatedDashboardTokenClaims:
     """
     Validates Bearer access JWT BEFORE acquiring any database session so unauthenticated
     or malformed/expired token requests fail fast with HTTP 401 without touching PostgreSQL.
+
+    Resolves active settings from `request.app.state.settings` when invoked via FastAPI DI
+    (falling back to module-global `settings` for direct unit calls — `GAP-06`).
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -279,8 +283,18 @@ def _extract_dashboard_token_claims(
     if auth_header is None:
         raise credentials_exception
 
+    active_settings = (
+        getattr(request.app.state, "settings", settings)
+        if request is not None and getattr(request, "app", None) is not None
+        else settings
+    )
+
     try:
-        payload = decode_token(auth_header.credentials, expected_type="access")
+        payload = decode_token(
+            auth_header.credentials,
+            expected_type="access",
+            settings_obj=active_settings,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -425,3 +439,25 @@ async def require_tenant_dashboard_user(
         email=user.email,
         assigned_branch_ids=assigned_branch_ids,
     )
+
+
+async def require_restaurant_admin_user(
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+) -> TenantDashboardPrincipal:
+    """
+    Fail-closed RBAC guard for tenant catalog write operations (`OAD-02`).
+
+    Composes directly on `require_tenant_dashboard_user` without duplicating JWT
+    verification or bypassing `ordura_app` role checks, DB-authoritative `is_active` /
+    `role` / `tenant_id` verification, `PLATFORM_SUPER_ADMIN` 403 rejection, or
+    single-tenant transaction-local RLS. Permits strictly `RESTAURANT_ADMIN`; rejects
+    `BRANCH_SUPERVISOR` with HTTP `403 Forbidden` after clearing RLS context.
+    """
+    if principal.role != "RESTAURANT_ADMIN":
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operation not permitted. Required role: RESTAURANT_ADMIN.",
+        )
+    return principal

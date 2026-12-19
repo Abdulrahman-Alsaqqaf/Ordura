@@ -23,14 +23,7 @@ _expected_port = get_expected_isolated_port()
 _allowed_test_users = get_allowed_functional_session_users()
 
 if os.environ.get("ORDURA_TEST_DATABASE_URL", "").strip():
-    test_db_url = os.environ["ORDURA_TEST_DATABASE_URL"].strip()
-    assert_safe_test_db_url(
-        test_db_url,
-        scope="functional",
-        expected_port=_expected_port,
-        allowed_users=_allowed_test_users,
-    )
-    os.environ["DATABASE_URL"] = test_db_url
+    os.environ["DATABASE_URL"] = os.environ["ORDURA_TEST_DATABASE_URL"].strip()
 else:
     target_test_db = assert_safe_test_db_name(
         os.environ.get("ORDURA_TEST_DB", "ordura_test"),
@@ -38,13 +31,6 @@ else:
     )
     os.environ["POSTGRES_DB"] = target_test_db
     os.environ["POSTGRES_PORT"] = str(_expected_port)
-    if os.environ.get("DATABASE_URL", "").strip():
-        assert_safe_test_db_url(
-            os.environ["DATABASE_URL"],
-            scope="functional",
-            expected_port=_expected_port,
-            allowed_users=_allowed_test_users,
-        )
 
 from backend.app.core.config import (
     REQUIRED_APP_DB_ROLE,
@@ -52,14 +38,6 @@ from backend.app.core.config import (
     resolve_app_database_url,
     settings,
     validate_app_database_url,
-)
-
-# Fail closed before any SQLAlchemy engine or test can touch a non-test database or port 5432
-assert_safe_test_db_url(
-    settings.async_database_url,
-    scope="functional",
-    expected_port=_expected_port,
-    allowed_users=_allowed_test_users,
 )
 
 
@@ -228,54 +206,45 @@ def validate_required_dsn(kind: DsnKind) -> str:
 
 
 # =============================================================================
-# Startup Validation (When Role DSNs Are Present in Env/Settings)
+# Deferred Live-Only Environment Guard (Never Blocks Offline Collection)
 # =============================================================================
 
-if "APP_DATABASE_URL" in os.environ or settings.APP_DATABASE_URL is not None:
-    _raw_app_url = (
-        os.environ.get("APP_DATABASE_URL")
-        if "APP_DATABASE_URL" in os.environ
-        else settings.APP_DATABASE_URL
-    )
-    _validated_app_url = validate_app_database_url(_raw_app_url)
-    assert_safe_test_db_url(
-        _validated_app_url,
-        scope="functional",
-        expected_port=_expected_port,
-        allowed_users={REQUIRED_APP_DB_ROLE},
-    )
 
-if "ALEMBIC_DATABASE_URL" in os.environ or settings.ALEMBIC_DATABASE_URL is not None:
-    _raw_alembic_url = (
-        os.environ.get("ALEMBIC_DATABASE_URL")
-        if "ALEMBIC_DATABASE_URL" in os.environ
-        else settings.ALEMBIC_DATABASE_URL
-    )
-    _validate_named_role_dsn(
-        _raw_alembic_url,
-        env_var="ALEMBIC_DATABASE_URL",
-        guard_label="ALEMBIC DB GUARD",
-        allowed_users={"ordura_migrator"},
-        scope="functional",
-    )
+def _validate_live_environment_dsns() -> None:
+    """
+    Validates ambient test database URLs (`ORDURA_TEST_DATABASE_URL`, `DATABASE_URL`,
+    `settings.async_database_url`) fail-closed right before any live/PoC/default-require
+    test runs — never at import time, so offline collection/execution succeeds cleanly
+    even when a developer `.env` or dev shell variables exist.
+    """
+    expected_port = get_expected_isolated_port()
+    allowed_users = get_allowed_functional_session_users()
 
-for _worker_env, _worker_prop, _worker_role in (
-    ("WORKER_QUEUE_DATABASE_URL", settings.worker_queue_async_database_url, "ordura_worker_queue"),
-    ("WORKER_PARSE_DATABASE_URL", settings.worker_parse_async_database_url, "ordura_worker_parse"),
-    ("WORKER_APPLY_DATABASE_URL", settings.worker_apply_async_database_url, "ordura_worker_apply"),
-):
-    if _worker_env in os.environ or _worker_prop is not None:
-        _raw_w = os.environ.get(_worker_env) if _worker_env in os.environ else _worker_prop
-        _validate_named_role_dsn(
-            _raw_w,
-            env_var=_worker_env,
-            guard_label="WORKER DB GUARD",
-            allowed_users={_worker_role},
+    raw_override = os.environ.get("ORDURA_TEST_DATABASE_URL", "").strip()
+    if raw_override:
+        assert_safe_test_db_url(
+            raw_override,
             scope="functional",
+            expected_port=expected_port,
+            allowed_users=allowed_users,
         )
 
-if "ORDURA_POC_DATABASE_URL" in os.environ:
-    require_test_poc_database_url()
+    raw_legacy = os.environ.get("DATABASE_URL", "").strip()
+    if raw_legacy:
+        assert_safe_test_db_url(
+            raw_legacy,
+            scope="functional",
+            expected_port=expected_port,
+            allowed_users=allowed_users,
+        )
+
+    assert_safe_test_db_url(
+        settings.async_database_url,
+        scope="functional",
+        expected_port=expected_port,
+        allowed_users=allowed_users,
+    )
+
 
 from backend.app.main import app
 
@@ -1031,8 +1000,10 @@ def classify_test_item(item: Any) -> tuple[TestCategory, tuple[DsnKind, ...]]:
 def enforce_test_dsn_requirements(item: Any) -> tuple[TestCategory, tuple[DsnKind, ...]]:
     """Classifies `item` and validates every required DSN fail-closed before execution."""
     category, required_dsns = classify_test_item(item)
-    for dsn_kind in required_dsns:
-        validate_required_dsn(dsn_kind)
+    if required_dsns:
+        _validate_live_environment_dsns()
+        for dsn_kind in required_dsns:
+            validate_required_dsn(dsn_kind)
     return category, required_dsns
 
 

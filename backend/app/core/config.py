@@ -6,7 +6,7 @@ from typing import Any, Optional, Union
 from urllib.parse import quote_plus, urlsplit
 
 from pydantic import Field, ValidationError, computed_field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 from sqlalchemy.engine.url import make_url
 
 from backend.app.core.exceptions import ConfigurationError, WorkerDatabaseGuardError
@@ -469,6 +469,23 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """
+        Isolate `ENVIRONMENT=testing` from developer `.env` files so a local
+        `ordura_dev:5432` `.env` never leaks into offline or isolated test runs.
+        """
+        if os.environ.get("ENVIRONMENT", "").strip().lower() == "testing":
+            return (init_settings, env_settings, file_secret_settings)
+        return (init_settings, env_settings, dotenv_settings, file_secret_settings)
 
     # General App Config
     PROJECT_NAME: str = "ORDURA Ingestion & Analytics API"

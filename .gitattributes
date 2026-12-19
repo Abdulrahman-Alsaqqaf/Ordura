@@ -1,0 +1,40 @@
+# ==============================================================================
+# ORDURA - Git Line Ending & Binary File Policy
+# Enforces LF in both index and working tree across all OSes (overrides
+# Windows `core.autocrlf=true` so raw SHA-256 frozen-baseline checks match).
+# ==============================================================================
+
+# Default: auto-detect text files and normalize line endings to LF on checkout
+* text=auto eol=lf
+
+# Explicit text files (LF enforced)
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.ini text eol=lf
+*.txt text eol=lf
+*.mako text eol=lf
+*.example text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.sh text eol=lf
+.gitignore text eol=lf
+.gitkeep text eol=lf
+.gitattributes text eol=lf
+
+# Binary assets (never alter line endings or diff as text)
+*.docx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary

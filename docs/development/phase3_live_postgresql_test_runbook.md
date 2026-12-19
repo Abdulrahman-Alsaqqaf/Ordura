@@ -2,7 +2,7 @@
 
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **النطاق:** الدليل التشغيلي المعتمد لتشغيل حزمة اختبارات التحقق الحي الثلاثة عشر لـ `Phase 3 Backend Prep` في [`tests/test_phase3_live_catalog_and_apply_event_gate.py`](../../tests/test_phase3_live_catalog_and_apply_event_gate.py) (المدمجة في `main` عبر **PR #8** بالـ Merge Commit `9e347f8e1914eb2615ebda7a093299aee72a7298`) على مثيل PostgreSQL `18.4` المعزول (`127.0.0.1:15432 / ordura_test`) عند **`REV_006 = b2c3d4e5f606`**.\
-> **تاريخ الإنشاء:** `2026-12-19` | **المرجعيات الحاكمة:** [`docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md`](../planning/ordura_phase3_backend_prep_plan_v1.0.3.md) (`§8.2`) · `Live PostgreSQL Verification Plan v1.1.1` · `B0 Template SubPlan v1.3` · [`tests/db_guard.py`](../../tests/db_guard.py) · [`tests/conftest.py`](../../tests/conftest.py)
+> **تاريخ الإنشاء:** `2026-12-19` | **المرجعيات الحاكمة:** [`docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md`](../planning/ordura_phase3_backend_prep_plan_v1.0.3.md) (`§8.2`) · [`docs/development/ordura_test_isolated_setup.md`](./ordura_test_isolated_setup.md) · [`tests/db_guard.py`](../../tests/db_guard.py) · [`tests/conftest.py`](../../tests/conftest.py)
 >
 > **عزل صارم عن بيئة التطوير والإنتاج:** يستهدف هذا الدليل **حصراً** قاعدة الاختبار المعزولة `ordura_test` على المنفذ `127.0.0.1:15432`. يُمنع قطعياً تشغيل هذه الاختبارات على قاعدة التطوير `ordura_dev` أو المنفذ `5432` أو أي قاعدة بيانات دائمة أو إنتاجية (لتهيئة قاعدة التطوير المحلية انظر الدليل المنفصل [`docs/development/ordura_dev_bootstrap_and_seed.md`](./ordura_dev_bootstrap_and_seed.md)).
 >
@@ -20,7 +20,7 @@
 | **محرك قاعدة البيانات** | **PostgreSQL `18.4`** (مثيل معزول مستقل عن خدمة التطوير) | [`tests/test_phase3_live_catalog_and_apply_event_gate.py`](../../tests/test_phase3_live_catalog_and_apply_event_gate.py) |
 | **المضيف والمنفذ المعزول** | **`127.0.0.1:15432`** (الافتراضي في `DEFAULT_ISOLATED_PG_PORT = 15432`) | [`tests/db_guard.py`](../../tests/db_guard.py) |
 | **قاعدة الاختبار المستهدفة** | **`ordura_test`** (القائمة البيضاء الحصرية لنطاق `scope="functional"`) | `ALLOWED_FUNCTIONAL_TEST_DBS` في [`tests/db_guard.py`](../../tests/db_guard.py) |
-| **قالب الاستعادة النظيف** | **`ordura_test_rev006_template`** (مبني عبر إجراء `B0-Template` على `REV_006`) | [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) (`§5-C`) |
+| **قالب الاستعادة النظيف** | **`ordura_test_rev006_template`** (انظر خطوات الإنشاء والاستعادة في [`ordura_test_isolated_setup.md`](./ordura_test_isolated_setup.md)) | [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) (`§5-C`) |
 | **إصدار مخطط Alembic** | **`REV_006 = b2c3d4e5f606`** (السلسلة الخطية المجمدة `001 → 006`؛ لا وجود لـ `Migration 007`) | `REV_006` في [`tests/test_phase3_live_catalog_and_apply_event_gate.py`](../../tests/test_phase3_live_catalog_and_apply_event_gate.py) |
 | **الجداول و`FORCE RLS`** | **`24` جدولاً تطبيقياً** (`ENABLE + FORCE RLS` على `24/24`) + `alembic_version`، وجميع العناصر الـ `25` مملوكة لـ `ordura_migrator` | `EXPECTED_REV006_24_APP_TABLES` |
 
@@ -101,7 +101,7 @@ $env:WORKER_APPLY_DATABASE_URL = "postgresql+asyncpg://ordura_worker_apply:<SECR
 4. **تنبيه البيانات الاصطناعية الملتزم بها (`Committed Synthetic Data`):**
    - تنشئ الاختبارات الوظيفية (`L1-01` .. `L1-06` و`L2-01` .. `L2-06`) عبر معاملات ملتزم بها (`Committed Transactions`) بيانات اصطناعية موسومة بـ `uuid4` في جداول المستأجرين والفروع والشركاء والتكاملات والكتالوج والروابط والأحداث والمهام والطلبات (`_seed_catalog_tenant_fixture` وما يليها)، **ولا تحذف جميع هذه الصفوف بعد انتهاء التشغيل** (بينما تتراجع المسابر السلبية لـ `ordura_migrator` في `L1-05` و`L2-02` عبر `ROLLBACK` دون أثر متبقٍ).
 5. **ضرورة الاستعادة النظيفة من القالب `ordura_test_rev006_template` (إجراء `B2`):**
-   - نظراً لبقاء الصفوف الاصطناعية الملتزم بها بعد التنفيذ، يجب ضمان بدء جولة البوابة على نسخة نظيفة مُعادة من `ordura_test_rev006_template` (`REV_006`، `24` جدولاً تطبيقياً فارغاً)، وتنفيذ الاستعادة النظيفة الختامية وإيقاف المثيل المعزول بعد الانتهاء وفق إجراء **`B2` (`Final Clean Restore REV_006`)** المعتمد.
+   - نظراً لبقاء الصفوف الاصطناعية الملتزم بها بعد التنفيذ، يجب ضمان بدء جولة البوابة على نسخة نظيفة مُعادة من `ordura_test_rev006_template` (`REV_006`، `24` جدولاً تطبيقياً فارغاً)، وتنفيذ الاستعادة النظيفة الختامية وإيقاف المثيل المعزول بعد الانتهاء وفق الخطوات الموثّقة في [`docs/development/ordura_test_isolated_setup.md`](./ordura_test_isolated_setup.md) (`§6.2`).
    - **تفويض مستقل إلزامي للاستعادة:** عملية استعادة قاعدة البيانات من القالب أو تشغيل/إيقاف خادم PostgreSQL المعزول هي **عملية إدارية منفصلة تماماً عن `pytest` وتتطلب تفويضاً مستقلاً وصريحاً** قبل تنفيذها.
 
 ---
@@ -235,6 +235,15 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
 | **نطاق التحقق** | منطق التطبيع، المخططات، `ASGI`، توليد SQL، جرد OpenAPI، نقاء AST، وبصمات الملفات المجمدة | صلاحيات PostgreSQL الحقيقية (`relacl`/`attacl`/`datacl`)، `FORCE RLS`، الفهارس والقيود المركبة، `ON DELETE RESTRICT`، `Append-Only`، `T2`/`SAVEPOINT`/`CAS=0`، وأقفال `pg_locks` بـ `0` `deadlocks` |
 | **ملاحظة حول `PoC`** | — | اختبارات `tests/poc/test_phase05_poc_gate.py` لها نطاق مستقل (`@pytest.mark.poc_db_integration` و`ORDURA_POC_DATABASE_URL` على `ordura_poc_test`) ولا تُخلَط بـ `ordura_test` |
 
+**الأمر الموحّد لتشغيل جميع اختبارات `Offline` (`200` دالة أساسية — بما فيها الـ `34` غير الموسومة بـ `@pytest.mark.structural`):**
+
+```powershell
+.\venv\Scripts\python.exe scripts/run_offline_tests.py
+```
+
+- يقرأ القائمة من `tests/conftest.py::EXPLICIT_OFFLINE_TESTS_BY_PATH` مباشرةً، ويرفض أعلام التصفية الجزئية (`-k`, `-m`, مسارات اختبار)، ويتحقق من عدم تهيئة محرك قاعدة البيانات، ويعمل بنجاح حتى عند وجود ملف `.env` مخصّص لـ `ordura_dev:5432`.
+- لا تستخدم `pytest -m structural` باعتباره المجموعة الكاملة لأن `34` اختباراً `Offline` لا تحمل ذلك الوسم.
+
 ### 4.6 قراءة النتائج والتعامل مع الفشل
 
 - **نتيجة الاجتياز الكاملة:** يجب أن ينتهي التشغيل بـ **`13 passed`** مع **`0 failed` و`0 errors` و`0 skipped`**. أي اختبار في حالة `ERROR` أو `SKIPPED` يُعد فشلاً للبوابة لأن التخطي الصامت محظور بموجب `F-14`.
@@ -254,5 +263,5 @@ foreach ($var in @("ALEMBIC_DATABASE_URL","APP_DATABASE_URL","WORKER_QUEUE_DATAB
 }
 ```
 
-2. **الاستعادة النظيفة لقاعدة الاختبار (`B2 — Final Clean Restore REV_006`):**
+2. **الاستعادة النظيفة لقاعدة الاختبار (`Final Clean Restore REV_006` — انظر [`ordura_test_isolated_setup.md`](./ordura_test_isolated_setup.md) `§6.2`):**
    - استعادة `ordura_test` من القالب `ordura_test_rev006_template` (وإعادة إحكام `Database ACL`، والتحقق من خلو الجداول الـ `24` وبقاء القالب دون تغيير، وإيقاف مثيل PostgreSQL المعزول وتحرير المنفذ `127.0.0.1:15432`) هي **عملية منفصلة تماماً عن تشغيل `pytest` وتتطلب تفويضاً مستقلاً وصريحاً** في كل مرة، ولا تُنفَّذ تلقائياً أو ضمنياً دون إذن.

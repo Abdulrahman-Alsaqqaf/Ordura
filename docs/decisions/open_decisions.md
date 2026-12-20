@@ -1,6 +1,6 @@
 # سجل القرارات المعمارية المفتوحة للنقاش (Open Decisions Tracking)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **تحديث الحالة (2026-12-19):** تم حسم واعتماد حزمة القرارات المعمارية للمرحلة 0 والمرحلة 1 رسمياً، وكذلك قرارات التخطيط المعمارية `OAD-01` .. `OAD-07` الخاصة بـ `Phase 3 — Backend Prep` (انظر القسم 1-A). أُغلقت `Phase 3 Backend Prep` ببوابة التحقق الحي `B0-Template → B0 → B1 → B2` (`PASS`، حدثت قبل PR #8 ولم يُعِد PR #8 أو PR #11 تشغيلها)، ودُمجت مخرجاتها وحزم التوثيق والتشغيل اللاحقة في `main @ 02546f2f66f15ea548cd98da90f29ffab6659f39` عبر **PR #6** (`1745062`)، و**PR #7** (`e51592c`)، و**PR #8** (`9e347f8`)، و**PR #9** (`8066ca7` — [`phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md))، و**PR #10** (`658189f` — حزمة تسليم وتوثيق الواجهة الأمامية `Frontend Handoff v1.1` فقط)، و**PR #11** (`02546f2` — `scripts/run_offline_tests.py` و[`ordura_test_isolated_setup.md`](../development/ordura_test_isolated_setup.md)). ولم يبدأ تنفيذ `Phase 3 Frontend` (`Slice F0`) بعد، وتظل حالة `Frontend Live Mode = Not Verified`.\
+> **نطاق الوثيقة وتحديث الحالة (`2026-12-21`):** يوثّق هذا السجل القرارات المعمارية المحسومة (`ADR-001..006` و`OAD-01..07`) والمسائل المؤجلة والمفتوحة للمراحل القادمة. لمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main` وسجل الـ `PRs` وبوابات التحقق، راجع [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md).\
 > هذا الملف مخصص لحصر وتتبع أي قرارات جديدة تطرأ أثناء مراحل التخطيط والتنفيذ قبل اعتمادها.
 
 ---
@@ -46,7 +46,7 @@
 | `P3-BP-4 — Historical Backfill` (`OAD-04`) | `Deferred` — يحتاج قراراً معمارياً وتفويضاً مستقلين |
 | `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`) | `Deferred` — لا `A2` ولا `B` دون قرار معماري مستقل |
 | أي `Migration 007` مستقبلية | لا وجود لها في خط الأساس الحالي (`Migrations 001–006`)؛ تحتاج قراراً معمارياً مستقلاً |
-| `Phase 3 Frontend — Arabic RTL SPA` | دُمجت حزمة التوثيق والتسليم `Frontend Handoff v1.1` عبر **PR #10** (`frontend/`، `Mock Mode` موثق) — **لم يبدأ تنفيذ `Slice F0` بعد و`Frontend Live Mode = Not Verified`** |
+| `Phase 3 Frontend — Arabic RTL SPA` | الموجود في `main` هو حزمة التوثيق والتسليم `Frontend Handoff v1.1` (**PR #10**، `frontend/`، `Mock Mode` موثق)؛ تنفيذ SPA غير مدمج في `main` بعد (`Not yet merged into main`) و`Frontend Live Mode = Not Verified` في `main`؛ ويخضع أي تنفيذ لتفويض صريح ومستقل (راجع [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md)). |
 
 ---
 

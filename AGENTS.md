@@ -1,7 +1,7 @@
 # AGENTS.md — ORDURA AI Agent Operating Manual
 > **Unified Agent Directives, Scope Discipline & Engineering Guardrails**
 > **Applies to:** Antigravity, Claude Code, OpenAI Codex, Cursor, and any autonomous AI coding assistant.
-> **Version:** 2.0.0 | **Last Updated:** 2026-12-19 | **Official Classification:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**
+> **Version:** 2.1.0 | **Last Updated:** 2026-12-21 | **Official Classification:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**
 
 ---
 
@@ -34,7 +34,7 @@
 - **Durable Queue (`ADR-006`):** لا يستخدم المشروع `FastAPI BackgroundTasks` لمعالجة الـ Webhooks؛ بل يعتمد على طابور مهام دائم في PostgreSQL (`processing_jobs` عبر `FOR UPDATE SKIP LOCKED` ومعاملات `T1/T1r` الذرية) ينفّذه العامل المستقل `WorkerRuntime` (`python -m backend.app.workers` / `backend/app/workers/runtime.py`) لمراحل `PARSE_RAW` و`APPLY_EVENT` مع حراسة `CAS` و`Heartbeat` وحلقات الصيانة (`Reaper`, `Releaser`, `Sweeper`).
 - **Database Schema Baseline:** السلسلة الخطية المجمدة **`Migrations 001 → 006`** (**`REV_006 = b2c3d4e5f606`**، لا توجد `Migration 007`)، بإجمالي **`24` جدولاً تطبيقياً** (`23` نشطاً + جدول `partner_api_credentials` المعزول بـ `GRANT = NONE` و`0` سياسات) و**`8` أدوار PostgreSQL** معزولة (`5` `LOGIN` + `3` `NOLOGIN` لبوابات `SECURITY DEFINER`) و`ENABLE + FORCE RLS`.
 - **Canonical API Contract (`v2.3.0`):** `docs/api/phase2_backend_api_contract.md` يضم **`21` عملية OpenAPI `3.1.0`** (`2` مساري صحة تشغيلية + `19` مسار أعمال وظيفي) إضافةً إلى `4` مسارات توثيق FastAPI منفصلة، ويُتحقق منها آلياً عبر `scripts/check_api_inventory.py`.
-- **Frontend Status:** يحتوي `frontend/` حالياً على حزمة التسليم والتوثيق **`Documentation Handoff v1.1`** فقط (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`). لم يبدأ تنفيذ React/Vite (`Slice F0`) بعد، وتبقى حالة **`Frontend Live Mode = Not Verified`**.
+- **Frontend Status:** يحتوي `frontend/` في الفرع `main` حالياً على حزمة التسليم والتوثيق **`Documentation Handoff v1.1`** فقط (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`)، بينما تنفيذ React/Vite SPA (`Slice F0`) غير مدمج في `main` بعد (`Not yet merged into main`)، وتبقى حالة **`Frontend Live Mode = Not Verified`** في `main`؛ ولا يُستنتج من غيابه عن `main` عدم وجود عمل متوازٍ على فروع غير مدمجة أو محلية (راجع `docs/project/PROJECT_STATUS.md` للحالة المدمجة الراهنة).
 - **Explicitly Deferred Infrastructure:** `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), و`OD-07` (توقيع Webhook الإنتاجي).
 
 ---
@@ -57,7 +57,7 @@
 
 قبل تعديل الشيفرة أو الوثائق، راجع حسب نطاق مهمتك:
 1. `AGENTS.md` (هذا الملف).
-2. `docs/project/PROJECT_STATUS.md` (الحالة الفعلية المدمجة على `main` ونقطة التوقف).
+2. `docs/project/PROJECT_STATUS.md` (المصدر الوحيد للحالة التشغيلية المدمجة على `main` — `Merged-Only SSOT`).
 3. `docs/README.md` (فهرس الوثائق والتمييز بين النشط والمجمد).
 4. `docs/project/PROJECT_BRIEF.md` و`docs/project/PROJECT_ROADMAP.md`.
 5. المرجعيات المعمارية المجمدة عند الحاجة في `docs/architecture/` و`docs/decisions/` (`ADR-001` .. `ADR-006`) و`docs/decisions/open_decisions.md`.
@@ -153,3 +153,46 @@
 1. اعتماد `lowercase_snake_case` لكل ملف أو مجلد جديد مع احترام الاستثناءات الموثّقة (`README.md`, `AGENTS.md`, `ADR-###-...`, قوالب Alembic، وملفات `.github/` القياسية).
 2. منع الأسماء العشوائية أو اللواحق مثل `(1)` أو `final_final`.
 3. عدم إعادة تسمية أو حذف الملفات القائمة أو المجمدة دون تفويض صريح ومستقل وتحديث كافة المراجع المتأثرة.
+
+---
+
+## 11. Documentation SSOT, Merged-Only Status & Parallel Work Boundaries
+
+تُعد القواعد التالية المرجع الإلزامي الحاكم لجميع وكلاء الذكاء الاصطناعي والمساهمين في ما يخص التوثيق والحالة والعمل المتوازي وحدود التفويض:
+
+### A. Single Source of Truth
+- `docs/project/PROJECT_STATUS.md` هو المصدر الوحيد للحالة التشغيلية المدمجة في `main`.
+- لا تسجل بقية الوثائق النشطة الحالة التشغيلية الراهنة بصورة مكررة، بل تكتفي بإحالة موجزة ومباشرة إلى `docs/project/PROJECT_STATUS.md` عند الحاجة.
+- `docs/project/PROJECT_ROADMAP.md` مخصص لحالة المراحل ونطاقها والمعالم والتبعيات فقط، وليس لتتبع `SHAs` المتغيرة أو تقدم الفروع.
+- تحتفظ كل وثيقة نشطة بوظيفتها الأصلية (تعريف النطاق، التصميم المعماري، القرارات المفتوحة، الفهارس، ميثاق الفريق).
+
+### B. No Floating SHAs
+- ممنوع استخدام `main @ <SHA>` (أو `origin/main (<SHA>)`) في رؤوس الوثائق النشطة أو سطور الحالة الراهنة بوصفه أحدث خط أساس.
+- `Git` و`GitHub` هما المرجع الفعلي والمباشر لسجل `Commit SHAs` الحالية.
+- يُسمح بالمراجع التاريخية الثابتة داخل سجلات الأحداث وسجلات الـ `PRs` وجداول `Revision History` والوثائق المجمدة وسياقاتها التاريخية الصحيحة.
+- لا تحوّل أي مرجع تاريخي ثابت إلى ادعاء عن الحالة الراهنة.
+
+### C. Merged-Only Status
+- `docs/project/PROJECT_STATUS.md` يوثّق ما تم دمجه في `main` فقط (`Merged-Only`).
+- يُمنع إدراج التقدم المحلي أو تقدم الفروع غير المدمجة أو حالة `Draft PR` أو `PR` مفتوح باعتبارها إنجازات مدمجة في `main`.
+- غياب الشيفرة عن `main` لا يثبت أن المسار لم يبدأ (`Not Started`)؛ عند وصف مسار غير ظاهر في `main` استخدم عبارة دقيقة مثل **`Not yet merged into main`** (غير مدمج في `main` بعد).
+- لا تستنتج حالة التطوير المحلي أو الفروع غير المدمجة من ملفات Markdown المنشورة في `main`.
+
+### D. Parallel Work Boundary
+- قد تكون مسارات مثل `frontend/` قيد تطوير متوازٍ خارج `main` (على فروع غير مدمجة أو محلياً).
+- عند الحاجة إلى معرفة العمل المنشور الجاري، يجب تنفيذ `git fetch origin --prune` أولاً وفحص `git branch -r` و`Pull Requests` المفتوحة ذات الصلة.
+- لا تُفسّر عدم وجود فرع بعيد أو `PR` مفتوح على أنه دليل على عدم وجود عمل محلي غير مدفوع.
+- إذا ظهر احتمال تداخل بين المهمة الحالية ومسار مملوك لمطور آخر أو `PR` مفتوح، أوقف التعديل وحسم التعارض قبل المتابعة.
+- يُمنع على أي Agent بدء أو تعديل مسار آخر أو شريحة لاحقة ما لم يتضمن البرومبت الحالي تفويضاً صريحاً ومستقلاً بذلك.
+- لا يُستنتج التفويض أبداً من وجود مهمة في `PROJECT_ROADMAP.md` أو من جاهزية مستند أو من اكتمال مرحلة أو من دمج `PR` سابق.
+
+### E. Post-Merge Documentation
+- أي وثيقة يتم تعديلها ضمن `PR` يجب أن تصف الحالة التي ستكون صحيحة **بعد** دمج ذلك الـ `PR`.
+- يُمنع وضع عبارة داخل `PR` مثل: «الخطوة التالية مراجعة واعتماد ودمج هذا الـ PR».
+- لا تسجّل `Merge Commit SHA` لعملية دمج لم تحدث بعد، ولا تخمّن أو تكتب رقم الـ `PR` الحالي داخل الوثائق المعدّلة قبل إنشائه فعلياً على GitHub.
+- لا تفترض أن الـ `PR` سيُدمج قبل حدوث الدمج فعلياً.
+
+### F. Frozen & Historical Assets
+- تظل جميع الأصول المجمدة والمحمية ببصمات `SHA-256` (`13` ملف توثيق + `8` ملفات برمجية وترحيلات) خارج نطاق التعديل دون موافقة معمارية مستقلة وصريحة.
+- لا تُعدَّل الوثائق التاريخية أو حزم التسليم المؤرخة (مثل حزمة `frontend/` `v1.1`) لمجرد تقدم `main`.
+- عند اكتشاف تناقض بين أصل مجمد أو تاريخي ووثيقة نشطة، سجّل التناقض في التقرير دون المساس بالأصل المجمد أو التاريخي.

@@ -56,20 +56,20 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 
 ---
 
-## Current Project Status (Merged Baseline on `main`)
+## Merged Capabilities Overview
 
-| Phase / Track | Status | Verified Scope |
+> **Status Single Source of Truth (SSOT):** For the current merged operational status on `main`, PR history, and verification evidence, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md). For phase scope, milestones, and dependencies, see [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md).
+
+| Phase / Track | Merged Status on `main` | Key Scope |
 | :--- | :---: | :--- |
 | **Phase 0 & 0.5 — Foundation & PoC Gate** | **Completed** | Bare-metal Python 3.13 + FastAPI core, `/health`, `tests/db_guard.py`, PoC gate |
 | **Phase 1 — Database Foundation** | **Completed (Approved)** | `Migrations 001–003`, isolated DB roles, `ENABLE + FORCE RLS`, `AC-DB-01..12`, `F-08..F-14` guards |
 | **Phase 2 — Backend Core & Order Processing (`Slices 1–6`)** | **Completed (Merged — PR #1)** | `Migration 004`, Partner A/B adapters, Intake API, Durable Worker (`PARSE_RAW` & `APPLY_EVENT`), Order Core, Restaurant Read APIs |
 | **Pre-Phase 3 Gate (`Slices 1–4`)** | **Closed & Merged (PR #3)** | `Migrations 005–006` (`REV_006 = b2c3d4e5f606`), `8` roles, hardened Auth (`HttpOnly` refresh + Double-Submit CSRF + rotation), Worker CLI (`python -m backend.app.workers`), `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, `scripts/check_api_inventory.py` |
-| **Phase 3 Backend Prep (`P3-BP-1..3` + Live Suite)** | **Closed, Verified & Merged (PR #6, PR #7, PR #8, PR #9)** | Canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), `APPLY_EVENT` catalog resolution (`Option 1A`), `13`-test live PostgreSQL suite (gate `B0-Template → B2` passed prior to PR #8), live test runbook |
-| **Frontend Handoff (`v1.1`)** | **Documentation Handoff Only (PR #10)** | `frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`. React/Vite SPA (`Slice F0`) **Not Started**; `Frontend Live Mode = Not Verified` |
-| **Windows Offline Reproducibility & Isolated DB Guide** | **Merged (PR #11)** | `.gitattributes` (LF enforcement), unified offline runner `scripts/run_offline_tests.py` (`200` base functions), `docs/development/ordura_test_isolated_setup.md` |
-| **Phase 3 Frontend & Phases 4–6** | **Not Started** | Arabic RTL SPA (`Phase 3 Frontend`), 180-day Synthetic Data & Analytics/BI (`Phase 4`), Forecasting & `Rules-First v1` (`Phase 5`), Cloud Demo Deployment (`Phase 6`) |
-
-See [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) for detailed evidence and history.
+| **Phase 3 Backend Prep (`P3-BP-1..3` + Live Suite)** | **Closed, Verified & Merged (PR #6–#9)** | Canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), `APPLY_EVENT` catalog resolution (`Option 1A`), `13`-test live PostgreSQL suite (gate `B0-Template → B2` passed prior to PR #8), live test runbook |
+| **Frontend Handoff (`v1.1`)** | **Documentation Handoff Only in `main` (PR #10)** | `frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`. React/Vite SPA implementation (`Slice F0`) is **not yet merged into `main`**; `Frontend Live Mode = Not Verified` |
+| **Offline Reproducibility, Isolated DB Guide & Offline CI** | **Merged (PR #11, PR #12)** | `.gitattributes` (LF enforcement), unified offline runner `scripts/run_offline_tests.py` (`200` base functions), `docs/development/ordura_test_isolated_setup.md`, `.github/workflows/offline_ci.yml`, `.github/PULL_REQUEST_TEMPLATE.md` |
+| **Phase 3 Frontend & Phases 4–6** | **Not yet merged into `main`** | Arabic RTL SPA (`Phase 3 Frontend`), 180-day Synthetic Data & Analytics/BI (`Phase 4`), Forecasting & `Rules-First v1` (`Phase 5`), Cloud Demo Deployment (`Phase 6`) |
 
 ---
 
@@ -166,7 +166,7 @@ Every pull request to `main` and push to `main` automatically runs both `python 
 
 ## Frontend Handoff Package (`frontend/` — PR #10)
 
-The [`frontend/`](./frontend/) directory currently contains **Documentation Handoff `v1.1` only** — React/Vite SPA implementation (`Slice F0`) has **not started**.
+The [`frontend/`](./frontend/) directory in `main` currently contains **Documentation Handoff `v1.1` only** — React/Vite SPA implementation (`Slice F0`) is **not yet merged into `main`** (absence from `main` does not imply zero parallel work on unmerged or local branches).
 
 - [`frontend/README.md`](./frontend/README.md) — Frontend quick-start guide, branch rules, and boundaries.
 - [`frontend/teammate_handoff_v1.1.md`](./frontend/teammate_handoff_v1.1.md) — Reconciled Frontend Foundation Handoff (`v1.1`).
@@ -227,6 +227,6 @@ Ordura/
 
 ## Security & Production Readiness Notice
 
-> **Status: NOT Production-Ready.** While Backend Phases `1`, `2`, `Pre-Phase 3 Gate`, and `Phase 3 Backend Prep` are merged into `main`, the Frontend SPA (`Phase 3 Frontend`) has not started and commercial production hardening controls remain `Future Work`. Do **not** deploy to production with real customer or partner data until remaining controls are designed, implemented, and audited:
+> **Status: NOT Production-Ready.** While Backend Phases `1`, `2`, `Pre-Phase 3 Gate`, and `Phase 3 Backend Prep` are merged into `main`, the Frontend SPA (`Phase 3 Frontend`) is not yet merged into `main` and commercial production hardening controls remain `Future Work`. Do **not** deploy to production with real customer or partner data until remaining controls are designed, implemented, and audited:
 > - **`OD-07` — Production Webhook Signature Protocol (`Future Work`):** Current intake uses dev-only `ORDURA-DEV-AUTH-v1` (which fails closed in `ENVIRONMENT="production"`).
 > - **Multi-Instance Controls (`Future Work`):** Distributed rate limiting, TLS termination, external secrets management, and `OD-08` production hardening.

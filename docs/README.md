@@ -1,6 +1,7 @@
 # فهرس وثائق مشروع ORDURA (Documentation Catalog)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **دليل التوثيق المرجعي:** يوضح هذا الملف الهيكل الفعلي لوثائق مشروع ORDURA ومسؤولية كل مسار وحالة الحماية أو التجميد وفق خط الأساس المدمج في `main`.\
+> **مرجع الحالة التشغيلية الراهنة:** لمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./project/PROJECT_STATUS.md).\
 > **تنويه توضيحي:** أي أسماء لشركات توصيل ترد في وثائق المشروع هي **أمثلة توضيحية لنموذج الأعمال** فقط، ولا تعني وجود اتفاق أو تكامل رسمي مسبق.
 
 ---
@@ -16,7 +17,7 @@ Ordura/
 │   └── workflows/
 │       └── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
 │
-├── frontend/                                          # [حزمة تسليم وتوثيق فقط — PR #10 — Slice F0 لم يبدأ]
+├── frontend/                                          # [في main: حزمة تسليم وتوثيق فقط (PR #10) — تنفيذ SPA غير مدمج في main بعد]
 │   ├── README.md                                      # [نشط] دليل البدء السريع لمطور الواجهة الأمامية (v1.1)
 │   ├── teammate_handoff_v1.1.md                       # [نشط] حزمة تسليم الواجهة الأمامية الموحدة (v1.1 — Mock Mode)
 │   └── openapi/
@@ -61,10 +62,10 @@ Ordura/
     │   └── ordura_phase3_backend_prep_plan_v1.0.3.md  # [مجمّد + SHA-256] خطة Phase 3 Backend Prep المعتمدة (v1.0.3)
     │
     ├── project/                                       # إدارة المشروع والحالة والتعاون
-    │   ├── PROJECT_BRIEF.md                           # [نشط v1.1.0] موجز المنصة والنطاق والمكونات الخمسة
-    │   ├── PROJECT_STATUS.md                          # [نشط] الحالة الفعلية المدمجة ونقطة التوقف والأدلة
-    │   ├── PROJECT_ROADMAP.md                         # [نشط v2.3.0] خارطة الطريق الشاملة (Phases 0–6) وتصنيف المؤجلات
-    │   ├── TEAM_WORKFLOW.md                           # [نشط v2.0.0] ميثاق عمل الفريق، حوكمة النطاق، ومسار PR
+    │   ├── PROJECT_BRIEF.md                           # [نشط] موجز المنصة والنطاق والمكونات الخمسة
+    │   ├── PROJECT_STATUS.md                          # [نشط — SSOT] المصدر الوحيد للحالة التشغيلية المدمجة في main
+    │   ├── PROJECT_ROADMAP.md                         # [نشط] خارطة الطريق الشاملة للمراحل والمعالم (Phases 0–6) وتصنيف المؤجلات
+    │   ├── TEAM_WORKFLOW.md                           # [نشط] ميثاق عمل الفريق والتعاون ومسار PR (يحيل لقواعد AGENTS.md)
     │   └── INTEGRATION_CONTRACT.md                    # [مسودة أولية] مسودة عقد التكامل الموحد مع الشركاء
     │
     └── standards/                                     # المعايير الهندسية الموحدة
@@ -78,11 +79,11 @@ Ordura/
 | المجال | الوثيقة | الحالة / الحماية | الوصف الموجز |
 | :--- | :--- | :---: | :--- |
 | **واجهة المستودع** | [`README.md`](../README.md) | نشط (`Active`) | نظرة عامة، المعمارية، أوامر `Offline` و`API Inventory`، وروابط الحزم والأدلة. |
-| **دليل وكلاء الذكاء الاصطناعي** | [`AGENTS.md`](../AGENTS.md) | نشط (`v2.0.0`) | قواعد عمل الوكلاء، حوكمة النطاق، حماية الأصول المجمدة، وفصل قواعد البيانات. |
-| **الحالة التشغيلية الفعلية** | [`docs/project/PROJECT_STATUS.md`](./project/PROJECT_STATUS.md) | نشط (`Active`) | خط الأساس المدمج (`PR #11`)، `REV_006`، عقد `v2.3.0`، حالة `Frontend Handoff v1.1`، والخطوة التالية. |
-| **خارطة الطريق الشاملة** | [`docs/project/PROJECT_ROADMAP.md`](./project/PROJECT_ROADMAP.md) | نشط (`v2.3.0`) | تسلسل المراحل (`Phases 0–6`) وتصنيف `Deferred` / `Future Work` / `Out of Scope`. |
-| **موجز ونطاق المشروع** | [`docs/project/PROJECT_BRIEF.md`](./project/PROJECT_BRIEF.md) | نشط (`v1.1.0`) | التوصيف الرسمي (`Multi-Tenant Cloud-Based Platform`) والمكونات الخمسة وحدود الأعمال. |
-| **ميثاق عمل الفريق** | [`docs/project/TEAM_WORKFLOW.md`](./project/TEAM_WORKFLOW.md) | نشط (`v2.0.0`) | ملكية المهام، سياسة النطاق، `Branch → Commit → Push → PR → Review`، والاختبارات الملائمة. |
+| **دليل وكلاء الذكاء الاصطناعي** | [`AGENTS.md`](../AGENTS.md) | نشط (`Active`) | المرجع الإلزامي لقواعد الوكلاء، حوكمة النطاق، `Documentation SSOT`، العمل المتوازي، وحماية الأصول المجمدة. |
+| **الحالة التشغيلية الفعلية** | [`docs/project/PROJECT_STATUS.md`](./project/PROJECT_STATUS.md) | نشط (`SSOT`) | **المصدر الوحيد للحالة التشغيلية المدمجة في `main` (`Merged-Only`)** وسجل الـ `PRs` والأدلة الموثّقة وحدود التفويض. |
+| **خارطة الطريق الشاملة** | [`docs/project/PROJECT_ROADMAP.md`](./project/PROJECT_ROADMAP.md) | نشط (`Active`) | تسلسل المراحل (`Phases 0–6`) والمعالم والتبعيات وتصنيف `Deferred` / `Future Work` / `Out of Scope`. |
+| **موجز ونطاق المشروع** | [`docs/project/PROJECT_BRIEF.md`](./project/PROJECT_BRIEF.md) | نشط (`Active`) | التوصيف الرسمي (`Multi-Tenant Cloud-Based Platform`) والمكونات الخمسة وحدود الأعمال. |
+| **ميثاق عمل الفريق** | [`docs/project/TEAM_WORKFLOW.md`](./project/TEAM_WORKFLOW.md) | نشط (`Active`) | ملكية المهام، `Branch → Commit → Push → PR → Review`، والاختبارات الملائمة (مع الإحالة لقواعد `AGENTS.md`). |
 | **مسودة عقد التكامل الموحد** | [`docs/project/INTEGRATION_CONTRACT.md`](./project/INTEGRATION_CONTRACT.md) | مسودة أولية (`Draft`) | المبادئ الأولية لاستقبال الـ Webhooks، توحيد البيانات، وتفادي التكرار. |
 | **الجرد الموحّد وعقد الـ API** | [`docs/api/phase2_backend_api_contract.md`](./api/phase2_backend_api_contract.md) | نشط (`v2.3.0`) | **`21` عملية OpenAPI `3.1.0`** (`2` صحة + `19` أعمال وظيفية) + `4` مسارات توثيق منفصلة؛ يُتحقق منه عبر `scripts/check_api_inventory.py`. |
 | **معيار التسمية الرسمي** | [`docs/standards/naming_conventions.md`](./standards/naming_conventions.md) | نشط (`Active`) | قواعد `lowercase_snake_case` والاستثناءات وحماية الملفات القائمة. |
@@ -93,7 +94,7 @@ Ordura/
 | **مواصفات مخطط المرحلة 1** | [`docs/architecture/phase1_schema_spec.md`](./architecture/phase1_schema_spec.md) | معتمد (`Approved`) | مواصفات الجداول الأساسية الثمانية والقيود المركبة وعزل RLS في المرحلة 1. |
 | **نطاق النسخة الأولية MVP** | [`docs/architecture/ORDURA_MVP_Scope_v0.1.1-draft.md`](./architecture/ORDURA_MVP_Scope_v0.1.1-draft.md) | مسودة تاريخية | نطاق MVP الأولي مع مواءمة البيانات الوصفية. |
 | **القرارات المعمارية المفتوحة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | نشط (`Active`) | تتبع القرارات المحسومة (`ADR-001..006`, `OAD-01..07`) والمؤجلات والمسائل المفتوحة. |
-| **حزمة تسليم الواجهة الأمامية** | [`frontend/README.md`](../frontend/README.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | تسليم توثيقي (`PR #10`) | حزمة `Documentation Handoff v1.1` + لقطة `ordura_api_v2.3.0.json` (`Mock Mode` موثق؛ `Live Mode = Not Verified`؛ لم يبدأ `Slice F0`). |
+| **حزمة تسليم الواجهة الأمامية** | [`frontend/README.md`](../frontend/README.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | تسليم توثيقي (`PR #10`) | حزمة `Documentation Handoff v1.1` + لقطة `ordura_api_v2.3.0.json` (`Mock Mode` موثق؛ `Live Mode = Not Verified`؛ تنفيذ SPA غير مدمج في `main` بعد). |
 | **الأرشيف التاريخي** | [`docs/architecture/archive/design_v1_archive.md`](./architecture/archive/design_v1_archive.md) | مؤرشف (`Archived`) | مسودة الإصدار 1.0 التشغيلي الملغاة (محفوظة للقراءة التاريخية فقط). |
 
 ---
@@ -123,5 +124,5 @@ Ordura/
 ## 4. مبادئ الحفاظ على نزاهة التوثيق
 
 1. **مصدر حقيقة واحد (`Single Source of Truth`):** تُربط الوثائق النشطة بالروابط النسبية إلى المرجع المعتمد دون نسخ النصوص الكاملة بين الملفات.
-2. **فصل المعتمد عن المؤجّل والمفتوح:** تُحفظ القرارات الحاسمة في `docs/decisions/ADR-*.md`، وتُتابع المسائل المفتوحة في `open_decisions.md`، وتُسجَّل الحالة المدمجة الفعلية في `PROJECT_STATUS.md`.
+2. **فصل المعتمد عن المؤجّل والمفتوح:** تُحفظ القرارات الحاسمة في `docs/decisions/ADR-*.md`، وتُتابع المسائل المفتوحة في `open_decisions.md`، وتُسجَّل الحالة التشغيلية المدمجة في `main` حصراً في `PROJECT_STATUS.md` (`Merged-Only SSOT`)، وتُحكم قواعد التوثيق والعمل المتوازي إلزامياً عبر [`AGENTS.md`](../AGENTS.md).
 3. **التحقق الآلي المستمر:** تُفحص مطابقة جرد الـ API وبصمات الملفات المجمدة وتصنيف المنصة في كل PR عبر `python scripts/run_offline_tests.py` و`python scripts/check_api_inventory.py`.

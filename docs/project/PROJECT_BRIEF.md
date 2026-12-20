@@ -1,9 +1,9 @@
 # وثيقة ملخص ونطاق مشروع ORDURA (Project Brief)
 > **دليل النطاق المعماري والوظيفي الموحد**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `1.3.0` (مواءمة ما بعد دمج `PR #6 / PR #7 / PR #8` في `main @ 9e347f8` وإضافة دليل الاختبارات الحية) | **تاريخ الاعتماد المبدئي:** `2026-11-12` | **تاريخ التحديث:** `2026-12-19` | **الحالة:** وثيقة وصفية محدثة ومتوافقة مع تجميد القرارات قبل المرحلة الثالثة (`Pre-Phase 3 Decision Freeze v1.0`) وإغلاق ودمج `Phase 3 Backend Prep`
+> **الإصدار:** `1.4.0` (وثيقة تعريف ونطاق المشروع — متوافقة مع `Pre-Phase 3 Decision Freeze v1.0`) | **تاريخ الاعتماد المبدئي:** `2026-11-12` | **تاريخ التحديث:** `2026-12-21` | **الحالة:** وثيقة وصفية محدثة ومتوافقة مع تجميد القرارات قبل المرحلة الثالثة (`Pre-Phase 3 Decision Freeze v1.0`) دون تثبيت `SHAs` متغيرة
 
-> **ملاحظة حوكمة الوثائق:** تصف هذه الوثيقة نطاق المشروع ومكوناته على مستوى وصفي، وتخضع التفاصيل الحاكمة للمرجعيات المجمدة (`ORDURA Ingestion Pipeline v0.3.1.1`، و`Canonical Order Model`، و`ORDURA – Backend Architecture v0.1.2`، و`ERD`، وسجلات `ADR-001` إلى `ADR-006`). التوصيف الرسمي المعتمد هو **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو خطط مدفوعة، مع الحفاظ الكامل على العزل متعدد المستأجرين و`PostgreSQL RLS`.
+> **ملاحظة حوكمة الوثائق:** تصف هذه الوثيقة نطاق المشروع ومكوناته على مستوى وصفي، وتخضع التفاصيل الحاكمة للمرجعيات المجمدة (`ORDURA Ingestion Pipeline v0.3.1.1`، و`Canonical Order Model`، و`ORDURA – Backend Architecture v0.1.2`، و`ERD`، وسجلات `ADR-001` إلى `ADR-006`). التوصيف الرسمي المعتمد هو **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو خطط مدفوعة، مع الحفاظ الكامل على العزل متعدد المستأجرين و`PostgreSQL RLS`. لمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 ---
 
@@ -57,15 +57,15 @@
 * **المكون 1 (Component 1 — Data Integration & Standardization):** استقبال بيانات الـ Webhooks، والتحقق من مصادقة الشركاء، ومطابقة الفروع، واستخدام المحولات المعزولة (`Partner Adapters`) لتحويل الحمولات الخام إلى صيغة قياسية موحدة (`Canonical DTO`). `[Implemented — Phase 2 Core; OD-07 Production HMAC: Future Work]`
 * **المكون 2 (Component 2 — Data Engineering & Pipeline):** خط أنابيب المعالجة غير المتزامنة عبر طابور PostgreSQL الدائم (`processing_jobs` بآلية `FOR UPDATE SKIP LOCKED`) وعامل مستقل (`WorkerRuntime` وفق `ADR-006`)، وتطبيق قواعد منع التكرار، وفصل الطوابع الزمنية المستقلة، وحسم تسلسل الحالات ومنع الارتداد للوراء (`ADR-004`). `[Implemented — Phase 2 & Pre-Phase 3 Slice 3]`
 * **المكون 3 (Component 3 — Database Management & Data Modeling):** النماذج العلائقية وتطبيق عزل المستأجرين عبر `PostgreSQL ENABLE + FORCE RLS` والأدوار المعزولة، وإدارة الترحيلات البرمجية عبر Alembic (`Migrations 001–006`؛ يشمل `Migration 005` تأسيس جداول الكتالوج الموحد `menu_items` و`partner_menu_item_mappings` و`Migration 006` جلسات المصادقة). `[Implemented — Migrations 001–006 in source; 005–006 verified on isolated test DB (REV_006); not applied to ordura_dev by Stage C — see §8-A]`
-* **المكون 4 (Component 4 — Analytics & Business Intelligence):** محرك التقارير الذي ينفذ استعلامات تحليلية مباشرة ومفهرسة (`ADR-005`)، وحساب مؤشرات أداء الفروع ومقارنة المنصات (باستخدام بيانات محاكاة اصطناعية لأفق 180 يوماً في العرض الأكاديمي). `[Not Started — Planned Phase 4]`
-* **المكون 5 (Component 5 — Machine Learning & Promotional Recommendations):** التنبؤ بحجم الطلب انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي عبر تقييم زمني `Expanding Rolling-Origin`، إضافةً إلى محرك توصيات ترويجية `Rules-First v1` واضح القواعد والتفسير. `[Not Started — Planned Phase 5]`
+* **المكون 4 (Component 4 — Analytics & Business Intelligence):** محرك التقارير الذي ينفذ استعلامات تحليلية مباشرة ومفهرسة (`ADR-005`)، وحساب مؤشرات أداء الفروع ومقارنة المنصات (باستخدام بيانات محاكاة اصطناعية لأفق 180 يوماً في العرض الأكاديمي). `[Planned — Not yet merged into main · Phase 4]`
+* **المكون 5 (Component 5 — Machine Learning & Promotional Recommendations):** التنبؤ بحجم الطلب انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي عبر تقييم زمني `Expanding Rolling-Origin`، إضافةً إلى محرك توصيات ترويجية `Rules-First v1` واضح القواعد والتفسير. `[Planned — Not yet merged into main · Phase 5]`
 
 ### حزمة التقنيات وبيئة التطوير المعتمدة:
-* **نظام التشغيل والبيئة:** Windows 11 Pro محلياً على العتاد المباشر بدون Docker في التطوير المحلي *(ويُخصّص تغليف Docker للنشر التجريبي السحابي في `Phase 6` — `Not Started`)*.
+* **نظام التشغيل والبيئة:** Windows 11 Pro محلياً على العتاد المباشر بدون Docker في التطوير المحلي *(ويُخصّص تغليف Docker للنشر التجريبي السحابي في `Phase 6` — `Planned — Not yet merged into main`)*.
 * **الواجهة الخلفية (Backend):** Python `3.13.1` مع إطار عمل FastAPI، وخادم Uvicorn، وطابور PostgreSQL الدائم مع `WorkerRuntime` مستقل (`ADR-006`).
 * **قاعدة البيانات:** PostgreSQL `18.4` محلية (`ordura_dev` للتطوير و`ordura_test` معزولة للاختبار) عبر `asyncpg` و SQLAlchemy 2.0 Async.
 * **أداة الترحيل:** Alembic 1.14+.
-* **الواجهة الأمامية (Frontend — `Phase 3 Frontend`: `Not Started — Ready for Planning/Authorization`):** `React + TypeScript + Vite` (`SPA` عربي `RTL` أولاً بدون `SSR`) مع `TanStack Query`، و`openapi-typescript`/`openapi-fetch`، و`Tailwind CSS + shadcn/ui`، و`ECharts`، واعتماد `access_token` في الذاكرة و`HttpOnly` Refresh Cookie مع تدوير جلسات محفوظ في قاعدة البيانات.
+* **الواجهة الأمامية (Frontend — `Phase 3 Frontend`: `Not yet merged into main` — راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) للحالة المدمجة في `main`):** `React + TypeScript + Vite` (`SPA` عربي `RTL` أولاً بدون `SSR`) مع `TanStack Query`، و`openapi-typescript`/`openapi-fetch`، و`Tailwind CSS + shadcn/ui`، و`ECharts`، واعتماد `access_token` في الذاكرة و`HttpOnly` Refresh Cookie مع تدوير جلسات محفوظ في قاعدة البيانات.
 * **التحليل والتنبؤ (`Planned Phase 4–5`):** `SQL` مباشر مفهرس (`ADR-005`)، و`Pandas`، و`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn` عند المبرر التجريبي.
 * **نظام إدارة الإصدارات:** Git `2.47.1` (الفرع المستهدف: `main`).
 
@@ -129,10 +129,9 @@
 
 ---
 
-## 8-A. حالة `Phase 3 Backend Prep` والدمج على `main` والتحقق الحي من `Migrations 005–006` (`2026-12-19`)
+## 8-A. ملخص معلم `Phase 3 Backend Prep` والتحقق الحي من `Migrations 005–006` (سجل تاريخي)
 
-* **الحالة الرسمية:** `Phase 3 Backend Prep — COMPLETED — APPROVED — VERIFIED & MERGED IN MAIN` (يخص `Backend Prep` فقط).
-* **المرجع الرسمي المدمج على `origin/main`:** `9e347f8e1914eb2615ebda7a093299aee72a7298` بعد دمج **PR #6** (`1745062` — مواءمة التوثيق)، و**PR #7** (`e51592c` — شرائح `P3-BP-1..3` واختباراتها `Offline` الـ `17` وعقد الـ API `v2.3.0`)، و**PR #8** (`9e347f8` — حزمة اختبارات PostgreSQL الحية الـ `13` في `tests/test_phase3_live_catalog_and_apply_event_gate.py` وتسجيلات `tests/conftest.py`).
+* **الحالة الرسمية للمعلم:** `Phase 3 Backend Prep — COMPLETED — APPROVED — VERIFIED & MERGED IN MAIN` (يخص `Backend Prep` فقط؛ ودُمجت مخرجاته ودليل الاختبارات الحية تاريخياً عبر **PR #6**–**PR #9**، ولمعرفة الحالة التشغيلية الراهنة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md)).
 * **ما اكتمل ودُمج في `main` (`P3-BP-1..3`):** `Catalog Normalization` و`Menu Items Management` (`CRUD` + `Admin RBAC`) و`Trusted Stores` و`Partner Mapping` (`Option A`) و`APPLY_EVENT Catalog Resolution` (`Option 1A`) واختبارات `Offline` و`Live` الخاصة بها. لم تُنشأ `Migration 007`؛ تبقى `Migrations 001–006` (`REV_006 = b2c3d4e5f606`) السلسلة المعتمدة.
 * **التمييز بين مراحل `Migrations 005–006` (لا يُستنتج أحدها من الآخر):**
   1. **وجود ملفات الترحيل في المصدر:** `005 (a1b2c3d4e505)` و`006 (b2c3d4e5f606)` موجودتان في `alembic/versions/` ومجمدتان.
@@ -141,7 +140,7 @@
 * **ملخص نتائج التحقق الحي (`ordura_test @ 127.0.0.1:15432` المعزولة — نُفِّذت قبل PR #8):** `B0-Template` PASS · `B0` PASS (قراءة فقط: الهوية والأدوار و`RLS`) · `B1` PASS (`13/13` حياً عبر `AUTH02` و`AUTH03` من تشغيلَين منفصلَين، و`23/23` انحدار إلزامي — حدثت **قبل PR #8** ولم يُعِد PR #8 تشغيلها) · `B2` PASS. تشمل النتيجة النهائية: `24/24` جدولاً تطبيقياً `ENABLE + FORCE RLS`، وملكية `25/25` عنصراً لـ `ordura_migrator`، والأدوار الثمانية والعضويات الثلاث سليمة، وإحكام `Database ACL`، وعزل المستأجرين. راجع دليل التشغيل المستقل في [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
 * **الحالة النهائية لبيئة الاختبار:** `ordura_test` نظيفة على `REV_006` (`24` جدولاً تطبيقياً فارغاً تماماً)، القالب محفوظ دون تغيير، PostgreSQL المعزول **متوقف**، والمنفذ `127.0.0.1:15432` محرّر.
 * **فصل البيئات:** أدلة `B0-Template → B2` خاصة حصراً بـ `ordura_test @ 127.0.0.1:15432`، ولم يُفتح أي اتصال بـ `ordura_dev @ 5432` خلال هذه البوابة. **لا تُستنتج من هذه الأدلة أي ترقية أو تعديل على `ordura_dev` أو أي بيئة إنتاجية.** (أما الإشارة التاريخية إلى `Bootstrap` قاعدة التطوير حتى `REV_006` فهي من ملحق التحقق الحي لـ `Pre-Phase 3 Slice 3` الموثّق في `PROJECT_STATUS.md §5-B` وليست من أدلة `B0-Template → B2`.)
-* **خارج نطاق هذا الإغلاق والدمج (لم تُنفّذ):** واجهة المطعم الأمامية (`Phase 3 Frontend — Arabic RTL SPA`، جاهزة للتخطيط ولم تُصرّح بعد)، التحليلات (`Phase 4`)، `Historical Backfill` (`P3-BP-4` — `Deferred`)، `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — `Deferred`). *(يظل `OD-07` الخاص بتوقيع الـ Webhook الإنتاجي منفصلاً تماماً عن `OAD-07` ومصنّفاً `Future Work`.)*
+* **خارج نطاق هذا الإغلاق والدمج (لم تُدمج ضمن `Backend Prep`):** واجهة المطعم الأمامية (`Phase 3 Frontend — Arabic RTL SPA`، غير مدمجة في `main` ضمن هذا الإغلاق وتخضع لتفويض مستقل)، التحليلات (`Phase 4`)، `Historical Backfill` (`P3-BP-4` — `Deferred`)، `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — `Deferred`). *(يظل `OD-07` الخاص بتوقيع الـ Webhook الإنتاجي منفصلاً تماماً عن `OAD-07` ومصنّفاً `Future Work`.)*
 
 ---
 
@@ -153,4 +152,5 @@
 | `1.1.0` | `2026-12-17` | مواءمة البيانات الوصفية ضمن `Pre-Phase 3 Gate — Slice 4`: تثبيت التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**، وتصنيف `OD-05` و`Partner C` كـ `Deferred` ولوحة `PLATFORM_SUPER_ADMIN` و`OD-07` كـ `Future Work` و`origin=STAFF` والاشتراكات كـ `Out of Scope`، ومواءمة وصف `ADR-006`/`Migration 003`/`Migration 005` والواجهة والتنبؤ مع تجميد القرارات قبل المرحلة الثالثة دون تعديل أي وثيقة مجمدة. |
 | `1.2.0` | `2026-12-18` | `Stage C — Post-Gate Documentation Alignment`: تحديث حالة تطبيق `Migrations 005–006` مع التمييز بين المصدر والقالب `REV_006` وإعادة إنشاء `ordura_test`، وتوثيق مخرجات `Phase 3 Backend Prep` وملخص التحقق الحي (`B0-Template → B2`)، مع الحفاظ الحرفي على التوصيف الرسمي للمنصة وعدم ادعاء تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. |
 | `1.3.0` | `2026-12-19` | مواءمة ما بعد الدمج (`Post-Merge Documentation Alignment`): توثيق دمج **PR #6** (`1745062`)، و**PR #7** (`e51592c` — `P3-BP-1..3` واختباراتها `Offline`)، و**PR #8** (`9e347f8` — حزمة اختبارات PostgreSQL الحية الـ `13`) في `main @ 9e347f8e1914eb2615ebda7a093299aee72a7298`، والتأكيد بأن نجاح `B1` (`13/13` عبر `AUTH02`/`AUTH03`) سبق PR #8 ولم يُعِد PR #8 تشغيلها، والربط بدليل الاختبارات الحية `docs/development/phase3_live_postgresql_test_runbook.md` مع الحفاظ الحرفي على التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**. |
+| `1.4.0` | `2026-12-21` | مواءمة مع سياسة `Documentation SSOT & Merged-Only Status`: إزالة ربط الحالة الراهنة بـ `main @ 9e347f8` المتغيّر، واعتماد صياغة `Not yet merged into main` للمسارات غير المدمجة، وإضافة الإحالة إلى [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) كـ `SSOT` للحالة التشغيلية المدمجة مع الحفاظ الحرفي على التوصيف الرسمي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**. |
 

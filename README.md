@@ -56,20 +56,18 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 
 ---
 
-## Merged Capabilities Overview
+## Project Capabilities Overview
 
-> **Status Single Source of Truth (SSOT):** For the current merged operational status on `main`, PR history, and verification evidence, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md). For phase scope, milestones, and dependencies, see [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md).
+> **Status & Roadmap References:** For the current operational status merged in `main`, PR history, and verification evidence, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md). For phases, milestones, and dependencies, see [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md).
 
-| Phase / Track | Merged Status on `main` | Key Scope |
-| :--- | :---: | :--- |
-| **Phase 0 & 0.5 — Foundation & PoC Gate** | **Completed** | Bare-metal Python 3.13 + FastAPI core, `/health`, `tests/db_guard.py`, PoC gate |
-| **Phase 1 — Database Foundation** | **Completed (Approved)** | `Migrations 001–003`, isolated DB roles, `ENABLE + FORCE RLS`, `AC-DB-01..12`, `F-08..F-14` guards |
-| **Phase 2 — Backend Core & Order Processing (`Slices 1–6`)** | **Completed (Merged — PR #1)** | `Migration 004`, Partner A/B adapters, Intake API, Durable Worker (`PARSE_RAW` & `APPLY_EVENT`), Order Core, Restaurant Read APIs |
-| **Pre-Phase 3 Gate (`Slices 1–4`)** | **Closed & Merged (PR #3)** | `Migrations 005–006` (`REV_006 = b2c3d4e5f606`), `8` roles, hardened Auth (`HttpOnly` refresh + Double-Submit CSRF + rotation), Worker CLI (`python -m backend.app.workers`), `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, `scripts/check_api_inventory.py` |
-| **Phase 3 Backend Prep (`P3-BP-1..3` + Live Suite)** | **Closed, Verified & Merged (PR #6–#9)** | Canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), `APPLY_EVENT` catalog resolution (`Option 1A`), `13`-test live PostgreSQL suite (gate `B0-Template → B2` passed prior to PR #8), live test runbook |
-| **Frontend Handoff (`v1.1`)** | **Documentation Handoff Only in `main` (PR #10)** | `frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`. React/Vite SPA implementation (`Slice F0`) is **not yet merged into `main`**; `Frontend Live Mode = Not Verified` |
-| **Offline Reproducibility, Isolated DB Guide & Offline CI** | **Merged (PR #11, PR #12)** | `.gitattributes` (LF enforcement), unified offline runner `scripts/run_offline_tests.py` (`200` base functions), `docs/development/ordura_test_isolated_setup.md`, `.github/workflows/offline_ci.yml`, `.github/PULL_REQUEST_TEMPLATE.md` |
-| **Phase 3 Frontend & Phases 4–6** | **Not yet merged into `main`** | Arabic RTL SPA (`Phase 3 Frontend`), 180-day Synthetic Data & Analytics/BI (`Phase 4`), Forecasting & `Rules-First v1` (`Phase 5`), Cloud Demo Deployment (`Phase 6`) |
+| Capability / Area | Architectural & Functional Scope |
+| :--- | :--- |
+| **Foundation & PoC Isolation** | Bare-metal Python `3.13` + FastAPI core, `/health` & `/api/v1/health`, `tests/db_guard.py`, isolated PoC gate |
+| **Database Foundation & Multi-Tenant Security** | Linear frozen Alembic chain (`Migrations 001–006` / `REV_006 = b2c3d4e5f606`), `24` application tables, `8` isolated PostgreSQL roles, `ENABLE + FORCE RLS`, composite foreign keys, and `F-08..F-14` guards |
+| **Backend Core & Order Processing** | Pure Partner A/B adapters, unified webhook Intake API, durable PostgreSQL job queue (`processing_jobs`), standalone `WorkerRuntime` CLI (`PARSE_RAW` & `APPLY_EVENT`), Order Core, and restaurant read APIs |
+| **Auth Hardening & Canonical Catalog** | `HttpOnly` refresh cookie + Double-Submit CSRF + atomic rotation, `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), and `APPLY_EVENT` catalog resolution (`Option 1A`) |
+| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, and `.github/PULL_REQUEST_TEMPLATE.md` |
+| **Frontend, Analytics, Forecasting & Demo Deployment** | Arabic-First RTL SPA (`React + TypeScript + Vite` under `frontend/`), 180-day synthetic historical data & direct indexed Analytics/BI (`ADR-005`), demand forecasting (`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn`) & `Rules-First v1` recommendations, and Docker + HTTPS cloud demo deployment |
 
 ---
 

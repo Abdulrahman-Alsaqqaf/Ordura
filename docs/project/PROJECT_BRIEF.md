@@ -65,7 +65,7 @@
 * **الواجهة الخلفية (Backend):** Python `3.13.1` مع إطار عمل FastAPI، وخادم Uvicorn، وطابور PostgreSQL الدائم مع `WorkerRuntime` مستقل (`ADR-006`).
 * **قاعدة البيانات:** PostgreSQL `18.4` محلية (`ordura_dev` للتطوير و`ordura_test` معزولة للاختبار) عبر `asyncpg` و SQLAlchemy 2.0 Async.
 * **أداة الترحيل:** Alembic 1.14+.
-* **الواجهة الأمامية (Frontend — `Phase 3 Frontend`: `Not yet merged into main` — راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) للحالة المدمجة في `main`):** `React + TypeScript + Vite` (`SPA` عربي `RTL` أولاً بدون `SSR`) مع `TanStack Query`، و`openapi-typescript`/`openapi-fetch`، و`Tailwind CSS + shadcn/ui`، و`ECharts`، واعتماد `access_token` في الذاكرة و`HttpOnly` Refresh Cookie مع تدوير جلسات محفوظ في قاعدة البيانات.
+* **الواجهة الأمامية (Frontend — لوحة تحكم المطعم العربية):** `React + TypeScript + Vite` (`SPA` عربي `RTL` أولاً بدون `SSR`) مع `TanStack Query`، و`openapi-typescript`/`openapi-fetch`، و`Tailwind CSS + shadcn/ui`، و`ECharts`، واعتماد `access_token` في الذاكرة و`HttpOnly` Refresh Cookie مع تدوير جلسات محفوظ في قاعدة البيانات.
 * **التحليل والتنبؤ (`Planned Phase 4–5`):** `SQL` مباشر مفهرس (`ADR-005`)، و`Pandas`، و`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn` عند المبرر التجريبي.
 * **نظام إدارة الإصدارات:** Git `2.47.1` (الفرع المستهدف: `main`).
 

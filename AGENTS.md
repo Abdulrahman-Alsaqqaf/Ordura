@@ -35,7 +35,7 @@
 - **Database Schema Baseline:** السلسلة الخطية المجمدة **`Migrations 001 → 006`** (**`REV_006 = b2c3d4e5f606`**، لا توجد `Migration 007`)، بإجمالي **`24` جدولاً تطبيقياً** (`23` نشطاً + جدول `partner_api_credentials` المعزول بـ `GRANT = NONE` و`0` سياسات) و**`8` أدوار PostgreSQL** معزولة (`5` `LOGIN` + `3` `NOLOGIN` لبوابات `SECURITY DEFINER`) و`ENABLE + FORCE RLS`.
 - **Canonical API Contract (`v2.3.0`):** `docs/api/phase2_backend_api_contract.md` يضم **`21` عملية OpenAPI `3.1.0`** (`2` مساري صحة تشغيلية + `19` مسار أعمال وظيفي) إضافةً إلى `4` مسارات توثيق FastAPI منفصلة، ويُتحقق منها آلياً عبر `scripts/check_api_inventory.py`.
 - **Frontend Governance (`frontend/`):** يُعد مجلد `frontend/` مسار تطوير متوازٍ؛ ولا يجوز استنتاج حالة العمل أو تقدمه من غياب الشيفرة عن `main`. وعند الحاجة إلى معرفة حالة العمل الفعلية، يجب فحص فروع GitHub و`Pull Requests` ذات الصلة (مع الرجوع إلى `docs/project/PROJECT_STATUS.md` لمعرفة ما هو مدمج في `main` فقط).
-- **Explicitly Deferred Infrastructure:** `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), و`OD-07` (توقيع Webhook الإنتاجي).
+- **Out-of-Scope / Unauthorized Additions Guardrail (قيد النطاق الثابت):** يُحظر على الوكلاء إضافة أو إدخال أي من المكونات التالية دون قرار معماري وتفويض مستقلين: `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), وبروتوكول توقيع Webhook الإنتاجي (`OD-07`). لتصنيف القرارات المعمارية راجع `docs/decisions/open_decisions.md`، وللمراحل والمعالم راجع `docs/project/PROJECT_ROADMAP.md`.
 
 ---
 
@@ -101,7 +101,7 @@
 ### D. Idempotency, Timestamps & State Resolution (`ADR-004` / `ADR-006`)
 - حفظ الطوابع الزمنية المستقلة (`event_timestamp` و`received_at` بتوقيت UTC) في سجل تاريخي غير قابل للتعديل (`order_status_history`) دون ارتداد الحالات النهائية (`DELIVERED`, `CANCELLED`).
 - استخدام `content_hash v1` و`order_content_revisions` (بلا `raw_payload` أو `source_extras` أو PII) مع عزل `SAVEPOINT Option B`.
-- المصادقة الإنتاجية للـ Webhooks (`OD-07`) مؤجلة كـ `Future Work`؛ و`ORDURA-DEV-AUTH-v1` مخصصة لبيئة التطوير فقط وتفشل مغلقةً في `production`.
+- `ORDURA-DEV-AUTH-v1` مخصصة لبيئة التطوير فقط وتفشل مغلقةً في `production`؛ ولا يجوز تفعيل أي تكامل Webhook إنتاجي قبل اعتماد وتنفيذ بروتوكول المصادقة والتوقيع الإنتاجي المطلوب (`OD-07` — راجع `docs/decisions/open_decisions.md` لحالة القرار).
 
 ---
 

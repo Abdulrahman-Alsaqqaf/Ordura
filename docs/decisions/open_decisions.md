@@ -39,14 +39,15 @@
 
 > **تنبيه تمييز حرفي:** رموز `OAD-0X` (قرارات تخطيط `Phase 3 Backend Prep`) مستقلة تماماً عن رموز `OD-0X` الواردة في `ERD v0.1 §12.1` وسجل الحالة (`PROJECT_STATUS.md §6-ب`). فـ `OAD-04` لا علاقة له بـ `OD-04`، و`OAD-07` (مسار `unmapped-items`) لا علاقة له بـ `OD-07` (بروتوكول توقيع الـ Webhook الإنتاجي). لم تُحوَّل أي حالة `OD-0X` استناداً إلى تشابه الرمز.
 
-### قرارات مؤجلة أو بانتظار قرار/تفويض مستقل بعد إغلاق `Phase 3 Backend Prep`
+### قرارات مؤجلة أو بانتظار قرار معماري مستقل
 
 | العنصر | الحالة |
 | :--- | :--- |
 | `P3-BP-4 — Historical Backfill` (`OAD-04`) | `Deferred` — يحتاج قراراً معمارياً وتفويضاً مستقلين |
 | `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`) | `Deferred` — لا `A2` ولا `B` دون قرار معماري مستقل |
 | أي `Migration 007` مستقبلية | لا وجود لها في خط الأساس الحالي (`Migrations 001–006`)؛ تحتاج قراراً معمارياً مستقلاً |
-| `Phase 3 Frontend — Arabic RTL SPA` | الموجود في `main` هو حزمة التوثيق والتسليم `Frontend Handoff v1.1` (**PR #10**، `frontend/`، `Mock Mode` موثق)؛ تنفيذ SPA غير مدمج في `main` بعد (`Not yet merged into main`) و`Frontend Live Mode = Not Verified` في `main`؛ ويخضع أي تنفيذ لتفويض صريح ومستقل (راجع [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md)). |
+
+> **قاعدة الحوكمة والتفويض:** لا يمنح إغلاق قرار أو اكتمال مرحلة تفويضاً تلقائياً لبدء أي مسار أو شريحة لاحقة؛ راجع [`AGENTS.md §11`](../../AGENTS.md) لضوابط العمل المتوازي والتفويض المستقل، و[`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) للحالة التشغيلية المدمجة في `main`.
 
 ---
 

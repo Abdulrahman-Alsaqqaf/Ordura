@@ -1,7 +1,7 @@
 # فهرس وثائق مشروع ORDURA (Documentation Catalog)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **دليل التوثيق المرجعي:** يوضح هذا الملف الهيكل الفعلي لوثائق مشروع ORDURA ومسؤولية كل مسار وحالة الحماية أو التجميد وفق خط الأساس المدمج في `main`.\
-> **مرجع الحالة التشغيلية الراهنة:** لمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./project/PROJECT_STATUS.md).\
+> **دليل التوثيق المرجعي:** يوضح هذا الملف هيكل وثائق مشروع ORDURA ومساراتها ووظيفة كل وثيقة وحالة حمايتها أو تجميدها.\
+> **مرجع الحالة التشغيلية الراهنة:** لمعرفة الحالة التشغيلية المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./project/PROJECT_STATUS.md).\
 > **تنويه توضيحي:** أي أسماء لشركات توصيل ترد في وثائق المشروع هي **أمثلة توضيحية لنموذج الأعمال** فقط، ولا تعني وجود اتفاق أو تكامل رسمي مسبق.
 
 ---
@@ -17,7 +17,7 @@ Ordura/
 │   └── workflows/
 │       └── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
 │
-├── frontend/                                          # [في main: حزمة تسليم وتوثيق فقط (PR #10) — تنفيذ SPA غير مدمج في main بعد]
+├── frontend/                                          # مسار الواجهة الأمامية (يتضمن حزمة التسليم التوثيقية v1.1 ولقطة OpenAPI)
 │   ├── README.md                                      # [نشط] دليل البدء السريع لمطور الواجهة الأمامية (v1.1)
 │   ├── teammate_handoff_v1.1.md                       # [نشط] حزمة تسليم الواجهة الأمامية الموحدة (v1.1 — Mock Mode)
 │   └── openapi/
@@ -54,8 +54,8 @@ Ordura/
     │
     ├── development/                                   # أدلة تشغيل التطوير والاختبارات الحية المعزولة
     │   ├── ordura_dev_bootstrap_and_seed.md           # [نشط] تهيئة وبذر ordura_dev @ 127.0.0.1:5432 حتى REV_006
-    │   ├── ordura_test_isolated_setup.md              # [نشط — PR #11] إنشاء واستعادة ordura_test @ 127.0.0.1:15432
-    │   └── phase3_live_postgresql_test_runbook.md     # [نشط — PR #9/11] دليل تشغيل حزمة اختبارات المرحلة 3 الحية (13)
+    │   ├── ordura_test_isolated_setup.md              # [نشط] إنشاء واستعادة ordura_test @ 127.0.0.1:15432
+    │   └── phase3_live_postgresql_test_runbook.md     # [نشط] دليل تشغيل حزمة اختبارات المرحلة 3 الحية (13)
     │
     ├── planning/                                      # خطط التنفيذ الهندسية المعتمدة والمجمدة
     │   ├── ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md # [مجمّد + SHA-256] خطة Phase 2 (v1.7.0-draft)
@@ -88,13 +88,13 @@ Ordura/
 | **الجرد الموحّد وعقد الـ API** | [`docs/api/phase2_backend_api_contract.md`](./api/phase2_backend_api_contract.md) | نشط (`v2.3.0`) | **`21` عملية OpenAPI `3.1.0`** (`2` صحة + `19` أعمال وظيفية) + `4` مسارات توثيق منفصلة؛ يُتحقق منه عبر `scripts/check_api_inventory.py`. |
 | **معيار التسمية الرسمي** | [`docs/standards/naming_conventions.md`](./standards/naming_conventions.md) | نشط (`Active`) | قواعد `lowercase_snake_case` والاستثناءات وحماية الملفات القائمة. |
 | **تهيئة قاعدة التطوير (`5432`)** | [`docs/development/ordura_dev_bootstrap_and_seed.md`](./development/ordura_dev_bootstrap_and_seed.md) | نشط (`Active`) | خطوات تهيئة وبذر `ordura_dev @ 127.0.0.1:5432` حتى `REV_006` بالأدوار الثمانية. |
-| **إنشاء قاعدة الاختبار المعزولة (`15432`)** | [`docs/development/ordura_test_isolated_setup.md`](./development/ordura_test_isolated_setup.md) | نشط (`PR #11`) | بناء مثيل PostgreSQL `18.4` المعزول على `127.0.0.1:15432 / ordura_test` وقالب `ordura_test_rev006_template` والاستعادة النظيفة. |
-| **تشغيل اختبارات المرحلة 3 الحية** | [`docs/development/phase3_live_postgresql_test_runbook.md`](./development/phase3_live_postgresql_test_runbook.md) | نشط (`PR #9 / PR #11`) | دليل تشغيل حزمة اختبارات PostgreSQL الحية الـ `13` على `ordura_test:15432` وأمر `scripts/run_offline_tests.py`. |
-| **التصميم المعماري الوصفي** | [`docs/architecture/system_design.md`](./architecture/system_design.md) | وصفي مبكر (`v2.0` — محدّث البيانات الوصفية) | نظرة معمارية وصفية مبكرة مع إحالات إلى المرجعيات المجمدة والوضع الفعلي. |
+| **إنشاء قاعدة الاختبار المعزولة (`15432`)** | [`docs/development/ordura_test_isolated_setup.md`](./development/ordura_test_isolated_setup.md) | نشط (`Active`) | بناء مثيل PostgreSQL `18.4` المعزول على `127.0.0.1:15432 / ordura_test` وقالب `ordura_test_rev006_template` والاستعادة النظيفة. |
+| **تشغيل اختبارات المرحلة 3 الحية** | [`docs/development/phase3_live_postgresql_test_runbook.md`](./development/phase3_live_postgresql_test_runbook.md) | نشط (`Active`) | دليل تشغيل حزمة اختبارات PostgreSQL الحية الـ `13` على `ordura_test:15432` وأمر `scripts/run_offline_tests.py`. |
+| **التصميم المعماري الوصفي** | [`docs/architecture/system_design.md`](./architecture/system_design.md) | وصفي مبكر (`v2.0` — محدّث البيانات الوصفية) | نظرة معمارية وصفية مبكرة مع إحالات إلى المرجعيات المجمدة والمعمارية المعتمدة. |
 | **مواصفات مخطط المرحلة 1** | [`docs/architecture/phase1_schema_spec.md`](./architecture/phase1_schema_spec.md) | معتمد (`Approved`) | مواصفات الجداول الأساسية الثمانية والقيود المركبة وعزل RLS في المرحلة 1. |
 | **نطاق النسخة الأولية MVP** | [`docs/architecture/ORDURA_MVP_Scope_v0.1.1-draft.md`](./architecture/ORDURA_MVP_Scope_v0.1.1-draft.md) | مسودة تاريخية | نطاق MVP الأولي مع مواءمة البيانات الوصفية. |
 | **القرارات المعمارية المفتوحة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | نشط (`Active`) | تتبع القرارات المحسومة (`ADR-001..006`, `OAD-01..07`) والمؤجلات والمسائل المفتوحة. |
-| **حزمة تسليم الواجهة الأمامية** | [`frontend/README.md`](../frontend/README.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | تسليم توثيقي (`PR #10`) | حزمة `Documentation Handoff v1.1` + لقطة `ordura_api_v2.3.0.json` (`Mock Mode` موثق؛ `Live Mode = Not Verified`؛ تنفيذ SPA غير مدمج في `main` بعد). |
+| **حزمة تسليم الواجهة الأمامية** | [`frontend/README.md`](../frontend/README.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | تسليم توثيقي (`Handoff v1.1`) | حزمة `Documentation Handoff v1.1` الموثّقة حول `Mock Mode` ولقطة العقد الثابتة `ordura_api_v2.3.0.json`. |
 | **الأرشيف التاريخي** | [`docs/architecture/archive/design_v1_archive.md`](./architecture/archive/design_v1_archive.md) | مؤرشف (`Archived`) | مسودة الإصدار 1.0 التشغيلي الملغاة (محفوظة للقراءة التاريخية فقط). |
 
 ---
@@ -115,8 +115,8 @@ Ordura/
 | **Decisions** | [`ADR-004-out-of-order-events-and-state-resolution.md`](./decisions/ADR-004-out-of-order-events-and-state-resolution.md) | `FROZEN_FILES_SHA256` (`Accepted`) |
 | **Decisions** | [`ADR-005-direct-indexed-analytics-queries.md`](./decisions/ADR-005-direct-indexed-analytics-queries.md) | `FROZEN_FILES_SHA256` (`Accepted`) |
 | **Decisions** | [`ADR-006-durable-pg-queue-and-tenant-integration.md`](./decisions/ADR-006-durable-pg-queue-and-tenant-integration.md) | `FROZEN_FILES_SHA256` (`Accepted`) |
-| **Planning (`2`)** | [`ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md`](./planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md) | `FROZEN_FILES_SHA256` (`v1.7.0-draft` — مكتملة) |
-| **Planning** | [`ordura_phase3_backend_prep_plan_v1.0.3.md`](./planning/ordura_phase3_backend_prep_plan_v1.0.3.md) | `APPROVED_PLAN_SHA256` (`v1.0.3` — معتمدة) |
+| **Planning (`2`)** | [`ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md`](./planning/ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md) | `FROZEN_FILES_SHA256` (خطة `v1.7.0-draft` مجمّدة) |
+| **Planning** | [`ordura_phase3_backend_prep_plan_v1.0.3.md`](./planning/ordura_phase3_backend_prep_plan_v1.0.3.md) | `APPROVED_PLAN_SHA256` (خطة `v1.0.3` معتمدة ومجمّدة) |
 | **Academic (`1`)** | [`ordura_graduation_project_report_v6.docx`](./academic/ordura_graduation_project_report_v6.docx) | `FROZEN_FILES_SHA256` (`Legacy / Superseded Binary`) |
 
 ---

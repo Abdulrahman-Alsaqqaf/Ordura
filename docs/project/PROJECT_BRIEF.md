@@ -3,7 +3,7 @@
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **الإصدار:** `1.4.0` (وثيقة تعريف ونطاق المشروع — متوافقة مع `Pre-Phase 3 Decision Freeze v1.0`) | **تاريخ الاعتماد المبدئي:** `2026-11-12` | **تاريخ التحديث:** `2026-12-21` | **الحالة:** وثيقة وصفية محدثة ومتوافقة مع تجميد القرارات قبل المرحلة الثالثة (`Pre-Phase 3 Decision Freeze v1.0`) دون تثبيت `SHAs` متغيرة
 
-> **ملاحظة حوكمة الوثائق:** تصف هذه الوثيقة نطاق المشروع ومكوناته على مستوى وصفي، وتخضع التفاصيل الحاكمة للمرجعيات المجمدة (`ORDURA Ingestion Pipeline v0.3.1.1`، و`Canonical Order Model`، و`ORDURA – Backend Architecture v0.1.2`، و`ERD`، وسجلات `ADR-001` إلى `ADR-006`). التوصيف الرسمي المعتمد هو **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو خطط مدفوعة، مع الحفاظ الكامل على العزل متعدد المستأجرين و`PostgreSQL RLS`. لمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+> **ملاحظة حوكمة الوثائق:** تصف هذه الوثيقة نطاق المشروع ومكوناته على مستوى وصفي، وتخضع التفاصيل الحاكمة للمرجعيات المجمدة (`ORDURA Ingestion Pipeline v0.3.1.1`، و`Canonical Order Model`، و`ORDURA – Backend Architecture v0.1.2`، و`ERD`، وسجلات `ADR-001` إلى `ADR-006`). التوصيف الرسمي المعتمد هو **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو خطط مدفوعة، مع الحفاظ الكامل على العزل متعدد المستأجرين و`PostgreSQL RLS`. لمعرفة تصنيف القرارات المعمارية راجع [`open_decisions.md`](../decisions/open_decisions.md)، ولمعرفة الحالة التشغيلية المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 ---
 
@@ -11,7 +11,7 @@
 
 **ORDURA** هي **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** متخصصة في **تكامل البيانات والتحليلات وتطبيقات ذكاء الأعمال (`Order Data Integration & Analytics Platform`)** موجهة لقطاع المطاعم وسلاسل الأغذية التي تتعامل مع تطبيقات وشركات توصيل خارجية متعددة.
 
-تعمل المنصة كمركز بيانات موحد (`Central Operational Data Hub`) يستقبل تدفقات بيانات دورة حياة الطلبات الواردة لحظياً من مختلف تطبيقات التوصيل، ويقوم بتنظيفها، وتوحيد هياكلها المتباينة، وتخزينها في مستودع موحد محمي بعزل المستأجرين، وتقديم لوحات تحكم تفاعلية ورؤى تحليلية ونماذج تنبؤية بالطلب تساعد إدارة المطعم على اتخاذ قرارات تشغيلية وتسويقية مبنية على البيانات. *(ملاحظة نطاق محدثة: تقييمات العملاء `OD-05` مصنّفة حالياً **`Deferred`**، بينما يشمل نطاق المنتج المعتمد كتالوج أصناف داخلياً موحداً `menu_items` و`partner_menu_item_mappings` بربط اختياري غير معطّل مع `order_items.menu_item_id` — تأسّست قاعدته في `Migration 005`، واكتملت ودُمجت في `main` ضمن `Phase 3 Backend Prep` (`P3-BP-1..3` واختباراتها `Offline` عبر **PR #7**، وحزمة اختبارات PostgreSQL الحية الـ `13` عبر **PR #8**) بعد اجتياز المراجعة والاعتماد وبوابة التحقق الحي السابقة لـ PR #8 على قاعدة الاختبار المعزولة؛ ولم تُنفّذ ضمنها واجهة المطعم الأمامية ولا التحليلات ولا `Historical Backfill`.)*
+تعمل المنصة كمركز بيانات موحد (`Central Operational Data Hub`) يستقبل تدفقات بيانات دورة حياة الطلبات الواردة لحظياً من مختلف تطبيقات التوصيل، ويقوم بتنظيفها، وتوحيد هياكلها المتباينة، وتخزينها في مستودع موحد محمي بعزل المستأجرين، وتقديم لوحات تحكم تفاعلية ورؤى تحليلية ونماذج تنبؤية بالطلب تساعد إدارة المطعم على اتخاذ قرارات تشغيلية وتسويقية مبنية على البيانات. كما يشمل النطاق المعماري كتالوج أصناف داخلياً موحداً (`menu_items` و`partner_menu_item_mappings`) بربط اختياري غير معطّل مع `order_items.menu_item_id`. *(لتصنيف القرارات المعمارية راجع [`open_decisions.md`](../decisions/open_decisions.md)، وللحالة التشغيلية المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).)*
 
 ---
 
@@ -54,19 +54,19 @@
 ```
 
 ### تفصيل المكونات الخمسة:
-* **المكون 1 (Component 1 — Data Integration & Standardization):** استقبال بيانات الـ Webhooks، والتحقق من مصادقة الشركاء، ومطابقة الفروع، واستخدام المحولات المعزولة (`Partner Adapters`) لتحويل الحمولات الخام إلى صيغة قياسية موحدة (`Canonical DTO`). `[Implemented — Phase 2 Core; OD-07 Production HMAC: Future Work]`
-* **المكون 2 (Component 2 — Data Engineering & Pipeline):** خط أنابيب المعالجة غير المتزامنة عبر طابور PostgreSQL الدائم (`processing_jobs` بآلية `FOR UPDATE SKIP LOCKED`) وعامل مستقل (`WorkerRuntime` وفق `ADR-006`)، وتطبيق قواعد منع التكرار، وفصل الطوابع الزمنية المستقلة، وحسم تسلسل الحالات ومنع الارتداد للوراء (`ADR-004`). `[Implemented — Phase 2 & Pre-Phase 3 Slice 3]`
-* **المكون 3 (Component 3 — Database Management & Data Modeling):** النماذج العلائقية وتطبيق عزل المستأجرين عبر `PostgreSQL ENABLE + FORCE RLS` والأدوار المعزولة، وإدارة الترحيلات البرمجية عبر Alembic (`Migrations 001–006`؛ يشمل `Migration 005` تأسيس جداول الكتالوج الموحد `menu_items` و`partner_menu_item_mappings` و`Migration 006` جلسات المصادقة). `[Implemented — Migrations 001–006 in source; 005–006 verified on isolated test DB (REV_006); not applied to ordura_dev by Stage C — see §8-A]`
-* **المكون 4 (Component 4 — Analytics & Business Intelligence):** محرك التقارير الذي ينفذ استعلامات تحليلية مباشرة ومفهرسة (`ADR-005`)، وحساب مؤشرات أداء الفروع ومقارنة المنصات (باستخدام بيانات محاكاة اصطناعية لأفق 180 يوماً في العرض الأكاديمي). `[Planned — Not yet merged into main · Phase 4]`
-* **المكون 5 (Component 5 — Machine Learning & Promotional Recommendations):** التنبؤ بحجم الطلب انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي عبر تقييم زمني `Expanding Rolling-Origin`، إضافةً إلى محرك توصيات ترويجية `Rules-First v1` واضح القواعد والتفسير. `[Planned — Not yet merged into main · Phase 5]`
+* **المكون 1 (Component 1 — Data Integration & Standardization):** استقبال بيانات الـ Webhooks، والتحقق من مصادقة الشركاء، ومطابقة الفروع، واستخدام المحولات المعزولة (`Partner Adapters`) لتحويل الحمولات الخام إلى صيغة قياسية موحدة (`Canonical DTO`).
+* **المكون 2 (Component 2 — Data Engineering & Pipeline):** خط أنابيب المعالجة غير المتزامنة عبر طابور PostgreSQL الدائم (`processing_jobs` بآلية `FOR UPDATE SKIP LOCKED`) وعامل مستقل (`WorkerRuntime` وفق `ADR-006`)، وتطبيق قواعد منع التكرار، وفصل الطوابع الزمنية المستقلة، وحسم تسلسل الحالات ومنع الارتداد للوراء (`ADR-004`).
+* **المكون 3 (Component 3 — Database Management & Data Modeling):** النماذج العلائقية وتطبيق عزل المستأجرين عبر `PostgreSQL ENABLE + FORCE RLS` والأدوار المعزولة، وإدارة الترحيلات البرمجية عبر Alembic (`Migrations 001–006`؛ يشمل `Migration 005` تأسيس جداول الكتالوج الموحد `menu_items` و`partner_menu_item_mappings` و`Migration 006` جلسات المصادقة).
+* **المكون 4 (Component 4 — Analytics & Business Intelligence):** محرك التقارير الذي ينفذ استعلامات تحليلية مباشرة ومفهرسة (`ADR-005`)، وحساب مؤشرات أداء الفروع ومقارنة المنصات (باستخدام بيانات محاكاة اصطناعية لأفق 180 يوماً في العرض الأكاديمي).
+* **المكون 5 (Component 5 — Machine Learning & Promotional Recommendations):** التنبؤ بحجم الطلب انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي عبر تقييم زمني `Expanding Rolling-Origin`، إضافةً إلى محرك توصيات ترويجية `Rules-First v1` واضح القواعد والتفسير.
 
 ### حزمة التقنيات وبيئة التطوير المعتمدة:
-* **نظام التشغيل والبيئة:** Windows 11 Pro محلياً على العتاد المباشر بدون Docker في التطوير المحلي *(ويُخصّص تغليف Docker للنشر التجريبي السحابي في `Phase 6` — `Planned — Not yet merged into main`)*.
+* **نظام التشغيل والبيئة:** Windows 11 Pro محلياً على العتاد المباشر بدون Docker في التطوير المحلي، مع تخصيص تغليف Docker للنشر السحابي التجريبي.
 * **الواجهة الخلفية (Backend):** Python `3.13.1` مع إطار عمل FastAPI، وخادم Uvicorn، وطابور PostgreSQL الدائم مع `WorkerRuntime` مستقل (`ADR-006`).
 * **قاعدة البيانات:** PostgreSQL `18.4` محلية (`ordura_dev` للتطوير و`ordura_test` معزولة للاختبار) عبر `asyncpg` و SQLAlchemy 2.0 Async.
 * **أداة الترحيل:** Alembic 1.14+.
 * **الواجهة الأمامية (Frontend — لوحة تحكم المطعم العربية):** `React + TypeScript + Vite` (`SPA` عربي `RTL` أولاً بدون `SSR`) مع `TanStack Query`، و`openapi-typescript`/`openapi-fetch`، و`Tailwind CSS + shadcn/ui`، و`ECharts`، واعتماد `access_token` في الذاكرة و`HttpOnly` Refresh Cookie مع تدوير جلسات محفوظ في قاعدة البيانات.
-* **التحليل والتنبؤ (`Planned Phase 4–5`):** `SQL` مباشر مفهرس (`ADR-005`)، و`Pandas`، و`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn` عند المبرر التجريبي.
+* **التحليل والتنبؤ:** `SQL` مباشر مفهرس (`ADR-005`)، و`Pandas`، و`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn` عند المبرر التجريبي.
 * **نظام إدارة الإصدارات:** Git `2.47.1` (الفرع المستهدف: `main`).
 
 ---
@@ -75,7 +75,7 @@
 
 | نوع المستخدم | المسؤولية ونطاق الصلاحيات | الواجهة المخصصة |
 | :--- | :--- | :--- |
-| **1. مدير المنصة العام (Platform Super Admin)** | • إدارة تسجيل وتفعيل حسابات المطاعم المستأجرة (`Tenants`).<br>• إعداد ومراقبة واجهات شركات التوصيل وتوليد وإبطال مفاتيح الاعتماد.<br>• مراقبة استقرار خطوط الاستيعاب وسجلات التدقيق الفنية.<br>• *(تحديث النطاق: لوحة الإدارة المركزية والإدارة التشغيلية الكاملة و`TM`/`Purger` مصنّفة **`Future Work`** وليست شرطاً للنسخة الأكاديمية الحالية؛ وتُحفظ هوية الدور في المصادقة دون وصول لقوائم المستأجرين في لوحة المطعم).* | لوحة تحكم المنصة المركزية (`Future Work`) |
+| **1. مدير المنصة العام (Platform Super Admin)** | • إدارة تسجيل وتفعيل حسابات المطاعم المستأجرة (`Tenants`).<br>• إعداد ومراقبة واجهات شركات التوصيل وتوليد وإبطال مفاتيح الاعتماد.<br>• مراقبة استقرار خطوط الاستيعاب وسجلات التدقيق الفنية.<br>• تُحفظ هوية الدور في المصادقة دون وصول لقوائم المستأجرين في لوحة المطعم؛ ويخضع نطاق بوابة الإدارة المركزية وأدوات `TM`/`Purger` لتصنيف القرارات في [`open_decisions.md`](../decisions/open_decisions.md) وخارطة الطريق [`PROJECT_ROADMAP.md`](./PROJECT_ROADMAP.md). | لوحة تحكم المنصة المركزية |
 | **2. مدير المطعم / العمليات (Restaurant Admin / Ops)** | • استعراض التقارير التحليلية والمالية المجمعة لكافة فروع مطعمه حصرياً.<br>• إدارة مشرفي الفروع التابعين لنفس المطعم.<br>• متابعة مقارنات الأداء بين شركات التوصيل ونماذج التوصيات الترويجية والتنبؤ بالطلب. | بوابة المطعم الإدارية والتحليلية |
 | **3. مشرف الفرع (Branch Supervisor)** | • الإشراف على **فرع واحد أو عدة فروع محددة تتبع حصرياً لنفس المطعم** (`Tenant`).<br>• متابعة شاشة الطلبات اللحظية، وتنبيهات التأخير التشغيلية الخاصة بالفروع المسندة إليه فقط. | لوحة متابعة الفرع التشغيلية |
 | **4. نظام شركة التوصيل الخارجي (Delivery Partner API Client)** | • إرسال أحداث دورة حياة الطلبات وتقييمات العملاء آلياً عبر Webhook.<br>• صلاحيات كتابة حصرية للأحداث الخاصة بالفرع المربوط، دون أي صلاحية قراءة أو استعراض للبيانات أو لوحات التحكم. | تكامل خادم-إلى-خادم (M2M Webhook) |
@@ -93,7 +93,7 @@
    - **السلوك الفعلي المثبّت (`ADR-006` و`Migration 003`):** ربط الفروع عبر كيان التكامل المؤسسي (`integrations`) مع السماح بعلاقة `1:N` للفروع النشطة تحت التكامل الواحد، وفرادة `(integration_id, external_store_id)` ومنع إعادة استخدام معرف المتجر الخارجي داخل التكامل.
 3. **أمان مصادقة الشركاء والجلسات:**
    - يظل جدول `partner_api_credentials` الموروث من `Migration 001` مجمّداً (`GRANT = NONE`, `0` سياسات RLS) دون حذف.
-   - تستخدم بيئة التطوير حالياً مصادقة المحاكيات `ORDURA-DEV-AUTH-v1` (معطّلة قاطعاً في الإنتاج)، بينما يظل بروتوكول توقيع الـ Webhook الإنتاجي النهائي (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`) مصنّفاً **`Future Work`**.
+   - تُخصّص مصادقة المحاكيات `ORDURA-DEV-AUTH-v1` لبيئة التطوير فقط وتفشل مغلقةً في الإنتاج؛ ويشترط تفعيل أي تكامل Webhook إنتاجي اعتماد وتنفيذ بروتوكول التوقيع الإنتاجي (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`) — راجع [`open_decisions.md`](../decisions/open_decisions.md) لحالة القرار.
 4. **عزل البيانات الصارم (PostgreSQL RLS with Fail-Closed):**
    - يتم تفعيل سياسات الأمان على مستوى الصفوف (RLS) على كافة الجداول متعددة المستأجرين.
    - تُحقن هوية المستأجر داخل كل معاملة عبر `SET LOCAL ordura.current_tenant_id = '...'` أو `set_config('ordura.current_tenant_id', '...', true)`.
@@ -121,7 +121,7 @@
 * **دور التطبيقات الثلاثة:**
   1. **Partner A (شركة التوصيل أ):** تمثل نموذج الشريك المتكامل الذي يرسل معرفات أحداث فريدة (`external_event_id`) مع طوابع زمنية تفصيلية لكافة مراحل الطلب.
   2. **Partner B (شركة التوصيل ب):** تمثل نموذج الشريك الذي يرسل أحداثاً قد تفتقر لمعرف الحدث، مما يستدعي تفعيل آلية التخفيف بالبصمة الزمنية لمنع التكرار الشبكي الفوري.
-  3. **Partner C (شركة التوصيل ج) — `[Deferred]`:** مصنّف حالياً **`Deferred`** خارج مسار التنفيذ الحالي وفق تجميد القرارات قبل المرحلة الثالثة؛ محفوظ تاريخياً كنموذج للشريك الذي يتخطى حالات وسيطة، بينما تغطي اختبارات `Partner A` و`Partner B` بالفعل سلوك الحالات المتخطّاة وإعادة `NULL` للمدد غير المتاحة.
+  3. **Partner C (شركة التوصيل ج):** نموذج معماري للشريك الذي يتخطى حالات وسيطة وتعود فيه المدد غير المتاحة بقيمة `NULL` (وتغطي اختبارات `Partner A` و`Partner B` هذا السلوك؛ ولمعرفة تصنيف القرار والمراحل راجع [`open_decisions.md`](../decisions/open_decisions.md) و[`PROJECT_ROADMAP.md`](./PROJECT_ROADMAP.md)).
 * **مسؤولية ORDURA تجاه التطبيقات:**
   - التحقق الفوري من صحة التوثيق ومطابقة المتجر الخارجي بالفرع الداخلي.
   - إرجاع استجابة فورية ناجحة (`200 OK` أو `202 Accepted`) دون حجب خوادم الشريك.
@@ -129,18 +129,13 @@
 
 ---
 
-## 8-A. ملخص معلم `Phase 3 Backend Prep` والتحقق الحي من `Migrations 005–006` (سجل تاريخي)
+## 8-A. إحالة تاريخية إلى سجل التحقق الحي و`Phase 3 Backend Prep`
 
-* **الحالة الرسمية للمعلم:** `Phase 3 Backend Prep — COMPLETED — APPROVED — VERIFIED & MERGED IN MAIN` (يخص `Backend Prep` فقط؛ ودُمجت مخرجاته ودليل الاختبارات الحية تاريخياً عبر **PR #6**–**PR #9**، ولمعرفة الحالة التشغيلية الراهنة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md)).
-* **ما اكتمل ودُمج في `main` (`P3-BP-1..3`):** `Catalog Normalization` و`Menu Items Management` (`CRUD` + `Admin RBAC`) و`Trusted Stores` و`Partner Mapping` (`Option A`) و`APPLY_EVENT Catalog Resolution` (`Option 1A`) واختبارات `Offline` و`Live` الخاصة بها. لم تُنشأ `Migration 007`؛ تبقى `Migrations 001–006` (`REV_006 = b2c3d4e5f606`) السلسلة المعتمدة.
-* **التمييز بين مراحل `Migrations 005–006` (لا يُستنتج أحدها من الآخر):**
-  1. **وجود ملفات الترحيل في المصدر:** `005 (a1b2c3d4e505)` و`006 (b2c3d4e5f606)` موجودتان في `alembic/versions/` ومجمدتان.
-  2. **تطبيقهما على قالب الاختبار المعزول:** تم بناء القالب `ordura_test_rev006_template` على `REV_006` (`B0-Template` — `PASS`).
-  3. **إعادة إنشاء `ordura_test` من القالب والتحقق النهائي منها (`B2` — `PASS`):** `alembic_version = b2c3d4e5f606` (`REV_006`)، `alembic current = REV_006 (head)`، `alembic check = No new upgrade operations detected.`
-* **ملخص نتائج التحقق الحي (`ordura_test @ 127.0.0.1:15432` المعزولة — نُفِّذت قبل PR #8):** `B0-Template` PASS · `B0` PASS (قراءة فقط: الهوية والأدوار و`RLS`) · `B1` PASS (`13/13` حياً عبر `AUTH02` و`AUTH03` من تشغيلَين منفصلَين، و`23/23` انحدار إلزامي — حدثت **قبل PR #8** ولم يُعِد PR #8 تشغيلها) · `B2` PASS. تشمل النتيجة النهائية: `24/24` جدولاً تطبيقياً `ENABLE + FORCE RLS`، وملكية `25/25` عنصراً لـ `ordura_migrator`، والأدوار الثمانية والعضويات الثلاث سليمة، وإحكام `Database ACL`، وعزل المستأجرين. راجع دليل التشغيل المستقل في [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
-* **الحالة النهائية لبيئة الاختبار:** `ordura_test` نظيفة على `REV_006` (`24` جدولاً تطبيقياً فارغاً تماماً)، القالب محفوظ دون تغيير، PostgreSQL المعزول **متوقف**، والمنفذ `127.0.0.1:15432` محرّر.
-* **فصل البيئات:** أدلة `B0-Template → B2` خاصة حصراً بـ `ordura_test @ 127.0.0.1:15432`، ولم يُفتح أي اتصال بـ `ordura_dev @ 5432` خلال هذه البوابة. **لا تُستنتج من هذه الأدلة أي ترقية أو تعديل على `ordura_dev` أو أي بيئة إنتاجية.** (أما الإشارة التاريخية إلى `Bootstrap` قاعدة التطوير حتى `REV_006` فهي من ملحق التحقق الحي لـ `Pre-Phase 3 Slice 3` الموثّق في `PROJECT_STATUS.md §5-B` وليست من أدلة `B0-Template → B2`.)
-* **خارج نطاق هذا الإغلاق والدمج (لم تُدمج ضمن `Backend Prep`):** واجهة المطعم الأمامية (`Phase 3 Frontend — Arabic RTL SPA`، غير مدمجة في `main` ضمن هذا الإغلاق وتخضع لتفويض مستقل)، التحليلات (`Phase 4`)، `Historical Backfill` (`P3-BP-4` — `Deferred`)، `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — `Deferred`). *(يظل `OD-07` الخاص بتوقيع الـ Webhook الإنتاجي منفصلاً تماماً عن `OAD-07` ومصنّفاً `Future Work`.)*
+تُحفظ تفاصيل دمج `Phase 3 Backend Prep`، وأدلة التحقق الحي (`B0-Template → B2`)، وفصل البيئات (`ordura_test:15432` مقابل `ordura_dev:5432`)، وحالة المراحل في مصادرها المخصصة دون تكرارها هنا:
+
+- **سجل الحالة والدمج والتحقق والأدلة الكاملة:** [`PROJECT_STATUS.md` — القسم `5-C`](./PROJECT_STATUS.md).
+- **دليل تشغيل الاختبارات الحية المعزولة على PostgreSQL:** [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
+- **تصنيف القرارات والمؤجلات:** [`docs/decisions/open_decisions.md`](../decisions/open_decisions.md) و[`PROJECT_ROADMAP.md`](./PROJECT_ROADMAP.md).
 
 ---
 

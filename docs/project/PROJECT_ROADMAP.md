@@ -1,8 +1,9 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.3.0` (محدّثة ومتوافقة مع `Pre-Phase 3 Decision Freeze v1.0` وخط الأساس المدمج في `main @ 02546f2` بعد PR #6–#11) | **تاريخ التحديث:** `2026-12-19` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
-> **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn
+> **الإصدار:** `2.4.0` (متوافقة مع `Pre-Phase 3 Decision Freeze v1.0` وسياسة `Documentation SSOT` دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-21` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
+> **مرجع الحالة التشغيلية الراهنة:** تركّز هذه الوثيقة على المراحل ونطاقها والمعالم والتبعيات فقط؛ ولمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 ---
 
@@ -35,22 +36,22 @@
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 3 Frontend: Arabic RTL SPA (Ready for planning/auth.)          │ [Not Started — Not Yet Authorized]
+│ Phase 3 Frontend: Arabic RTL SPA (Pending merge into main)           │ [Not Yet Merged into main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI (ADR-005)│ [Not Started (Planned)]
+│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI (ADR-005)│ [Planned — Not Yet Merged into main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Not Started (Planned)]
+│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Planned — Not Yet Merged into main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 6: Cloud Demo Deployment (Docker + HTTPS) & Final Polish       │ [Not Started (Planned)]
+│ Phase 6: Cloud Demo Deployment (Docker + HTTPS) & Final Polish       │ [Planned — Not Yet Merged into main]
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -99,8 +100,8 @@
 ---
 
 ### المرحلة 3: لوحة تحكم المطعم العربية (`Phase 3 — Arabic Restaurant Dashboard`)
-* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED & MERGED IN MAIN (PR #7 @ e51592c & PR #8 @ 9e347f8)` · `Frontend Handoff v1.1: Merged (PR #10 @ 658189f — Docs Only)` · `Offline Reproducibility & Isolated DB Guide: Merged (PR #11 @ 02546f2)` · `Phase 3 Frontend (Arabic RTL SPA / Slice F0): Not Started — Not Yet Authorized`
-* **التسلسل التالي:** `Phase 3 Backend Prep CLOSED & MERGED + Frontend Handoff v1.1 & Offline Runner Merged (main @ 02546f2) → Ready for Phase 3 Frontend (Arabic RTL SPA)`. حزمة `frontend/` الحالية للتوثيق والتسليم فقط (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified`)، والانتقال إلى تنفيذ `Slice F0` يحتاج تفويضاً مستقلاً.
+* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED & MERGED IN MAIN (PR #7 & PR #8)` · `Frontend Handoff v1.1: Merged (PR #10 — Docs Only)` · `Offline Reproducibility & Isolated DB Guide: Merged (PR #11)` · `Offline CI & PR Template: Merged (PR #12)` · `Phase 3 Frontend (Arabic RTL SPA / Slice F0): Not yet merged into main` (غياب التنفيذ عن `main` لا يثبت عدم وجود عمل متوازٍ غير مدمج؛ ويتطلب بدء أو تعديل أي مسار تفويضاً صريحاً ومستقلاً).
+* **التبعيات والانتقال:** تحتوي `frontend/` في `main` حالياً على حزمة التوثيق والتسليم فقط (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified` في `main`)، ولا يمنح اكتمال أي مرحلة أو دمج أي PR تفويضاً تلقائياً لبدء الشريحة التالية. لمعرفة الحالة التشغيلية المدمجة وسجل الـ `PRs`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 #### أ. `Phase 3 Backend Prep` — `CLOSED — APPROVED — VERIFIED & MERGED IN MAIN`
 
@@ -111,19 +112,20 @@
 | **`P3-BP-3`** (`6e375a3` + `2db0447`) | `Trusted Store Propagation & APPLY_EVENT Catalog Resolution` (`Option 1A` — `OAD-03`) + توافق `HTTP 422` + اختبارات `Offline` (`5`) | **PR #7** (`e51592c`) | `Merged in main` |
 | **حزمة التحقق الحي (`13` اختباراً)** (`063e88a`) | `tests/test_phase3_live_catalog_and_apply_event_gate.py` + تسجيلات `tests/conftest.py` (`PER_TEST_REQUIRED_DSNS`) | **PR #8** (`9e347f8`) | `Merged in main` |
 
-* **سجل الدمج المتحقَّق منه على `origin/main` (`02546f2f66f15ea548cd98da90f29ffab6659f39`):**
+* **سجل المعالم التاريخية المدمجة في `main` (التفاصيل الكاملة في [`PROJECT_STATUS.md`](./PROJECT_STATUS.md)):**
   - **PR #6** (`1745062d32d802d3b2d2d1529d73913ae4ef52c3`): مواءمة التوثيق بعد إغلاق البوابة (`Documentation Alignment`).
   - **PR #7** (`e51592c5c2deb32550cdd681e6e75502dbb888d4`): دمج `P3-BP-1..3` واختبارات `Offline` الخاصة بها وتحديث عقد الـ API (`v2.3.0` — `21` عملية OpenAPI: `2` صحة + `19` أعمال وظيفية).
   - **PR #8** (`9e347f8e1914eb2615ebda7a093299aee72a7298`): دمج حزمة اختبارات PostgreSQL الحية الـ `13` في `main`.
   - **PR #9** (`8066ca7082ac76cad6786e42a5d8c94ae658f836`): مواءمة الحالة بعد الدمج وإضافة دليل التشغيل [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
-  - **PR #10** (`658189ff60665b4d0950635f88633e4ffd9f3af4`): إضافة حزمة تسليم وتوثيق الواجهة الأمامية **`Documentation Handoff v1.1`** (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`) دون بدء `Slice F0`.
+  - **PR #10** (`658189ff60665b4d0950635f88633e4ffd9f3af4`): إضافة حزمة تسليم وتوثيق الواجهة الأمامية **`Documentation Handoff v1.1`** (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`) — حزمة توثيق فقط في `main`.
   - **PR #11** (`02546f2f66f15ea548cd98da90f29ffab6659f39`): تثبيت قابلية إعادة تشغيل اختبارات `Offline` على Windows (`.gitattributes`, `scripts/run_offline_tests.py` لـ `200` دالة أساسية، ودليل [`docs/development/ordura_test_isolated_setup.md`](../development/ordura_test_isolated_setup.md)) دون تشغيل اختبارات `Live` أو تهيئة قاعدة حية ضمن PR #11.
+  - **PR #12** (`b0d3396413bedf033b0cd25c8a22387d66e1ce42`): مواءمة الوثائق النشطة وإضافة `.github/workflows/offline_ci.yml` و`.github/PULL_REQUEST_TEMPLATE.md` وتوضيح سياسة `main` مقابل حماية GitHub دون أي تغيير برمجي أو معماري.
 * **بوابة التحقق الحي لـ PostgreSQL (`B0-Template → B0 → B1 → B2`) — `CLOSED — PASS` (نُفِّذت قبل PR #8):** `B0-Template` PASS (بناء القالب `ordura_test_rev006_template` على `REV_006`) → `B0` PASS (فحص قراءة فقط للهوية والأدوار و`RLS`) → `B1` PASS (`13/13` اختباراً حياً عبر `AUTH02` و`AUTH03` + `23/23` انحدار إلزامي في `AUTH03`) → `B2` PASS (`Final Clean Restore` وإيقاف PostgreSQL المعزول). حدث نجاح `B1` هذا **قبل دمج PR #8** ولم يُعِد PR #8 تشغيل الاختبارات الحية. التفاصيل في [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (`§5-C`)، ودليل التشغيل المستقل في [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
 * **حدود النطاق:** هذا الإغلاق والدمج يخصان `Phase 3 Backend Prep` فقط، ولا يعنيان تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. لم تُنشأ `Migration 007`؛ تبقى `Migrations 001–006` (`REV_006 = b2c3d4e5f606`) السلسلة المعتمدة.
 * **المؤجَّل بوضوح (غير منفّذ):** `P3-BP-4 — Historical Backfill` (`OAD-04`)، ومسار `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)، وأي `Migration 007` مستقبلية (تحتاج قراراً معمارياً مستقلاً).
 
-#### ب. `Phase 3 Frontend` — `Not Started (Handoff v1.1 Merged via PR #10 · Slice F0 Not Started · Live Mode Not Verified)`
-* **الموجود فعلياً في المستودع (`PR #10`):** حزمة التسليم التوثيقية فقط في [`frontend/README.md`](../../frontend/README.md) و[`frontend/teammate_handoff_v1.1.md`](../../frontend/teammate_handoff_v1.1.md) ولقطة [`frontend/openapi/ordura_api_v2.3.0.json`](../../frontend/openapi/ordura_api_v2.3.0.json) (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified`).
+#### ب. `Phase 3 Frontend` — `Not yet merged into main (Handoff v1.1 Merged via PR #10 · Live Mode Not Verified in main)`
+* **الموجود فعلياً في `main` (`PR #10`):** حزمة التسليم التوثيقية فقط في [`frontend/README.md`](../../frontend/README.md) و[`frontend/teammate_handoff_v1.1.md`](../../frontend/teammate_handoff_v1.1.md) ولقطة [`frontend/openapi/ordura_api_v2.3.0.json`](../../frontend/openapi/ordura_api_v2.3.0.json) (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified` في `main`؛ وغياب تنفيذ SPA عن `main` لا يثبت عدم وجود عمل متوازٍ غير مدمج).
 * **مخرجات الواجهة الأمامية المخططة (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
   - تسجيل الدخول وإدارة الجلسات (`access_token` في الذاكرة + `HttpOnly` Refresh Cookie + CSRF).
   - مستكشف الطلبات وتفاصيل الطلب والخط الزمني للحالات مع فلاتر الفروع والشركاء النشطين (`GET /api/v1/integrations/active`).
@@ -133,7 +135,7 @@
 ---
 
 ### المرحلة 4: البيانات الاصطناعية التاريخية والتحليلات وذكاء الأعمال (`Historical Data & Analytics/BI`)
-* **الحالة:** `Not Started (Planned)`
+* **الحالة:** `Planned — Not yet merged into main`
 * **المخرجات المخططة:**
   - مولّد بيانات تاريخية اصطناعية حتمي لأفق **180 يوماً** بمسار هجين (آخر `24–72` ساعة عبر `HTTP Intake + WorkerRuntime`، والأقدم عبر محمّل تاريخي مضبوط `Fail-Closed` يحترم محولات الشركاء وقواعد `Order Management` و`RLS`).
   - واجهات التحليلات و`BI` عبر استعلامات SQL مباشرة مفهرسة (`ADR-005`) مع شارة واضحة للبيانات الاصطناعية.
@@ -142,7 +144,7 @@
 ---
 
 ### المرحلة 5: التنبؤ بالطلب والتوصيات الترويجية (`ML Forecasting & Rules-First Recommendations`)
-* **الحالة:** `Not Started (Planned)`
+* **الحالة:** `Planned — Not yet merged into main`
 * **المخرجات المخططة:**
   - التنبؤ بحجم الطلب على مستوى الفرع والأصناف انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي.
   - تقييم زمني ثابت بنوافذ `Expanding Rolling-Origin` (`1–90 -> 91–120`، و`1–120 -> 121–150`، و`1–150 -> 151–180`) دون تسريب بيانات.
@@ -151,7 +153,7 @@
 ---
 
 ### المرحلة 6: النشر السحابي التجريبي واللمسات النهائية (`Cloud Demo Deployment & Final Polish`)
-* **الحالة:** `Not Started (Planned)`
+* **الحالة:** `Planned — Not yet merged into main`
 * **المخرجات المخططة:**
   - إغلاق اختبارات الجودة والأداء وتجربة الاستخدام.
   - تغليف `Docker` ونشر نسخة **Demo Deployment** سحابية ببيانات اصطناعية فقط مع `HTTPS` وأسرار غير افتراضية و`CORS` صريح و`HttpOnly/Secure` Cookies ودون تفعيل تكاملات شركاء حقيقية.
@@ -189,3 +191,4 @@
 | `2.1.0` | `2026-12-18` | `Stage C — Post-Gate Documentation Alignment`: تصحيح حالة `Pre-Phase 3 Gate` إلى `Closed — Completed & Merged (PR #3)`، وإغلاق `Phase 3 Backend Prep` (`P3-BP-1..3`) بحالة `CLOSED — APPROVED — VERIFIED` بعد بوابة التحقق الحي `B0-Template → B0 → B1 → B2` (`PASS`)، وتحديد التسلسل التالي (`Ready for Phase 3 Frontend — Arabic RTL SPA`، غير مصرّح بتنفيذه بعد)، وإبقاء `P3-BP-4` و`/unmapped-items` (`OAD-07 A1`) وأي `Migration 007` مؤجّلة. تحديث توثيقي فقط دون أي تغيير في الشيفرة أو القرارات المعمارية. |
 | `2.2.0` | `2026-12-19` | مواءمة ما بعد الدمج (`Post-Merge Documentation Alignment`): توثيق دمج **PR #6** (`1745062`)، و**PR #7** (`e51592c` — شرائح `P3-BP-1..3` واختباراتها `Offline` وعقد الـ API `v2.3.0`)، و**PR #8** (`9e347f8` — حزمة اختبارات PostgreSQL الحية الـ `13`) في `main @ 9e347f8e1914eb2615ebda7a093299aee72a7298`، مع التمييز الصريح بأن نجاح `B1` (`13/13` عبر `AUTH02`/`AUTH03`) سبق PR #8 ولم يُعِد PR #8 تشغيلها، والربط بدليل التشغيل المستقل `docs/development/phase3_live_postgresql_test_runbook.md` دون تغيير أي قرار معماري مجمد. |
 | `2.3.0` | `2026-12-19` | تحديث الحالة لخط أساس **PR #11** (`main @ 02546f2`): توثيق دمج **PR #9** (`8066ca7`)، و**PR #10** (`658189f` — حزمة `Frontend Documentation Handoff v1.1` فقط، `Slice F0` لم يبدأ، و`Frontend Live Mode = Not Verified`)، و**PR #11** (`02546f2` — `.gitattributes` و`scripts/run_offline_tests.py` و`docs/development/ordura_test_isolated_setup.md`) دون تعديل أي قرار أو أصل مجمّد. |
+| `2.4.0` | `2026-12-21` | مواءمة مع سياسة `Documentation SSOT & Merged-Only Status`: إزالة ربط الحالة الراهنة بـ `main @ <SHA>` المتغيّر، وإضافة معلم **PR #12** (`b0d3396` — مواءمة الوثائق و`Offline CI` وقالب PR)، واعتماد صياغة `Not yet merged into main` بدلاً من افتراض عدم بدء العمل خارج `main`، والإحالة إلى `PROJECT_STATUS.md` كـ `SSOT` للحالة التشغيلية المدمجة. |

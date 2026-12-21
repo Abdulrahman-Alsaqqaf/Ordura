@@ -49,27 +49,25 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 1. **Component 1 — Data Integration & Standardization:** Unified webhook intake (`POST /api/v1/ingest/{source_code}`), payload/depth/skew guards, process-local rate limiting, atomic `T1/T1r` persistence, and isolated pure partner adapters (`mock_partner_a`, `mock_partner_b`) behind a fail-closed registry.
 2. **Component 2 — Data Engineering & Durable Pipeline:** Transactional PostgreSQL job queue (`processing_jobs` with `FOR UPDATE SKIP LOCKED`), standalone `WorkerRuntime` (`PARSE_RAW` -> `APPLY_EVENT`), lease/heartbeat `CAS` fencing, maintenance loops (`Reaper`, fair multi-page `Releaser`, `Sweeper`), idempotent `content_hash v1`, `Freshness Decision Tree`, `SAVEPOINT Option B`, append-only `order_status_history` (`ADR-004`), and `APPLY_EVENT` catalog resolution (`Option 1A`).
 3. **Component 3 — Database Management, Multi-Tenancy & Security:** SQLAlchemy 2.0 Async models, linear frozen Alembic chain **`001 → 006`** (**`REV_006 = b2c3d4e5f606`**, no `Migration 007`), **`24` application tables** (`23` active + `1` quarantined `partner_api_credentials`), **`8` least-privilege PostgreSQL roles** (`5` `LOGIN`: `ordura_migrator`, `ordura_app`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`; `3` `NOLOGIN` `SECURITY DEFINER`: `ordura_definer_order_core`, `ordura_definer_releaser`, `ordura_definer_auth`), and fail-closed `ENABLE + FORCE RLS` with zero `SET ROLE` / `SET LOCAL ROLE` (`F-14`).
-4. **Component 4 — Restaurant Dashboard, Catalog APIs & Analytics (`ADR-005`):** Authenticated restaurant read APIs (`/branches`, `/integrations/active`, `/orders*`) and canonical catalog CRUD/mapping APIs (`/catalog/items*`, `/catalog/stores`, `/catalog/mappings*`) are implemented on the backend (`v2.3.0`); the Arabic RTL SPA (`Phase 3 Frontend`) and 180-day Analytics/BI (`Phase 4`) are upcoming phases.
-5. **Component 5 — Demand Forecasting & Recommendations (`Phase 5 — Planned`):** `SeasonalNaive(7)` baseline, `StatsForecast` / `Scikit-learn` (when empirically justified), and explainable `Rules-First v1` promotional recommendations.
+4. **Component 4 — Restaurant Dashboard, Catalog APIs & Analytics (`ADR-005`):** Authenticated restaurant read APIs (`/branches`, `/integrations/active`, `/orders*`), canonical catalog CRUD/mapping APIs (`/catalog/items*`, `/catalog/stores`, `/catalog/mappings*`), the Arabic-First RTL SPA (`React + TypeScript + Vite`), and direct indexed SQL Analytics/BI queries over 180-day historical datasets.
+5. **Component 5 — Demand Forecasting & Recommendations:** `SeasonalNaive(7)` baseline, `StatsForecast` / `Scikit-learn` (when empirically justified), and explainable `Rules-First v1` promotional recommendations.
 
-**Explicitly Deferred / Future Infrastructure:** Kafka, RabbitMQ, Celery, Redis, Apache Airflow, Apache Spark, Kubernetes, partner polling (`ADR-002`), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`), `OD-05` (customer ratings), `Partner C`, `PLATFORM_SUPER_ADMIN` portal, `TM`, `Purger`, and production webhook signing (`OD-07`).
+**Architectural Boundaries & Decision Status:** ORDURA adheres to a lean Modular Monolith design without premature distributed brokers or external orchestrators (`ADR-001`, `ADR-006`). For architectural decision classifications (`Deferred`, `Future Work`, `Out of Scope`), see [`docs/decisions/open_decisions.md`](./docs/decisions/open_decisions.md); for phase sequencing, milestones, and dependencies, see [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md).
 
 ---
 
-## Current Project Status (Merged Baseline on `main`)
+## Project Capabilities Overview
 
-| Phase / Track | Status | Verified Scope |
-| :--- | :---: | :--- |
-| **Phase 0 & 0.5 — Foundation & PoC Gate** | **Completed** | Bare-metal Python 3.13 + FastAPI core, `/health`, `tests/db_guard.py`, PoC gate |
-| **Phase 1 — Database Foundation** | **Completed (Approved)** | `Migrations 001–003`, isolated DB roles, `ENABLE + FORCE RLS`, `AC-DB-01..12`, `F-08..F-14` guards |
-| **Phase 2 — Backend Core & Order Processing (`Slices 1–6`)** | **Completed (Merged — PR #1)** | `Migration 004`, Partner A/B adapters, Intake API, Durable Worker (`PARSE_RAW` & `APPLY_EVENT`), Order Core, Restaurant Read APIs |
-| **Pre-Phase 3 Gate (`Slices 1–4`)** | **Closed & Merged (PR #3)** | `Migrations 005–006` (`REV_006 = b2c3d4e5f606`), `8` roles, hardened Auth (`HttpOnly` refresh + Double-Submit CSRF + rotation), Worker CLI (`python -m backend.app.workers`), `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, `scripts/check_api_inventory.py` |
-| **Phase 3 Backend Prep (`P3-BP-1..3` + Live Suite)** | **Closed, Verified & Merged (PR #6, PR #7, PR #8, PR #9)** | Canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), `APPLY_EVENT` catalog resolution (`Option 1A`), `13`-test live PostgreSQL suite (gate `B0-Template → B2` passed prior to PR #8), live test runbook |
-| **Frontend Handoff (`v1.1`)** | **Documentation Handoff Only (PR #10)** | `frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`. React/Vite SPA (`Slice F0`) **Not Started**; `Frontend Live Mode = Not Verified` |
-| **Windows Offline Reproducibility & Isolated DB Guide** | **Merged (PR #11)** | `.gitattributes` (LF enforcement), unified offline runner `scripts/run_offline_tests.py` (`200` base functions), `docs/development/ordura_test_isolated_setup.md` |
-| **Phase 3 Frontend & Phases 4–6** | **Not Started** | Arabic RTL SPA (`Phase 3 Frontend`), 180-day Synthetic Data & Analytics/BI (`Phase 4`), Forecasting & `Rules-First v1` (`Phase 5`), Cloud Demo Deployment (`Phase 6`) |
+> **Status & Roadmap References:** For the current operational status merged in `main`, PR history, and verification evidence, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md). For phases, milestones, and dependencies, see [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md).
 
-See [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) for detailed evidence and history.
+| Capability / Area | Architectural & Functional Scope |
+| :--- | :--- |
+| **Foundation & PoC Isolation** | Bare-metal Python `3.13` + FastAPI core, `/health` & `/api/v1/health`, `tests/db_guard.py`, isolated PoC gate |
+| **Database Foundation & Multi-Tenant Security** | Linear frozen Alembic chain (`Migrations 001–006` / `REV_006 = b2c3d4e5f606`), `24` application tables, `8` isolated PostgreSQL roles, `ENABLE + FORCE RLS`, composite foreign keys, and `F-08..F-14` guards |
+| **Backend Core & Order Processing** | Pure Partner A/B adapters, unified webhook Intake API, durable PostgreSQL job queue (`processing_jobs`), standalone `WorkerRuntime` CLI (`PARSE_RAW` & `APPLY_EVENT`), Order Core, and restaurant read APIs |
+| **Auth Hardening & Canonical Catalog** | `HttpOnly` refresh cookie + Double-Submit CSRF + atomic rotation, `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), and `APPLY_EVENT` catalog resolution (`Option 1A`) |
+| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, and `.github/PULL_REQUEST_TEMPLATE.md` |
+| **Frontend, Analytics, Forecasting & Demo Deployment** | Arabic-First RTL SPA (`React + TypeScript + Vite` under `frontend/`), 180-day synthetic historical data & direct indexed Analytics/BI (`ADR-005`), demand forecasting (`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn`) & `Rules-First v1` recommendations, and Docker + HTTPS cloud demo deployment |
 
 ---
 
@@ -164,15 +162,15 @@ Every pull request to `main` and push to `main` automatically runs both `python 
 
 ---
 
-## Frontend Handoff Package (`frontend/` — PR #10)
+## Frontend Handoff Package (`frontend/`)
 
-The [`frontend/`](./frontend/) directory currently contains **Documentation Handoff `v1.1` only** — React/Vite SPA implementation (`Slice F0`) has **not started**.
+The [`frontend/`](./frontend/) directory includes the reconciled Frontend Foundation Handoff documentation (`v1.1`) and static OpenAPI schema snapshot for TypeScript client generation:
 
 - [`frontend/README.md`](./frontend/README.md) — Frontend quick-start guide, branch rules, and boundaries.
 - [`frontend/teammate_handoff_v1.1.md`](./frontend/teammate_handoff_v1.1.md) — Reconciled Frontend Foundation Handoff (`v1.1`).
 - [`frontend/openapi/ordura_api_v2.3.0.json`](./frontend/openapi/ordura_api_v2.3.0.json) — Static OpenAPI `3.1.0` (`v2.3.0`) schema snapshot for TypeScript client generation.
 
-> **Verification Boundary:** Initial frontend development is documented around **`Mock Mode`** (`VITE_DATA_MODE=mock`). **`Frontend Live Mode` (`VITE_DATA_MODE=live`) is explicitly `Not Verified`** until a dedicated, authorized live integration test between the SPA and FastAPI backend is executed.
+> **Mock Mode & Implementation Status:** The handoff documentation specifies starting frontend integration in **`Mock Mode`** (`VITE_DATA_MODE=mock`) against the static OpenAPI `v2.3.0` snapshot, with live integration (`VITE_DATA_MODE=live`) requiring dedicated live verification against the FastAPI backend. For current implementation and live-verification status merged in `main`, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md).
 
 ---
 
@@ -198,7 +196,7 @@ Ordura/
 │   ├── services/                # Intake, pipeline steps, catalog, order core, and read services
 │   └── workers/                 # Standalone durable WorkerRuntime CLI & maintenance loops
 ├── docs/                        # Complete documentation catalog (see docs/README.md)
-├── frontend/                    # Frontend Documentation Handoff v1.1 & OpenAPI v2.3.0 snapshot
+├── frontend/                    # Frontend workspace, handoff documentation (v1.1), and OpenAPI v2.3.0 snapshot
 ├── scripts/                     # Offline runner, API inventory check, DB bootstraps, seeders, mock senders
 └── tests/                       # Fail-closed Offline (200), Live (98), and PoC (9) test suites
 ```
@@ -211,7 +209,7 @@ Ordura/
 | :--- | :--- |
 | [`docs/README.md`](./docs/README.md) | Complete documentation catalog & frozen-asset inventory |
 | [`AGENTS.md`](./AGENTS.md) | AI coding agent operating manual, scope policy, and guardrails |
-| [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) | Authoritative current baseline, verified evidence, and next steps |
+| [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) | Single Source of Truth (SSOT) for operational status merged in `main`, PR history, and verified evidence |
 | [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) | End-to-end roadmap (`Phases 0–6`) and `Deferred` / `Future Work` / `Out of Scope` classifications |
 | [`docs/project/PROJECT_BRIEF.md`](./docs/project/PROJECT_BRIEF.md) | Domain scope, personas, boundaries, and partner integration roles |
 | [`docs/project/TEAM_WORKFLOW.md`](./docs/project/TEAM_WORKFLOW.md) | Team collaboration workflow, branching, PR review, and scope discipline |
@@ -227,6 +225,8 @@ Ordura/
 
 ## Security & Production Readiness Notice
 
-> **Status: NOT Production-Ready.** While Backend Phases `1`, `2`, `Pre-Phase 3 Gate`, and `Phase 3 Backend Prep` are merged into `main`, the Frontend SPA (`Phase 3 Frontend`) has not started and commercial production hardening controls remain `Future Work`. Do **not** deploy to production with real customer or partner data until remaining controls are designed, implemented, and audited:
-> - **`OD-07` — Production Webhook Signature Protocol (`Future Work`):** Current intake uses dev-only `ORDURA-DEV-AUTH-v1` (which fails closed in `ENVIRONMENT="production"`).
-> - **Multi-Instance Controls (`Future Work`):** Distributed rate limiting, TLS termination, external secrets management, and `OD-08` production hardening.
+> **Status: NOT Production-Ready.** Do **not** deploy ORDURA to production with real customer or partner data until all required production security controls are designed, implemented, and audited:
+> - **Production Webhook Authentication & Signing (`OD-07`):** Current intake uses dev-only `ORDURA-DEV-AUTH-v1`, which fails closed in `ENVIRONMENT="production"`. Enabling any production webhook integration requires ratifying and implementing the production authentication/signing protocol (see [`docs/decisions/open_decisions.md`](./docs/decisions/open_decisions.md)).
+> - **Multi-Instance & Transport Controls (`OD-08`):** Distributed rate limiting, TLS termination, external secrets management, and production hardening must be in place before live deployment.
+>
+> For current merged operational and verification status on `main`, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md).

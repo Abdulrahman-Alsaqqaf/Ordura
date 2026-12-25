@@ -1,0 +1,69 @@
+/**
+ * Derived API contract types sourced exclusively from the OpenAPI v2.3.0
+ * generated schema (`./api_schema.generated.ts`).
+ *
+ * Do NOT manually redefine Backend DTO shapes here. Regenerate types via:
+ *   npm run generate:types
+ */
+import type { components, paths } from "./api_schema.generated";
+
+/* Health */
+export type DatabaseHealth = components["schemas"]["DatabaseHealth"];
+export type HealthResponse = components["schemas"]["HealthResponse"];
+
+/* Authentication */
+export type LoginRequest = components["schemas"]["LoginRequest"];
+export type TokenResponse = components["schemas"]["TokenResponse"];
+export type LogoutResponse = components["schemas"]["LogoutResponse"];
+export type CurrentUserResponse = components["schemas"]["CurrentUserResponse"];
+
+/* Branches & Active Integrations */
+export type BranchSummaryDTO = components["schemas"]["BranchSummaryDTO"];
+export type ActiveIntegrationSummaryDTO = components["schemas"]["ActiveIntegrationSummaryDTO"];
+
+/* Orders */
+export type OrderSummaryDTO = components["schemas"]["OrderSummaryDTO"];
+export type OrderDetailDTO = components["schemas"]["OrderDetailDTO"];
+export type OrderItemDTO = components["schemas"]["OrderItemDTO"];
+export type OrderStatusHistoryEntryDTO = components["schemas"]["OrderStatusHistoryEntryDTO"];
+export type PaginatedOrdersResponse = components["schemas"]["PaginatedResponse_OrderSummaryDTO_"];
+
+/* Canonical Catalog & Partner Mappings */
+export type MenuItemDTO = components["schemas"]["MenuItemDTO"];
+export type MenuItemCreateRequest = components["schemas"]["MenuItemCreateRequest"];
+export type MenuItemUpdateRequest = components["schemas"]["MenuItemUpdateRequest"];
+export type PaginatedMenuItemsResponse = components["schemas"]["PaginatedResponse_MenuItemDTO_"];
+
+export type TrustedStoreDTO = components["schemas"]["TrustedStoreDTO"];
+export type PartnerMappingDTO = components["schemas"]["PartnerMappingDTO"];
+export type PartnerMappingCreateRequest = components["schemas"]["PartnerMappingCreateRequest"];
+export type PartnerMappingUpdateRequest = components["schemas"]["PartnerMappingUpdateRequest"];
+export type PaginatedPartnerMappingsResponse =
+  components["schemas"]["PaginatedResponse_PartnerMappingDTO_"];
+
+/* Validation Errors */
+export type ValidationErrorDTO = components["schemas"]["ValidationError"];
+export type HTTPValidationErrorDTO = components["schemas"]["HTTPValidationError"];
+
+/* Operation Query Parameter Contracts */
+export type OrdersListQuery = NonNullable<
+  paths["/api/v1/orders"]["get"]["parameters"]["query"]
+>;
+export type CatalogItemsListQuery = NonNullable<
+  paths["/api/v1/catalog/items"]["get"]["parameters"]["query"]
+>;
+export type CatalogStoresListQuery = NonNullable<
+  paths["/api/v1/catalog/stores"]["get"]["parameters"]["query"]
+>;
+export type CatalogMappingsListQuery = NonNullable<
+  paths["/api/v1/catalog/mappings"]["get"]["parameters"]["query"]
+>;
+
+/* Derived Domain Literal Unions */
+export type CanonicalOrderStatus = OrderSummaryDTO["status"];
+export type OrderStatusOrigin = OrderDetailDTO["status_origin"];
+export type OrderTransitionKind = NonNullable<OrderStatusHistoryEntryDTO["transition_kind"]>;
+export type OrderIgnoredReason = NonNullable<OrderStatusHistoryEntryDTO["ignored_reason"]>;
+export type PartnerMatchMethod = PartnerMappingDTO["match_method"];
+export type OrdersSortBy = NonNullable<OrdersListQuery["sort_by"]>;
+export type OrdersSortOrder = NonNullable<OrdersListQuery["sort_order"]>;

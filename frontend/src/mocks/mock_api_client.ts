@@ -1,0 +1,1826 @@
+import type { OrduraApiClient, RequestControlOptions } from "@/api/api_client";
+import { ApiError } from "@/api/api_error";
+import type {
+  ActiveIntegrationSummaryDTO,
+  BranchSummaryDTO,
+  CatalogItemsListQuery,
+  CatalogMappingsListQuery,
+  CatalogStoresListQuery,
+  CurrentUserResponse,
+  HealthResponse,
+  LoginRequest,
+  LogoutResponse,
+  MenuItemCreateRequest,
+  MenuItemDTO,
+  MenuItemUpdateRequest,
+  OrderDetailDTO,
+  OrdersListQuery,
+  OrderStatusHistoryEntryDTO,
+  OrderSummaryDTO,
+  PaginatedMenuItemsResponse,
+  PaginatedOrdersResponse,
+  PaginatedPartnerMappingsResponse,
+  PartnerMappingCreateRequest,
+  PartnerMappingDTO,
+  PartnerMappingUpdateRequest,
+  TokenResponse,
+  TrustedStoreDTO,
+} from "@/api/api_types";
+import type { LoginResult } from "@/api/http_client";
+import { validate_timezone_date_range } from "@/lib/format_datetime";
+import { compare_money_strings } from "@/lib/format_money";
+import {
+  count_unicode_code_points,
+  find_prohibited_char_kind,
+  has_non_whitespace_c0_or_del,
+  is_permitted_catalog_whitespace,
+  is_strict_uuid,
+  trim_python_whitespace,
+} from "@/lib/text_validation";
+import { create_seed_dataset, type MockSeedDataset } from "./seed_fixtures";
+
+export interface MockApiClientOptions {
+  readonly onSessionInvalidated?: () => void;
+  readonly initialUser?: CurrentUserResponse | null;
+}
+
+const MAX_MENU_ITEM_SKU_LENGTH = 64;
+const MAX_MENU_ITEM_NAME_LENGTH = 255;
+const MAX_MENU_ITEM_CATEGORY_LENGTH = 100;
+const MAX_CATALOG_SEARCH_LENGTH = 128;
+const MAX_EXTERNAL_STORE_ID_LENGTH = 150;
+const MAX_RAW_ITEM_NAME_INPUT_LENGTH = 1024;
+const MAX_NORMALIZED_NAME_KEY_LENGTH = 255;
+const MAX_EXTERNAL_ITEM_ID_LENGTH = 128;
+const MAX_ORDER_SEARCH_LENGTH = 128;
+const MAX_SOURCE_CODE_LENGTH = 50;
+const VALID_MATCH_METHODS = new Set(["EXTERNAL_ID", "NORMALIZED_NAME"]);
+const VALID_ORDER_STATUSES = new Set([
+  "NEW",
+  "PENDING_CONFIRMATION",
+  "PREPARING",
+  "READY",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+]);
+const VALID_ORDER_SORT_BY = new Set(["placed_at", "updated_at", "total_amount"]);
+const VALID_ORDER_SORT_ORDER = new Set(["asc", "desc"]);
+
+const ALLOWED_MENU_ITEM_CREATE_FIELDS = new Set([
+  "internal_sku",
+  "canonical_name_ar",
+  "canonical_name_en",
+  "category",
+  "is_active",
+]);
+const ALLOWED_MENU_ITEM_UPDATE_FIELDS = new Set([
+  "internal_sku",
+  "canonical_name_ar",
+  "canonical_name_en",
+  "category",
+  "is_active",
+]);
+const ALLOWED_PARTNER_MAPPING_CREATE_FIELDS = new Set([
+  "integration_id",
+  "external_store_id",
+  "menu_item_id",
+  "match_method",
+  "external_item_id",
+  "raw_item_name",
+  "is_active",
+]);
+const ALLOWED_PARTNER_MAPPING_UPDATE_FIELDS = new Set(["menu_item_id", "is_active"]);
+
+function clone_value<T>(value: T): T {
+  return structuredClone(value);
+}
+
+/**
+ * Deterministic Unicode code-point comparator matching PostgreSQL `LC_COLLATE = 'C'`
+ * (UTF-8 byte order) and Backend offline tests (`test_phase3_bp1_catalog_normalization_and_items.py`).
+ * Intentionally avoids `localeCompare` so ordering never varies across OS/ICU locales.
+ */
+function compare_codepoint_asc(a: string, b: string): number {
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const cpA = a.codePointAt(i)!;
+    const cpB = b.codePointAt(j)!;
+    if (cpA !== cpB) {
+      return cpA < cpB ? -1 : 1;
+    }
+    i += cpA > 0xffff ? 2 : 1;
+    j += cpB > 0xffff ? 2 : 1;
+  }
+  if (i < a.length) return 1;
+  if (j < b.length) return -1;
+  return 0;
+}
+
+function validate_optional_catalog_list_text(
+  raw: unknown,
+  fieldName: string,
+  maxLength: number,
+  endpoint: string,
+): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' must be a string.`,
+    });
+  }
+  if (raw.includes("\x00")) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' must not contain NUL bytes.`,
+    });
+  }
+  const cleaned = trim_python_whitespace(raw.normalize("NFC"));
+  if (
+    count_unicode_code_points(raw) > maxLength ||
+    count_unicode_code_points(cleaned) > maxLength
+  ) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' exceeds maximum length of ${maxLength} characters.`,
+    });
+  }
+  return cleaned === "" ? null : cleaned;
+}
+
+function assert_not_aborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException("The operation was aborted.", "AbortError");
+  }
+}
+
+function assert_valid_uuid(value: string, fieldName: string, endpoint: string): void {
+  if (!is_strict_uuid(value)) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' must be a valid UUID.`,
+    });
+  }
+}
+
+function assert_no_extra_fields(
+  payload: object,
+  allowedFields: ReadonlySet<string>,
+  endpoint: string,
+): void {
+  const forbidden = Object.keys(payload).filter((key) => !allowedFields.has(key));
+  if (forbidden.length > 0) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `Extra inputs are not permitted: ${forbidden.join(", ")}`,
+    });
+  }
+}
+
+function is_non_whitespace_c0_or_del(ch: string): boolean {
+  return has_non_whitespace_c0_or_del(ch);
+}
+
+function assert_no_prohibited_chars(
+  value: string,
+  options: { readonly allowZwnjZwj: boolean; readonly fieldName: string; readonly endpoint: string },
+): void {
+  const prohibited = find_prohibited_char_kind(value, options.allowZwnjZwj);
+  if (prohibited === "control") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint: options.endpoint,
+      detail: `'${options.fieldName}' contains prohibited control character.`,
+    });
+  }
+  if (prohibited === "surrogate") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint: options.endpoint,
+      detail: `'${options.fieldName}' contains prohibited surrogate codepoint.`,
+    });
+  }
+  if (prohibited === "format") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint: options.endpoint,
+      detail: `'${options.fieldName}' contains prohibited format character.`,
+    });
+  }
+}
+
+function validate_catalog_sku(raw: unknown, endpoint: string): string {
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "'internal_sku' must be a string.",
+    });
+  }
+  const nfc = raw.normalize("NFC");
+  for (const ch of nfc) {
+    if (is_non_whitespace_c0_or_del(ch)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'internal_sku' contains prohibited control character.",
+      });
+    }
+  }
+  const cleaned = trim_python_whitespace(nfc);
+  if (!cleaned) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "'internal_sku' must be non-empty.",
+    });
+  }
+  assert_no_prohibited_chars(cleaned, {
+    allowZwnjZwj: false,
+    fieldName: "internal_sku",
+    endpoint,
+  });
+  if (cleaned.length > MAX_MENU_ITEM_SKU_LENGTH) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'internal_sku' exceeds maximum length of ${MAX_MENU_ITEM_SKU_LENGTH} characters.`,
+    });
+  }
+  return cleaned;
+}
+
+function validate_catalog_display_text(
+  raw: unknown,
+  fieldName: string,
+  maxLength: number,
+  endpoint: string,
+): string {
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' must be a string.`,
+    });
+  }
+  const nfc = raw.normalize("NFC");
+  for (const ch of nfc) {
+    if (is_non_whitespace_c0_or_del(ch)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: `'${fieldName}' contains prohibited control character.`,
+      });
+    }
+  }
+  const cleaned = trim_python_whitespace(nfc);
+  if (!cleaned) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' must be non-empty.`,
+    });
+  }
+  assert_no_prohibited_chars(cleaned, {
+    allowZwnjZwj: true,
+    fieldName,
+    endpoint,
+  });
+  if (cleaned.length > maxLength) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'${fieldName}' exceeds maximum length of ${maxLength} characters.`,
+    });
+  }
+  return cleaned;
+}
+
+function validate_external_store_id_input(raw: unknown, endpoint: string): string {
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "'external_store_id' must be a string.",
+    });
+  }
+  const nfc = raw.normalize("NFC");
+  for (const ch of nfc) {
+    if (is_non_whitespace_c0_or_del(ch)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'external_store_id' contains prohibited control character.",
+      });
+    }
+  }
+  const cleaned = trim_python_whitespace(nfc);
+  if (!cleaned) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "'external_store_id' must be non-empty.",
+    });
+  }
+  assert_no_prohibited_chars(cleaned, {
+    allowZwnjZwj: false,
+    fieldName: "external_store_id",
+    endpoint,
+  });
+  if (count_unicode_code_points(cleaned) > MAX_EXTERNAL_STORE_ID_LENGTH) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'external_store_id' exceeds maximum length of ${MAX_EXTERNAL_STORE_ID_LENGTH} characters.`,
+    });
+  }
+  return cleaned;
+}
+
+/**
+ * Mirrors Backend `normalize_catalog_item_name` (OAD-01 §3.1.أ, 8-step order).
+ */
+function normalize_oad01_catalog_name(raw: unknown, endpoint: string): string {
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "Catalog item name must be a string.",
+    });
+  }
+  if (count_unicode_code_points(raw) > MAX_RAW_ITEM_NAME_INPUT_LENGTH) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `'raw_item_name' exceeds maximum length of ${MAX_RAW_ITEM_NAME_INPUT_LENGTH} characters.`,
+    });
+  }
+  const nfc = raw.normalize("NFC");
+  let normalizedSpaces = "";
+  for (const ch of nfc) {
+    normalizedSpaces += is_permitted_catalog_whitespace(ch) ? " " : ch;
+  }
+  const collapsed = normalizedSpaces.replace(/ +/g, " ").replace(/^ +| +$/g, "");
+  assert_no_prohibited_chars(collapsed, {
+    allowZwnjZwj: true,
+    fieldName: "raw_item_name",
+    endpoint,
+  });
+  const folded = collapsed.toLowerCase();
+  if (!folded) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "Normalized catalog item name cannot be empty.",
+    });
+  }
+  if (count_unicode_code_points(folded) > MAX_NORMALIZED_NAME_KEY_LENGTH) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `Normalized catalog item name exceeds maximum length of ${MAX_NORMALIZED_NAME_KEY_LENGTH} characters.`,
+    });
+  }
+  return folded;
+}
+
+/**
+ * Mirrors Backend `normalize_optional_external_item_id` (OAD-01 §3.1.ب).
+ * Preserves case, leading zeros, punctuation, and internal whitespace verbatim.
+ */
+function normalize_oad01_external_item_id(raw: unknown, endpoint: string): string {
+  if (typeof raw !== "string") {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "External item ID must be a string.",
+    });
+  }
+  const nfc = raw.normalize("NFC");
+  for (const ch of nfc) {
+    if (is_non_whitespace_c0_or_del(ch)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "External item ID contains prohibited control character.",
+      });
+    }
+  }
+  const cleaned = trim_python_whitespace(nfc);
+  if (!cleaned) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: "External item ID cannot be empty after trimming.",
+    });
+  }
+  assert_no_prohibited_chars(cleaned, {
+    allowZwnjZwj: false,
+    fieldName: "external_item_id",
+    endpoint,
+  });
+  if (count_unicode_code_points(cleaned) > MAX_EXTERNAL_ITEM_ID_LENGTH) {
+    throw new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      endpoint,
+      detail: `External item ID exceeds maximum length of ${MAX_EXTERNAL_ITEM_ID_LENGTH} characters.`,
+    });
+  }
+  return cleaned;
+}
+
+function to_order_summary(detail: OrderDetailDTO): OrderSummaryDTO {
+  return {
+    id: detail.id,
+    external_order_id: detail.external_order_id,
+    source_id: detail.source_id,
+    source_code: detail.source_code,
+    source_name: detail.source_name,
+    branch_id: detail.branch_id,
+    branch_code: detail.branch_code,
+    branch_name: detail.branch_name,
+    status: detail.status,
+    placed_at: detail.placed_at,
+    status_event_time: detail.status_event_time,
+    updated_at: detail.updated_at,
+    currency: detail.currency,
+    total_amount: detail.total_amount,
+    items_count: detail.items_count,
+    has_quality_warning: detail.has_quality_warning,
+    status_conflict: detail.status_conflict,
+  };
+}
+
+function paginate<T>(items: readonly T[], page = 1, pageSize = 20) {
+  const safePage = Math.max(1, page);
+  const safePageSize = Math.min(100, Math.max(1, pageSize));
+  const total = items.length;
+  const total_pages = total === 0 ? 0 : Math.ceil(total / safePageSize);
+  const offset = (safePage - 1) * safePageSize;
+  return {
+    items: items.slice(offset, offset + safePageSize).map(clone_value),
+    total,
+    page: safePage,
+    page_size: safePageSize,
+    total_pages,
+  };
+}
+
+function generate_mock_uuid(counter: number): string {
+  const suffix = counter.toString(16).padStart(12, "0");
+  return `dddddddd-dddd-4ddd-8ddd-${suffix}`;
+}
+
+export class MockApiClient implements OrduraApiClient {
+  readonly mode = "mock" as const;
+
+  private readonly dataset: MockSeedDataset;
+  private readonly onSessionInvalidated?: () => void;
+  private currentUser: CurrentUserResponse | null;
+  private accessToken: string | null = null;
+  private idCounter = 1;
+
+  constructor(options: MockApiClientOptions = {}) {
+    this.dataset = create_seed_dataset();
+    this.onSessionInvalidated = options.onSessionInvalidated;
+    this.currentUser = options.initialUser ? clone_value(options.initialUser) : null;
+    if (this.currentUser) {
+      this.accessToken = `mock-token-${this.currentUser.id}`;
+    }
+  }
+
+  /**
+   * Test-only helper for Vitest edge cases (e.g., BRANCH_SUPERVISOR with zero assigned branches).
+   */
+  set_active_user_override_for_test(user: CurrentUserResponse | null): void {
+    this.onSessionInvalidated?.();
+    this.currentUser = user ? clone_value(user) : null;
+    this.accessToken = user ? `mock-token-${user.id}` : null;
+  }
+
+  async get_health(options?: RequestControlOptions): Promise<HealthResponse> {
+    assert_not_aborted(options?.signal);
+    return {
+      status: "healthy",
+      service: "ORDURA Ingestion & Analytics API (Mock)",
+      environment: "mock",
+      version: "0.1.0",
+      database: {
+        connected: true,
+        details: "In-memory synthetic mock store (T53)",
+      },
+    };
+  }
+
+  async login(payload: LoginRequest): Promise<LoginResult> {
+    // MAJ-4 / O-3: Match HttpClient fail-closed switch semantics — clear any previous
+    // authenticated session BEFORE evaluating new credentials so a failed login never
+    // leaves MockApiClient and AuthProvider in divergent states.
+    if (this.currentUser !== null || this.accessToken !== null) {
+      this.currentUser = null;
+      this.accessToken = null;
+      this.onSessionInvalidated?.();
+    }
+
+    const emailNormalized = payload.email.trim().toLowerCase();
+    const match = this.dataset.accounts.find(
+      (account) => account.user.email.toLowerCase() === emailNormalized,
+    );
+
+    if (!match || !match.user.is_active || payload.password !== match.password) {
+      throw new ApiError({
+        status: 401,
+        code: "UNAUTHORIZED",
+        endpoint: "/api/v1/auth/login",
+        detail: "Invalid email or password",
+      });
+    }
+
+    this.currentUser = clone_value(match.user);
+    this.accessToken = `mock-access-${match.user.id}-${++this.idCounter}`;
+
+    const token: TokenResponse = {
+      access_token: this.accessToken,
+      token_type: "bearer",
+      expires_in: 900,
+      user_id: match.user.id,
+      email: match.user.email,
+      full_name: match.user.full_name,
+      role: match.user.role,
+      tenant_id: match.user.tenant_id ?? null,
+    };
+
+    return {
+      token,
+      user: clone_value(this.currentUser),
+    };
+  }
+
+  async refresh_session(): Promise<TokenResponse> {
+    if (!this.currentUser) {
+      throw new ApiError({
+        status: 401,
+        code: "UNAUTHORIZED",
+        endpoint: "/api/v1/auth/refresh",
+        detail: "No active mock session",
+      });
+    }
+
+    this.accessToken = `mock-access-${this.currentUser.id}-${++this.idCounter}`;
+    return {
+      access_token: this.accessToken,
+      token_type: "bearer",
+      expires_in: 900,
+      user_id: this.currentUser.id,
+      email: this.currentUser.email,
+      full_name: this.currentUser.full_name,
+      role: this.currentUser.role,
+      tenant_id: this.currentUser.tenant_id ?? null,
+    };
+  }
+
+  async bootstrap_session(): Promise<CurrentUserResponse | null> {
+    if (!this.currentUser || !this.accessToken) {
+      return null;
+    }
+    return clone_value(this.currentUser);
+  }
+
+  async get_current_user(options?: RequestControlOptions): Promise<CurrentUserResponse> {
+    assert_not_aborted(options?.signal);
+    const user = this.require_authenticated_user("/api/v1/auth/me");
+    return clone_value(user);
+  }
+
+  async logout(): Promise<LogoutResponse> {
+    try {
+      return { status: "logged_out" };
+    } finally {
+      this.currentUser = null;
+      this.accessToken = null;
+      this.onSessionInvalidated?.();
+    }
+  }
+
+  async list_branches(options?: RequestControlOptions): Promise<BranchSummaryDTO[]> {
+    assert_not_aborted(options?.signal);
+    const user = this.require_restaurant_user("/api/v1/branches");
+    const allowedBranchIds = this.get_authorized_branch_ids(user);
+    return this.dataset.branches
+      .filter((entry) => entry.tenantId === user.tenant_id && allowedBranchIds.has(entry.branch.id))
+      .map((entry) => clone_value(entry.branch))
+      .sort((a, b) => a.code.localeCompare(b.code) || a.id.localeCompare(b.id));
+  }
+
+  async list_active_integrations(
+    options?: RequestControlOptions,
+  ): Promise<ActiveIntegrationSummaryDTO[]> {
+    assert_not_aborted(options?.signal);
+    const user = this.require_restaurant_user("/api/v1/integrations/active");
+    return this.dataset.integrations
+      .filter((entry) => entry.tenantId === user.tenant_id && entry.integration.is_active)
+      .map((entry) => clone_value(entry.integration))
+      .sort(
+        (a, b) =>
+          a.source_code.localeCompare(b.source_code) ||
+          a.integration_id.localeCompare(b.integration_id),
+      );
+  }
+
+  async list_orders(
+    query: OrdersListQuery = {},
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrdersResponse> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/orders";
+    const user = this.require_restaurant_user(endpoint);
+
+    if (query.page !== undefined && (!Number.isInteger(query.page) || query.page < 1)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "page must be an integer >= 1",
+      });
+    }
+
+    if (
+      query.page_size !== undefined &&
+      (!Number.isInteger(query.page_size) || query.page_size < 1 || query.page_size > 100)
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "page_size must be an integer between 1 and 100",
+      });
+    }
+
+    if (query.status !== undefined && query.status !== null) {
+      for (const item of query.status) {
+        if (!VALID_ORDER_STATUSES.has(item)) {
+          throw new ApiError({
+            status: 422,
+            code: "VALIDATION_ERROR",
+            endpoint,
+            detail: `Unsupported canonical order status: '${item}'`,
+          });
+        }
+      }
+    }
+
+    if (query.branch_id !== undefined && query.branch_id !== null) {
+      assert_valid_uuid(query.branch_id, "branch_id", endpoint);
+    }
+
+    if (query.source_id !== undefined && query.source_id !== null) {
+      assert_valid_uuid(query.source_id, "source_id", endpoint);
+    }
+
+    if (query.source_code !== undefined && query.source_code !== null) {
+      if (query.source_code.length < 1 || query.source_code.length > MAX_SOURCE_CODE_LENGTH) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: `source_code must be between 1 and ${MAX_SOURCE_CODE_LENGTH} characters`,
+        });
+      }
+    }
+
+    if (query.search !== undefined && query.search !== null && query.search.length > MAX_ORDER_SEARCH_LENGTH) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: `search must not exceed ${MAX_ORDER_SEARCH_LENGTH} characters`,
+      });
+    }
+
+    if (query.sort_by !== undefined && !VALID_ORDER_SORT_BY.has(query.sort_by)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: `Unsupported sort_by value: '${String(query.sort_by)}'`,
+      });
+    }
+
+    if (query.sort_order !== undefined && !VALID_ORDER_SORT_ORDER.has(query.sort_order)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: `Unsupported sort_order value: '${String(query.sort_order)}'`,
+      });
+    }
+
+    if (query.source_code && query.source_id) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "source_code and source_id are mutually exclusive",
+      });
+    }
+
+    const rangeCheck = validate_timezone_date_range(query.placed_from, query.placed_to);
+    if (!rangeCheck.valid) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail:
+          rangeCheck.errorCode === "NAIVE_DATETIME"
+            ? "placed_from and placed_to must include an explicit timezone offset"
+            : "placed_from must be less than or equal to placed_to",
+      });
+    }
+
+    const allowedBranchIds = this.get_authorized_branch_ids(user);
+    if (query.branch_id && !allowedBranchIds.has(query.branch_id)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Forbidden branch filter",
+      });
+    }
+
+    const statusFilter = query.status && query.status.length > 0 ? new Set(query.status) : null;
+    const searchLower = query.search?.trim().toLowerCase() ?? "";
+    const placedFromMs = query.placed_from ? Date.parse(query.placed_from) : null;
+    const placedToMs = query.placed_to ? Date.parse(query.placed_to) : null;
+
+    const filtered = this.dataset.orders
+      .filter((entry) => entry.tenantId === user.tenant_id)
+      .filter((entry) => allowedBranchIds.has(entry.detail.branch_id))
+      .filter((entry) => (query.branch_id ? entry.detail.branch_id === query.branch_id : true))
+      .filter((entry) => (statusFilter ? statusFilter.has(entry.detail.status) : true))
+      .filter((entry) =>
+        query.source_code ? entry.detail.source_code === query.source_code : true,
+      )
+      .filter((entry) => (query.source_id ? entry.detail.source_id === query.source_id : true))
+      .filter((entry) =>
+        searchLower ? entry.detail.external_order_id.toLowerCase().includes(searchLower) : true,
+      )
+      .filter((entry) => {
+        const placedMs = Date.parse(entry.detail.placed_at);
+        if (placedFromMs !== null && placedMs < placedFromMs) return false;
+        if (placedToMs !== null && placedMs > placedToMs) return false;
+        return true;
+      })
+      .filter((entry) =>
+        typeof query.has_quality_warning === "boolean"
+          ? entry.detail.has_quality_warning === query.has_quality_warning
+          : true,
+      )
+      .filter((entry) =>
+        typeof query.status_conflict === "boolean"
+          ? entry.detail.status_conflict === query.status_conflict
+          : true,
+      )
+      .map((entry) => to_order_summary(entry.detail));
+
+    const sortBy = query.sort_by ?? "placed_at";
+    const sortDir = query.sort_order === "asc" ? 1 : -1;
+
+    filtered.sort((a, b) => {
+      let comparison = 0;
+      if (sortBy === "total_amount") {
+        comparison = compare_money_strings(a.total_amount, b.total_amount);
+      } else if (sortBy === "updated_at") {
+        comparison = Date.parse(a.updated_at) - Date.parse(b.updated_at);
+      } else {
+        comparison = Date.parse(a.placed_at) - Date.parse(b.placed_at);
+      }
+      if (comparison !== 0) {
+        return comparison * sortDir;
+      }
+      return a.id.localeCompare(b.id) * sortDir;
+    });
+
+    return paginate(filtered, query.page, query.page_size);
+  }
+
+  async get_order_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderDetailDTO> {
+    assert_not_aborted(options?.signal);
+    const endpoint = `/api/v1/orders/${orderId}`;
+    const user = this.require_restaurant_user(endpoint);
+    assert_valid_uuid(orderId, "order_id", endpoint);
+    const entry = this.find_authorized_order(user, orderId, endpoint);
+    const detail = clone_value(entry.detail);
+    if (detail.items) {
+      detail.items.sort((a, b) => a.line_no - b.line_no || a.id.localeCompare(b.id));
+    }
+    return detail;
+  }
+
+  async get_order_history(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderStatusHistoryEntryDTO[]> {
+    assert_not_aborted(options?.signal);
+    const endpoint = `/api/v1/orders/${orderId}/history`;
+    const user = this.require_restaurant_user(endpoint);
+    assert_valid_uuid(orderId, "order_id", endpoint);
+    const entry = this.find_authorized_order(user, orderId, endpoint);
+    return entry.history
+      .map(clone_value)
+      .sort(
+        (a, b) =>
+          Date.parse(a.event_time) - Date.parse(b.event_time) ||
+          Date.parse(a.received_at) - Date.parse(b.received_at) ||
+          a.id.localeCompare(b.id),
+      );
+  }
+
+  async list_catalog_items(
+    query: CatalogItemsListQuery = {},
+    options?: RequestControlOptions,
+  ): Promise<PaginatedMenuItemsResponse> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/catalog/items";
+    const user = this.require_restaurant_user(endpoint);
+
+    if (query.page !== undefined && (!Number.isInteger(query.page) || query.page < 1)) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "page must be an integer >= 1",
+      });
+    }
+
+    if (
+      query.page_size !== undefined &&
+      (!Number.isInteger(query.page_size) || query.page_size < 1 || query.page_size > 100)
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "page_size must be an integer between 1 and 100",
+      });
+    }
+
+    if (
+      query.is_active !== undefined &&
+      query.is_active !== null &&
+      typeof query.is_active !== "boolean"
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    const exactCategory = validate_optional_catalog_list_text(
+      query.category,
+      "category",
+      MAX_MENU_ITEM_CATEGORY_LENGTH,
+      endpoint,
+    );
+    const cleanedSearch = validate_optional_catalog_list_text(
+      query.search,
+      "search",
+      MAX_CATALOG_SEARCH_LENGTH,
+      endpoint,
+    );
+    const searchLower = cleanedSearch ? cleanedSearch.toLowerCase() : "";
+
+    const filtered = this.dataset.menuItems
+      .filter((entry) => entry.tenantId === user.tenant_id)
+      .filter((entry) =>
+        typeof query.is_active === "boolean" ? entry.item.is_active === query.is_active : true,
+      )
+      .filter((entry) => (exactCategory ? entry.item.category === exactCategory : true))
+      .filter((entry) => {
+        if (!searchLower) return true;
+        return (
+          entry.item.internal_sku.normalize("NFC").toLowerCase().includes(searchLower) ||
+          entry.item.canonical_name_ar.normalize("NFC").toLowerCase().includes(searchLower) ||
+          (entry.item.canonical_name_en?.normalize("NFC").toLowerCase().includes(searchLower) ??
+            false)
+        );
+      })
+      .map((entry) => clone_value(entry.item))
+      .sort(
+        (a, b) =>
+          Number(b.is_active) - Number(a.is_active) ||
+          compare_codepoint_asc(a.canonical_name_ar, b.canonical_name_ar) ||
+          compare_codepoint_asc(a.id, b.id),
+      );
+
+    return paginate(filtered, query.page, query.page_size);
+  }
+
+  async get_catalog_item(
+    menuItemId: string,
+    options?: RequestControlOptions,
+  ): Promise<MenuItemDTO> {
+    assert_not_aborted(options?.signal);
+    const endpoint = `/api/v1/catalog/items/${menuItemId}`;
+    const user = this.require_restaurant_user(endpoint);
+    assert_valid_uuid(menuItemId, "menu_item_id", endpoint);
+    const normalizedId = menuItemId.toLowerCase();
+    const entry = this.dataset.menuItems.find(
+      (record) =>
+        record.tenantId === user.tenant_id && record.item.id.toLowerCase() === normalizedId,
+    );
+    if (!entry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Menu item not found",
+      });
+    }
+    return clone_value(entry.item);
+  }
+
+  async create_catalog_item(payload: MenuItemCreateRequest): Promise<MenuItemDTO> {
+    const endpoint = "/api/v1/catalog/items";
+    const user = this.require_restaurant_admin(endpoint);
+    assert_no_extra_fields(payload, ALLOWED_MENU_ITEM_CREATE_FIELDS, endpoint);
+
+    const sku = validate_catalog_sku(payload.internal_sku, endpoint);
+    const nameAr = validate_catalog_display_text(
+      payload.canonical_name_ar,
+      "canonical_name_ar",
+      MAX_MENU_ITEM_NAME_LENGTH,
+      endpoint,
+    );
+
+    const nameEn =
+      payload.canonical_name_en === undefined || payload.canonical_name_en === null
+        ? null
+        : validate_catalog_display_text(
+            payload.canonical_name_en,
+            "canonical_name_en",
+            MAX_MENU_ITEM_NAME_LENGTH,
+            endpoint,
+          );
+
+    const category =
+      payload.category === undefined || payload.category === null
+        ? null
+        : validate_catalog_display_text(
+            payload.category,
+            "category",
+            MAX_MENU_ITEM_CATEGORY_LENGTH,
+            endpoint,
+          );
+
+    if (payload.is_active !== undefined && typeof payload.is_active !== "boolean") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    // Matches PostgreSQL `uq_menu_items_tenant_sku` exact case-sensitive uniqueness (m-2).
+    const duplicate = this.dataset.menuItems.some(
+      (record) => record.tenantId === user.tenant_id && record.item.internal_sku === sku,
+    );
+    if (duplicate) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail: "Duplicate internal_sku for this tenant",
+      });
+    }
+
+    const now = new Date().toISOString();
+    const created: MenuItemDTO = {
+      id: generate_mock_uuid(++this.idCounter),
+      internal_sku: sku,
+      canonical_name_ar: nameAr,
+      canonical_name_en: nameEn,
+      category,
+      is_active: payload.is_active ?? true,
+      created_at: now,
+      updated_at: now,
+    };
+
+    this.dataset.menuItems.push({ tenantId: user.tenant_id as string, item: created });
+    return clone_value(created);
+  }
+
+  async update_catalog_item(
+    menuItemId: string,
+    payload: MenuItemUpdateRequest,
+  ): Promise<MenuItemDTO> {
+    const endpoint = `/api/v1/catalog/items/${menuItemId}`;
+    const user = this.require_restaurant_admin(endpoint);
+    assert_valid_uuid(menuItemId, "menu_item_id", endpoint);
+    assert_no_extra_fields(payload, ALLOWED_MENU_ITEM_UPDATE_FIELDS, endpoint);
+
+    const rawKeys = Object.keys(payload);
+    if (rawKeys.length === 0) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "Update payload cannot be empty",
+      });
+    }
+
+    const rawRecord = payload as Record<string, unknown>;
+    if (
+      rawRecord.internal_sku === null ||
+      rawRecord.canonical_name_ar === null ||
+      rawRecord.is_active === null
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "internal_sku, canonical_name_ar, and is_active cannot be null",
+      });
+    }
+
+    const nextSku =
+      "internal_sku" in payload ? validate_catalog_sku(payload.internal_sku, endpoint) : undefined;
+    const nextNameAr =
+      "canonical_name_ar" in payload
+        ? validate_catalog_display_text(
+            payload.canonical_name_ar,
+            "canonical_name_ar",
+            MAX_MENU_ITEM_NAME_LENGTH,
+            endpoint,
+          )
+        : undefined;
+    const hasNameEn = "canonical_name_en" in payload;
+    const nextNameEn =
+      hasNameEn && payload.canonical_name_en !== null
+        ? validate_catalog_display_text(
+            payload.canonical_name_en,
+            "canonical_name_en",
+            MAX_MENU_ITEM_NAME_LENGTH,
+            endpoint,
+          )
+        : null;
+    const hasCategory = "category" in payload;
+    const nextCategory =
+      hasCategory && payload.category !== null
+        ? validate_catalog_display_text(
+            payload.category,
+            "category",
+            MAX_MENU_ITEM_CATEGORY_LENGTH,
+            endpoint,
+          )
+        : null;
+
+    if ("is_active" in payload && typeof payload.is_active !== "boolean") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    const normalizedId = menuItemId.toLowerCase();
+    const entry = this.dataset.menuItems.find(
+      (record) =>
+        record.tenantId === user.tenant_id && record.item.id.toLowerCase() === normalizedId,
+    );
+    if (!entry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Menu item not found",
+      });
+    }
+
+    if (nextSku !== undefined) {
+      const duplicate = this.dataset.menuItems.some(
+        (record) =>
+          record.tenantId === user.tenant_id &&
+          record.item.id.toLowerCase() !== normalizedId &&
+          record.item.internal_sku === nextSku,
+      );
+      if (duplicate) {
+        throw new ApiError({
+          status: 409,
+          code: "CONFLICT",
+          endpoint,
+          detail: "Duplicate internal_sku for this tenant",
+        });
+      }
+      entry.item.internal_sku = nextSku;
+    }
+
+    if (nextNameAr !== undefined) {
+      entry.item.canonical_name_ar = nextNameAr;
+    }
+
+    if (hasNameEn) {
+      entry.item.canonical_name_en = nextNameEn;
+    }
+
+    if (hasCategory) {
+      entry.item.category = nextCategory;
+    }
+
+    if (payload.is_active !== undefined) {
+      entry.item.is_active = payload.is_active;
+    }
+
+    entry.item.updated_at = new Date().toISOString();
+
+    for (const mappingEntry of this.dataset.mappings) {
+      if (
+        mappingEntry.tenantId === user.tenant_id &&
+        mappingEntry.mapping.menu_item_id.toLowerCase() === normalizedId
+      ) {
+        mappingEntry.mapping.menu_item_sku = entry.item.internal_sku;
+        mappingEntry.mapping.menu_item_name_ar = entry.item.canonical_name_ar;
+        mappingEntry.mapping.menu_item_is_active = entry.item.is_active;
+      }
+    }
+
+    return clone_value(entry.item);
+  }
+
+  async list_catalog_stores(
+    query: CatalogStoresListQuery = {},
+    options?: RequestControlOptions,
+  ): Promise<TrustedStoreDTO[]> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/catalog/stores";
+    const user = this.require_restaurant_user(endpoint);
+
+    let normalizedIntegrationId: string | null = null;
+    if (query.integration_id !== undefined && query.integration_id !== null) {
+      if (typeof query.integration_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'integration_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(query.integration_id, "integration_id", endpoint);
+      normalizedIntegrationId = query.integration_id.toLowerCase();
+    }
+
+    let normalizedBranchId: string | null = null;
+    if (query.branch_id !== undefined && query.branch_id !== null) {
+      if (typeof query.branch_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'branch_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(query.branch_id, "branch_id", endpoint);
+      normalizedBranchId = query.branch_id.toLowerCase();
+    }
+
+    if (
+      query.is_active !== undefined &&
+      query.is_active !== null &&
+      typeof query.is_active !== "boolean"
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    const allowedBranchIdsLower = new Set(
+      Array.from(this.get_authorized_branch_ids(user), (id) => id.toLowerCase()),
+    );
+
+    if (normalizedBranchId && !allowedBranchIdsLower.has(normalizedBranchId)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Access to the requested branch is not permitted.",
+      });
+    }
+
+    // Authoritative Backend ordering (`partner_mapping_service.py:L428-L433`):
+    // (source_code ASC, branch_code ASC, external_store_id ASC, id ASC)
+    return this.dataset.stores
+      .filter((entry) => entry.tenantId === user.tenant_id)
+      .filter((entry) => allowedBranchIdsLower.has(entry.store.branch_id.toLowerCase()))
+      .filter((entry) =>
+        normalizedIntegrationId
+          ? entry.store.integration_id.toLowerCase() === normalizedIntegrationId
+          : true,
+      )
+      .filter((entry) =>
+        normalizedBranchId ? entry.store.branch_id.toLowerCase() === normalizedBranchId : true,
+      )
+      .filter((entry) =>
+        typeof query.is_active === "boolean" ? entry.store.is_active === query.is_active : true,
+      )
+      .map((entry) => clone_value(entry.store))
+      .sort(
+        (a, b) =>
+          compare_codepoint_asc(a.source_code, b.source_code) ||
+          compare_codepoint_asc(a.branch_code, b.branch_code) ||
+          compare_codepoint_asc(a.external_store_id, b.external_store_id) ||
+          compare_codepoint_asc(a.id, b.id),
+      );
+  }
+
+  async list_partner_mappings(
+    query: CatalogMappingsListQuery = {},
+    options?: RequestControlOptions,
+  ): Promise<PaginatedPartnerMappingsResponse> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/catalog/mappings";
+    const user = this.require_restaurant_user(endpoint);
+
+    if (query.page !== undefined) {
+      if (typeof query.page !== "number" || !Number.isInteger(query.page) || query.page < 1) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'page' must be an integer >= 1.",
+        });
+      }
+    }
+
+    if (query.page_size !== undefined) {
+      if (
+        typeof query.page_size !== "number" ||
+        !Number.isInteger(query.page_size) ||
+        query.page_size < 1 ||
+        query.page_size > 100
+      ) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'page_size' must be an integer between 1 and 100.",
+        });
+      }
+    }
+
+    let normalizedIntegrationId: string | null = null;
+    if (query.integration_id !== undefined && query.integration_id !== null) {
+      if (typeof query.integration_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'integration_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(query.integration_id, "integration_id", endpoint);
+      normalizedIntegrationId = query.integration_id.toLowerCase();
+    }
+
+    let normalizedBranchId: string | null = null;
+    if (query.branch_id !== undefined && query.branch_id !== null) {
+      if (typeof query.branch_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'branch_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(query.branch_id, "branch_id", endpoint);
+      normalizedBranchId = query.branch_id.toLowerCase();
+    }
+
+    let normalizedMenuItemId: string | null = null;
+    if (query.menu_item_id !== undefined && query.menu_item_id !== null) {
+      if (typeof query.menu_item_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'menu_item_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(query.menu_item_id, "menu_item_id", endpoint);
+      normalizedMenuItemId = query.menu_item_id.toLowerCase();
+    }
+
+    const normalizedExternalStoreId = validate_optional_catalog_list_text(
+      query.external_store_id,
+      "external_store_id",
+      MAX_EXTERNAL_STORE_ID_LENGTH,
+      endpoint,
+    );
+
+    if (query.match_method !== undefined && query.match_method !== null) {
+      if (typeof query.match_method !== "string" || !VALID_MATCH_METHODS.has(query.match_method)) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'match_method' must be 'EXTERNAL_ID' or 'NORMALIZED_NAME'.",
+        });
+      }
+    }
+
+    if (
+      query.is_active !== undefined &&
+      query.is_active !== null &&
+      typeof query.is_active !== "boolean"
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    const allowedBranchIdsLower = new Set(
+      Array.from(this.get_authorized_branch_ids(user), (id) => id.toLowerCase()),
+    );
+
+    if (normalizedBranchId && !allowedBranchIdsLower.has(normalizedBranchId)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Access to the requested branch is not permitted.",
+      });
+    }
+
+    // Authoritative Backend ordering (`partner_mapping_service.py:L531-L537`):
+    // (is_active DESC, source_code ASC, external_store_id ASC, match_method ASC, id ASC)
+    const filtered = this.dataset.mappings
+      .filter((entry) => entry.tenantId === user.tenant_id)
+      .filter((entry) => allowedBranchIdsLower.has(entry.mapping.branch_id.toLowerCase()))
+      .filter((entry) =>
+        normalizedIntegrationId
+          ? entry.mapping.integration_id.toLowerCase() === normalizedIntegrationId
+          : true,
+      )
+      .filter((entry) =>
+        normalizedBranchId ? entry.mapping.branch_id.toLowerCase() === normalizedBranchId : true,
+      )
+      .filter((entry) =>
+        normalizedExternalStoreId !== null
+          ? entry.mapping.external_store_id === normalizedExternalStoreId
+          : true,
+      )
+      .filter((entry) =>
+        normalizedMenuItemId
+          ? entry.mapping.menu_item_id.toLowerCase() === normalizedMenuItemId
+          : true,
+      )
+      .filter((entry) =>
+        query.match_method ? entry.mapping.match_method === query.match_method : true,
+      )
+      .filter((entry) =>
+        typeof query.is_active === "boolean" ? entry.mapping.is_active === query.is_active : true,
+      )
+      .map((entry) => entry.mapping)
+      .sort((a, b) => {
+        if (a.is_active !== b.is_active) {
+          return a.is_active ? -1 : 1;
+        }
+        return (
+          compare_codepoint_asc(a.source_code, b.source_code) ||
+          compare_codepoint_asc(a.external_store_id, b.external_store_id) ||
+          compare_codepoint_asc(a.match_method, b.match_method) ||
+          compare_codepoint_asc(a.id, b.id)
+        );
+      });
+
+    return paginate(filtered, query.page, query.page_size);
+  }
+
+  async create_partner_mapping(
+    payload: PartnerMappingCreateRequest,
+  ): Promise<PartnerMappingDTO> {
+    const endpoint = "/api/v1/catalog/mappings";
+    const user = this.require_restaurant_admin(endpoint);
+    assert_no_extra_fields(payload, ALLOWED_PARTNER_MAPPING_CREATE_FIELDS, endpoint);
+
+    if (typeof payload.integration_id !== "string") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'integration_id' must be a valid UUID.",
+      });
+    }
+    assert_valid_uuid(payload.integration_id, "integration_id", endpoint);
+    const normalizedIntegrationId = payload.integration_id.toLowerCase();
+
+    if (typeof payload.menu_item_id !== "string") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'menu_item_id' must be a valid UUID.",
+      });
+    }
+    assert_valid_uuid(payload.menu_item_id, "menu_item_id", endpoint);
+    const normalizedMenuItemId = payload.menu_item_id.toLowerCase();
+
+    const normalizedStoreId = validate_external_store_id_input(
+      payload.external_store_id,
+      endpoint,
+    );
+
+    if (payload.is_active !== undefined && typeof payload.is_active !== "boolean") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    let normalizedExternalItemId: string | null = null;
+    let normalizedNameKey: string | null = null;
+
+    if (payload.match_method === "EXTERNAL_ID") {
+      if (
+        payload.external_item_id === undefined ||
+        payload.external_item_id === null ||
+        (payload.raw_item_name !== undefined && payload.raw_item_name !== null)
+      ) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "EXTERNAL_ID requires external_item_id and forbids raw_item_name",
+        });
+      }
+      normalizedExternalItemId = normalize_oad01_external_item_id(
+        payload.external_item_id,
+        endpoint,
+      );
+    } else if (payload.match_method === "NORMALIZED_NAME") {
+      if (
+        payload.raw_item_name === undefined ||
+        payload.raw_item_name === null ||
+        (payload.external_item_id !== undefined && payload.external_item_id !== null)
+      ) {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "NORMALIZED_NAME requires raw_item_name and forbids external_item_id",
+        });
+      }
+      normalizedNameKey = normalize_oad01_catalog_name(payload.raw_item_name, endpoint);
+    } else {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "Unsupported match_method",
+      });
+    }
+
+    // 1. Verify trusted store + integration + parent branch within tenant RLS
+    const storeEntry = this.dataset.stores.find(
+      (record) =>
+        record.tenantId === user.tenant_id &&
+        record.store.integration_id.toLowerCase() === normalizedIntegrationId &&
+        record.store.external_store_id === normalizedStoreId,
+    );
+    if (!storeEntry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Trusted store mapping or integration not found for this tenant.",
+      });
+    }
+
+    // 2. Eligibility matches backend strictly (`partner_mapping_service.py:L584`):
+    // store.is_active && branch_is_active ONLY (integration_is_active=false does NOT block).
+    if (!storeEntry.store.is_active || !storeEntry.store.branch_is_active) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail: "Store mapping or parent branch is inactive",
+      });
+    }
+
+    // 3. Verify target canonical menu item belongs to tenant (menu_items.is_active stays independent)
+    const menuItemEntry = this.dataset.menuItems.find(
+      (record) =>
+        record.tenantId === user.tenant_id &&
+        record.item.id.toLowerCase() === normalizedMenuItemId,
+    );
+    if (!menuItemEntry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Catalog menu item not found for this tenant.",
+      });
+    }
+
+    // 4. Option A uniqueness: duplicates collide even when existing mapping is inactive.
+    const duplicate = this.dataset.mappings.some(
+      (record) =>
+        record.tenantId === user.tenant_id &&
+        record.mapping.integration_id.toLowerCase() === normalizedIntegrationId &&
+        record.mapping.external_store_id === normalizedStoreId &&
+        record.mapping.match_method === payload.match_method &&
+        (payload.match_method === "EXTERNAL_ID"
+          ? record.mapping.external_item_id === normalizedExternalItemId
+          : record.mapping.normalized_name_key === normalizedNameKey),
+    );
+    if (duplicate) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail:
+          "Mapping scope key already exists (Option A). Update or reactivate the existing mapping via PATCH.",
+      });
+    }
+
+    const now = new Date().toISOString();
+    const created: PartnerMappingDTO = {
+      id: generate_mock_uuid(++this.idCounter),
+      integration_id: storeEntry.store.integration_id,
+      source_id: storeEntry.store.source_id,
+      source_code: storeEntry.store.source_code,
+      source_name: storeEntry.store.source_name,
+      branch_id: storeEntry.store.branch_id,
+      branch_code: storeEntry.store.branch_code,
+      branch_name: storeEntry.store.branch_name,
+      external_store_id: storeEntry.store.external_store_id,
+      match_method: payload.match_method,
+      external_item_id: normalizedExternalItemId,
+      normalized_name_key: normalizedNameKey,
+      menu_item_id: menuItemEntry.item.id,
+      menu_item_sku: menuItemEntry.item.internal_sku,
+      menu_item_name_ar: menuItemEntry.item.canonical_name_ar,
+      menu_item_is_active: menuItemEntry.item.is_active,
+      is_active: payload.is_active ?? true,
+      created_at: now,
+      updated_at: now,
+    };
+
+    this.dataset.mappings.push({ tenantId: user.tenant_id as string, mapping: created });
+    return clone_value(created);
+  }
+
+  async update_partner_mapping(
+    mappingId: string,
+    payload: PartnerMappingUpdateRequest,
+  ): Promise<PartnerMappingDTO> {
+    const endpoint = `/api/v1/catalog/mappings/${mappingId}`;
+    const user = this.require_restaurant_admin(endpoint);
+    assert_valid_uuid(mappingId, "mapping_id", endpoint);
+    assert_no_extra_fields(payload, ALLOWED_PARTNER_MAPPING_UPDATE_FIELDS, endpoint);
+
+    const definedKeys = Object.keys(payload).filter(
+      (key) => (payload as Record<string, unknown>)[key] !== undefined,
+    );
+    if (definedKeys.length === 0) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "Update payload cannot be empty",
+      });
+    }
+
+    const rawRecord = payload as Record<string, unknown>;
+    if (rawRecord.menu_item_id === null || rawRecord.is_active === null) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "menu_item_id and is_active cannot be null",
+      });
+    }
+
+    let normalizedNextMenuItemId: string | undefined;
+    if (payload.menu_item_id !== undefined) {
+      if (typeof payload.menu_item_id !== "string") {
+        throw new ApiError({
+          status: 422,
+          code: "VALIDATION_ERROR",
+          endpoint,
+          detail: "'menu_item_id' must be a valid UUID.",
+        });
+      }
+      assert_valid_uuid(payload.menu_item_id, "menu_item_id", endpoint);
+      normalizedNextMenuItemId = payload.menu_item_id.toLowerCase();
+    }
+
+    if (payload.is_active !== undefined && typeof payload.is_active !== "boolean") {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "'is_active' must be a boolean.",
+      });
+    }
+
+    const normalizedMappingId = mappingId.toLowerCase();
+    const entry = this.dataset.mappings.find(
+      (record) =>
+        record.tenantId === user.tenant_id &&
+        record.mapping.id.toLowerCase() === normalizedMappingId,
+    );
+    if (!entry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Partner mapping not found",
+      });
+    }
+
+    const isChangingMenuItem =
+      normalizedNextMenuItemId !== undefined &&
+      normalizedNextMenuItemId !== entry.mapping.menu_item_id.toLowerCase();
+    // Matches Backend `partner_mapping_service.py:L774` 1:1 (m-1):
+    // Any explicit `is_active: true` requires active store & parent branch, even if already active.
+    const isReactivating = payload.is_active === true;
+
+    if (isChangingMenuItem || isReactivating) {
+      const storeEntry = this.dataset.stores.find(
+        (record) =>
+          record.tenantId === user.tenant_id &&
+          record.store.integration_id.toLowerCase() ===
+            entry.mapping.integration_id.toLowerCase() &&
+          record.store.external_store_id === entry.mapping.external_store_id,
+      );
+      if (!storeEntry || !storeEntry.store.is_active || !storeEntry.store.branch_is_active) {
+        throw new ApiError({
+          status: 409,
+          code: "CONFLICT",
+          endpoint,
+          detail: "Store mapping or parent branch is inactive",
+        });
+      }
+    }
+
+    if (isChangingMenuItem && normalizedNextMenuItemId) {
+      const nextMenuItem = this.dataset.menuItems.find(
+        (record) =>
+          record.tenantId === user.tenant_id &&
+          record.item.id.toLowerCase() === normalizedNextMenuItemId,
+      );
+      if (!nextMenuItem) {
+        throw new ApiError({
+          status: 404,
+          code: "NOT_FOUND",
+          endpoint,
+          detail: "Target canonical menu item not found",
+        });
+      }
+      entry.mapping.menu_item_id = nextMenuItem.item.id;
+      entry.mapping.menu_item_sku = nextMenuItem.item.internal_sku;
+      entry.mapping.menu_item_name_ar = nextMenuItem.item.canonical_name_ar;
+      entry.mapping.menu_item_is_active = nextMenuItem.item.is_active;
+    }
+
+    if (payload.is_active !== undefined) {
+      entry.mapping.is_active = payload.is_active;
+    }
+
+    entry.mapping.updated_at = new Date().toISOString();
+    return clone_value(entry.mapping);
+  }
+
+  private require_authenticated_user(endpoint: string): CurrentUserResponse {
+    if (!this.currentUser || !this.accessToken) {
+      throw new ApiError({
+        status: 401,
+        code: "UNAUTHORIZED",
+        endpoint,
+        detail: "Authentication required",
+      });
+    }
+    return this.currentUser;
+  }
+
+  private require_restaurant_user(endpoint: string): CurrentUserResponse {
+    const user = this.require_authenticated_user(endpoint);
+    if (
+      (user.role !== "RESTAURANT_ADMIN" && user.role !== "BRANCH_SUPERVISOR") ||
+      !user.tenant_id
+    ) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Restaurant role required",
+      });
+    }
+    return user;
+  }
+
+  private require_restaurant_admin(endpoint: string): CurrentUserResponse {
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role !== "RESTAURANT_ADMIN") {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "RESTAURANT_ADMIN role required",
+      });
+    }
+    return user;
+  }
+
+  private get_authorized_branch_ids(user: CurrentUserResponse): Set<string> {
+    if (user.role === "BRANCH_SUPERVISOR") {
+      return new Set(user.assigned_branch_ids ?? []);
+    }
+    return new Set(
+      this.dataset.branches
+        .filter((entry) => entry.tenantId === user.tenant_id)
+        .map((entry) => entry.branch.id),
+    );
+  }
+
+  private find_authorized_order(
+    user: CurrentUserResponse,
+    orderId: string,
+    endpoint: string,
+  ) {
+    const entry = this.dataset.orders.find(
+      (record) => record.tenantId === user.tenant_id && record.detail.id === orderId,
+    );
+    if (!entry) {
+      throw new ApiError({
+        status: 404,
+        code: "NOT_FOUND",
+        endpoint,
+        detail: "Order not found",
+      });
+    }
+
+    const allowedBranchIds = this.get_authorized_branch_ids(user);
+    if (!allowedBranchIds.has(entry.detail.branch_id)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Order belongs to an unassigned branch",
+      });
+    }
+
+    return entry;
+  }
+}

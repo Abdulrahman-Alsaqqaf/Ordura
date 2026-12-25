@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-canvas: var(--color-bg-canvas);
+  --color-sidebar: var(--color-bg-sidebar);
+  --color-surface: var(--color-bg-surface);
+  --color-elevated: var(--color-bg-elevated);
+  --color-subtle: var(--color-bg-subtle);
+  --color-brand-subtle: var(--color-bg-brand-subtle);
+  --color-accent-subtle: var(--color-bg-accent-subtle);
+  --color-overlay: var(--color-bg-overlay);
+
+  --color-ink: var(--color-text-primary);
+  --color-ink-secondary: var(--color-text-secondary);
+  --color-ink-muted: var(--color-text-muted);
+  --color-ink-inverse: var(--color-text-inverse);
+  --color-ink-brand: var(--color-text-brand);
+  --color-ink-accent: var(--color-text-accent);
+
+  --color-border-subtle: var(--color-border-subtle);
+  --color-border-default: var(--color-border-default);
+  --color-border-control: var(--color-border-control);
+  --color-border-brand: var(--color-border-brand);
+  --color-border-accent: var(--color-border-accent);
+
+  --color-primary: var(--color-action-primary);
+  --color-primary-hover: var(--color-action-primary-hover);
+  --color-primary-foreground: var(--color-action-primary-fg);
+
+  --color-accent-brand: var(--color-action-accent);
+  --color-accent-brand-hover: var(--color-action-accent-hover);
+  --color-accent-brand-foreground: var(--color-action-accent-fg);
+
+  --color-secondary: var(--color-action-secondary);
+  --color-secondary-hover: var(--color-action-secondary-hover);
+  --color-secondary-foreground: var(--color-action-secondary-fg);
+
+  --color-destructive: var(--color-action-destructive);
+  --color-destructive-hover: var(--color-action-destructive-hover);
+  --color-destructive-foreground: var(--color-action-destructive-fg);
+
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+}
+
+@layer base {
+  html {
+    direction: rtl;
+    font-family: var(--font-family-sans);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    line-height: var(--primitive-leading-normal);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Subtle theme-adaptive scrollbars (F5.6 Wave 1) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar-thumb) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-scrollbar-thumb);
+    border-radius: var(--primitive-radius-full);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scrollbar-thumb-hover);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@keyframes ordura-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ordura-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-ordura-fade-in {
+  animation: ordura-fade-in var(--primitive-duration-fast) var(--primitive-ease-standard);
+}
+
+.animate-ordura-scale-in {
+  animation: ordura-scale-in var(--primitive-duration-normal) var(--primitive-ease-standard);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

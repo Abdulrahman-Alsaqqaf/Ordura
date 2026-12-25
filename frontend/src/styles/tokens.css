@@ -1,0 +1,530 @@
+/* ============================================================================
+ * ORDURA Design Token System — Official Modern Brand System
+ * Source Reference: ORDURA Modern Brand System.png
+ *
+ * Canonical Brand Tokens (Single Source of Truth):
+ *   --ordura-primary-900:     #0B2E3B  (Navy)
+ *   --ordura-primary-700:     #0B6670  (Primary Teal)
+ *   --ordura-primary-500:     #14B8A6  (Teal)
+ *   --ordura-accent-500:      #F97316  (Orange)
+ *   --ordura-bg:              #F4F7F9  (Background)
+ *   --ordura-surface:         #FFFFFF  (Surface)
+ *   --ordura-border:          #E5E7EB  (Border)
+ *   --ordura-text-secondary:  #64748B  (Text Secondary)
+ *
+ * Typography: IBM Plex Sans Arabic / IBM Plex Sans / IBM Plex Mono (self-hosted OFL 1.1)
+ * Layers: Brand Anchors -> Primitive Scale -> Semantic (Light & Dark) -> Component & Product
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* --------------------------------------------------------------------------
+   * CANONICAL BRAND SYSTEM ANCHOR TOKENS (Literal values from Brand System)
+   * -------------------------------------------------------------------------- */
+  --ordura-primary-900: #0b2e3b;
+  --ordura-primary-700: #0b6670;
+  --ordura-primary-500: #14b8a6;
+  --ordura-accent-500: #f97316;
+  --ordura-bg: #f4f7f9;
+  --ordura-surface: #ffffff;
+  --ordura-border: #e5e7eb;
+  --ordura-text-secondary: #64748b;
+
+  /* --------------------------------------------------------------------------
+   * LAYER 1: PRIMITIVE TOKENS (Derived from Brand Anchors — zero duplicate hex)
+   * -------------------------------------------------------------------------- */
+
+  /* Neutral & Cool Slate Scale */
+  --primitive-neutral-0: var(--ordura-surface);
+  --primitive-slate-25: #f8fafc;
+  --primitive-slate-50: var(--ordura-bg);
+  --primitive-slate-100: #eaf0f4;
+  --primitive-slate-150: var(--ordura-border);
+  --primitive-slate-200: #d8e1e8;
+  --primitive-slate-300: #cbd5e1;
+  /* Control border aligned with #64748B (WCAG SC 1.4.11 >= 3.0:1 across Light surfaces) */
+  --primitive-neutral-450: var(--ordura-text-secondary);
+  --primitive-slate-400: #94a3b8;
+  --primitive-slate-450: #7899ad;
+  --primitive-slate-500: var(--ordura-text-secondary);
+  --primitive-slate-550: #55667a;
+  --primitive-slate-600: #4b5c6e;
+  --primitive-slate-700: #334155;
+
+  /* Brand Navy (#0B2E3B) Scale — Structural Depth, Dark Mode & Platform Admin */
+  --primitive-navy-50: #eaf1f4;
+  --primitive-navy-200: #b7ccd6;
+  --primitive-navy-300: #93b8c8;
+  --primitive-navy-400: #38bdf8;
+  --primitive-navy-600: #134254;
+  --primitive-navy-700: #103a4a;
+  --primitive-navy-800: var(--ordura-primary-900);
+  --primitive-navy-900: #092530;
+  --primitive-navy-950: #071e27;
+  --primitive-navy-border-dark: #1c556b;
+
+  /* Dark Structural Rail / Topbar (Navy #0B2E3B) */
+  --primitive-rail-bg: var(--ordura-primary-900);
+  --primitive-rail-surface: var(--primitive-navy-700);
+  --primitive-rail-hover: #15495d;
+  --primitive-rail-border: var(--primitive-navy-border-dark);
+  --primitive-rail-fg: var(--ordura-bg);
+  --primitive-rail-muted: #b4cbd6;
+  --primitive-rail-subtitle-admin: #5eead4;
+  --primitive-rail-active-bg: #0f4c5c;
+  --primitive-rail-active-fg: #e6fffa;
+
+  /* Primary Teal (#0B6670) & Teal (#14B8A6) Scale — Brand Core & Restaurant */
+  --primitive-teal-50: #e6f5f6;
+  --primitive-teal-100: #ccf0f0;
+  --primitive-teal-200: #99e0df;
+  --primitive-teal-300: #5eead4;
+  --primitive-teal-400: #2dd4bf;
+  --primitive-teal-500: var(--ordura-primary-500);
+  --primitive-teal-600: var(--ordura-primary-700);
+  --primitive-teal-700: #09525a;
+  --primitive-teal-800: #07434a;
+  --primitive-teal-900: #0c353a;
+  --primitive-teal-950: #08282c;
+  --primitive-teal-border-dark: #185e66;
+
+  /* Accent Orange (#F97316) Scale — Limited Highlight, Logo Arrow & Cashier Accent */
+  --primitive-orange-50: #fff7ed;
+  --primitive-orange-100: #ffedd5;
+  --primitive-orange-200: #fed7aa;
+  --primitive-orange-300: #fdba74;
+  --primitive-orange-400: #fb923c;
+  --primitive-orange-500: var(--ordura-accent-500);
+  /* Accessible Orange CTA tone for white text (5.18:1 >= 4.5:1 WCAG AA) */
+  --primitive-orange-600: #c2410c;
+  --primitive-orange-700: #9a3412;
+  --primitive-orange-800: #7c2d12;
+  --primitive-orange-border-dark: #7c3a14;
+  --primitive-orange-950: #2d1608;
+
+  /* Emerald (Ready / Success) */
+  --primitive-emerald-50: #ecfdf5;
+  --primitive-emerald-200: #a7f3d0;
+  --primitive-emerald-300: #6ee7b7;
+  --primitive-emerald-400: #34d399;
+  --primitive-emerald-600: #047857;
+  --primitive-emerald-800: #065f46;
+  --primitive-emerald-border-dark: #145c46;
+  --primitive-emerald-950: #082a20;
+
+  /* Amber (Pending Confirmation / Warning) */
+  --primitive-amber-50: #fffbeb;
+  --primitive-amber-200: #fde68a;
+  --primitive-amber-300: #fcd34d;
+  --primitive-amber-400: #fbbf24;
+  --primitive-amber-500: #d97706;
+  --primitive-amber-800: #92400e;
+  --primitive-amber-border-dark: #6e4b11;
+  --primitive-amber-950: #2d1e07;
+
+  /* Sky (New Order / Info) */
+  --primitive-sky-50: #f0f9ff;
+  --primitive-sky-200: #bae6fd;
+  --primitive-sky-300: #7dd3fc;
+  --primitive-sky-400: #38bdf8;
+  --primitive-sky-600: #0369a1;
+  --primitive-sky-700: #075985;
+  --primitive-sky-border-dark: #1d4e6f;
+  --primitive-sky-950: #0c2638;
+
+  /* Indigo (Out For Delivery / Accent) */
+  --primitive-indigo-50: #eef2ff;
+  --primitive-indigo-200: #c7d2fe;
+  --primitive-indigo-300: #a5b4fc;
+  --primitive-indigo-700: #3730a3;
+  --primitive-indigo-border-dark: #373775;
+  --primitive-indigo-950: #1b1b42;
+
+  /* Crimson (Danger / Cancelled / Destructive) */
+  --primitive-crimson-50: #fef2f2;
+  --primitive-crimson-200: #fecaca;
+  --primitive-crimson-300: #fca5a5;
+  --primitive-crimson-400: #f87171;
+  --primitive-crimson-600: #b91c1c;
+  --primitive-crimson-700: #991b1b;
+  --primitive-crimson-border-dark: #6c2429;
+  --primitive-crimson-900: #2d0f12;
+  --primitive-crimson-950: #331317;
+
+  /* Typography Primitives — IBM Plex Superfamily (Arabic + Latin + Mono) */
+  --primitive-font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  --primitive-font-latin: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --primitive-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --primitive-text-xs: 0.75rem;
+  --primitive-text-table: 0.8125rem;
+  --primitive-text-sm: 0.875rem;
+  --primitive-text-base: 1rem;
+  --primitive-text-lg: 1.125rem;
+  --primitive-text-xl: 1.25rem;
+  --primitive-text-2xl: 1.5rem;
+  --primitive-text-3xl: 1.875rem;
+
+  --primitive-leading-tight: 1.25;
+  --primitive-leading-normal: 1.55;
+  --primitive-leading-relaxed: 1.7;
+
+  /* Spacing Primitives (4px grid) */
+  --primitive-space-1: 0.25rem;
+  --primitive-space-2: 0.5rem;
+  --primitive-space-3: 0.75rem;
+  --primitive-space-4: 1rem;
+  --primitive-space-5: 1.25rem;
+  --primitive-space-6: 1.5rem;
+  --primitive-space-8: 2rem;
+  --primitive-space-10: 2.5rem;
+  --primitive-space-12: 3rem;
+
+  /* Radius Primitives */
+  --primitive-radius-sm: 0.375rem;
+  --primitive-radius-md: 0.5rem;
+  --primitive-radius-lg: 0.625rem;
+  --primitive-radius-xl: 0.875rem;
+  --primitive-radius-full: 9999px;
+
+  /* Shadow Primitives — Flat Discipline */
+  --primitive-shadow-xs: 0 1px 2px 0 rgb(11 46 59 / 0.04);
+  --primitive-shadow-sm: 0 2px 8px -2px rgb(11 46 59 / 0.08);
+  --primitive-shadow-md: 0 10px 26px -8px rgb(11 46 59 / 0.14), 0 2px 6px -2px rgb(11 46 59 / 0.06);
+  --primitive-shadow-lg: 0 22px 48px -14px rgb(11 46 59 / 0.22), 0 6px 14px -6px rgb(11 46 59 / 0.08);
+
+  /* Motion Primitives */
+  --primitive-duration-fast: 140ms;
+  --primitive-duration-normal: 190ms;
+  --primitive-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-Index Scale */
+  --primitive-z-base: 0;
+  --primitive-z-sticky: 20;
+  --primitive-z-overlay: 40;
+  --primitive-z-modal: 50;
+  --primitive-z-toast: 60;
+
+  /* --------------------------------------------------------------------------
+   * LAYER 2: SEMANTIC TOKENS (Light Mode Default — ORDURA Modern Brand System)
+   * -------------------------------------------------------------------------- */
+
+  /* Surfaces */
+  --color-bg-canvas: var(--ordura-bg);
+  --color-bg-sidebar: var(--ordura-surface);
+  --color-bg-surface: var(--ordura-surface);
+  --color-bg-elevated: var(--ordura-surface);
+  --color-bg-subtle: var(--primitive-slate-100);
+  --color-bg-brand-subtle: var(--primitive-teal-50);
+  --color-bg-accent-subtle: var(--primitive-orange-50);
+  --color-bg-overlay: rgb(11 46 59 / 0.48);
+  --color-scrollbar-thumb: var(--primitive-slate-300);
+  --color-scrollbar-thumb-hover: var(--ordura-text-secondary);
+
+  /* Dark Structural Rail / Topbar (Navy #0B2E3B) */
+  --color-rail-bg: var(--primitive-rail-bg);
+  --color-rail-surface: var(--primitive-rail-surface);
+  --color-rail-hover: var(--primitive-rail-hover);
+  --color-rail-border: var(--primitive-rail-border);
+  --color-rail-fg: var(--primitive-rail-fg);
+  --color-rail-muted: var(--primitive-rail-muted);
+  --color-rail-subtitle-admin: var(--primitive-rail-subtitle-admin);
+  --color-rail-active-bg: var(--primitive-rail-active-bg);
+  --color-rail-active-fg: var(--primitive-rail-active-fg);
+  --color-rail-highlight: var(--primitive-orange-300);
+
+  /* Login Hero Architectural Backdrop Tokens (100% token-driven — zero hardcoded SVG hex) */
+  --color-login-wave-fill: var(--ordura-primary-700);
+  --color-login-arc-primary: var(--ordura-primary-500);
+  --color-login-arc-subtle: var(--ordura-bg);
+  --color-login-accent-spark: var(--ordura-accent-500);
+
+  /* Text (WCAG 2.1 AA >= 4.5:1 across #FFFFFF, #F4F7F9, #EAF0F4, #E6F5F6) */
+  --color-text-primary: var(--ordura-primary-900);
+  /* Slate-600 calibrates #64748B for >= 4.5:1 even on tinted #F4F7F9/#EAF0F4 surfaces */
+  --color-text-secondary: var(--primitive-slate-600);
+  --color-text-muted: var(--primitive-slate-550);
+  --color-text-inverse: var(--ordura-surface);
+  --color-text-brand: var(--primitive-teal-700);
+  --color-text-accent: var(--primitive-orange-700);
+
+  /* Borders & Focus */
+  --color-border-subtle: var(--primitive-slate-100);
+  --color-border-default: var(--ordura-border);
+  --color-border-control: var(--ordura-text-secondary);
+  --color-border-brand: var(--primitive-teal-200);
+  --color-border-accent: var(--primitive-orange-200);
+  --color-focus-ring: var(--ordura-primary-700);
+
+  /* Elevation Aliases */
+  --elevation-surface: none;
+  --elevation-raised: var(--primitive-shadow-xs);
+  --elevation-popover: var(--primitive-shadow-md);
+  --elevation-dialog: var(--primitive-shadow-lg);
+
+  /* Official ORDURA Brand Logo Tokens (Light surface default) */
+  --color-logo-badge-bg: var(--ordura-primary-900);
+  --color-logo-primary: var(--ordura-primary-700);
+  --color-logo-primary-bright: var(--ordura-primary-500);
+  /* Accessible Orange accent for UI checks (>= 3.0:1 graphical contrast on Light surface) */
+  --color-logo-accent: var(--primitive-orange-600);
+  /* Exact Brand System Accent 500 (#F97316) for the official ORDURA ascending arrow */
+  --color-logo-arrow: var(--ordura-accent-500);
+  --color-logo-on-badge-primary: var(--ordura-surface);
+  --color-logo-on-badge-accent: var(--ordura-accent-500);
+  --color-logo-wordmark: var(--ordura-primary-900);
+  --color-logo-tagline: var(--ordura-text-secondary);
+  --color-logo-divider: var(--ordura-text-secondary);
+
+  /* Interactive Actions (Default: Primary Teal #0B6670 / ORDURA Restaurant) */
+  --color-action-primary: var(--ordura-primary-700);
+  --color-action-primary-hover: var(--primitive-teal-700);
+  --color-action-primary-fg: var(--ordura-surface);
+
+  --color-action-accent: var(--primitive-orange-600);
+  --color-action-accent-hover: var(--primitive-orange-700);
+  --color-action-accent-fg: var(--ordura-surface);
+
+  --color-action-secondary: var(--primitive-slate-100);
+  --color-action-secondary-hover: var(--primitive-slate-200);
+  --color-action-secondary-fg: var(--ordura-primary-900);
+
+  --color-action-destructive: var(--primitive-crimson-600);
+  --color-action-destructive-hover: var(--primitive-crimson-700);
+  --color-action-destructive-fg: var(--ordura-surface);
+
+  /* System Feedback Statuses (strictly calibrated >= 4.5:1) */
+  --color-status-success-bg: var(--primitive-emerald-50);
+  --color-status-success-fg: var(--primitive-emerald-800);
+  --color-status-success-border: var(--primitive-emerald-200);
+
+  --color-status-warning-bg: var(--primitive-amber-50);
+  --color-status-warning-fg: var(--primitive-amber-800);
+  --color-status-warning-border: var(--primitive-amber-200);
+
+  --color-status-danger-bg: var(--primitive-crimson-50);
+  --color-status-danger-fg: var(--primitive-crimson-700);
+  --color-status-danger-border: var(--primitive-crimson-200);
+
+  --color-status-info-bg: var(--primitive-sky-50);
+  --color-status-info-fg: var(--primitive-sky-700);
+  --color-status-info-border: var(--primitive-sky-200);
+
+  --color-status-neutral-bg: var(--primitive-slate-100);
+  --color-status-neutral-fg: var(--primitive-slate-700);
+  --color-status-neutral-border: var(--primitive-slate-300);
+
+  --color-status-accent-bg: var(--primitive-indigo-50);
+  --color-status-accent-fg: var(--primitive-indigo-700);
+  --color-status-accent-border: var(--primitive-indigo-200);
+
+  /* Product-independent canonical order status tokens */
+  --color-status-carnelian-bg: var(--primitive-orange-50);
+  --color-status-carnelian-fg: var(--primitive-orange-800);
+  --color-status-carnelian-border: var(--primitive-orange-200);
+
+  --color-status-delivered-bg: var(--ordura-primary-700);
+  --color-status-delivered-fg: var(--ordura-surface);
+  --color-status-delivered-border: var(--ordura-primary-700);
+
+  /* Typography Semantics */
+  --font-family-sans: var(--primitive-font-sans);
+  --font-family-latin: var(--primitive-font-latin);
+  --font-family-mono: var(--primitive-font-mono);
+
+  /* --------------------------------------------------------------------------
+   * LAYER 3: COMPONENT TOKENS
+   * -------------------------------------------------------------------------- */
+
+  --comp-button-height-sm: 1.9375rem;
+  --comp-button-height-md: 2.375rem;
+  --comp-button-height-lg: 2.75rem;
+  --comp-button-radius: var(--primitive-radius-sm);
+
+  --comp-card-bg: var(--color-bg-surface);
+  --comp-card-border: var(--color-border-default);
+  --comp-card-radius: var(--primitive-radius-md);
+  --comp-card-padding: var(--primitive-space-5);
+  --comp-card-shadow: none;
+
+  --comp-badge-radius: var(--primitive-radius-full);
+  --comp-badge-padding-x: var(--primitive-space-2);
+  --comp-badge-padding-y: var(--primitive-space-1);
+
+  --comp-input-height: 2.375rem;
+  --comp-input-bg: var(--color-bg-surface);
+  --comp-input-border: var(--color-border-control);
+  --comp-input-radius: var(--primitive-radius-sm);
+
+  --comp-layout-header-height: 3.625rem;
+  --comp-layout-sidebar-width: 15rem;
+  --comp-layout-max-width: 82rem;
+  --comp-layout-gutter: var(--primitive-space-6);
+}
+
+/* ============================================================================
+ * COMPLETE DARK MODE OVERRIDE — Deep ORDURA Navy (#071E27 / #0B2E3B) + Teal (#14B8A6)
+ * ============================================================================ */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg-canvas: var(--primitive-navy-950);
+  --color-bg-sidebar: var(--primitive-navy-900);
+  --color-bg-surface: var(--ordura-primary-900);
+  --color-bg-elevated: var(--primitive-navy-700);
+  --color-bg-subtle: var(--primitive-navy-600);
+  --color-bg-brand-subtle: var(--primitive-teal-900);
+  --color-bg-accent-subtle: var(--primitive-orange-950);
+  --color-bg-overlay: rgb(4 14 20 / 0.74);
+  --color-scrollbar-thumb: #245a70;
+  --color-scrollbar-thumb-hover: var(--primitive-slate-450);
+
+  --color-rail-bg: var(--primitive-navy-950);
+  --color-rail-surface: var(--ordura-primary-900);
+  --color-rail-hover: var(--primitive-navy-600);
+  --color-rail-border: var(--primitive-navy-border-dark);
+  --color-rail-fg: var(--ordura-bg);
+  --color-rail-muted: #a8c2ce;
+  --color-rail-subtitle-admin: var(--primitive-teal-300);
+  --color-rail-active-bg: var(--primitive-rail-active-bg);
+  --color-rail-active-fg: var(--primitive-rail-active-fg);
+  --color-rail-highlight: var(--primitive-orange-300);
+
+  --color-text-primary: var(--ordura-bg);
+  --color-text-secondary: var(--primitive-slate-300);
+  --color-text-muted: #a3b8c8;
+  --color-text-inverse: var(--primitive-navy-950);
+  --color-text-brand: var(--primitive-teal-300);
+  --color-text-accent: var(--primitive-orange-300);
+
+  --color-border-subtle: #143f50;
+  --color-border-default: var(--primitive-navy-border-dark);
+  --color-border-control: var(--primitive-slate-450);
+  --color-border-brand: var(--primitive-teal-border-dark);
+  --color-border-accent: var(--primitive-orange-border-dark);
+  --color-focus-ring: var(--ordura-primary-500);
+
+  --elevation-surface: none;
+  --elevation-raised: 0 2px 10px -2px rgb(0 0 0 / 0.45);
+  --elevation-popover: 0 12px 30px -8px rgb(0 0 0 / 0.62), 0 0 0 1px var(--primitive-navy-border-dark);
+  --elevation-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.78), 0 0 0 1px var(--primitive-navy-border-dark);
+
+  /* Official ORDURA Logo Tokens (Dark Navy surface) */
+  --color-logo-badge-bg: var(--primitive-navy-700);
+  --color-logo-primary: var(--ordura-primary-500);
+  --color-logo-primary-bright: var(--ordura-primary-500);
+  --color-logo-accent: var(--primitive-orange-400);
+  --color-logo-arrow: var(--ordura-accent-500);
+  --color-logo-on-badge-primary: var(--ordura-surface);
+  --color-logo-on-badge-accent: var(--ordura-accent-500);
+  --color-logo-wordmark: var(--ordura-surface);
+  --color-logo-tagline: var(--primitive-slate-300);
+  --color-logo-divider: var(--primitive-slate-300);
+
+  --color-action-primary: var(--ordura-primary-500);
+  --color-action-primary-hover: var(--primitive-teal-400);
+  --color-action-primary-fg: var(--primitive-navy-950);
+
+  --color-action-accent: var(--primitive-orange-400);
+  --color-action-accent-hover: var(--primitive-orange-300);
+  --color-action-accent-fg: var(--primitive-navy-950);
+
+  --color-action-secondary: var(--primitive-navy-600);
+  --color-action-secondary-hover: #1a556c;
+  --color-action-secondary-fg: var(--ordura-bg);
+
+  --color-action-destructive: var(--primitive-crimson-400);
+  --color-action-destructive-hover: var(--primitive-crimson-300);
+  --color-action-destructive-fg: var(--primitive-crimson-900);
+
+  --color-status-success-bg: var(--primitive-emerald-950);
+  --color-status-success-fg: var(--primitive-emerald-300);
+  --color-status-success-border: var(--primitive-emerald-border-dark);
+
+  --color-status-warning-bg: var(--primitive-amber-950);
+  --color-status-warning-fg: var(--primitive-amber-300);
+  --color-status-warning-border: var(--primitive-amber-border-dark);
+
+  --color-status-danger-bg: var(--primitive-crimson-950);
+  --color-status-danger-fg: var(--primitive-crimson-300);
+  --color-status-danger-border: var(--primitive-crimson-border-dark);
+
+  --color-status-info-bg: var(--primitive-sky-950);
+  --color-status-info-fg: var(--primitive-sky-300);
+  --color-status-info-border: var(--primitive-sky-border-dark);
+
+  --color-status-neutral-bg: var(--primitive-navy-600);
+  --color-status-neutral-fg: #dde7ee;
+  --color-status-neutral-border: #255b70;
+
+  --color-status-accent-bg: var(--primitive-indigo-950);
+  --color-status-accent-fg: var(--primitive-indigo-300);
+  --color-status-accent-border: var(--primitive-indigo-border-dark);
+
+  --color-status-carnelian-bg: var(--primitive-orange-950);
+  --color-status-carnelian-fg: var(--primitive-orange-300);
+  --color-status-carnelian-border: var(--primitive-orange-border-dark);
+
+  --color-status-delivered-bg: var(--ordura-primary-500);
+  --color-status-delivered-fg: var(--primitive-navy-950);
+  --color-status-delivered-border: var(--ordura-primary-500);
+
+  --comp-card-bg: var(--color-bg-surface);
+  --comp-card-border: var(--color-border-default);
+  --comp-card-shadow: none;
+  --comp-input-bg: var(--color-bg-surface);
+  --comp-input-border: var(--color-border-control);
+}
+
+/* ============================================================================
+ * PRODUCT-SCOPED ACCENTS — Restaurant / Cashier / Platform Admin
+ * ============================================================================ */
+
+[data-product="restaurant"] {
+  --color-logo-badge-bg: var(--ordura-primary-700);
+}
+
+[data-product="cashier"] {
+  --color-logo-badge-bg: var(--ordura-primary-900);
+  --color-action-primary: var(--primitive-orange-600);
+  --color-action-primary-hover: var(--primitive-orange-700);
+  --color-action-primary-fg: var(--ordura-surface);
+  --color-bg-brand-subtle: var(--primitive-orange-50);
+  --color-text-brand: var(--primitive-orange-800);
+  --color-border-brand: var(--primitive-orange-200);
+  --color-focus-ring: var(--primitive-orange-600);
+}
+
+[data-theme="dark"] [data-product="cashier"] {
+  --color-logo-badge-bg: var(--primitive-navy-700);
+  --color-action-primary: var(--primitive-orange-400);
+  --color-action-primary-hover: var(--primitive-orange-300);
+  --color-action-primary-fg: var(--primitive-navy-950);
+  --color-bg-brand-subtle: var(--primitive-orange-950);
+  --color-text-brand: var(--primitive-orange-300);
+  --color-border-brand: var(--primitive-orange-border-dark);
+  --color-focus-ring: var(--primitive-orange-400);
+}
+
+[data-product="admin"] {
+  --color-logo-badge-bg: var(--ordura-primary-900);
+  --color-action-primary: var(--ordura-primary-900);
+  --color-action-primary-hover: var(--primitive-navy-700);
+  --color-action-primary-fg: var(--ordura-surface);
+  --color-bg-brand-subtle: var(--primitive-navy-50);
+  --color-text-brand: var(--ordura-primary-900);
+  --color-border-brand: var(--primitive-navy-200);
+  --color-focus-ring: var(--ordura-primary-700);
+}
+
+[data-theme="dark"] [data-product="admin"] {
+  --color-logo-badge-bg: var(--primitive-navy-700);
+  --color-action-primary: var(--primitive-teal-400);
+  --color-action-primary-hover: var(--primitive-teal-300);
+  --color-action-primary-fg: var(--primitive-navy-950);
+  --color-bg-brand-subtle: var(--primitive-teal-900);
+  --color-text-brand: var(--primitive-teal-300);
+  --color-border-brand: var(--primitive-teal-border-dark);
+  --color-focus-ring: var(--primitive-teal-400);
+}

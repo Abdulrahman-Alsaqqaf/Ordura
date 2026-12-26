@@ -34,7 +34,11 @@ from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.menu_models import MenuItem, PartnerMenuItemMapping
 from backend.app.models.outbound_sync_models import PartnerSyncState
 from backend.app.models.partner_integration import Integration
-from backend.app.services.outbound_sync_service import default_outbound_sync_service
+from backend.app.services.outbound_sync_service import (
+    ITEM_SYNC_ENTITY_TYPES,
+    default_outbound_sync_service,
+    select_authoritative_item_sync_state,
+)
 from backend.app.schemas.catalog_s5 import (
     BulkApplyPriceResponse,
     BulkApplyPriceTargetPreview,
@@ -333,17 +337,20 @@ class CatalogPricingService:
                 select(PartnerSyncState).where(
                     PartnerSyncState.tenant_id == tenant_id,
                     PartnerSyncState.entity_id == item.id,
-                    PartnerSyncState.entity_type.in_(("MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY")),
-                ).order_by(PartnerSyncState.updated_at.asc())
+                    PartnerSyncState.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
+                )
             )
         ).scalars().all()
-        # Latest sync state per integration for this menu item
-        latest_state_by_int = {st.integration_id: st for st in sync_states_rows}
+        states_by_int: dict[uuid.UUID, list[PartnerSyncState]] = {}
+        for st_row in sync_states_rows:
+            states_by_int.setdefault(st_row.integration_id, []).append(st_row)
         base_curr = (item.currency or "YER").strip().upper()
         partner_dtos: list[MenuItemPartnerPriceDTO] = []
         for integ, dp in integrations:
             ov = overrides.get(integ.id)
-            st = latest_state_by_int.get(integ.id)
+            st, max_confirmed_ver = select_authoritative_item_sync_state(
+                states_by_int.get(integ.id, [])
+            )
             is_mapped = integ.id in mapped_ids
             resolved_status = (
                 "UNMAPPED"
@@ -367,7 +374,7 @@ class CatalogPricingService:
                         is_available=ov.is_available,
                         sync_status=resolved_status,  # type: ignore[arg-type]
                         last_applied_base_version=ov.last_applied_base_version,
-                        partner_confirmed_version=st.partner_confirmed_version if st else None,
+                        partner_confirmed_version=max_confirmed_ver,
                         last_synced_at=st.last_synced_at if st else None,
                         last_error_code=st.last_error_code if st else None,
                         last_error_message=st.last_error_message if st else None,
@@ -390,7 +397,7 @@ class CatalogPricingService:
                         is_available=item.is_available,
                         sync_status=resolved_status,  # type: ignore[arg-type]
                         last_applied_base_version=None,
-                        partner_confirmed_version=st.partner_confirmed_version if st else None,
+                        partner_confirmed_version=max_confirmed_ver,
                         last_synced_at=st.last_synced_at if st else None,
                         last_error_code=st.last_error_code if st else None,
                         last_error_message=st.last_error_message if st else None,

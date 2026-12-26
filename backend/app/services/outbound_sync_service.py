@@ -24,7 +24,7 @@ from typing import Any, Optional
 import uuid
 
 import httpx
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.adapters.outbound.base import (
@@ -72,6 +72,84 @@ class OutboundSyncNotFoundError(OutboundSyncError):
 
 class OutboundSyncConflictError(OutboundSyncError):
     """Invalid retry/state conflict (`409`)."""
+
+
+ITEM_SYNC_ENTITY_TYPES: tuple[str, ...] = ("MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY")
+
+
+def entity_version_family(entity_type: str) -> tuple[str, ...]:
+    """
+    Entity types sharing one monotonic version sequence on `(tenant_id, integration_id, entity_id)`.
+    - `MENU_ITEM`, `PARTNER_PRICE`, and `AVAILABILITY` all advance `menu_items.catalog_version`.
+    - `PROMOTION` uses its own `promotions.version` sequence.
+    """
+    if entity_type in ITEM_SYNC_ENTITY_TYPES:
+        return ITEM_SYNC_ENTITY_TYPES
+    return (entity_type,)
+
+
+def entity_family_lock_key(
+    tenant_id: uuid.UUID,
+    integration_id: uuid.UUID,
+    entity_id: uuid.UUID,
+    entity_type: str,
+) -> str:
+    family_name = "ITEM" if entity_type in ITEM_SYNC_ENTITY_TYPES else entity_type
+    return f"ordura:s6:{tenant_id}:{integration_id}:{entity_id}:{family_name}"
+
+
+def should_overwrite_sync_state(
+    *,
+    existing_local_version: int,
+    existing_confirmed_version: Optional[int],
+    existing_status: str,
+    incoming_version: int,
+    incoming_status: str,
+) -> bool:
+    """
+    Pure monotonic state-transition guard for `partner_sync_states`.
+    Never allows older events to regress or overwrite a newer version's state, and never
+    allows `SUPERSEDED`/non-`SYNCED` outcomes to downgrade `SYNCED` at the same or lower version.
+    """
+    if incoming_version < existing_local_version:
+        return False
+    if existing_confirmed_version is not None and incoming_version < existing_confirmed_version:
+        return False
+    if (
+        incoming_version == existing_local_version
+        and existing_status == "SYNCED"
+        and incoming_status != "SYNCED"
+    ):
+        return False
+    return True
+
+
+def select_authoritative_item_sync_state(
+    states: list[PartnerSyncState],
+) -> tuple[Optional[PartnerSyncState], Optional[int]]:
+    """
+    Picks the single authoritative state across `MENU_ITEM`/`PARTNER_PRICE`/`AVAILABILITY`
+    for an `(integration_id, menu_item_id)` pair, ordering strictly by version first
+    (never letting an older row's later `updated_at` mask a newer version's `SYNCED` status).
+    """
+    if not states:
+        return (None, None)
+    confirmed_vals = [
+        int(s.partner_confirmed_version)
+        for s in states
+        if s.partner_confirmed_version is not None
+    ]
+    max_confirmed = max(confirmed_vals) if confirmed_vals else None
+    best = max(
+        states,
+        key=lambda s: (
+            int(s.local_version),
+            int(s.partner_confirmed_version or 0),
+            1 if s.sync_status == "SYNCED" else 0,
+            s.updated_at,
+        ),
+    )
+    return (best, max_confirmed)
 
 
 def _utcnow() -> datetime:
@@ -214,6 +292,61 @@ class OutboundSyncService:
     def __init__(self, registry: OutboundAdapterRegistry = DEFAULT_OUTBOUND_ADAPTER_REGISTRY) -> None:
         self._registry = registry
 
+    async def _acquire_family_lock(
+        self,
+        db: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        entity_id: uuid.UUID,
+        entity_type: str,
+    ) -> None:
+        """Transaction-scoped PostgreSQL advisory lock (released on commit/rollback, never held during HTTP)."""
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": entity_family_lock_key(tenant_id, integration_id, entity_id, entity_type)},
+        )
+
+    async def _get_family_version_high_water(
+        self,
+        db: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        entity_id: uuid.UUID,
+        entity_type: str,
+        exclude_event_id: Optional[uuid.UUID] = None,
+    ) -> tuple[Optional[int], Optional[int]]:
+        """
+        Returns `(max_confirmed_version, max_newer_event_version)` across the unified entity family.
+        `max_newer_event_version` considers `PENDING`, `RETRYING`, `PROCESSING`, and `SYNCED` events.
+        """
+        family = entity_version_family(entity_type)
+        max_confirmed = (
+            await db.execute(
+                select(func.max(PartnerSyncState.partner_confirmed_version)).where(
+                    PartnerSyncState.tenant_id == tenant_id,
+                    PartnerSyncState.integration_id == integration_id,
+                    PartnerSyncState.entity_id == entity_id,
+                    PartnerSyncState.entity_type.in_(family),
+                )
+            )
+        ).scalar_one_or_none()
+        ev_stmt = select(func.max(OutboundSyncEvent.catalog_version)).where(
+            OutboundSyncEvent.tenant_id == tenant_id,
+            OutboundSyncEvent.integration_id == integration_id,
+            OutboundSyncEvent.entity_id == entity_id,
+            OutboundSyncEvent.entity_type.in_(family),
+            OutboundSyncEvent.sync_status.in_(("PENDING", "RETRYING", "PROCESSING", "SYNCED")),
+        )
+        if exclude_event_id is not None:
+            ev_stmt = ev_stmt.where(OutboundSyncEvent.id != exclude_event_id)
+        max_ev = (await db.execute(ev_stmt)).scalar_one_or_none()
+        return (
+            int(max_confirmed) if max_confirmed is not None else None,
+            int(max_ev) if max_ev is not None else None,
+        )
+
     async def _supersede_older_queued(
         self,
         db: AsyncSession,
@@ -225,19 +358,23 @@ class OutboundSyncService:
         new_version: int,
         new_event_id: uuid.UUID,
     ) -> None:
+        family = entity_version_family(entity_type)
         await db.execute(
             update(OutboundSyncEvent)
             .where(
                 OutboundSyncEvent.tenant_id == tenant_id,
                 OutboundSyncEvent.integration_id == integration_id,
-                OutboundSyncEvent.entity_type == entity_type,
+                OutboundSyncEvent.entity_type.in_(family),
                 OutboundSyncEvent.entity_id == entity_id,
+                OutboundSyncEvent.id != new_event_id,
                 OutboundSyncEvent.catalog_version < new_version,
                 OutboundSyncEvent.sync_status.in_(("PENDING", "RETRYING")),
             )
             .values(
                 sync_status="SUPERSEDED",
                 superseded_by_event_id=new_event_id,
+                locked_by=None,
+                locked_until=None,
                 updated_at=_utcnow(),
             )
         )
@@ -292,12 +429,22 @@ class OutboundSyncService:
             )
             db.add(row)
         else:
-            row.local_version = max(row.local_version, local_version)
-            row.sync_status = sync_status
-            row.last_event_id = last_event_id
+            # Always advance monotonic confirmed version when ACKed higher; never regress.
             if partner_confirmed_version is not None:
                 prev = row.partner_confirmed_version or 0
                 row.partner_confirmed_version = max(prev, partner_confirmed_version)
+            if not should_overwrite_sync_state(
+                existing_local_version=int(row.local_version),
+                existing_confirmed_version=row.partner_confirmed_version,
+                existing_status=row.sync_status,
+                incoming_version=local_version,
+                incoming_status=sync_status,
+            ):
+                row.local_version = max(int(row.local_version), local_version)
+                return
+            row.local_version = max(int(row.local_version), local_version)
+            row.sync_status = sync_status
+            row.last_event_id = last_event_id
             if synced_at is not None:
                 row.last_synced_at = synced_at
             if clear_error:
@@ -428,6 +575,13 @@ class OutboundSyncService:
             db.add(ev)
             await db.flush()
             if is_mapped:
+                await self._acquire_family_lock(
+                    db,
+                    tenant_id=tenant_id,
+                    integration_id=integ.id,
+                    entity_id=item.id,
+                    entity_type=entity_type,
+                )
                 await self._supersede_older_queued(
                     db,
                     tenant_id=tenant_id,
@@ -554,7 +708,12 @@ class OutboundSyncService:
     ) -> Optional[OutboundSyncEvent]:
         """
         Atomically claims ONE due event via `FOR UPDATE SKIP LOCKED`, including crash recovery
-        for expired `PROCESSING` leases. Respects per-partner Circuit Breaker (`CLOSED | OPEN | HALF_OPEN`).
+        for expired `PROCESSING` leases. Enforces:
+        - Family-wide monotonic ordering across `MENU_ITEM`/`PARTNER_PRICE`/`AVAILABILITY`
+          via transaction-scoped PostgreSQL advisory lock (NEVER held during HTTP!).
+        - Supersedes stale queued/expired-lease events when any newer version exists in the family.
+        - Defers concurrent dispatch when another event in the same entity family holds an active lease.
+        - Respects per-partner Circuit Breaker (`CLOSED | OPEN | HALF_OPEN`).
         """
         ts = now or _utcnow()
         rows = (
@@ -573,14 +732,74 @@ class OutboundSyncService:
                         ),
                     )
                 )
-                .order_by(OutboundSyncEvent.next_attempt_at.asc(), OutboundSyncEvent.created_at.asc())
-                .limit(10)
+                .order_by(
+                    OutboundSyncEvent.next_attempt_at.asc(),
+                    OutboundSyncEvent.catalog_version.asc(),
+                    OutboundSyncEvent.created_at.asc(),
+                )
+                .limit(25)
                 .with_for_update(skip_locked=True)
             )
         ).scalars().all()
 
         for ev in rows:
-            # Out-of-order guard: never dispatch stale older version behind a newer confirmed version.
+            await self._acquire_family_lock(
+                db,
+                tenant_id=ev.tenant_id,
+                integration_id=ev.integration_id,
+                entity_id=ev.entity_id,
+                entity_type=ev.entity_type,
+            )
+            family = entity_version_family(ev.entity_type)
+            max_confirmed, max_newer_event = await self._get_family_version_high_water(
+                db,
+                tenant_id=ev.tenant_id,
+                integration_id=ev.integration_id,
+                entity_id=ev.entity_id,
+                entity_type=ev.entity_type,
+                exclude_event_id=ev.id,
+            )
+            stale_against = (
+                max_confirmed
+                if (max_confirmed is not None and ev.catalog_version < max_confirmed)
+                else (
+                    max_newer_event
+                    if (max_newer_event is not None and ev.catalog_version < max_newer_event)
+                    else None
+                )
+            )
+            if stale_against is not None:
+                ev.sync_status = "SUPERSEDED"
+                ev.last_error_code = "STALE_VERSION"
+                ev.last_error_message = (
+                    f"تم تجاوز النسخة القديمة ({ev.catalog_version} < {stale_against})."
+                )
+                ev.locked_by = None
+                ev.locked_until = None
+                ev.updated_at = ts
+                await db.flush()
+                continue
+
+            # In-flight serialization: never dispatch two versions of the same item family concurrently.
+            active_in_flight = (
+                await db.execute(
+                    select(OutboundSyncEvent.id)
+                    .where(
+                        OutboundSyncEvent.tenant_id == ev.tenant_id,
+                        OutboundSyncEvent.integration_id == ev.integration_id,
+                        OutboundSyncEvent.entity_id == ev.entity_id,
+                        OutboundSyncEvent.entity_type.in_(family),
+                        OutboundSyncEvent.id != ev.id,
+                        OutboundSyncEvent.sync_status == "PROCESSING",
+                        OutboundSyncEvent.locked_until.is_not(None),
+                        OutboundSyncEvent.locked_until > ts,
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if active_in_flight is not None:
+                continue
+
             state = (
                 await db.execute(
                     select(PartnerSyncState)
@@ -593,21 +812,6 @@ class OutboundSyncService:
                     .with_for_update()
                 )
             ).scalar_one_or_none()
-            if (
-                state is not None
-                and state.partner_confirmed_version is not None
-                and ev.catalog_version < state.partner_confirmed_version
-            ):
-                ev.sync_status = "SUPERSEDED"
-                ev.last_error_code = "STALE_VERSION"
-                ev.last_error_message = (
-                    f"تم تجاوز النسخة القديمة ({ev.catalog_version} < {state.partner_confirmed_version})."
-                )
-                ev.locked_by = None
-                ev.locked_until = None
-                ev.updated_at = ts
-                await db.flush()
-                continue
 
             # Circuit Breaker guard
             cb = (
@@ -660,7 +864,17 @@ class OutboundSyncService:
             ev.locked_by = worker_id
             ev.locked_until = ts + timedelta(seconds=lease_seconds)
             ev.updated_at = ts
-            if state is not None and state.last_event_id == ev.id:
+            if (
+                state is not None
+                and state.last_event_id == ev.id
+                and should_overwrite_sync_state(
+                    existing_local_version=int(state.local_version),
+                    existing_confirmed_version=state.partner_confirmed_version,
+                    existing_status=state.sync_status,
+                    incoming_version=int(ev.catalog_version),
+                    incoming_status="PROCESSING",
+                )
+            ):
                 state.sync_status = "PROCESSING"
                 state.updated_at = ts
             await db.flush()
@@ -679,7 +893,7 @@ class OutboundSyncService:
         max_backoff_seconds: float = 120.0,
         now: Optional[datetime] = None,
     ) -> Optional[OutboundSyncEvent]:
-        """Persists partner dispatch result, Circuit Breaker state, and entity sync status."""
+        """Persists partner dispatch result, Circuit Breaker state, and entity sync status with strict fencing."""
         ts = now or _utcnow()
         ev = (
             await db.execute(
@@ -690,10 +904,26 @@ class OutboundSyncService:
         ).scalar_one_or_none()
         if ev is None:
             return None
-        # Fence against stale worker reclaiming after lease expiry
-        if ev.locked_by not in (None, worker_id):
+        # Acquire entity-family lock to prevent late older responses racing with newer versions.
+        await self._acquire_family_lock(
+            db,
+            tenant_id=ev.tenant_id,
+            integration_id=ev.integration_id,
+            entity_id=ev.entity_id,
+            entity_type=ev.entity_type,
+        )
+        # Fence against stale worker reclaiming after lease expiry or already-superseded events.
+        if ev.locked_by not in (None, worker_id) or ev.sync_status != "PROCESSING":
             return ev
 
+        max_confirmed, max_newer_event = await self._get_family_version_high_water(
+            db,
+            tenant_id=ev.tenant_id,
+            integration_id=ev.integration_id,
+            entity_id=ev.entity_id,
+            entity_type=ev.entity_type,
+            exclude_event_id=ev.id,
+        )
         cb = (
             await db.execute(
                 select(PartnerCircuitBreaker)
@@ -709,6 +939,23 @@ class OutboundSyncService:
         ev.locked_by = None
         ev.locked_until = None
         ev.updated_at = ts
+
+        superseded_by_newer = (
+            (max_confirmed is not None and ev.catalog_version < max_confirmed)
+            or (max_newer_event is not None and ev.catalog_version < max_newer_event)
+        )
+        if superseded_by_newer:
+            higher = max(v for v in (max_confirmed, max_newer_event) if v is not None)
+            ev.sync_status = "SUPERSEDED"
+            if result.ok and result.ack_outcome:
+                ev.partner_ack_outcome = result.ack_outcome
+            ev.last_error_code = "STALE_VERSION"
+            ev.last_error_message = (
+                f"تم تجاهل استجابة متأخرة لإصدار أقدم ({ev.catalog_version} < {higher}) لحماية الحالة الأحدث."
+            )
+            # NEVER touch `partner_sync_states` or regress versions!
+            await db.flush()
+            return ev
 
         if result.ok:
             if result.ack_outcome == "STALE_VERSION_IGNORED":
@@ -950,6 +1197,27 @@ class OutboundSyncService:
             raise OutboundSyncConflictError(
                 f"Only FAILED or RETRYING events can be retried (current={ev.sync_status})."
             )
+        await self._acquire_family_lock(
+            db,
+            tenant_id=tenant_id,
+            integration_id=ev.integration_id,
+            entity_id=ev.entity_id,
+            entity_type=ev.entity_type,
+        )
+        max_confirmed, max_newer_event = await self._get_family_version_high_water(
+            db,
+            tenant_id=tenant_id,
+            integration_id=ev.integration_id,
+            entity_id=ev.entity_id,
+            entity_type=ev.entity_type,
+            exclude_event_id=ev.id,
+        )
+        if (max_confirmed is not None and ev.catalog_version < max_confirmed) or (
+            max_newer_event is not None and ev.catalog_version < max_newer_event
+        ):
+            raise OutboundSyncConflictError(
+                "Cannot manually retry a stale event when a newer version already exists for this partner."
+            )
         now = _utcnow()
         ev.sync_status = "PENDING"
         ev.attempt_count = 0
@@ -1059,6 +1327,15 @@ class OutboundSyncService:
         for m in mappings:
             mapped_by_int.setdefault(m.integration_id, set()).add(m.menu_item_id)
 
+        overrides_rows = (
+            await db.execute(
+                select(MenuItemPartnerPrice).where(MenuItemPartnerPrice.tenant_id == tenant_id)
+            )
+        ).scalars().all()
+        overrides_by_int_item: dict[tuple[uuid.UUID, uuid.UUID], MenuItemPartnerPrice] = {
+            (r.integration_id, r.menu_item_id): r for r in overrides_rows
+        }
+
         local_promos = (
             await db.execute(select(Promotion).where(Promotion.tenant_id == tenant_id))
         ).scalars().all()
@@ -1137,17 +1414,89 @@ class OutboundSyncService:
                             "issue": "MISSING_ON_PARTNER",
                         }
                     )
-                elif int(p_it.get("syncVersion", 0)) < int(it.catalog_version):
-                    drf_items += 1
+                    continue
+
+                item_has_drift = False
+                partner_ver = int(p_it.get("syncVersion", 0))
+                if partner_ver < int(it.catalog_version):
+                    item_has_drift = True
                     drifts.append(
                         {
                             "entity_type": "MENU_ITEM",
                             "entity_id": str(it.id),
                             "local_version": int(it.catalog_version),
-                            "partner_version": int(p_it.get("syncVersion", 0)),
+                            "partner_version": partner_ver,
                             "issue": "VERSION_BEHIND",
                         }
                     )
+
+                ov = overrides_by_int_item.get((integ.id, it.id))
+                expected_base_minor = decimal_to_minor(it.base_price)
+                expected_channel_minor = (
+                    decimal_to_minor(ov.override_price)
+                    if ov is not None and ov.override_price is not None
+                    else None
+                )
+                expected_published = bool(it.is_active)
+                expected_available = bool(
+                    it.is_active and it.is_available and (bool(ov.is_available) if ov is not None else True)
+                )
+
+                if "basePriceMinor" in p_it:
+                    partner_base_minor = int(p_it["basePriceMinor"]) if p_it["basePriceMinor"] is not None else None
+                    partner_channel_minor = (
+                        int(p_it["channelPriceMinor"])
+                        if p_it.get("channelPriceMinor") is not None
+                        else None
+                    )
+                    if (
+                        partner_base_minor != expected_base_minor
+                        or partner_channel_minor != expected_channel_minor
+                    ):
+                        item_has_drift = True
+                        drifts.append(
+                            {
+                                "entity_type": "MENU_ITEM",
+                                "entity_id": str(it.id),
+                                "local_version": int(it.catalog_version),
+                                "partner_version": partner_ver,
+                                "issue": "PRICE_MISMATCH",
+                                "expected_base_minor": expected_base_minor,
+                                "partner_base_minor": partner_base_minor,
+                                "expected_channel_minor": expected_channel_minor,
+                                "partner_channel_minor": partner_channel_minor,
+                            }
+                        )
+
+                if "isAvailable" in p_it or "isPublished" in p_it:
+                    partner_avail = (
+                        bool(p_it["isAvailable"])
+                        if "isAvailable" in p_it
+                        else expected_available
+                    )
+                    partner_pub = (
+                        bool(p_it["isPublished"])
+                        if "isPublished" in p_it
+                        else expected_published
+                    )
+                    if partner_avail != expected_available or partner_pub != expected_published:
+                        item_has_drift = True
+                        drifts.append(
+                            {
+                                "entity_type": "MENU_ITEM",
+                                "entity_id": str(it.id),
+                                "local_version": int(it.catalog_version),
+                                "partner_version": partner_ver,
+                                "issue": "AVAILABILITY_MISMATCH",
+                                "expected_available": expected_available,
+                                "partner_available": partner_avail,
+                                "expected_published": expected_published,
+                                "partner_published": partner_pub,
+                            }
+                        )
+
+                if item_has_drift:
+                    drf_items += 1
 
             chk_promos = 0
             drf_promos = 0

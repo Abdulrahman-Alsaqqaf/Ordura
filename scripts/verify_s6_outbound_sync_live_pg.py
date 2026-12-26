@@ -375,6 +375,20 @@ async def _run_s6_async_checks(
                 alpha_id, int_b,
             )
             assert cb_recovered == "CLOSED", cb_recovered
+
+            # Insert a latest-version FAILED event (v101 > v100) to verify authorized manual retry
+            retryable_dead_id = uuid.uuid4()
+            await adm.execute(
+                """
+                INSERT INTO public.outbound_sync_events (
+                    id, tenant_id, integration_id, source_code, entity_type, entity_id,
+                    operation, catalog_version, idempotency_key, correlation_id, payload,
+                    sync_status, attempt_count, max_attempts, last_error_code
+                ) VALUES ($1,$2,$3,'mock_partner_b','MENU_ITEM',$4,'ITEM_UPSERT',101,$5,'corr-dl',$6,'FAILED',3,3,'HTTP_500_SERVER_ERROR')
+                """,
+                retryable_dead_id, uuid.UUID(alpha_id), uuid.UUID(int_b), uuid.UUID(item_mapped),
+                f"dead-latest-{uuid.uuid4().hex[:8]}", probe_payload and json.dumps(probe_payload),
+            )
         finally:
             await adm.close()
 
@@ -424,7 +438,8 @@ async def _run_s6_async_checks(
             "circuit_breaker_half_open_recovered_closed": True,
             "tx_rollback_zero_orphans": True,
             "force_rls_and_secret_scrub_verified": True,
-            "dead_letter_event_id": str(fault_ev_b),
+            "dead_letter_event_id": str(retryable_dead_id),
+            "stale_dead_letter_event_id": str(fault_ev_b),
         }
     finally:
         await wq_engine.dispose()
@@ -577,10 +592,12 @@ def main() -> None:
             )
         )
 
-        # Verify manual Retry RBAC (403 for unauthorized supervisor, 404 for beta tenant, 200 for admin!)
+        # Verify manual Retry RBAC (403 for unauthorized supervisor, 404 for beta tenant, 409 for stale v99, 200 for latest v101!)
         dead_id = summary["dead_letter_event_id"]
+        stale_dead_id = summary["stale_dead_letter_event_id"]
         assert httpx.post(f"{API_URL}/api/v1/catalog/sync/events/{dead_id}/retry", headers=_hdr(sup_tok)).status_code == 403
         assert httpx.post(f"{API_URL}/api/v1/catalog/sync/events/{dead_id}/retry", headers=_hdr(beta_tok)).status_code == 404
+        assert httpx.post(f"{API_URL}/api/v1/catalog/sync/events/{stale_dead_id}/retry", headers=_hdr(adm_tok)).status_code == 409
         r_retry = httpx.post(f"{API_URL}/api/v1/catalog/sync/events/{dead_id}/retry", headers=_hdr(adm_tok))
         assert r_retry.status_code == 200 and r_retry.json()["event"]["sync_status"] == "PENDING"
 

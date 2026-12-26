@@ -223,3 +223,81 @@ async def test_outbound_adapters_handle_ack_missing_ack_429_500_422_and_timeout(
     async with httpx.AsyncClient(transport=httpx.MockTransport(_timeout)) as c:
         r = await adapter_a.dispatch_event(cfg=cfg, operation="PRICE_UPDATE", idempotency_key="k6", correlation_id="c6", payload={}, client=c)
         assert r.ok is False and r.retryable is True and r.error_code == "TIMEOUT"
+
+
+def test_s6_1_entity_version_family_lock_key_and_monotonic_state_guard():
+    from backend.app.models.outbound_sync_models import PartnerSyncState
+    from backend.app.services.outbound_sync_service import (
+        entity_family_lock_key,
+        entity_version_family,
+        select_authoritative_item_sync_state,
+        should_overwrite_sync_state,
+    )
+
+    # All item mutation types share one unified version family & lock key
+    for et in ("MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY"):
+        assert set(entity_version_family(et)) == {"MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY"}
+    assert entity_version_family("PROMOTION") == ("PROMOTION",)
+
+    tid, iid, eid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    k1 = entity_family_lock_key(tid, iid, eid, "MENU_ITEM")
+    k2 = entity_family_lock_key(tid, iid, eid, "PARTNER_PRICE")
+    k3 = entity_family_lock_key(tid, iid, eid, "AVAILABILITY")
+    k4 = entity_family_lock_key(tid, iid, eid, "PROMOTION")
+    assert k1 == k2 == k3 and k4 != k1
+
+    # Older version NEVER overwrites newer version
+    assert should_overwrite_sync_state(
+        existing_local_version=3,
+        existing_confirmed_version=3,
+        existing_status="SYNCED",
+        incoming_version=2,
+        incoming_status="SUPERSEDED",
+    ) is False
+    assert should_overwrite_sync_state(
+        existing_local_version=3,
+        existing_confirmed_version=3,
+        existing_status="SYNCED",
+        incoming_version=3,
+        incoming_status="SUPERSEDED",
+    ) is False
+    assert should_overwrite_sync_state(
+        existing_local_version=3,
+        existing_confirmed_version=None,
+        existing_status="PENDING",
+        incoming_version=3,
+        incoming_status="SYNCED",
+    ) is True
+    assert should_overwrite_sync_state(
+        existing_local_version=3,
+        existing_confirmed_version=3,
+        existing_status="SYNCED",
+        incoming_version=4,
+        incoming_status="PENDING",
+    ) is True
+
+    # Authoritative projection picks highest version even if older row has later updated_at!
+    t_old = datetime(2026, 12, 26, 10, 0, tzinfo=timezone.utc)
+    t_later = datetime(2026, 12, 26, 10, 5, tzinfo=timezone.utc)
+    s_v2_late_superseded = PartnerSyncState(
+        tenant_id=tid,
+        integration_id=iid,
+        entity_type="MENU_ITEM",
+        entity_id=eid,
+        sync_status="SUPERSEDED",
+        local_version=2,
+        partner_confirmed_version=None,
+        updated_at=t_later,
+    )
+    s_v3_synced = PartnerSyncState(
+        tenant_id=tid,
+        integration_id=iid,
+        entity_type="AVAILABILITY",
+        entity_id=eid,
+        sync_status="SYNCED",
+        local_version=3,
+        partner_confirmed_version=3,
+        updated_at=t_old,
+    )
+    best, max_conf = select_authoritative_item_sync_state([s_v2_late_superseded, s_v3_synced])
+    assert best is s_v3_synced and best.sync_status == "SYNCED" and max_conf == 3

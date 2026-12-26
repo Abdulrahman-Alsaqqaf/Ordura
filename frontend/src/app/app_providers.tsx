@@ -72,7 +72,11 @@ function AppProvidersInner({
   const invalidationListenersRef = useRef<Set<SessionInvalidationListener>>(new Set());
 
   const handleSessionInvalidated = useCallback(() => {
-    queryClientRef.current.clear();
+    // Abort any in-flight protected queries immediately WITHOUT synchronously calling `clear()`
+    // while protected routes are still mounted (clearing while `useQuery` observers are subscribed
+    // triggers immediate unauthenticated refetches -> 401 storms). `AuthProvider` deterministically
+    // clears QueryClient right after React commits `unauthenticated` and unmounts protected routes.
+    void queryClientRef.current.cancelQueries();
     for (const listener of invalidationListenersRef.current) {
       listener();
     }

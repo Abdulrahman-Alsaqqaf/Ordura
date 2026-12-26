@@ -42,11 +42,17 @@ export function RootRedirect() {
  * Never flashes protected children or triggers tenant queries during bootstrap.
  */
 export function RequireAuth() {
-  const { status, user, notice } = use_auth();
+  const { status, user, notice, isLoggingOut } = use_auth();
   const location = useLocation();
 
   if (status === "bootstrapping") {
     return <AuthLoadingScreen />;
+  }
+
+  // Unmount protected routes immediately once logout begins so no mounted page can
+  // initiate new protected API requests while POST /auth/logout is in flight.
+  if (isLoggingOut) {
+    return <AuthLoadingScreen message="جارٍ تسجيل الخروج..." />;
   }
 
   if (status !== "authenticated" || !user) {

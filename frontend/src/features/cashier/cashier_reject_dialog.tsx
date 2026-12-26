@@ -18,6 +18,14 @@ export interface CashierReasonDialogProps {
 
 const MAX_REASON_LENGTH = 500;
 
+const PRESET_REASONS_AR: readonly string[] = [
+  "نفاد أحد الأصناف المطلوبة",
+  "ضغط مرتفع في المطبخ حالياً",
+  "تعذّر التجهيز قبل انتهاء الوقت",
+  "طلب مكرر أو بيانات غير مكتملة",
+  "إغلاق مؤقت للفرع أو عطل تشغيلي",
+];
+
 export function CashierReasonDialog({
   open,
   action,
@@ -94,6 +102,28 @@ export function CashierReasonDialog({
             {externalOrderId}
           </span>
         </p>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="cashier-reason-preset">أسباب جاهزة (اختياري)</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESET_REASONS_AR.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setReason(preset);
+                  if (localError) {
+                    setLocalError(null);
+                  }
+                }}
+                className="rounded-full border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-brand-subtle)] cursor-pointer"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cashier-reason-input">السبب (إلزامي)</Label>

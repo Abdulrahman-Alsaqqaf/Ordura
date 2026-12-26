@@ -257,7 +257,7 @@ class OrderQueryService:
         _validate_principal_role(principal)
         await _ensure_tenant_read_context(db, principal.tenant_id, verify_role=verify_role)
 
-        if principal.role == "BRANCH_SUPERVISOR" and not principal.assigned_branch_ids:
+        if principal.role in ("BRANCH_SUPERVISOR", "CASHIER") and not principal.assigned_branch_ids:
             return []
 
         stmt = select(
@@ -269,7 +269,7 @@ class OrderQueryService:
             Branch.is_active.label("is_active"),
         ).where(Branch.tenant_id == principal.tenant_id)
 
-        if principal.role == "BRANCH_SUPERVISOR":
+        if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
             stmt = stmt.where(Branch.id.in_(tuple(sorted(principal.assigned_branch_ids))))
 
         stmt = stmt.order_by(Branch.code.asc(), Branch.id.asc())
@@ -296,7 +296,7 @@ class OrderQueryService:
         # 1. Strict Branch Authorization (`S6-D2` — unified 403, zero existence oracle)
         predicates: list[Any] = [Order.tenant_id == principal.tenant_id]
 
-        if principal.role == "BRANCH_SUPERVISOR":
+        if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
             if effective_filters.branch_id is not None:
                 if effective_filters.branch_id not in principal.assigned_branch_ids:
                     raise BranchAccessDeniedError(
@@ -512,7 +512,7 @@ class OrderQueryService:
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
         if (
-            principal.role == "BRANCH_SUPERVISOR"
+            principal.role in ("BRANCH_SUPERVISOR", "CASHIER")
             and order_row["branch_id"] not in principal.assigned_branch_ids
         ):
             raise BranchAccessDeniedError("Access to orders in this branch is not permitted.")
@@ -565,7 +565,7 @@ class OrderQueryService:
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
         if (
-            principal.role == "BRANCH_SUPERVISOR"
+            principal.role in ("BRANCH_SUPERVISOR", "CASHIER")
             and scope_row["branch_id"] not in principal.assigned_branch_ids
         ):
             raise BranchAccessDeniedError("Access to orders in this branch is not permitted.")

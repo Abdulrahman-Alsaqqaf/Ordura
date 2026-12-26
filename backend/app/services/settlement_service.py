@@ -253,6 +253,7 @@ class SettlementService:
                 Order.branch_id == branch_id,
                 Order.integration_id == integration_id,
                 OrderOperationsState.operational_status == "HANDED_TO_COURIER",
+                Order.status != "CANCELLED",
                 OrderOperationsState.handed_to_courier_at >= start_utc,
                 OrderOperationsState.handed_to_courier_at < end_utc,
                 Order.id.not_in(active_claim_subq),
@@ -263,6 +264,40 @@ class SettlementService:
             stmt = stmt.where(Order.currency == currency.upper())
         rows = (await db.execute(stmt)).all()
         return [(o, st) for o, st in rows]
+
+    async def count_excluded_cancelled_orders(
+        self,
+        db: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        period_start: datetime,
+        period_end: datetime,
+        currency: Optional[str] = None,
+    ) -> int:
+        start_utc = _ensure_utc(period_start)
+        end_utc = _ensure_utc(period_end)
+        stmt = (
+            select(func.count(Order.id))
+            .join(
+                OrderOperationsState,
+                (OrderOperationsState.tenant_id == Order.tenant_id)
+                & (OrderOperationsState.order_id == Order.id),
+            )
+            .where(
+                Order.tenant_id == tenant_id,
+                Order.branch_id == branch_id,
+                Order.integration_id == integration_id,
+                OrderOperationsState.operational_status == "HANDED_TO_COURIER",
+                Order.status == "CANCELLED",
+                OrderOperationsState.handed_to_courier_at >= start_utc,
+                OrderOperationsState.handed_to_courier_at < end_utc,
+            )
+        )
+        if currency is not None:
+            stmt = stmt.where(Order.currency == currency.upper())
+        return int((await db.execute(stmt)).scalar() or 0)
 
     async def preview_eligible_orders(
         self,

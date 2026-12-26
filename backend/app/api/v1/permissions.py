@@ -82,7 +82,7 @@ async def get_my_permissions(
 ) -> EffectivePermissionsResponse:
     if (
         branch_id is not None
-        and principal.role == "BRANCH_SUPERVISOR"
+        and principal.role in ("BRANCH_SUPERVISOR", "CASHIER")
         and branch_id not in set(principal.assigned_branch_ids)
     ):
         raise HTTPException(

@@ -264,6 +264,7 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         "rev007_added = {'permissions','user_permissions'}; "
         "rev008_added = {'order_operations_states','order_operation_events'}; "
         "rev009_added = {'settlements','settlement_orders','settlement_payments','settlement_audit_events'}; "
+        "rev010_added = {'menu_categories','menu_item_partner_prices','promotions','promotion_items','promotion_integrations','catalog_audit_events'}; "
         "registered = set(Base.metadata.tables.keys()); "
         "assert len(rev003_tables) == 18; "
         "assert rev003_tables.issubset(registered), f'Missing historical REV_003 tables: {rev003_tables - registered}'; "
@@ -275,12 +276,14 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         "assert rev006_tables.issubset(registered), f'Missing historical REV_006 tables: {rev006_tables - registered}'; "
         "rev008_tables = rev006_tables | rev007_added | rev008_added; "
         "assert rev008_tables.issubset(registered), f'Missing REV_008 tables: {rev008_tables - registered}'; "
-        "assert registered - rev008_tables == rev009_added, f'Unexpected table delta: {registered - rev008_tables}'; "
-        "assert registered == (rev008_tables | rev009_added); "
-        "assert len(registered) == 32, f'Expected 32 REV_009 tables, got {len(registered)}'; "
+        "rev009_tables = rev008_tables | rev009_added; "
+        "assert rev009_tables.issubset(registered), f'Missing REV_009 tables: {rev009_tables - registered}'; "
+        "assert registered - rev009_tables == rev010_added, f'Unexpected table delta: {registered - rev009_tables}'; "
+        "assert registered == (rev009_tables | rev010_added); "
+        "assert len(registered) == 38, f'Expected 38 REV_010/011 tables, got {len(registered)}'; "
         "asyncio.run(engine.dispose()); "
         "assert app is not None; "
-        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006=24 IMPORT_OK_REV008=28 IMPORT_OK_REV009_TABLES=' + str(len(registered)))"
+        "print('IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006=24 IMPORT_OK_REV008=28 IMPORT_OK_REV009=32 IMPORT_OK_REV010_TABLES=' + str(len(registered)))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", probe_code],
@@ -293,7 +296,7 @@ def test_f14_a5_base_and_models_import_cleanly_without_app_database_url():
         timeout=30,
     )
     assert proc.returncode == 0, f"Offline import failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006=24 IMPORT_OK_REV008=28 IMPORT_OK_REV009_TABLES=32" in proc.stdout
+    assert "IMPORT_OK_REV003=18 IMPORT_OK_REV004=20 IMPORT_OK_REV005=22 IMPORT_OK_REV006=24 IMPORT_OK_REV008=28 IMPORT_OK_REV009=32 IMPORT_OK_REV010_TABLES=38" in proc.stdout
 
 
 # =============================================================================

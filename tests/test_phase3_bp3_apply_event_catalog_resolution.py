@@ -1353,24 +1353,26 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
     }
     assert "menu_item_id" not in OrderItemDTO.model_fields
 
-    # 4. API inventory strictly matches contract (`operational=2, functional=34, openapi_total=36`)
+    # 4. API inventory strictly matches contract (`operational=2, functional=52, openapi_total=54`)
     assert validate_inventory_parity(app, doc_path=DEFAULT_API_CONTRACT_PATH) == []
     snap = extract_registered_routes(app)
     assert len(snap.operational_routes) == 2
-    assert len(snap.functional_routes) == 34
-    assert snap.openapi_total == 36
+    assert len(snap.functional_routes) == 52
+    assert snap.openapi_total == 54
     assert len(snap.docs_utility_routes) == 4
 
-    # 5. All 20 permanently frozen baselines + plan v1.0.3 + 6 frozen + authorized 007/008/009
+    # 5. All 20 permanently frozen baselines + plan v1.0.3 + 6 frozen + authorized 007..011
     for rel_path, expected_sha in FROZEN_FILES_SHA256.items():
         assert _sha256_upper(REPO_ROOT / rel_path) == expected_sha, f"Frozen file modified: {rel_path}"
     assert _sha256_upper(REPO_ROOT / APPROVED_PLAN_PATH) == APPROVED_PLAN_SHA256
     mig_files = {p.name for p in (REPO_ROOT / "alembic/versions").glob("*.py")}
-    assert len(mig_files) == 9
+    assert len(mig_files) == 11
     assert {
         "2026_12_26_0001-c3d4e5f60707_007_dynamic_permissions.py",
         "2026_12_26_0002-d4e5f6070808_008_cashier_order_operations_lifecycle.py",
         "2026_12_26_0003-e5f607080909_009_settlements_ledger.py",
+        "2026_12_26_0004-f6a708091010_010_catalog_pricing_and_promotions.py",
+        "2026_12_26_0005-a7b809101111_011_cashier_role.py",
     }.issubset(mig_files)
 
     # 6. `conftest.py` offline test registration check (F-14)

@@ -43,9 +43,9 @@ function CashierLiveClock() {
  * Intentionally uses a full-width horizontal command bar (NO Restaurant sidebar) to maximize
  * workspace density for delivery-order reconciliation.
  *
- * Security & API Contract boundary (`v2.3.0`):
- * - No `CASHIER` RBAC role exists yet; accessed strictly by existing authorized restaurant
- *   roles (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`) reusing their real tenant/branch-scoped JWT.
+ * Security & API Contract boundary (`ADR-007` / `ADR-008` / Migration 011):
+ * - Accessed by authorized tenant roles (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER`)
+ *   reusing their real tenant/branch-scoped JWT with Backend dynamic permissions.
  * - Explicitly isolated from local walk-in POS sales.
  */
 export function CashierShell() {
@@ -106,13 +106,22 @@ export function CashierShell() {
           <div className="flex shrink-0 items-center gap-2">
             <CashierLiveClock />
 
-            <Link
-              to="/orders"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
-            >
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">إدارة المطعم</span>
-            </Link>
+            {user?.role === "CASHIER" ? (
+              <Link
+                to="/catalog/pricing"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+              >
+                <span className="hidden sm:inline">التوفر والأسعار</span>
+              </Link>
+            ) : (
+              <Link
+                to="/orders"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+              >
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">إدارة المطعم</span>
+              </Link>
+            )}
 
             <ThemeToggle surface="rail" />
 

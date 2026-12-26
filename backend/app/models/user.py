@@ -83,7 +83,7 @@ class User(Base):
         # Case-insensitive global unique email index
         Index("uq_users_lower_email", func.lower(email), unique=True),
         CheckConstraint(
-            "role IN ('PLATFORM_SUPER_ADMIN', 'RESTAURANT_ADMIN', 'BRANCH_SUPERVISOR')",
+            "role IN ('PLATFORM_SUPER_ADMIN', 'RESTAURANT_ADMIN', 'BRANCH_SUPERVISOR', 'CASHIER')",
             name="ck_users_role",
         ),
         CheckConstraint(

@@ -64,9 +64,10 @@ TENANT_DASHBOARD_ALLOWED_ROLES: frozenset[str] = frozenset(
     {
         "RESTAURANT_ADMIN",
         "BRANCH_SUPERVISOR",
+        "CASHIER",
     }
 )
-TenantDashboardRole = Literal["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"]
+TenantDashboardRole = Literal["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR", "CASHIER"]
 
 ORDER_SORT_FIELDS: tuple[str, ...] = (
     "placed_at",

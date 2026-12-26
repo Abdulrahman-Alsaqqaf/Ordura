@@ -45,6 +45,26 @@ import type {
   SettlementMutationResponse,
   SettlementsListQuery,
 } from "./settlement_types";
+import type {
+  BulkApplyPriceRequest,
+  BulkApplyPriceResponse,
+  CatalogAuditEventDTO,
+  CreateMenuCategoryRequest,
+  CreatePromotionRequest,
+  CreateUserRequest,
+  MenuCategoryDTO,
+  MenuItemPricingDetailDTO,
+  PermissionDefinitionDTO,
+  PromotionDTO,
+  ToggleItemAvailabilityRequest,
+  UpdateMenuCategoryRequest,
+  UpdateMenuItemPricingRequest,
+  UpdatePromotionRequest,
+  UpdateUserRequest,
+  UpsertPartnerPriceRequest,
+  UpsertUserPermissionRequest,
+  UserSummaryDTO,
+} from "./catalog_s5_types";
 import { AUTH_ME_PATH, HttpClient, type HttpClientConfig, type LoginResult } from "./http_client";
 
 function is_health_response(value: unknown): value is HealthResponse {
@@ -364,5 +384,105 @@ export class LiveApiClient implements OrduraApiClient {
       `/api/v1/settlements/${encodeURIComponent(settlementId)}/cancel`,
       { method: "POST", body: payload },
     );
+  }
+
+  /* Slice S5 — Categories, Base Price, Partner Overrides, Apply to All, Availability, Promotions & Audit */
+  list_categories(options?: RequestControlOptions): Promise<readonly MenuCategoryDTO[]> {
+    return this.http.request<readonly MenuCategoryDTO[]>("/api/v1/catalog/categories", { signal: options?.signal });
+  }
+  create_category(payload: CreateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    return this.http.request<MenuCategoryDTO>("/api/v1/catalog/categories", { method: "POST", body: payload });
+  }
+  update_category(categoryId: string, payload: UpdateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    return this.http.request<MenuCategoryDTO>(`/api/v1/catalog/categories/${encodeURIComponent(categoryId)}`, { method: "PATCH", body: payload });
+  }
+  list_items_pricing(options?: RequestControlOptions): Promise<readonly MenuItemPricingDetailDTO[]> {
+    return this.http.request<readonly MenuItemPricingDetailDTO[]>("/api/v1/catalog/pricing", { signal: options?.signal });
+  }
+  get_item_pricing(menuItemId: string, options?: RequestControlOptions): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(`/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/pricing`, { signal: options?.signal });
+  }
+  update_item_pricing(menuItemId: string, payload: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(`/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/pricing`, { method: "PATCH", body: payload });
+  }
+  upsert_partner_price(
+    menuItemId: string,
+    integrationId: string,
+    payload: UpsertPartnerPriceRequest,
+  ): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/partner-prices/${encodeURIComponent(integrationId)}`,
+      { method: "PUT", body: payload },
+    );
+  }
+  toggle_item_availability(
+    menuItemId: string,
+    payload: ToggleItemAvailabilityRequest,
+  ): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/availability`,
+      { method: "PATCH", body: payload },
+    );
+  }
+  preview_apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse> {
+    return this.http.request<BulkApplyPriceResponse>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/apply-price/preview`,
+      { method: "POST", body: payload },
+    );
+  }
+  apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse> {
+    return this.http.request<BulkApplyPriceResponse>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/apply-price`,
+      { method: "POST", body: payload },
+    );
+  }
+  list_catalog_audit_events(
+    entityId?: string,
+    options?: RequestControlOptions,
+  ): Promise<readonly CatalogAuditEventDTO[]> {
+    const qs = entityId ? `?entity_id=${encodeURIComponent(entityId)}` : "";
+    return this.http.request<readonly CatalogAuditEventDTO[]>(`/api/v1/catalog/audit-events${qs}`, { signal: options?.signal });
+  }
+  list_promotions(options?: RequestControlOptions): Promise<readonly PromotionDTO[]> {
+    return this.http.request<readonly PromotionDTO[]>("/api/v1/promotions", { signal: options?.signal });
+  }
+  create_promotion(payload: CreatePromotionRequest): Promise<PromotionDTO> {
+    return this.http.request<PromotionDTO>("/api/v1/promotions", { method: "POST", body: payload });
+  }
+  update_promotion(promotionId: string, payload: UpdatePromotionRequest): Promise<PromotionDTO> {
+    return this.http.request<PromotionDTO>(`/api/v1/promotions/${encodeURIComponent(promotionId)}`, { method: "PATCH", body: payload });
+  }
+
+  /* Parallel Track — Users, CASHIER role & Toggle Permissions */
+  list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]> {
+    return this.http.request<readonly UserSummaryDTO[]>("/api/v1/users", { signal: options?.signal });
+  }
+  create_user(payload: CreateUserRequest): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>("/api/v1/users", { method: "POST", body: payload });
+  }
+  update_user(userId: string, payload: UpdateUserRequest): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>(`/api/v1/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: payload });
+  }
+  assign_user_branches(userId: string, branchIds: readonly string[]): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>(`/api/v1/users/${encodeURIComponent(userId)}/branches`, { method: "PUT", body: { branch_ids: branchIds } });
+  }
+  list_permission_definitions(options?: RequestControlOptions): Promise<readonly PermissionDefinitionDTO[]> {
+    return this.http.request<readonly PermissionDefinitionDTO[]>("/api/v1/permissions", { signal: options?.signal });
+  }
+  get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse> {
+    const qs = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
+    return this.http.request<EffectivePermissionsResponse>(`/api/v1/permissions/users/${encodeURIComponent(userId)}${qs}`, { signal: options?.signal });
+  }
+  upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown> {
+    return this.http.request(`/api/v1/permissions/users/${encodeURIComponent(userId)}`, { method: "PUT", body: payload });
+  }
+  delete_user_permission(userId: string, permissionId: string): Promise<void> {
+    return this.http.request<void>(`/api/v1/permissions/users/${encodeURIComponent(userId)}/${encodeURIComponent(permissionId)}`, { method: "DELETE" });
   }
 }

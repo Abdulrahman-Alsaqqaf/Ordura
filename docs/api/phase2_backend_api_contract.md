@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `34` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 34`) | `36` | Yes |
+| `functional_business_routes` | Functional Business APIs | `52` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 52`) | `54` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -99,6 +99,24 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/settlements/{settlement_id}/approve` | Settlements (`S4`) | Bearer Access JWT (`settlements.approve`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Approve a `DRAFT` settlement with optimistic `version` locking and `idempotency_key` |
 | `POST` | `/api/v1/settlements/{settlement_id}/payments` | Settlements (`S4`) | Bearer Access JWT (`settlements.record_payment`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Record partial or full payment with overpayment rejection and `idempotency_key` |
 | `POST` | `/api/v1/settlements/{settlement_id}/cancel` | Settlements (`S4`) | Bearer Access JWT (`settlements.approve` or `settlements.create`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Cancel unpaid `DRAFT`/`APPROVED` settlement with mandatory reason and release claimed orders |
+| `GET` | `/api/v1/catalog/categories` | Catalog S5 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users (`403` for `PLATFORM_SUPER_ADMIN`) | List tenant structured menu categories |
+| `POST` | `/api/v1/catalog/categories` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized catalog managers | Create structured menu category |
+| `PATCH` | `/api/v1/catalog/categories/{category_id}` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized catalog managers | Update or deactivate menu category |
+| `GET` | `/api/v1/catalog/pricing` | Catalog S5 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List menu items with base price (`YER` default), availability, and partner overrides |
+| `GET` | `/api/v1/catalog/items/{menu_item_id}/pricing` | Catalog S5 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | Get item base price, availability, mapping status, and partner overrides |
+| `PATCH` | `/api/v1/catalog/items/{menu_item_id}/pricing` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Update base price, ISO currency, description, or category_id with audit event |
+| `PUT` | `/api/v1/catalog/items/{menu_item_id}/partner-prices/{integration_id}` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Upsert optional locked partner override price (`LOCAL_SAVED` / `UNMAPPED`) |
+| `PATCH` | `/api/v1/catalog/items/{menu_item_id}/availability` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_inventory`) | Tenant-scoped RLS | Authorized Cashier/staff | Toggle operational out-of-stock status (`is_available` decoupled from `is_active`) |
+| `POST` | `/api/v1/catalog/items/{menu_item_id}/apply-price/preview` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Dry-run preview of Apply to All showing locked overrides and unmapped partners |
+| `POST` | `/api/v1/catalog/items/{menu_item_id}/apply-price` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Execute Apply to All respecting `force_override=false` default and skipping unmapped partners |
+| `GET` | `/api/v1/catalog/audit-events` | Catalog S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices` or `permissions.manage`) | Tenant-scoped RLS | Authorized managers | List append-only catalog/price/availability/promotion audit trail |
+| `GET` | `/api/v1/promotions` | Promotions S5 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List targeted promotions (zero discount-bearer assumption) |
+| `POST` | `/api/v1/promotions` | Promotions S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_promotions`) | Tenant-scoped RLS | Authorized promotion managers | Create targeted promotion scoped to items, integrations, and UTC window |
+| `PATCH` | `/api/v1/promotions/{promotion_id}` | Promotions S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_promotions`) | Tenant-scoped RLS | Authorized promotion managers | Update or toggle targeted promotion with audit trail |
+| `GET` | `/api/v1/users` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | List tenant users including `CASHIER` role and assigned branches |
+| `POST` | `/api/v1/users` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Create tenant user (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER`) with Argon2id hash |
+| `PATCH` | `/api/v1/users/{user_id}` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Update user profile, role, active state, or password with anti-lockout |
+| `PUT` | `/api/v1/users/{user_id}/branches` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Replace user branch assignments within tenant |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

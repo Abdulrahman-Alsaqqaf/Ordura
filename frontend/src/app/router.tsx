@@ -65,6 +65,21 @@ const PartnerMappingsPage = lazy(() =>
     default: mod.PartnerMappingsPage,
   })),
 );
+const CatalogPricingPage = lazy(() =>
+  import("@/features/catalog/catalog_pricing_page").then((mod) => ({
+    default: mod.CatalogPricingPage,
+  })),
+);
+const PromotionsPage = lazy(() =>
+  import("@/features/catalog/promotions_page").then((mod) => ({
+    default: mod.PromotionsPage,
+  })),
+);
+const UsersPermissionsPage = lazy(() =>
+  import("@/features/restaurant/users_permissions_page").then((mod) => ({
+    default: mod.UsersPermissionsPage,
+  })),
+);
 const ModulePlaceholderPage = lazy(() =>
   import("@/features/placeholders/module_placeholder_page").then((mod) => ({
     default: mod.ModulePlaceholderPage,
@@ -219,11 +234,11 @@ export function create_app_routes(): RouteObject[] {
           ],
         },
 
-        /* Product 2: ORDURA Cashier (independent horizontal shell; existing authorized roles only) */
+        /* Product 2: ORDURA Cashier (independent horizontal shell; tenant roles incl. CASHIER) */
         {
           element: (
             <RequireRole
-              allowedRoles={["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"]}
+              allowedRoles={["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR", "CASHIER"]}
               redirectPlatformAdmin
             />
           ),
@@ -243,6 +258,31 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "settlements",
                   element: with_route_suspense(<CashierSettlementsPage />),
+                },
+              ],
+            },
+          ],
+        },
+
+        /* S5 Pricing/Availability/Promotions (also reachable by CASHIER with dynamic perms) */
+        {
+          element: (
+            <RequireRole
+              allowedRoles={["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR", "CASHIER"]}
+              redirectPlatformAdmin
+            />
+          ),
+          children: [
+            {
+              element: with_route_suspense(<AppShell />),
+              children: [
+                {
+                  path: "/catalog/pricing",
+                  element: with_route_suspense(<CatalogPricingPage />),
+                },
+                {
+                  path: "/catalog/promotions",
+                  element: with_route_suspense(<PromotionsPage />),
                 },
               ],
             },
@@ -284,6 +324,10 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "/catalog/mappings",
                   element: with_route_suspense(<PartnerMappingsPage />),
+                },
+                {
+                  path: "/settings/users",
+                  element: with_route_suspense(<UsersPermissionsPage />),
                 },
                 {
                   path: "/branches",

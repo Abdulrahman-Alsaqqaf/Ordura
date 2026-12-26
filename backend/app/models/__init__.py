@@ -23,6 +23,14 @@ from backend.app.models.auth_session_models import (
 )
 from backend.app.models.branch import Branch
 from backend.app.models.branch_partner_mapping import BranchPartnerMapping
+from backend.app.models.catalog_pricing_models import (
+    CatalogAuditEvent,
+    MenuCategory,
+    MenuItemPartnerPrice,
+    Promotion,
+    PromotionIntegration,
+    PromotionItem,
+)
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.ingestion_models import (
     JobAttemptHistory,
@@ -106,4 +114,11 @@ __all__ = [
     "SettlementOrder",
     "SettlementPayment",
     "SettlementAuditEvent",
+    # Centralized Catalog Pricing, Overrides, Promotions & Audit (6 active — ADR-007 / Migration 010)
+    "MenuCategory",
+    "MenuItemPartnerPrice",
+    "Promotion",
+    "PromotionItem",
+    "PromotionIntegration",
+    "CatalogAuditEvent",
 ]

@@ -30,7 +30,7 @@ const REFRESH_EXCLUDED_PATHS = new Set<string>([
   AUTH_LOGOUT_PATH,
 ]);
 
-export type HttpMethod = "GET" | "POST" | "PATCH";
+export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export interface HttpRequestOptions {
   readonly method?: HttpMethod;

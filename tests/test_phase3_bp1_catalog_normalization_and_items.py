@@ -220,6 +220,12 @@ class _FakeResult:
     def mappings(self) -> _FakeMappings:
         return _FakeMappings(self._rows)
 
+    def scalars(self) -> "_FakeResult":
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._rows)
+
     def fetchall(self) -> list[tuple[Any, ...]]:
         return list(self._tuples)
 
@@ -498,7 +504,11 @@ class _CatalogRLSFakeAsyncSession:
             matched = self._filter_menu_items(sql, bound)
             return _FakeResult(scalar_value=len(matched), has_scalar=True)
 
-        # 8. `SELECT ... FROM menu_items`
+        # 8. `SELECT ... FROM user_permissions` (S1 dynamic permission check -> empty overrides = role defaults)
+        if "FROM user_permissions" in sql:
+            return _FakeResult(rows=[])
+
+        # 9. `SELECT ... FROM menu_items`
         if "FROM menu_items" in sql:
             matched = self._filter_menu_items(sql, bound)
             if "ORDER BY" in upper_sql:
@@ -1683,8 +1693,8 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 34
-    assert snapshot.openapi_total == 36
+    assert len(snapshot.functional_routes) == 52
+    assert snapshot.openapi_total == 54
     assert len(snapshot.docs_utility_routes) == 4
 
     # 2. Exact OpenAPI surface under /api/v1/catalog
@@ -1699,6 +1709,15 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
         "/api/v1/catalog/stores": {"get"},
         "/api/v1/catalog/mappings": {"get", "post"},
         "/api/v1/catalog/mappings/{mapping_id}": {"patch"},
+        "/api/v1/catalog/categories": {"get", "post"},
+        "/api/v1/catalog/categories/{category_id}": {"patch"},
+        "/api/v1/catalog/pricing": {"get"},
+        "/api/v1/catalog/items/{menu_item_id}/pricing": {"get", "patch"},
+        "/api/v1/catalog/items/{menu_item_id}/availability": {"patch"},
+        "/api/v1/catalog/items/{menu_item_id}/partner-prices/{integration_id}": {"put"},
+        "/api/v1/catalog/items/{menu_item_id}/apply-price/preview": {"post"},
+        "/api/v1/catalog/items/{menu_item_id}/apply-price": {"post"},
+        "/api/v1/catalog/audit-events": {"get"},
     }
     # No client-supplied tenant_id query param on GET /api/v1/catalog/items
     list_param_names = {

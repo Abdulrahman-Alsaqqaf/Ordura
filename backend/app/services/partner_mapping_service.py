@@ -336,7 +336,7 @@ async def _resolve_authorized_branch_predicate(
     - `BRANCH_SUPERVISOR` with zero assigned branches and no filter -> `(True, None)`.
     - `RESTAURANT_ADMIN` with foreign-tenant or non-existent `branch_id` -> unified `403`.
     """
-    if principal.role == "BRANCH_SUPERVISOR":
+    if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
         if requested_branch_id is not None:
             if requested_branch_id not in principal.assigned_branch_ids:
                 raise PartnerMappingAccessDeniedError(
@@ -566,6 +566,7 @@ class PartnerMappingService:
         payload: PartnerMappingCreateRequest,
         *,
         verify_role: bool = False,
+        permission_verified: bool = False,
     ) -> PartnerMappingDTO:
         """
         Creates a new partner menu item mapping (`RESTAURANT_ADMIN` only, Option A).
@@ -578,7 +579,10 @@ class PartnerMappingService:
         - Option A duplicate conflict (active OR inactive row) -> `rollback()` + `409 Conflict`
           guiding the caller to update/reactivate in place via `PATCH`.
         """
-        _validate_write_principal(principal)
+        if not permission_verified:
+            _validate_write_principal(principal)
+        else:
+            _validate_read_principal(principal)
         await _ensure_tenant_context(db, principal.tenant_id, verify_role=verify_role)
 
         # 1. Verify trusted store + integration + parent branch within tenant RLS
@@ -708,6 +712,7 @@ class PartnerMappingService:
         payload: PartnerMappingUpdateRequest,
         *,
         verify_role: bool = False,
+        permission_verified: bool = False,
     ) -> PartnerMappingDTO:
         """
         Updates a partner menu item mapping in place (`RESTAURANT_ADMIN` only, Option A).
@@ -723,7 +728,10 @@ class PartnerMappingService:
           with `PartnerMappingEligibilityError` (`409`) if either is inactive.
         - Core `UPDATE` emits strictly a subset of `{menu_item_id, is_active}` (Migration 005).
         """
-        _validate_write_principal(principal)
+        if not permission_verified:
+            _validate_write_principal(principal)
+        else:
+            _validate_read_principal(principal)
         await _ensure_tenant_context(db, principal.tenant_id, verify_role=verify_role)
 
         requested_fields = set(payload.model_fields_set)

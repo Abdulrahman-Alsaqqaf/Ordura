@@ -108,6 +108,22 @@ REV_009_ADDED_TABLES: frozenset[str] = frozenset(
 )
 REV_009_CURRENT_TABLES: frozenset[str] = REV_008_CURRENT_TABLES | REV_009_ADDED_TABLES
 REV_009_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward product slice S5 + parallel CASHIER track (`ADR-007`, Migrations 010 & 011)
+REV_010_ID = "f6a708091010"
+REV_010_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "menu_categories",
+        "menu_item_partner_prices",
+        "promotions",
+        "promotion_items",
+        "promotion_integrations",
+        "catalog_audit_events",
+    }
+)
+REV_010_CURRENT_TABLES: frozenset[str] = REV_009_CURRENT_TABLES | REV_010_ADDED_TABLES
+REV_011_ID = "a7b809101111"
+REV_011_CURRENT_TABLES: frozenset[str] = REV_010_CURRENT_TABLES
+REV_011_EXPECTED_FUNCTION_COUNT: int = 26
 
 
 def test_mapper_configuration_integrity():
@@ -173,11 +189,16 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert len(REV_008_CURRENT_TABLES) == 28
     assert REV_008_EXPECTED_FUNCTION_COUNT == 24
 
-    # 6. Current Product Slice S4 REV_009 ORM metadata baseline (32 tables / 26 functions)
-    assert registered_tables - REV_008_CURRENT_TABLES == REV_009_ADDED_TABLES
-    assert registered_tables == REV_009_CURRENT_TABLES
-    assert len(registered_tables) == 32
+    # 6. Historical Product Slice S4 REV_009 baseline (32 tables / 26 functions)
+    assert REV_009_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_009_CURRENT_TABLES) == 32
     assert REV_009_EXPECTED_FUNCTION_COUNT == 26
+
+    # 7. Current Product Slice S5 / CASHIER REV_010/011 ORM metadata baseline (38 tables / 26 functions)
+    assert registered_tables - REV_009_CURRENT_TABLES == REV_010_ADDED_TABLES
+    assert registered_tables == REV_011_CURRENT_TABLES
+    assert len(registered_tables) == 38
+    assert REV_011_EXPECTED_FUNCTION_COUNT == 26
 
 
 def test_tenants_table_structure():

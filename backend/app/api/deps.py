@@ -253,6 +253,7 @@ _KNOWN_USER_ROLES: frozenset[str] = frozenset(
         "PLATFORM_SUPER_ADMIN",
         "RESTAURANT_ADMIN",
         "BRANCH_SUPERVISOR",
+        "CASHIER",
     }
 )
 

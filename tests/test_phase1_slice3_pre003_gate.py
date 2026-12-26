@@ -291,16 +291,29 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert rev_008_expected_tables.issubset(registered_tables)
     assert len(rev_008_expected_tables) == 28
 
-    # 6. Current REV_009 ORM metadata baseline (32 tables: +S4 settlements ledger)
+    # 6. Historical REV_009 ORM metadata baseline (32 tables: +S4 settlements ledger)
     rev_009_added_tables = {
         "settlements",
         "settlement_orders",
         "settlement_payments",
         "settlement_audit_events",
     }
-    assert registered_tables - rev_008_expected_tables == rev_009_added_tables
-    assert registered_tables == (rev_008_expected_tables | rev_009_added_tables)
-    assert len(registered_tables) == 32
+    rev_009_expected_tables = rev_008_expected_tables | rev_009_added_tables
+    assert rev_009_expected_tables.issubset(registered_tables)
+    assert len(rev_009_expected_tables) == 32
+
+    # 7. Current REV_010/011 ORM metadata baseline (38 tables: +S5 catalog pricing/promotions)
+    rev_010_added_tables = {
+        "menu_categories",
+        "menu_item_partner_prices",
+        "promotions",
+        "promotion_items",
+        "promotion_integrations",
+        "catalog_audit_events",
+    }
+    assert registered_tables - rev_009_expected_tables == rev_010_added_tables
+    assert registered_tables == (rev_009_expected_tables | rev_010_added_tables)
+    assert len(registered_tables) == 38
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18
@@ -311,7 +324,7 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert len(Base.metadata.tables["order_status_history"].c) == 20
     assert len(Base.metadata.tables["order_content_revisions"].c) == 17
     assert len(Base.metadata.tables["order_content_revision_items"].c) == 12
-    assert len(Base.metadata.tables["menu_items"].c) == 9
+    assert len(Base.metadata.tables["menu_items"].c) == 16
     assert len(Base.metadata.tables["partner_menu_item_mappings"].c) == 11
     assert len(Base.metadata.tables["auth_sessions"].c) == 13
     assert len(Base.metadata.tables["auth_refresh_tokens"].c) == 13

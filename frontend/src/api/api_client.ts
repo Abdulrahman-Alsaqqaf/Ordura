@@ -43,6 +43,26 @@ import type {
   SettlementMutationResponse,
   SettlementsListQuery,
 } from "./settlement_types";
+import type {
+  BulkApplyPriceRequest,
+  BulkApplyPriceResponse,
+  CatalogAuditEventDTO,
+  CreateMenuCategoryRequest,
+  CreatePromotionRequest,
+  CreateUserRequest,
+  MenuCategoryDTO,
+  MenuItemPricingDetailDTO,
+  PermissionDefinitionDTO,
+  PromotionDTO,
+  ToggleItemAvailabilityRequest,
+  UpdateMenuCategoryRequest,
+  UpdateMenuItemPricingRequest,
+  UpdatePromotionRequest,
+  UpdateUserRequest,
+  UpsertPartnerPriceRequest,
+  UpsertUserPermissionRequest,
+  UserSummaryDTO,
+} from "./catalog_s5_types";
 import type { LoginResult } from "./http_client";
 import type { DataMode } from "@/lib/env_config";
 
@@ -165,4 +185,46 @@ export interface OrduraApiClient {
     settlementId: string,
     payload: CancelSettlementRequest,
   ): Promise<SettlementMutationResponse>;
+
+  /* Slice S5 — Categories, Base Price, Partner Overrides, Apply to All, Availability, Promotions & Audit */
+  list_categories(options?: RequestControlOptions): Promise<readonly MenuCategoryDTO[]>;
+  create_category(payload: CreateMenuCategoryRequest): Promise<MenuCategoryDTO>;
+  update_category(categoryId: string, payload: UpdateMenuCategoryRequest): Promise<MenuCategoryDTO>;
+  list_items_pricing(options?: RequestControlOptions): Promise<readonly MenuItemPricingDetailDTO[]>;
+  get_item_pricing(menuItemId: string, options?: RequestControlOptions): Promise<MenuItemPricingDetailDTO>;
+  update_item_pricing(menuItemId: string, payload: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO>;
+  upsert_partner_price(
+    menuItemId: string,
+    integrationId: string,
+    payload: UpsertPartnerPriceRequest,
+  ): Promise<MenuItemPricingDetailDTO>;
+  toggle_item_availability(
+    menuItemId: string,
+    payload: ToggleItemAvailabilityRequest,
+  ): Promise<MenuItemPricingDetailDTO>;
+  preview_apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse>;
+  apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse>;
+  list_catalog_audit_events(
+    entityId?: string,
+    options?: RequestControlOptions,
+  ): Promise<readonly CatalogAuditEventDTO[]>;
+  list_promotions(options?: RequestControlOptions): Promise<readonly PromotionDTO[]>;
+  create_promotion(payload: CreatePromotionRequest): Promise<PromotionDTO>;
+  update_promotion(promotionId: string, payload: UpdatePromotionRequest): Promise<PromotionDTO>;
+
+  /* Parallel Track — Users, CASHIER role & Toggle Permissions */
+  list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]>;
+  create_user(payload: CreateUserRequest): Promise<UserSummaryDTO>;
+  update_user(userId: string, payload: UpdateUserRequest): Promise<UserSummaryDTO>;
+  assign_user_branches(userId: string, branchIds: readonly string[]): Promise<UserSummaryDTO>;
+  list_permission_definitions(options?: RequestControlOptions): Promise<readonly PermissionDefinitionDTO[]>;
+  get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse>;
+  upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown>;
+  delete_user_permission(userId: string, permissionId: string): Promise<void>;
 }

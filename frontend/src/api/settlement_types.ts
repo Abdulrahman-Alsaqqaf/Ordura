@@ -37,6 +37,7 @@ export interface EligibleOrdersPreviewResponse {
   readonly period_start: string;
   readonly period_end: string;
   readonly orders_count: number;
+  readonly excluded_cancelled_count?: number;
   readonly gross_sales_amount: string;
   readonly items: EligibleOrderDTO[];
 }

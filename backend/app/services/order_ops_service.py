@@ -271,7 +271,7 @@ class OrderOpsService:
         if order_row is None:
             raise OrderOpsNotFoundError("Order not found.")
         _, branch_id, external_order_id = order_row
-        if role == "BRANCH_SUPERVISOR" and branch_id not in set(assigned_branch_ids):
+        if role in ("BRANCH_SUPERVISOR", "CASHIER") and branch_id not in set(assigned_branch_ids):
             raise OrderOpsBranchDeniedError("Branch access denied.")
 
         await self.enroll_missing_orders(
@@ -310,7 +310,7 @@ class OrderOpsService:
         page_size: int = 20,
     ) -> tuple[list[OrderOperationsStateDTO], int]:
         allowed_branches: Optional[list[uuid.UUID]] = None
-        if role == "BRANCH_SUPERVISOR":
+        if role in ("BRANCH_SUPERVISOR", "CASHIER"):
             b_set = set(assigned_branch_ids)
             if branch_id is not None and branch_id not in b_set:
                 raise OrderOpsBranchDeniedError("Branch access denied.")

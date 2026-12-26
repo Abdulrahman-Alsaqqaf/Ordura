@@ -111,6 +111,7 @@ export function CashierInvoicesPage() {
 
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   const seenPendingIdsRef = useRef<Set<string> | null>(null);
+  const seenOverdueIdsRef = useRef<Set<string>>(new Set());
   const inFlightGuardRef = useRef(false);
 
   const isZeroBranchSupervisor =
@@ -191,6 +192,18 @@ export function CashierInvoicesPage() {
       if (soundEnabled) {
         play_new_order_chime();
       }
+    }
+
+    // Also chime once when any existing PENDING order crosses its SLA acceptance deadline
+    let newlyOverdue = 0;
+    for (const item of queueQuery.data.items) {
+      if (item.is_acceptance_overdue && !seenOverdueIdsRef.current.has(item.order_id)) {
+        seenOverdueIdsRef.current.add(item.order_id);
+        newlyOverdue += 1;
+      }
+    }
+    if (newlyOverdue > 0 && soundEnabled && arrived === 0) {
+      play_new_order_chime();
     }
   }, [queueQuery.data, soundEnabled]);
 
@@ -784,6 +797,23 @@ export function CashierInvoicesPage() {
             </div>
 
             <div className="space-y-3 p-3.5">
+              {/* Inbound Partner Cancellation Warning Banner */}
+              {orderDetail?.status === "CANCELLED" &&
+              activeOps.operational_status !== "REJECTED" &&
+              activeOps.operational_status !== "CANCELLED_EXCEPTION" ? (
+                <div
+                  role="alert"
+                  data-testid="inbound-cancelled-warning"
+                  className="flex items-start gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3 text-xs font-semibold text-[var(--color-status-danger-fg)]"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    تنبيه: تم إلغاء هذا الطلب من شركة التوصيل! يرجى إيقاف التجهيز فوراً وإثبات
+                    الإلغاء الاستثنائي أو مراجعة المشرف.
+                  </span>
+                </div>
+              ) : null}
+
               {/* SLA Overdue Warning */}
               {activeOps.is_acceptance_overdue ? (
                 <div
@@ -1027,21 +1057,53 @@ export function CashierInvoicesPage() {
                     </dl>
 
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!opsDetailQuery.data}
-                        onClick={() => {
-                          if (opsDetailQuery.data) {
-                            print_order_receipt(opsDetailQuery.data, orderDetail);
-                          }
-                        }}
-                        className="flex-1"
-                      >
-                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                        طباعة الإيصال
-                      </Button>
+                      <div className="flex flex-wrap gap-1.5 w-full">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!opsDetailQuery.data}
+                          onClick={() => {
+                            if (opsDetailQuery.data) {
+                              print_order_receipt(opsDetailQuery.data, orderDetail, "KITCHEN_TICKET");
+                            }
+                          }}
+                          className="flex-1"
+                        >
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                          وصل المطبخ
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!opsDetailQuery.data}
+                          onClick={() => {
+                            if (opsDetailQuery.data) {
+                              print_order_receipt(opsDetailQuery.data, orderDetail, "COURIER_HANDOVER_SLIP");
+                            }
+                          }}
+                          className="flex-1"
+                        >
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                          وصل المندوب
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!opsDetailQuery.data}
+                          onClick={() => {
+                            if (opsDetailQuery.data) {
+                              print_order_receipt(opsDetailQuery.data, orderDetail, "DETAILED_ADMIN_INVOICE");
+                            }
+                          }}
+                          className="flex-1"
+                        >
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                          فاتورة / PDF
+                        </Button>
+                      </div>
 
                       <Button asChild variant="ghost" size="sm" className="flex-1">
                         <Link to={`/orders/${encodeURIComponent(orderDetail.id)}`}>

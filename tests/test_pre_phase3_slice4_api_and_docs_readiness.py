@@ -1065,6 +1065,24 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
             ("POST", "/api/v1/settlements/{settlement_id}/approve"),
             ("POST", "/api/v1/settlements/{settlement_id}/payments"),
             ("POST", "/api/v1/settlements/{settlement_id}/cancel"),
+            ("GET", "/api/v1/catalog/categories"),
+            ("POST", "/api/v1/catalog/categories"),
+            ("PATCH", "/api/v1/catalog/categories/{category_id}"),
+            ("GET", "/api/v1/catalog/pricing"),
+            ("GET", "/api/v1/catalog/items/{menu_item_id}/pricing"),
+            ("PATCH", "/api/v1/catalog/items/{menu_item_id}/pricing"),
+            ("PATCH", "/api/v1/catalog/items/{menu_item_id}/availability"),
+            ("PUT", "/api/v1/catalog/items/{menu_item_id}/partner-prices/{integration_id}"),
+            ("POST", "/api/v1/catalog/items/{menu_item_id}/apply-price/preview"),
+            ("POST", "/api/v1/catalog/items/{menu_item_id}/apply-price"),
+            ("GET", "/api/v1/catalog/audit-events"),
+            ("GET", "/api/v1/promotions"),
+            ("POST", "/api/v1/promotions"),
+            ("PATCH", "/api/v1/promotions/{promotion_id}"),
+            ("GET", "/api/v1/users"),
+            ("POST", "/api/v1/users"),
+            ("PATCH", "/api/v1/users/{user_id}"),
+            ("PUT", "/api/v1/users/{user_id}/branches"),
         }
     )
     assert snapshot.docs_utility_routes == frozenset(
@@ -1076,7 +1094,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
         }
     )
     assert snapshot.unclassified_hidden_routes == frozenset()
-    assert snapshot.openapi_total == 36
+    assert snapshot.openapi_total == 54
     assert snapshot.operational_routes.isdisjoint(snapshot.functional_routes)
     assert snapshot.docs_utility_routes.isdisjoint(snapshot.functional_routes)
 

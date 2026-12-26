@@ -84,7 +84,7 @@ async def list_order_ops_queue(
 ) -> PaginatedResponse[OrderOperationsStateDTO]:
     try:
         permitted_branch_ids: Optional[list[uuid.UUID]] = None
-        if branch_id is None and principal.role == "BRANCH_SUPERVISOR":
+        if branch_id is None and principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
             overrides = await perm_service.load_user_overrides(
                 db,
                 tenant_id=principal.tenant_id,

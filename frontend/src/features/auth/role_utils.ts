@@ -1,7 +1,7 @@
 import { OFFICIAL_ROLES, type OfficialRole } from "@/features/auth/auth_constants";
 import { sanitize_redirect_path } from "@/lib/rtl_utils";
 
-export type RestaurantRole = "RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR";
+export type RestaurantRole = "RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR" | "CASHIER";
 
 export interface IdentityScopeSubject {
   readonly id: string;
@@ -30,6 +30,7 @@ const OFFICIAL_ROLE_SET = new Set<string>(OFFICIAL_ROLES);
 const ROLE_LABELS_AR: Readonly<Record<OfficialRole, string>> = {
   RESTAURANT_ADMIN: "مدير المطعم",
   BRANCH_SUPERVISOR: "مشرف فرع",
+  CASHIER: "كاشير",
   PLATFORM_SUPER_ADMIN: "مدير المنصة",
 };
 
@@ -45,7 +46,7 @@ export function is_official_role(role: string | null | undefined): role is Offic
 }
 
 export function is_restaurant_role(role: string | null | undefined): role is RestaurantRole {
-  return role === "RESTAURANT_ADMIN" || role === "BRANCH_SUPERVISOR";
+  return role === "RESTAURANT_ADMIN" || role === "BRANCH_SUPERVISOR" || role === "CASHIER";
 }
 
 export function is_platform_super_admin(role: string | null | undefined): boolean {
@@ -67,6 +68,9 @@ export function can_write_catalog(role: string | null | undefined): boolean {
  * - Any unrecognized role -> /forbidden
  */
 export function get_default_route_for_role(role: string | null | undefined): string {
+  if (role === "CASHIER") {
+    return "/cashier";
+  }
   if (is_restaurant_role(role)) {
     return "/dashboard";
   }
@@ -100,11 +104,12 @@ export function resolve_post_login_redirect(
     return "/forbidden";
   }
 
-  const sanitized = sanitize_redirect_path(requestedFrom, "/dashboard");
+  const defaultPath = get_default_route_for_role(role);
+  const sanitized = sanitize_redirect_path(requestedFrom, defaultPath);
   const rawBasePath = sanitized.split(/[?#]/)[0] ?? sanitized;
   const normalizedBasePath = rawBasePath.toLowerCase().replace(/\/+$/, "") || "/";
   if (NON_DEEP_LINK_PATHS.has(normalizedBasePath)) {
-    return "/dashboard";
+    return defaultPath;
   }
   return sanitized;
 }

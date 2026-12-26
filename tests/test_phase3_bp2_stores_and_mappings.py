@@ -255,6 +255,12 @@ class _FakeResult:
     def mappings(self) -> _FakeMappings:
         return _FakeMappings(self._rows)
 
+    def scalars(self) -> "_FakeResult":
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._rows)
+
     def fetchall(self) -> list[tuple[Any, ...]]:
         return list(self._tuples)
 
@@ -700,6 +706,9 @@ class _PartnerMappingRLSFakeSession:
             offset_val = int(bound.get("param_2", 0)) if "OFFSET" in upper_sql else 0
             limit_val = int(bound.get("param_1", len(matched))) if "LIMIT" in upper_sql else len(matched)
             return _FakeResult(rows=matched[offset_val : offset_val + limit_val])
+
+        if "FROM user_permissions" in sql:
+            return _FakeResult(rows=[])
 
         raise AssertionError(f"Unexpected SQL in P3-BP-2 offline double: {sql}")
 
@@ -1552,15 +1561,15 @@ def test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 34
-    assert snapshot.openapi_total == 36
+    assert len(snapshot.functional_routes) == 52
+    assert snapshot.openapi_total == 54
     assert len(snapshot.docs_utility_routes) == 4
 
     schema = app.openapi()
     paths = schema["paths"]
     components = schema["components"]["schemas"]
 
-    # Exact catalog paths (ZERO /unmapped-items, ZERO DELETE, ZERO PUT)
+    # Exact catalog paths (ZERO /unmapped-items, ZERO DELETE, ZERO PUT on legacy items)
     catalog_paths = {p: set(paths[p].keys()) for p in paths if p.startswith("/api/v1/catalog")}
     assert catalog_paths == {
         "/api/v1/catalog/items": {"get", "post"},
@@ -1568,6 +1577,15 @@ def test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_
         "/api/v1/catalog/stores": {"get"},
         "/api/v1/catalog/mappings": {"get", "post"},
         "/api/v1/catalog/mappings/{mapping_id}": {"patch"},
+        "/api/v1/catalog/categories": {"get", "post"},
+        "/api/v1/catalog/categories/{category_id}": {"patch"},
+        "/api/v1/catalog/pricing": {"get"},
+        "/api/v1/catalog/items/{menu_item_id}/pricing": {"get", "patch"},
+        "/api/v1/catalog/items/{menu_item_id}/availability": {"patch"},
+        "/api/v1/catalog/items/{menu_item_id}/partner-prices/{integration_id}": {"put"},
+        "/api/v1/catalog/items/{menu_item_id}/apply-price/preview": {"post"},
+        "/api/v1/catalog/items/{menu_item_id}/apply-price": {"post"},
+        "/api/v1/catalog/audit-events": {"get"},
     }
     assert "/api/v1/catalog/unmapped-items" not in paths
 

@@ -53,6 +53,26 @@ import type {
   SettlementsListQuery,
   SettlementSummaryDTO,
 } from "@/api/settlement_types";
+import type {
+  BulkApplyPriceRequest,
+  BulkApplyPriceResponse,
+  CatalogAuditEventDTO,
+  CreateMenuCategoryRequest,
+  CreatePromotionRequest,
+  CreateUserRequest,
+  MenuCategoryDTO,
+  MenuItemPricingDetailDTO,
+  PermissionDefinitionDTO,
+  PromotionDTO,
+  ToggleItemAvailabilityRequest,
+  UpdateMenuCategoryRequest,
+  UpdateMenuItemPricingRequest,
+  UpdatePromotionRequest,
+  UpdateUserRequest,
+  UpsertPartnerPriceRequest,
+  UpsertUserPermissionRequest,
+  UserSummaryDTO,
+} from "@/api/catalog_s5_types";
 import { parse_decimal_micro, format_micro_decimal } from "@/features/cashier/settlement_constants";
 import type { LoginResult } from "@/api/http_client";
 import { validate_timezone_date_range } from "@/lib/format_datetime";
@@ -2446,4 +2466,63 @@ export class MockApiClient implements OrduraApiClient {
 
     return entry;
   }
+
+  /* Isolated-test Mock stubs for S5 & Parallel Users/Permissions Track (Live API used at runtime) */
+  async list_categories(): Promise<readonly MenuCategoryDTO[]> { return []; }
+  async create_category(p: CreateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    const now = new Date().toISOString();
+    return { id: `cat-${Date.now()}`, name_ar: p.name_ar, name_en: p.name_en ?? null, sort_order: p.sort_order ?? 0, is_active: p.is_active ?? true, created_at: now, updated_at: now };
+  }
+  async update_category(id: string, p: UpdateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    const now = new Date().toISOString();
+    return { id, name_ar: p.name_ar ?? "قسم", name_en: p.name_en ?? null, sort_order: p.sort_order ?? 0, is_active: p.is_active ?? true, created_at: now, updated_at: now };
+  }
+  async list_items_pricing(): Promise<readonly MenuItemPricingDetailDTO[]> { return []; }
+  async get_item_pricing(menuItemId: string): Promise<MenuItemPricingDetailDTO> {
+    throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/items/${menuItemId}/pricing`, detail: "Not found" });
+  }
+  async update_item_pricing(menuItemId: string, _p: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO> {
+    throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/items/${menuItemId}/pricing`, detail: "Not found" });
+  }
+  async upsert_partner_price(menuItemId: string, _i: string, _p: UpsertPartnerPriceRequest): Promise<MenuItemPricingDetailDTO> {
+    throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/items/${menuItemId}/partner-prices`, detail: "Not found" });
+  }
+  async toggle_item_availability(menuItemId: string, _p: ToggleItemAvailabilityRequest): Promise<MenuItemPricingDetailDTO> {
+    throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/items/${menuItemId}/availability`, detail: "Not found" });
+  }
+  async preview_apply_price_to_all(menuItemId: string, p: BulkApplyPriceRequest): Promise<BulkApplyPriceResponse> {
+    return { menu_item_id: menuItemId, base_price: "0.000", currency: "YER", force_override: p.force_override, applied_count: 0, skipped_locked_count: 0, skipped_unmapped_count: 0, dry_run: true, targets: [] };
+  }
+  async apply_price_to_all(menuItemId: string, p: BulkApplyPriceRequest): Promise<BulkApplyPriceResponse> {
+    return { menu_item_id: menuItemId, base_price: "0.000", currency: "YER", force_override: p.force_override, applied_count: 0, skipped_locked_count: 0, skipped_unmapped_count: 0, dry_run: false, targets: [] };
+  }
+  async list_catalog_audit_events(): Promise<readonly CatalogAuditEventDTO[]> { return []; }
+  async list_promotions(): Promise<readonly PromotionDTO[]> { return []; }
+  async create_promotion(p: CreatePromotionRequest): Promise<PromotionDTO> {
+    const now = new Date().toISOString();
+    return { id: `promo-${Date.now()}`, title_ar: p.title_ar, title_en: p.title_en ?? null, description_ar: p.description_ar ?? null, discount_type: p.discount_type, discount_value: p.discount_value, currency: p.currency ?? null, starts_at: p.starts_at, ends_at: p.ends_at, is_active: p.is_active ?? true, version: 1, item_ids: p.item_ids, integration_ids: p.integration_ids, sync_status: "LOCAL_SAVED", created_at: now, updated_at: now };
+  }
+  async update_promotion(id: string, p: UpdatePromotionRequest): Promise<PromotionDTO> {
+    const now = new Date().toISOString();
+    return { id, title_ar: p.title_ar ?? "عرض", title_en: p.title_en ?? null, description_ar: p.description_ar ?? null, discount_type: p.discount_type ?? "PERCENTAGE", discount_value: p.discount_value ?? "10.000", currency: p.currency ?? null, starts_at: p.starts_at ?? now, ends_at: p.ends_at ?? now, is_active: p.is_active ?? true, version: 2, item_ids: p.item_ids ?? [], integration_ids: p.integration_ids ?? [], sync_status: "LOCAL_SAVED", created_at: now, updated_at: now };
+  }
+  async list_users(): Promise<readonly UserSummaryDTO[]> { return []; }
+  async create_user(p: CreateUserRequest): Promise<UserSummaryDTO> {
+    const now = new Date().toISOString();
+    return { id: `usr-${Date.now()}`, email: p.email, full_name: p.full_name, phone: p.phone ?? null, role: p.role, is_active: p.is_active ?? true, assigned_branch_ids: p.branch_ids, created_at: now, updated_at: now };
+  }
+  async update_user(id: string, p: UpdateUserRequest): Promise<UserSummaryDTO> {
+    const now = new Date().toISOString();
+    return { id, email: "user@ordura.example", full_name: p.full_name ?? "User", phone: p.phone ?? null, role: p.role ?? "CASHIER", is_active: p.is_active ?? true, assigned_branch_ids: [], created_at: now, updated_at: now };
+  }
+  async assign_user_branches(id: string, branchIds: readonly string[]): Promise<UserSummaryDTO> {
+    const now = new Date().toISOString();
+    return { id, email: "user@ordura.example", full_name: "User", phone: null, role: "CASHIER", is_active: true, assigned_branch_ids: branchIds, created_at: now, updated_at: now };
+  }
+  async list_permission_definitions(): Promise<readonly PermissionDefinitionDTO[]> { return []; }
+  async get_user_permissions(userId: string, branchId?: string): Promise<EffectivePermissionsResponse> {
+    return { user_id: userId, role: "CASHIER", branch_id: branchId ?? null, effective_permissions: ["orders.read"], overrides: [] };
+  }
+  async upsert_user_permission(_u: string, _p: UpsertUserPermissionRequest): Promise<unknown> { return {}; }
+  async delete_user_permission(_u: string, _p: string): Promise<void> { return undefined; }
 }

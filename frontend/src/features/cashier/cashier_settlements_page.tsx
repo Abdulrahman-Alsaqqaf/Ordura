@@ -346,8 +346,8 @@ export function CashierSettlementsPage() {
               التسويات المالية لشركات التوصيل
             </h1>
             <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-              دفتر تسويات دوري (شهري / كل 15 يوماً / مخصص) لطلبات التسليم للمندوب فقط — دون افتراض
-              نسب عمولة غير معتمدة.
+              رصيد أولي دوري (شهري / كل 15 يوماً / مخصص) لطلبات التسليم للمندوب غير الملغاة —
+              <strong> قبل أي عمولات أو استقطاعات غير محسومة</strong>.
             </p>
           </div>
           {canCreateAny ? (
@@ -578,6 +578,7 @@ export function CashierSettlementsPage() {
       </section>
 
       {/* DETAIL: Settlement Statement, Payments & Audit Trail */}
+      {listError?.status === 403 ? null : (
       <aside
         aria-label="تفاصيل كشف التسوية"
         className="flex min-w-0 flex-col bg-[var(--color-bg-sidebar)]"
@@ -657,7 +658,9 @@ export function CashierSettlementsPage() {
                 </p>
               </div>
               <div>
-                <p className="m-0 text-[var(--color-text-muted)]">المبلغ المستحق</p>
+                <p className="m-0 text-[var(--color-text-muted)]">
+                  الرصيد الأولي (قبل العمولات غير المحسومة)
+                </p>
                 <p className="m-0 font-bold tabular-nums text-[var(--color-text-brand)]">
                   {format_money(activeSettlement.due_amount, {
                     currency: activeSettlement.currency,
@@ -685,9 +688,9 @@ export function CashierSettlementsPage() {
               </div>
               <div className="col-span-2 border-t border-[var(--color-border-subtle)] pt-2">
                 <p className="m-0 text-[var(--color-text-muted)]">
-                  الفروقات (التعديل اليدوي − استقطاعات الشريك)
+                  فارق التسويات اليدوية الموثّقة
                 </p>
-                <p className="m-0 font-bold tabular-nums">
+                <p className="ltr-isolate m-0 inline-block font-bold tabular-nums">
                   {format_money(activeSettlement.difference_amount, {
                     currency: activeSettlement.currency,
                     fractionDigits: 3,
@@ -848,6 +851,7 @@ export function CashierSettlementsPage() {
           </div>
         )}
       </aside>
+      )}
 
       {/* CREATE SETTLEMENT MODAL */}
       <ModalDialog
@@ -985,9 +989,9 @@ export function CashierSettlementsPage() {
           </Button>
 
           {eligibleQuery.data ? (
-            <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] p-2.5">
+            <div className="space-y-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] p-2.5">
               <p className="m-0 font-bold tabular-nums">
-                الطلبات المؤهلة: {eligibleQuery.data.orders_count} · إجمالي المبيعات:{" "}
+                الطلبات المؤهلة: {eligibleQuery.data.orders_count} · إجمالي المبيعات الأولي:{" "}
                 {eligibleQuery.data.currency
                   ? format_money(eligibleQuery.data.gross_sales_amount, {
                       currency: eligibleQuery.data.currency,
@@ -995,12 +999,18 @@ export function CashierSettlementsPage() {
                     })
                   : "0.000"}
               </p>
+              {(eligibleQuery.data.excluded_cancelled_count ?? 0) > 0 ? (
+                <p className="m-0 text-[var(--color-status-danger-fg)]">
+                  تم استبعاد {eligibleQuery.data.excluded_cancelled_count} طلب بسبب إلغاء وارد من
+                  شريك التوصيل.
+                </p>
+              ) : null}
             </div>
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="stl-ded">استقطاعات/عمولات الشريك (مدخلة يدوياً)</Label>
+              <Label htmlFor="stl-ded">تسوية/استقطاع يدوي موثّق (اختياري، 0.000 افتراضياً)</Label>
               <Input
                 id="stl-ded"
                 dir="ltr"

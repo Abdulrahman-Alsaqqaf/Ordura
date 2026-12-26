@@ -50,6 +50,7 @@ class EligibleOrdersPreviewResponse(BaseModel):
     period_start: datetime
     period_end: datetime
     orders_count: int
+    excluded_cancelled_count: int = 0
     gross_sales_amount: Decimal
     items: list[EligibleOrderDTO] = Field(default_factory=list)
 

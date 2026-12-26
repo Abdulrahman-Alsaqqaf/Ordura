@@ -80,7 +80,7 @@ def evaluate_effective_permissions(
 
     if role == "RESTAURANT_ADMIN":
         effective: set[str] = set(catalog_keys)
-    elif role == "BRANCH_SUPERVISOR":
+    elif role in ("BRANCH_SUPERVISOR", "CASHIER"):
         if branch_id is not None and branch_id not in set(assigned_branch_ids):
             return frozenset()
         effective = {"orders.read"}
@@ -188,7 +188,7 @@ class PermissionService:
         permission_key: str,
         branch_id: Optional[uuid.UUID] = None,
     ) -> None:
-        if branch_id is not None and role == "BRANCH_SUPERVISOR":
+        if branch_id is not None and role in ("BRANCH_SUPERVISOR", "CASHIER"):
             if branch_id not in set(assigned_branch_ids):
                 raise PermissionDeniedError("Branch access denied.")
         effective, _ = await self.resolve_effective_for_user(
@@ -267,7 +267,7 @@ class PermissionService:
         )
         if branch_id is not None:
             await self._verify_tenant_branch(db, tenant_id=tenant_id, branch_id=branch_id)
-            if target.role == "BRANCH_SUPERVISOR":
+            if target.role in ("BRANCH_SUPERVISOR", "CASHIER"):
                 assigned = await self.load_assigned_branch_ids(
                     db, tenant_id=tenant_id, user_id=target.id
                 )

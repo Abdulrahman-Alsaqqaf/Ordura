@@ -11,9 +11,10 @@ import {
 } from "@/features/auth/role_utils";
 
 describe("role_utils (RBAC v2.3.0 strict contract)", () => {
-  it("recognizes strictly the 3 official roles and rejects DELIVERY_CASHIER or unknown roles fail-closed", () => {
+  it("recognizes strictly the 4 official roles including CASHIER and rejects unknown roles fail-closed", () => {
     expect(is_official_role("RESTAURANT_ADMIN")).toBe(true);
     expect(is_official_role("BRANCH_SUPERVISOR")).toBe(true);
+    expect(is_official_role("CASHIER")).toBe(true);
     expect(is_official_role("PLATFORM_SUPER_ADMIN")).toBe(true);
 
     expect(is_official_role("DELIVERY_CASHIER")).toBe(false);
@@ -25,6 +26,7 @@ describe("role_utils (RBAC v2.3.0 strict contract)", () => {
   it("enforces restaurant vs platform role predicates and catalog write permission", () => {
     expect(is_restaurant_role("RESTAURANT_ADMIN")).toBe(true);
     expect(is_restaurant_role("BRANCH_SUPERVISOR")).toBe(true);
+    expect(is_restaurant_role("CASHIER")).toBe(true);
     expect(is_restaurant_role("PLATFORM_SUPER_ADMIN")).toBe(false);
 
     expect(is_platform_super_admin("PLATFORM_SUPER_ADMIN")).toBe(true);
@@ -32,17 +34,20 @@ describe("role_utils (RBAC v2.3.0 strict contract)", () => {
 
     expect(can_write_catalog("RESTAURANT_ADMIN")).toBe(true);
     expect(can_write_catalog("BRANCH_SUPERVISOR")).toBe(false);
+    expect(can_write_catalog("CASHIER")).toBe(false);
     expect(can_write_catalog("PLATFORM_SUPER_ADMIN")).toBe(false);
   });
 
   it("maps default routes and Arabic labels accurately per role", () => {
     expect(get_default_route_for_role("RESTAURANT_ADMIN")).toBe("/dashboard");
     expect(get_default_route_for_role("BRANCH_SUPERVISOR")).toBe("/dashboard");
+    expect(get_default_route_for_role("CASHIER")).toBe("/cashier");
     expect(get_default_route_for_role("PLATFORM_SUPER_ADMIN")).toBe("/platform-unavailable");
     expect(get_default_route_for_role("DELIVERY_CASHIER")).toBe("/forbidden");
 
     expect(get_role_label_ar("RESTAURANT_ADMIN")).toBe("مدير المطعم");
     expect(get_role_label_ar("BRANCH_SUPERVISOR")).toBe("مشرف فرع");
+    expect(get_role_label_ar("CASHIER")).toBe("كاشير");
     expect(get_role_label_ar("PLATFORM_SUPER_ADMIN")).toBe("مدير المنصة");
   });
 
@@ -62,6 +67,8 @@ describe("role_utils (RBAC v2.3.0 strict contract)", () => {
       "/dashboard",
     );
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/login")).toBe("/dashboard");
+    expect(resolve_post_login_redirect("CASHIER", "/login")).toBe("/cashier");
+    expect(resolve_post_login_redirect("CASHIER", undefined)).toBe("/cashier");
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/LOGIN/")).toBe("/dashboard");
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/Forbidden?reason=1")).toBe("/dashboard");
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "//evil.example/phish")).toBe(

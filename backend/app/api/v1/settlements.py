@@ -130,6 +130,15 @@ async def preview_eligible_orders(
             period_end=period_end,
             currency=currency,
         )
+        excluded_cancelled = await service.count_excluded_cancelled_orders(
+            db,
+            tenant_id=principal.tenant_id,
+            branch_id=branch_id,
+            integration_id=integration_id,
+            period_start=period_start,
+            period_end=period_end,
+            currency=currency,
+        )
     except (PermissionDeniedError, SettlementBranchDeniedError) as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except SettlementValidationError as exc:
@@ -142,6 +151,7 @@ async def preview_eligible_orders(
         period_start=period_start,
         period_end=period_end,
         orders_count=len(items),
+        excluded_cancelled_count=excluded_cancelled,
         gross_sales_amount=gross,
         items=items,
     )
@@ -167,7 +177,7 @@ async def list_settlements(
 ) -> PaginatedResponse[SettlementSummaryDTO]:
     try:
         allowed_branches: Optional[list[uuid.UUID]] = None
-        if branch_id is None and principal.role == "BRANCH_SUPERVISOR":
+        if branch_id is None and principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
             overrides = await perm_service.load_user_overrides(
                 db, tenant_id=principal.tenant_id, user_id=principal.user_id
             )
@@ -202,7 +212,7 @@ async def list_settlements(
                 permission_key="settlements.read",
                 branch_id=branch_id,
             )
-            if principal.role == "BRANCH_SUPERVISOR":
+            if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
                 allowed_branches = [branch_id] if branch_id is not None else list(principal.assigned_branch_ids)
 
         items, total = await service.list_settlements(

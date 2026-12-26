@@ -1926,6 +1926,7 @@ def test_slice4_ast_security_isolation_and_no_forbidden_patterns():
         "maintenance.py",
         "dispatcher.py",
         "runtime.py",
+        "outbound_sync_worker.py",
     }
     actual_files = {p.name for p in WORKERS_DIR.glob("*.py")}
     assert actual_files == expected_files

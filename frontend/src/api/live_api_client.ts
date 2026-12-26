@@ -34,6 +34,16 @@ import type {
   PaginatedOrderOpsResponse,
 } from "./order_ops_types";
 import type {
+  OutboundEntityType,
+  OutboundSyncEventDTO,
+  OutboundSyncStatus,
+  PartnerCircuitBreakerDTO,
+  PartnerSyncStateDTO,
+  ReconciliationRunDTO,
+  ResyncItemResponse,
+  RetryEventResponse,
+} from "@/api/outbound_sync_types";
+import type {
   ApproveSettlementRequest,
   CancelSettlementRequest,
   CreateSettlementRequest,
@@ -484,5 +494,82 @@ export class LiveApiClient implements OrduraApiClient {
   }
   delete_user_permission(userId: string, permissionId: string): Promise<void> {
     return this.http.request<void>(`/api/v1/permissions/users/${encodeURIComponent(userId)}/${encodeURIComponent(permissionId)}`, { method: "DELETE" });
+  }
+
+  /* Slice S6 — Outbound Catalog Synchronization */
+  list_sync_events(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_id?: string;
+      readonly sync_status?: OutboundSyncStatus;
+      readonly entity_type?: OutboundEntityType;
+      readonly limit?: number;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly OutboundSyncEventDTO[]> {
+    const params = new URLSearchParams();
+    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
+    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
+    if (filters?.sync_status) params.set("sync_status", filters.sync_status);
+    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
+    if (filters?.limit) params.set("limit", String(filters.limit));
+    const qs = params.toString();
+    return this.http.request<readonly OutboundSyncEventDTO[]>(
+      `/api/v1/catalog/sync/events${qs ? `?${qs}` : ""}`,
+      { signal: options?.signal },
+    );
+  }
+  list_sync_states(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_type?: OutboundEntityType;
+      readonly entity_id?: string;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly PartnerSyncStateDTO[]> {
+    const params = new URLSearchParams();
+    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
+    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
+    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
+    const qs = params.toString();
+    return this.http.request<readonly PartnerSyncStateDTO[]>(
+      `/api/v1/catalog/sync/states${qs ? `?${qs}` : ""}`,
+      { signal: options?.signal },
+    );
+  }
+  list_circuit_breakers(options?: RequestControlOptions): Promise<readonly PartnerCircuitBreakerDTO[]> {
+    return this.http.request<readonly PartnerCircuitBreakerDTO[]>(
+      "/api/v1/catalog/sync/circuit-breakers",
+      { signal: options?.signal },
+    );
+  }
+  retry_sync_event(eventId: string): Promise<RetryEventResponse> {
+    return this.http.request<RetryEventResponse>(
+      `/api/v1/catalog/sync/events/${encodeURIComponent(eventId)}/retry`,
+      { method: "POST" },
+    );
+  }
+  resync_menu_item(
+    menuItemId: string,
+    payload: { readonly integration_ids?: readonly string[] },
+  ): Promise<ResyncItemResponse> {
+    return this.http.request<ResyncItemResponse>(
+      `/api/v1/catalog/sync/resync-item/${encodeURIComponent(menuItemId)}`,
+      { method: "POST", body: payload },
+    );
+  }
+  run_sync_reconciliation(payload: {
+    readonly integration_id?: string;
+  }): Promise<readonly ReconciliationRunDTO[]> {
+    return this.http.request<readonly ReconciliationRunDTO[]>(
+      "/api/v1/catalog/sync/reconcile",
+      { method: "POST", body: payload },
+    );
+  }
+  list_reconciliation_runs(options?: RequestControlOptions): Promise<readonly ReconciliationRunDTO[]> {
+    return this.http.request<readonly ReconciliationRunDTO[]>(
+      "/api/v1/catalog/sync/reconcile/runs",
+      { signal: options?.signal },
+    );
   }
 }

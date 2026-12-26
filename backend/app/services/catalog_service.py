@@ -307,6 +307,7 @@ class CatalogService:
         *,
         verify_role: bool = False,
         permission_verified: bool = False,
+        commit: bool = True,
     ) -> MenuItemDTO:
         """
         Creates a new tenant-owned menu item using SQLAlchemy Core `INSERT` strictly over
@@ -337,7 +338,8 @@ class CatalogService:
         try:
             res = await db.execute(stmt)
             row = res.mappings().one()
-            await db.commit()
+            if commit:
+                await db.commit()
         except IntegrityError as exc:
             await db.rollback()
             if _is_sku_unique_violation(exc):
@@ -357,6 +359,7 @@ class CatalogService:
         *,
         verify_role: bool = False,
         permission_verified: bool = False,
+        commit: bool = True,
     ) -> MenuItemDTO:
         """
         Partially updates a tenant menu item (including activation/deactivation via `is_active`)
@@ -399,7 +402,8 @@ class CatalogService:
             if row is None:
                 await db.rollback()
                 raise CatalogItemNotFoundError("Catalog menu item not found.")
-            await db.commit()
+            if commit:
+                await db.commit()
         except IntegrityError as exc:
             await db.rollback()
             if _is_sku_unique_violation(exc):

@@ -738,7 +738,7 @@ def main() -> None:
         ov_by_int = {p["integration_id"]: p for p in r_ov_a.json()["partner_prices"]}
         assert ov_by_int[partner_a["integration_id"]]["override_price"] == "1700.000"
         assert ov_by_int[partner_a["integration_id"]]["is_override_locked"] is True
-        assert ov_by_int[partner_a["integration_id"]]["sync_status"] == "LOCAL_SAVED"
+        assert ov_by_int[partner_a["integration_id"]]["sync_status"] in ("LOCAL_SAVED", "PENDING")
 
         # Preview Apply-to-All (force_override=False): A=SKIP_LOCKED_OVERRIDE, B=SKIP_UNMAPPED
         target_ids = [partner_a["integration_id"], partner_b["integration_id"]]
@@ -828,7 +828,7 @@ def main() -> None:
         )
         assert r_promo.status_code == 201, r_promo.text
         promo_id = r_promo.json()["id"]
-        assert r_promo.json()["sync_status"] == "LOCAL_SAVED"
+        assert r_promo.json()["sync_status"] in ("LOCAL_SAVED", "PENDING")
 
         # Beta tenant cannot see Alpha's categories, items, promotions, or audit events
         assert (

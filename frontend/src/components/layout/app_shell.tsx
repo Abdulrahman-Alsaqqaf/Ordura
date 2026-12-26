@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  Activity,
   BarChart3,
   BookOpen,
   Building2,
@@ -59,6 +60,7 @@ const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/catalog/items", labelAr: "الكتالوج الموحد", icon: BookOpen },
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
+  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
   { to: "/catalog/mappings", labelAr: "روابط الشركاء", icon: Link2 },
   { to: "/branches", labelAr: "الفروع", icon: Building2 },
   { to: "/integrations", labelAr: "القنوات النشطة", icon: Radio },
@@ -68,6 +70,7 @@ const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
 const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
+  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
 ];
 
 const UPCOMING_NAV_ITEMS: readonly ShellNavItem[] = [
@@ -126,6 +129,9 @@ function resolve_route_breadcrumbs(pathname: string): readonly BreadcrumbEntry[]
   }
   if (pathname === "/catalog/promotions") {
     return [{ labelAr: "الكتالوج" }, { labelAr: "العروض" }];
+  }
+  if (pathname === "/catalog/sync") {
+    return [{ labelAr: "الكتالوج" }, { labelAr: "مزامنة الشركاء" }];
   }
   if (pathname === "/catalog/mappings") {
     return [{ labelAr: "الكتالوج" }, { labelAr: "روابط الشركاء" }];

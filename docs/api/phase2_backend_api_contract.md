@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `52` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 52`) | `54` | Yes |
+| `functional_business_routes` | Functional Business APIs | `59` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 59`) | `61` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -117,6 +117,13 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/users` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Create tenant user (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER`) with Argon2id hash |
 | `PATCH` | `/api/v1/users/{user_id}` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Update user profile, role, active state, or password with anti-lockout |
 | `PUT` | `/api/v1/users/{user_id}/branches` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Replace user branch assignments within tenant |
+| `GET` | `/api/v1/catalog/sync/events` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users (`403` for `PLATFORM_SUPER_ADMIN`) | List outbound catalog/price/promo sync outbox events with status and sanitized errors |
+| `GET` | `/api/v1/catalog/sync/states` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List authoritative per-partner sync state, confirmed version, last success, and last error |
+| `GET` | `/api/v1/catalog/sync/circuit-breakers` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | Inspect durable Circuit Breaker state (`CLOSED`, `OPEN`, `HALF_OPEN`) per partner |
+| `POST` | `/api/v1/catalog/sync/events/{event_id}/retry` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices` / `inventory` / `promotions`) | Tenant-scoped RLS | Authorized catalog managers | Manually requeue a `FAILED` or `RETRYING` outbox event with audit entry |
+| `POST` | `/api/v1/catalog/sync/resync-item/{menu_item_id}` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Increment version and enqueue manual item resync for target partners |
+| `POST` | `/api/v1/catalog/sync/reconcile` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT (`catalog.manage_prices`) | Tenant-scoped RLS | Authorized pricing managers | Compare local ORDURA versions against partner `/sync/reconcile` and persist drift report |
+| `GET` | `/api/v1/catalog/sync/reconcile/runs` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List recent partner reconciliation run audit records |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

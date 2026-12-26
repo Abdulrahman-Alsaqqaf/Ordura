@@ -38,6 +38,14 @@ import type {
   PaginatedOrderOpsResponse,
 } from "@/api/order_ops_types";
 import type {
+  OutboundSyncEventDTO,
+  PartnerCircuitBreakerDTO,
+  PartnerSyncStateDTO,
+  ReconciliationRunDTO,
+  ResyncItemResponse,
+  RetryEventResponse,
+} from "@/api/outbound_sync_types";
+import type {
   ApproveSettlementRequest,
   CancelSettlementRequest,
   CreateSettlementRequest,
@@ -2525,4 +2533,17 @@ export class MockApiClient implements OrduraApiClient {
   }
   async upsert_user_permission(_u: string, _p: UpsertUserPermissionRequest): Promise<unknown> { return {}; }
   async delete_user_permission(_u: string, _p: string): Promise<void> { return undefined; }
+
+  /* Isolated-test Mock stubs for S6 Outbound Catalog Synchronization */
+  async list_sync_events(): Promise<readonly OutboundSyncEventDTO[]> { return []; }
+  async list_sync_states(): Promise<readonly PartnerSyncStateDTO[]> { return []; }
+  async list_circuit_breakers(): Promise<readonly PartnerCircuitBreakerDTO[]> { return []; }
+  async retry_sync_event(eventId: string): Promise<RetryEventResponse> {
+    throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/sync/events/${eventId}/retry`, detail: "Not found" });
+  }
+  async resync_menu_item(menuItemId: string): Promise<ResyncItemResponse> {
+    return { menu_item_id: menuItemId, enqueued_count: 0, unmapped_count: 0, events: [] };
+  }
+  async run_sync_reconciliation(): Promise<readonly ReconciliationRunDTO[]> { return []; }
+  async list_reconciliation_runs(): Promise<readonly ReconciliationRunDTO[]> { return []; }
 }

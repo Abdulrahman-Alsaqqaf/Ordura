@@ -17,6 +17,7 @@ import {
   use_promotion_mutations,
   use_promotions_query,
 } from "@/features/catalog/use_catalog_s5_queries";
+import { SYNC_STATUS_META } from "@/features/catalog/use_outbound_sync_queries";
 import { use_active_integrations_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
@@ -85,7 +86,7 @@ export function PromotionsPage() {
       setSelectedInts([]);
       setBanner({
         tone: "success",
-        text: "تم حفظ العرض محلياً (المزامنة الخارجية مع الشركاء تتم في S6).",
+        text: "تم حفظ العرض وإدراجه في طابور المزامنة الصادرة للشركاء المستهدفين (Outbox).",
       });
     } catch {
       setBanner({ tone: "error", text: "تحقق من قيمة الخصم وصلاحية الفترة الزمنية (UTC)." });
@@ -101,8 +102,8 @@ export function PromotionsPage() {
             العروض والخصومات الموجّهة
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            لا يفترض النظام الجهة التي تتحمل قيمة الخصم (قرار تجاري مؤجّل) — تُحفظ العروض محلياً
-            للمراجعة والإرسال لاحقاً ضمن S6.
+            لا يفترض النظام الجهة التي تتحمل قيمة الخصم (قرار تجاري مؤجّل) — تُرسل العروض تلقائياً
+            للشركاء المستهدفين عبر Outbox دائم.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -184,7 +185,7 @@ export function PromotionsPage() {
                     <td className="px-3 py-2.5">
                       <p className="m-0 font-semibold">{p.title_ar}</p>
                       <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                        محفوظ محلياً (S6) · v{p.version}
+                        {SYNC_STATUS_META[p.sync_status]?.labelAr ?? p.sync_status} · v{p.version}
                       </p>
                     </td>
                     <td className="px-3 py-2.5 font-bold tabular-nums">

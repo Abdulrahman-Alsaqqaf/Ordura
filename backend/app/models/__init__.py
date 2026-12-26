@@ -55,6 +55,12 @@ from backend.app.models.order_ops_models import (
     OrderOperationEvent,
     OrderOperationsState,
 )
+from backend.app.models.outbound_sync_models import (
+    OutboundSyncEvent,
+    PartnerCircuitBreaker,
+    PartnerSyncReconciliationRun,
+    PartnerSyncState,
+)
 from backend.app.models.settlement_models import (
     Settlement,
     SettlementAuditEvent,
@@ -121,4 +127,9 @@ __all__ = [
     "PromotionItem",
     "PromotionIntegration",
     "CatalogAuditEvent",
+    # Outbound Catalog Synchronization (4 active — ADR-007 / Migration 012, Slice S6)
+    "OutboundSyncEvent",
+    "PartnerSyncState",
+    "PartnerCircuitBreaker",
+    "PartnerSyncReconciliationRun",
 ]

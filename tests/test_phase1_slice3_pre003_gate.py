@@ -302,7 +302,7 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert rev_009_expected_tables.issubset(registered_tables)
     assert len(rev_009_expected_tables) == 32
 
-    # 7. Current REV_010/011 ORM metadata baseline (38 tables: +S5 catalog pricing/promotions)
+    # 7. Historical REV_010/011 ORM metadata baseline (38 tables: +S5 catalog pricing/promotions)
     rev_010_added_tables = {
         "menu_categories",
         "menu_item_partner_prices",
@@ -311,9 +311,20 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "promotion_integrations",
         "catalog_audit_events",
     }
-    assert registered_tables - rev_009_expected_tables == rev_010_added_tables
-    assert registered_tables == (rev_009_expected_tables | rev_010_added_tables)
-    assert len(registered_tables) == 38
+    rev_011_expected_tables = rev_009_expected_tables | rev_010_added_tables
+    assert rev_011_expected_tables.issubset(registered_tables)
+    assert len(rev_011_expected_tables) == 38
+
+    # 8. Current REV_012 ORM metadata baseline (42 tables: +S6 outbound catalog sync)
+    rev_012_added_tables = {
+        "outbound_sync_events",
+        "partner_sync_states",
+        "partner_circuit_breakers",
+        "partner_sync_reconciliation_runs",
+    }
+    assert registered_tables - rev_011_expected_tables == rev_012_added_tables
+    assert registered_tables == (rev_011_expected_tables | rev_012_added_tables)
+    assert len(registered_tables) == 42
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18

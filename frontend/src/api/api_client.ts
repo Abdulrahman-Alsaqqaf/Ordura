@@ -32,6 +32,16 @@ import type {
   PaginatedOrderOpsResponse,
 } from "./order_ops_types";
 import type {
+  OutboundEntityType,
+  OutboundSyncEventDTO,
+  OutboundSyncStatus,
+  PartnerCircuitBreakerDTO,
+  PartnerSyncStateDTO,
+  ReconciliationRunDTO,
+  ResyncItemResponse,
+  RetryEventResponse,
+} from "@/api/outbound_sync_types";
+import type {
   ApproveSettlementRequest,
   CancelSettlementRequest,
   CreateSettlementRequest,
@@ -227,4 +237,34 @@ export interface OrduraApiClient {
   get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse>;
   upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown>;
   delete_user_permission(userId: string, permissionId: string): Promise<void>;
+
+  /* Slice S6 — Outbound Catalog Synchronization */
+  list_sync_events(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_id?: string;
+      readonly sync_status?: OutboundSyncStatus;
+      readonly entity_type?: OutboundEntityType;
+      readonly limit?: number;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly OutboundSyncEventDTO[]>;
+  list_sync_states(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_type?: OutboundEntityType;
+      readonly entity_id?: string;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly PartnerSyncStateDTO[]>;
+  list_circuit_breakers(options?: RequestControlOptions): Promise<readonly PartnerCircuitBreakerDTO[]>;
+  retry_sync_event(eventId: string): Promise<RetryEventResponse>;
+  resync_menu_item(
+    menuItemId: string,
+    payload: { readonly integration_ids?: readonly string[] },
+  ): Promise<ResyncItemResponse>;
+  run_sync_reconciliation(payload: {
+    readonly integration_id?: string;
+  }): Promise<readonly ReconciliationRunDTO[]>;
+  list_reconciliation_runs(options?: RequestControlOptions): Promise<readonly ReconciliationRunDTO[]>;
 }

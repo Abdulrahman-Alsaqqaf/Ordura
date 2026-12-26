@@ -179,7 +179,7 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
     render_at("/catalog/pricing", client);
 
     expect((await screen.findAllByText("مندي لحم فاخر")).length).toBeGreaterThanOrEqual(1);
-    expect(await screen.findByText("غير مربوط")).toBeInTheDocument();
+    expect((await screen.findAllByText("غير مربوط")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("محمي")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /تطبيق على الجميع/i }));

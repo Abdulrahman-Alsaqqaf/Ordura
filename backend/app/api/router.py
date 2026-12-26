@@ -9,6 +9,7 @@ from backend.app.api.v1.ingest import router as ingest_router
 from backend.app.api.v1.integrations import router as integrations_router
 from backend.app.api.v1.order_ops import router as order_ops_router
 from backend.app.api.v1.orders import router as orders_router
+from backend.app.api.v1.outbound_sync import router as outbound_sync_router
 from backend.app.api.v1.permissions import router as permissions_router
 from backend.app.api.v1.promotions import router as promotions_router
 from backend.app.api.v1.settlements import router as settlements_router
@@ -28,5 +29,6 @@ api_router.include_router(permissions_router, prefix="/permissions", tags=["Perm
 api_router.include_router(settlements_router, prefix="/settlements", tags=["Settlements"])
 api_router.include_router(catalog_router, prefix="/catalog", tags=["Catalog"])
 api_router.include_router(catalog_s5_router, prefix="/catalog", tags=["Catalog Pricing & Categories"])
+api_router.include_router(outbound_sync_router, prefix="/catalog", tags=["Outbound Catalog Sync"])
 api_router.include_router(promotions_router, prefix="/promotions", tags=["Promotions"])
 api_router.include_router(users_router, prefix="/users", tags=["Users"])

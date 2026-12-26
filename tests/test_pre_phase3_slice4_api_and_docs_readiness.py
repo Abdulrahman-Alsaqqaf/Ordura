@@ -1083,6 +1083,13 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
             ("POST", "/api/v1/users"),
             ("PATCH", "/api/v1/users/{user_id}"),
             ("PUT", "/api/v1/users/{user_id}/branches"),
+            ("GET", "/api/v1/catalog/sync/events"),
+            ("GET", "/api/v1/catalog/sync/states"),
+            ("GET", "/api/v1/catalog/sync/circuit-breakers"),
+            ("POST", "/api/v1/catalog/sync/events/{event_id}/retry"),
+            ("POST", "/api/v1/catalog/sync/resync-item/{menu_item_id}"),
+            ("POST", "/api/v1/catalog/sync/reconcile"),
+            ("GET", "/api/v1/catalog/sync/reconcile/runs"),
         }
     )
     assert snapshot.docs_utility_routes == frozenset(
@@ -1094,7 +1101,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
         }
     )
     assert snapshot.unclassified_hidden_routes == frozenset()
-    assert snapshot.openapi_total == 54
+    assert snapshot.openapi_total == 61
     assert snapshot.operational_routes.isdisjoint(snapshot.functional_routes)
     assert snapshot.docs_utility_routes.isdisjoint(snapshot.functional_routes)
 

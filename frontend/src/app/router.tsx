@@ -75,6 +75,11 @@ const PromotionsPage = lazy(() =>
     default: mod.PromotionsPage,
   })),
 );
+const OutboundSyncPage = lazy(() =>
+  import("@/features/catalog/outbound_sync_page").then((mod) => ({
+    default: mod.OutboundSyncPage,
+  })),
+);
 const UsersPermissionsPage = lazy(() =>
   import("@/features/restaurant/users_permissions_page").then((mod) => ({
     default: mod.UsersPermissionsPage,
@@ -283,6 +288,10 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "/catalog/promotions",
                   element: with_route_suspense(<PromotionsPage />),
+                },
+                {
+                  path: "/catalog/sync",
+                  element: with_route_suspense(<OutboundSyncPage />),
                 },
               ],
             },

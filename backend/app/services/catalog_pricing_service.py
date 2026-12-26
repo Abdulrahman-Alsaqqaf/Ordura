@@ -32,7 +32,9 @@ from backend.app.models.catalog_pricing_models import (
 )
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.menu_models import MenuItem, PartnerMenuItemMapping
+from backend.app.models.outbound_sync_models import PartnerSyncState
 from backend.app.models.partner_integration import Integration
+from backend.app.services.outbound_sync_service import default_outbound_sync_service
 from backend.app.schemas.catalog_s5 import (
     BulkApplyPriceResponse,
     BulkApplyPriceTargetPreview,
@@ -326,11 +328,28 @@ class CatalogPricingService:
                 )
             ).scalars().all()
         }
+        sync_states_rows = (
+            await db.execute(
+                select(PartnerSyncState).where(
+                    PartnerSyncState.tenant_id == tenant_id,
+                    PartnerSyncState.entity_id == item.id,
+                    PartnerSyncState.entity_type.in_(("MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY")),
+                ).order_by(PartnerSyncState.updated_at.asc())
+            )
+        ).scalars().all()
+        # Latest sync state per integration for this menu item
+        latest_state_by_int = {st.integration_id: st for st in sync_states_rows}
         base_curr = (item.currency or "YER").strip().upper()
         partner_dtos: list[MenuItemPartnerPriceDTO] = []
         for integ, dp in integrations:
             ov = overrides.get(integ.id)
+            st = latest_state_by_int.get(integ.id)
             is_mapped = integ.id in mapped_ids
+            resolved_status = (
+                "UNMAPPED"
+                if not is_mapped
+                else (st.sync_status if st is not None else "LOCAL_SAVED")
+            )
             if ov is not None:
                 eff = ov.override_price if ov.override_price is not None else item.base_price
                 partner_dtos.append(
@@ -346,8 +365,12 @@ class CatalogPricingService:
                         currency=(ov.currency or base_curr).strip().upper(),
                         is_override_locked=ov.is_override_locked,
                         is_available=ov.is_available,
-                        sync_status="UNMAPPED" if not is_mapped else "LOCAL_SAVED",
+                        sync_status=resolved_status,  # type: ignore[arg-type]
                         last_applied_base_version=ov.last_applied_base_version,
+                        partner_confirmed_version=st.partner_confirmed_version if st else None,
+                        last_synced_at=st.last_synced_at if st else None,
+                        last_error_code=st.last_error_code if st else None,
+                        last_error_message=st.last_error_message if st else None,
                         updated_at=ov.updated_at,
                     )
                 )
@@ -365,8 +388,12 @@ class CatalogPricingService:
                         currency=base_curr,
                         is_override_locked=False,
                         is_available=item.is_available,
-                        sync_status="UNMAPPED" if not is_mapped else "LOCAL_SAVED",
+                        sync_status=resolved_status,  # type: ignore[arg-type]
                         last_applied_base_version=None,
+                        partner_confirmed_version=st.partner_confirmed_version if st else None,
+                        last_synced_at=st.last_synced_at if st else None,
+                        last_error_code=st.last_error_code if st else None,
+                        last_error_message=st.last_error_message if st else None,
                         updated_at=None,
                     )
                 )
@@ -453,6 +480,16 @@ class CatalogPricingService:
             after=after,
             reason=reason,
         )
+        # Transactional Outbox (S6): enqueue inside SAME DB transaction (respects locked overrides)
+        await default_outbound_sync_service.enqueue_item_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            item=item,
+            operation="PRICE_UPDATE",
+            entity_type="MENU_ITEM",
+            respect_locked_overrides=True,
+        )
         await db.refresh(item)
         return await self._build_pricing_detail(db, tenant_id=tenant_id, item=item)
 
@@ -470,7 +507,7 @@ class CatalogPricingService:
         is_available: bool,
         reason: Optional[str],
     ) -> MenuItemPricingDetailDTO:
-        item = await self._get_item(db, tenant_id=tenant_id, menu_item_id=menu_item_id)
+        item = await self._get_item(db, tenant_id=tenant_id, menu_item_id=menu_item_id, for_update=True)
         integ = (
             await db.execute(
                 select(Integration).where(
@@ -506,7 +543,8 @@ class CatalogPricingService:
             if row is not None
             else {}
         )
-        sync_st = "LOCAL_SAVED" if is_mapped else "UNMAPPED"
+        sync_st = "PENDING" if is_mapped else "UNMAPPED"
+        item.catalog_version += 1
         if row is None:
             row = MenuItemPartnerPrice(
                 tenant_id=tenant_id,
@@ -544,8 +582,20 @@ class CatalogPricingService:
                 "is_override_locked": is_override_locked,
                 "is_available": is_available,
                 "sync_status": sync_st,
+                "catalog_version": item.catalog_version,
             },
             reason=reason,
+        )
+        # Transactional Outbox (S6): enqueue strictly for this single target partner
+        await default_outbound_sync_service.enqueue_item_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            item=item,
+            operation="PRICE_UPDATE",
+            entity_type="PARTNER_PRICE",
+            target_integration_ids=[integ.id],
+            respect_locked_overrides=False,
         )
         return await self._build_pricing_detail(db, tenant_id=tenant_id, item=item)
 
@@ -575,6 +625,16 @@ class CatalogPricingService:
             before=before,
             after={"is_available": item.is_available, "is_active": item.is_active, "catalog_version": item.catalog_version},
             reason=reason,
+        )
+        # Transactional Outbox (S6): enqueue availability update in SAME DB transaction
+        await default_outbound_sync_service.enqueue_item_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            item=item,
+            operation="AVAILABILITY_UPDATE",
+            entity_type="AVAILABILITY",
+            respect_locked_overrides=False,
         )
         await db.refresh(item)
         return await self._build_pricing_detail(db, tenant_id=tenant_id, item=item)
@@ -671,7 +731,38 @@ class CatalogPricingService:
             )
 
         if not dry_run:
+            applied_int_ids: list[uuid.UUID] = []
+            unmapped_int_ids: list[uuid.UUID] = []
+            for t in targets:
+                if t.decision in ("APPLY_CREATE", "APPLY_UPDATE"):
+                    applied_int_ids.append(t.integration_id)
+                elif t.decision == "SKIP_UNMAPPED":
+                    unmapped_int_ids.append(t.integration_id)
+            if applied_int_ids:
+                item.catalog_version += 1
             await db.flush()
+            if applied_int_ids:
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=tenant_id,
+                    actor_user_id=actor_user_id,
+                    item=item,
+                    operation="PRICE_UPDATE",
+                    entity_type="PARTNER_PRICE",
+                    target_integration_ids=applied_int_ids,
+                    respect_locked_overrides=False,
+                )
+            if unmapped_int_ids:
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=tenant_id,
+                    actor_user_id=actor_user_id,
+                    item=item,
+                    operation="PRICE_UPDATE",
+                    entity_type="PARTNER_PRICE",
+                    target_integration_ids=unmapped_int_ids,
+                    respect_locked_overrides=False,
+                )
             await self._audit(
                 db,
                 tenant_id=tenant_id,
@@ -732,6 +823,31 @@ class CatalogPricingService:
                 )
             ).scalars().all()
         )
+        promo_states = (
+            await db.execute(
+                select(PartnerSyncState).where(
+                    PartnerSyncState.tenant_id == tenant_id,
+                    PartnerSyncState.entity_type == "PROMOTION",
+                    PartnerSyncState.entity_id == p.id,
+                )
+            )
+        ).scalars().all()
+        if not promo_states:
+            agg_status = "LOCAL_SAVED"
+        else:
+            st_set = {s.sync_status for s in promo_states}
+            if int_ids and len(promo_states) >= len(int_ids) and st_set == {"SYNCED"}:
+                agg_status = "SYNCED"
+            elif "FAILED" in st_set:
+                agg_status = "FAILED"
+            elif "RETRYING" in st_set:
+                agg_status = "RETRYING"
+            elif "PROCESSING" in st_set:
+                agg_status = "PROCESSING"
+            elif "PENDING" in st_set:
+                agg_status = "PENDING"
+            else:
+                agg_status = "LOCAL_SAVED"
         return PromotionDTO(
             id=p.id,
             title_ar=p.title_ar,
@@ -746,7 +862,7 @@ class CatalogPricingService:
             version=p.version,
             item_ids=item_ids,
             integration_ids=int_ids,
-            sync_status="LOCAL_SAVED",
+            sync_status=agg_status,  # type: ignore[arg-type]
             created_at=p.created_at,
             updated_at=p.updated_at,
         )
@@ -886,6 +1002,16 @@ class CatalogPricingService:
                 "integration_ids": [str(x) for x in set(integration_ids)],
             },
         )
+        # Transactional Outbox (S6): targeted integrations ONLY
+        await default_outbound_sync_service.enqueue_promotion_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            promo=promo,
+            item_ids=list(dict.fromkeys(item_ids)),
+            integration_ids=list(dict.fromkeys(integration_ids)),
+            action="UPSERT" if promo.is_active else "EXPIRE",
+        )
         await db.refresh(promo)
         return await self._promo_to_dto(db, tenant_id=tenant_id, p=promo)
 
@@ -983,6 +1109,34 @@ class CatalogPricingService:
                 "is_active": promo.is_active,
                 "version": promo.version,
             },
+        )
+        eff_items = list(
+            (
+                await db.execute(
+                    select(PromotionItem.menu_item_id).where(
+                        PromotionItem.tenant_id == tenant_id, PromotionItem.promotion_id == promo.id
+                    )
+                )
+            ).scalars().all()
+        )
+        eff_ints = list(
+            (
+                await db.execute(
+                    select(PromotionIntegration.integration_id).where(
+                        PromotionIntegration.tenant_id == tenant_id,
+                        PromotionIntegration.promotion_id == promo.id,
+                    )
+                )
+            ).scalars().all()
+        )
+        await default_outbound_sync_service.enqueue_promotion_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            promo=promo,
+            item_ids=eff_items,
+            integration_ids=eff_ints,
+            action="UPSERT" if promo.is_active else "EXPIRE",
         )
         await db.refresh(promo)
         return await self._promo_to_dto(db, tenant_id=tenant_id, p=promo)

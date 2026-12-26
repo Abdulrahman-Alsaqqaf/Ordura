@@ -10,7 +10,16 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
-PartnerPriceSyncStatus = Literal["LOCAL_SAVED", "UNMAPPED"]
+PartnerPriceSyncStatus = Literal[
+    "LOCAL_SAVED",
+    "PENDING",
+    "PROCESSING",
+    "SYNCED",
+    "RETRYING",
+    "FAILED",
+    "UNMAPPED",
+    "SUPERSEDED",
+]
 PromotionDiscountType = Literal["PERCENTAGE", "FIXED_AMOUNT"]
 CatalogAuditEntityType = Literal[
     "CATEGORY", "MENU_ITEM", "PARTNER_PRICE", "BULK_PRICE_APPLY", "AVAILABILITY", "PROMOTION"
@@ -70,6 +79,10 @@ class MenuItemPartnerPriceDTO(BaseModel):
     is_available: bool
     sync_status: PartnerPriceSyncStatus
     last_applied_base_version: Optional[int] = None
+    partner_confirmed_version: Optional[int] = None
+    last_synced_at: Optional[datetime] = None
+    last_error_code: Optional[str] = None
+    last_error_message: Optional[str] = None
     updated_at: Optional[datetime] = None
 
     @field_serializer("override_price", "effective_price")

@@ -4,7 +4,15 @@
 
 import type { PermissionKey } from "@/api/order_ops_types";
 
-export type PartnerPriceSyncStatus = "LOCAL_SAVED" | "UNMAPPED";
+export type PartnerPriceSyncStatus =
+  | "LOCAL_SAVED"
+  | "PENDING"
+  | "PROCESSING"
+  | "SYNCED"
+  | "RETRYING"
+  | "FAILED"
+  | "UNMAPPED"
+  | "SUPERSEDED";
 export type PromotionDiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
 export type BulkPriceDecision =
   | "APPLY_UPDATE"
@@ -57,6 +65,10 @@ export interface MenuItemPartnerPriceDTO {
   readonly is_available: boolean;
   readonly sync_status: PartnerPriceSyncStatus;
   readonly last_applied_base_version: number | null;
+  readonly partner_confirmed_version?: number | null;
+  readonly last_synced_at?: string | null;
+  readonly last_error_code?: string | null;
+  readonly last_error_message?: string | null;
   readonly updated_at: string | null;
 }
 

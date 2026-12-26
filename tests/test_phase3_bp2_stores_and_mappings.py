@@ -1561,8 +1561,8 @@ def test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 52
-    assert snapshot.openapi_total == 54
+    assert len(snapshot.functional_routes) == 59
+    assert snapshot.openapi_total == 61
     assert len(snapshot.docs_utility_routes) == 4
 
     schema = app.openapi()
@@ -1586,6 +1586,13 @@ def test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_
         "/api/v1/catalog/items/{menu_item_id}/apply-price/preview": {"post"},
         "/api/v1/catalog/items/{menu_item_id}/apply-price": {"post"},
         "/api/v1/catalog/audit-events": {"get"},
+        "/api/v1/catalog/sync/events": {"get"},
+        "/api/v1/catalog/sync/states": {"get"},
+        "/api/v1/catalog/sync/circuit-breakers": {"get"},
+        "/api/v1/catalog/sync/events/{event_id}/retry": {"post"},
+        "/api/v1/catalog/sync/resync-item/{menu_item_id}": {"post"},
+        "/api/v1/catalog/sync/reconcile": {"post"},
+        "/api/v1/catalog/sync/reconcile/runs": {"get"},
     }
     assert "/api/v1/catalog/unmapped-items" not in paths
 

@@ -37,7 +37,11 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.models.menu_models import MenuItem
+from backend.app.services.outbound_sync_service import default_outbound_sync_service
 
 from backend.app.api.deps import (
     get_db,
@@ -293,10 +297,35 @@ async def create_menu_item(
     perm_service: PermissionService = Depends(get_permission_service),
 ) -> MenuItemDTO:
     await _enforce_catalog_permission(db, perm_service, principal, "catalog.manage_prices")
+    real_db = isinstance(db, AsyncSession)
     try:
-        return await service.create_menu_item(
-            db, principal, payload, permission_verified=True
+        dto = await service.create_menu_item(
+            db,
+            principal,
+            payload,
+            permission_verified=True,
+            commit=not real_db,
         )
+        if real_db:
+            item_obj = (
+                await db.execute(
+                    select(MenuItem).where(
+                        MenuItem.tenant_id == principal.tenant_id, MenuItem.id == dto.id
+                    )
+                )
+            ).scalar_one_or_none()
+            if item_obj is not None:
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=principal.tenant_id,
+                    actor_user_id=principal.user_id,
+                    item=item_obj,
+                    operation="ITEM_UPSERT",
+                    entity_type="MENU_ITEM",
+                    skip_integrations_without_mapping=True,
+                )
+            await db.commit()
+        return dto
     except CatalogSkuConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -352,10 +381,40 @@ async def update_menu_item(
         else "catalog.manage_prices"
     )
     await _enforce_catalog_permission(db, perm_service, principal, req_perm)
+    real_db = isinstance(db, AsyncSession)
     try:
-        return await service.update_menu_item(
-            db, principal, menu_item_id, payload, permission_verified=True
+        dto = await service.update_menu_item(
+            db,
+            principal,
+            menu_item_id,
+            payload,
+            permission_verified=True,
+            commit=not real_db,
         )
+        if real_db:
+            item_obj = (
+                await db.execute(
+                    select(MenuItem)
+                    .where(
+                        MenuItem.tenant_id == principal.tenant_id, MenuItem.id == menu_item_id
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if item_obj is not None:
+                item_obj.catalog_version += 1
+                await db.flush()
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=principal.tenant_id,
+                    actor_user_id=principal.user_id,
+                    item=item_obj,
+                    operation="ITEM_UPSERT",
+                    entity_type="MENU_ITEM",
+                    skip_integrations_without_mapping=True,
+                )
+            await db.commit()
+        return dto
     except CatalogItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

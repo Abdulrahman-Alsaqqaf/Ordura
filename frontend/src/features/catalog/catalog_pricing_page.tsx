@@ -31,6 +31,10 @@ import {
   use_categories_query,
   use_items_pricing_query,
 } from "@/features/catalog/use_catalog_s5_queries";
+import {
+  SYNC_STATUS_META,
+  use_sync_mutations,
+} from "@/features/catalog/use_outbound_sync_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
@@ -44,6 +48,7 @@ export function CatalogPricingPage() {
   const categoriesQuery = use_categories_query();
   const pricingQuery = use_items_pricing_query();
   const permsQuery = use_my_permissions_query(undefined);
+  const syncMutations = use_sync_mutations();
 
   const perms = useMemo(
     () =>
@@ -148,7 +153,7 @@ export function CatalogPricingPage() {
       });
       setBanner({
         tone: "success",
-        text: "تم حفظ السعر الأساسي محلياً (المزامنة الخارجية مؤجلة إلى S6).",
+        text: "تم حفظ السعر الأساسي وإدراجه في طابور المزامنة الصادرة (Outbox).",
       });
     } catch {
       setBanner({ tone: "error", text: "تحقق من صحة السعر العشري (3 خانات كحد أقصى) ورمز العملة ISO." });
@@ -246,8 +251,8 @@ export function CatalogPricingPage() {
             الأسعار المركزية والأقسام والتوفر
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            حالة محلية مطلوبة (LOCAL_SAVED / UNMAPPED) — المزامنة الخارجية مع الشركاء وOutbox/Retry
-            تُنفَّذ في S6 ولا يُعرض أي تحديث كـ Synced هنا.
+            حالة المزامنة الصادرة تُدار عبر Outbox دائم (S6) — لا تُعرض «متزامن (مؤكد)» إلا بعد
+            استلام تأكيد فعلي من الشريك.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -501,25 +506,70 @@ export function CatalogPricingPage() {
                           </div>
                           <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
                             الفعلي: {format_money(pp.effective_price, { currency: pp.currency, fractionDigits: 3 })} ·{" "}
-                            {pp.sync_status === "UNMAPPED" ? "غير مربوط (تُتخطى المزامنة)" : "محفوظ محلياً (S6)"}
+                            <Badge variant={(SYNC_STATUS_META[pp.sync_status]?.variant ?? "neutral") as never}>
+                              {SYNC_STATUS_META[pp.sync_status]?.labelAr ?? pp.sync_status}
+                            </Badge>
+                            {pp.partner_confirmed_version ? ` · مؤكد v${pp.partner_confirmed_version}` : ""}
                           </p>
+                          {pp.last_synced_at ? (
+                            <p className="m-0 text-[11px] text-[var(--color-status-success-fg)]">
+                              آخر نجاح: {format_datetime_ar(pp.last_synced_at)}
+                            </p>
+                          ) : null}
+                          {pp.last_error_message && pp.sync_status !== "SYNCED" ? (
+                            <p className="m-0 text-[11px] text-[var(--color-status-danger-fg)]">
+                              {pp.last_error_message}
+                            </p>
+                          ) : null}
                         </div>
-                        {canManagePrices ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setOvTarget(pp);
-                              setOvPrice(pp.override_price ?? activeItem.base_price);
-                              setOvLocked(pp.is_override_locked || pp.override_price !== null);
-                              setOvAvailable(pp.is_available);
-                              setOvReason("");
-                            }}
-                          >
-                            تخصيص
-                          </Button>
-                        ) : null}
+                        <div className="flex items-center gap-1.5">
+                          {canManagePrices && pp.is_mapped ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              isLoading={syncMutations.resyncItem.isPending}
+                              onClick={() => {
+                                setBanner(null);
+                                void syncMutations.resyncItem
+                                  .mutateAsync({
+                                    menuItemId: activeItem.id,
+                                    integrationIds: [pp.integration_id],
+                                  })
+                                  .then(() =>
+                                    setBanner({
+                                      tone: "success",
+                                      text: `أُدرج تحديث مزامنة يدوي للشريك ${pp.source_name}.`,
+                                    }),
+                                  )
+                                  .catch(() =>
+                                    setBanner({
+                                      tone: "error",
+                                      text: "تعذّر إدراج طلب إعادة المزامنة.",
+                                    }),
+                                  );
+                              }}
+                            >
+                              مزامنة
+                            </Button>
+                          ) : null}
+                          {canManagePrices ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setOvTarget(pp);
+                                setOvPrice(pp.override_price ?? activeItem.base_price);
+                                setOvLocked(pp.is_override_locked || pp.override_price !== null);
+                                setOvAvailable(pp.is_available);
+                                setOvReason("");
+                              }}
+                            >
+                              تخصيص
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                     ))}
                   </div>

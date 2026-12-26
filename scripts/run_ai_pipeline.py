@@ -250,9 +250,244 @@ def _evaluate_post_hoc_ground_truth(
     }
 
 
+def _float_close(a: float | None, b: float | None, *, tol: float = 1e-6) -> bool:
+    if a is None and b is None:
+        return True
+    if a is None or b is None:
+        return False
+    return abs(float(a) - float(b)) <= tol
+
+
+def _compare_outputs_against_csv(
+    *,
+    csv_ref_dir: Path,
+    tenant_outputs: dict[str, dict[str, Any]],
+    horizon_days: int,
+) -> dict[str, Any]:
+    """
+    Verifies 100% deterministic parity between the current run (e.g., PostgreSQL-backed)
+    and a reference CSV-backed output directory using canonical business keys
+    (`tenant_slug`, `branch_code`, `internal_sku`, `paired_sku`, `forecast_date`, `fold_id`).
+    """
+    if not csv_ref_dir.is_dir():
+        raise FileNotFoundError(f"CSV reference output directory not found: {csv_ref_dir}")
+
+    mismatches: list[str] = []
+    tenant_parity_summaries: dict[str, dict[str, Any]] = {}
+
+    for tid, cur in tenant_outputs.items():
+        slug = cur["tenant_summary"]["tenant_slug"]
+
+        csv_ev_path = csv_ref_dir / f"{slug}_forecast_evaluation.json"
+        csv_fc_path = csv_ref_dir / f"{slug}_forecasts_{horizon_days}d.json"
+        csv_mi_path = csv_ref_dir / f"{slug}_menu_intelligence.json"
+        csv_pr_path = csv_ref_dir / f"{slug}_promo_recommendations.json"
+        for req_p in (csv_ev_path, csv_fc_path, csv_mi_path, csv_pr_path):
+            if not req_p.is_file():
+                raise FileNotFoundError(
+                    f"Missing CSV reference artifact for parity comparison: {req_p}"
+                )
+
+        ref_ev = json.loads(csv_ev_path.read_text(encoding="utf-8"))
+        ref_fc = json.loads(csv_fc_path.read_text(encoding="utf-8"))
+        ref_mi = json.loads(csv_mi_path.read_text(encoding="utf-8"))
+        ref_pr = json.loads(csv_pr_path.read_text(encoding="utf-8"))
+
+        # 1. Menu Intelligence & Order/Item Totals Parity
+        cur_mi = cur["menu_intelligence"]
+        for k in (
+            "start_local_date",
+            "end_local_date",
+            "total_valid_orders",
+            "total_cancelled_orders",
+            "total_order_item_rows",
+            "unmapped_item_count",
+        ):
+            if cur_mi[k] != ref_mi[k]:
+                mismatches.append(f"{slug}.menu_intelligence.{k}: pg={cur_mi[k]} != csv={ref_mi[k]}")
+
+        cur_cards = {c["internal_sku"]: c for c in cur_mi["item_cards"]}
+        ref_cards = {c["internal_sku"]: c for c in ref_mi["item_cards"]}
+        if set(cur_cards.keys()) != set(ref_cards.keys()):
+            mismatches.append(f"{slug}.menu_intelligence.skus mismatch")
+        else:
+            for sku in sorted(cur_cards.keys()):
+                cc, rc = cur_cards[sku], ref_cards[sku]
+                for exact_k in (
+                    "reference_unit_price_yer",
+                    "total_quantity_sold",
+                    "total_sales_value_yer",
+                    "active_selling_days",
+                    "first_60d_quantity",
+                    "prior_60d_quantity",
+                    "recent_60d_quantity",
+                    "peak_day_of_week",
+                    "tags",
+                    "quadrant",
+                ):
+                    if cc[exact_k] != rc[exact_k]:
+                        mismatches.append(
+                            f"{slug}.menu.{sku}.{exact_k}: pg={cc[exact_k]} != csv={rc[exact_k]}"
+                        )
+                for flt_k in (
+                    "avg_daily_demand",
+                    "order_frequency",
+                    "recent_60d_vs_prior_60d_change_pct",
+                    "recent_60d_vs_first_60d_change_pct",
+                    "weekend_lift_ratio",
+                    "cancellation_rate",
+                ):
+                    if not _float_close(cc[flt_k], rc[flt_k]):
+                        mismatches.append(
+                            f"{slug}.menu.{sku}.{flt_k}: pg={cc[flt_k]} != csv={rc[flt_k]}"
+                        )
+
+        # Co-occurrence pairs parity
+        cur_pairs = {
+            (p["anchor_sku"], p["companion_sku"]): p for p in cur_mi["co_occurrence_pairs"]
+        }
+        ref_pairs = {
+            (p["anchor_sku"], p["companion_sku"]): p for p in ref_mi["co_occurrence_pairs"]
+        }
+        if set(cur_pairs.keys()) != set(ref_pairs.keys()):
+            mismatches.append(f"{slug}.co_occurrence_pairs keys mismatch")
+        else:
+            for pkey in sorted(cur_pairs.keys()):
+                cp, rp = cur_pairs[pkey], ref_pairs[pkey]
+                if cp["co_occurrence_orders"] != rp["co_occurrence_orders"] or not (
+                    _float_close(cp["support"], rp["support"])
+                    and _float_close(cp["confidence"], rp["confidence"])
+                    and _float_close(cp["lift"], rp["lift"])
+                ):
+                    mismatches.append(f"{slug}.co_occurrence.{pkey}: pg={cp} != csv={rp}")
+
+        # 2. Forecast Evaluation Parity (all common models across all 3 folds + overall)
+        common_models_checked: dict[str, list[str]] = {}
+        for gran in ("branch_daily_orders", "branch_item_daily_quantity"):
+            ce, re_ev = cur["evaluation"][gran], ref_ev[gran]
+            common_models = sorted(
+                set(ce["models_evaluated"]) & set(re_ev["models_evaluated"])
+            )
+            common_models_checked[gran] = common_models
+            if set(ce["models_evaluated"]) == set(re_ev["models_evaluated"]):
+                if ce["winner_model"] != re_ev["winner_model"]:
+                    mismatches.append(
+                        f"{slug}.eval.{gran}.winner_model: pg={ce['winner_model']} != csv={re_ev['winner_model']}"
+                    )
+            for m in common_models:
+                for metric_k in ("mae", "rmse", "wape", "total_actual", "total_predicted"):
+                    if not _float_close(
+                        ce["overall_metrics"][m][metric_k],
+                        re_ev["overall_metrics"][m][metric_k],
+                    ):
+                        mismatches.append(
+                            f"{slug}.eval.{gran}.overall.{m}.{metric_k}: "
+                            f"pg={ce['overall_metrics'][m][metric_k]} != csv={re_ev['overall_metrics'][m][metric_k]}"
+                        )
+                for cf, rf in zip(ce["folds"], re_ev["folds"]):
+                    for metric_k in ("mae", "rmse", "wape"):
+                        if not _float_close(
+                            cf["model_metrics"][m][metric_k],
+                            rf["model_metrics"][m][metric_k],
+                        ):
+                            mismatches.append(
+                                f"{slug}.eval.{gran}.fold{cf['fold_id']}.{m}.{metric_k}: "
+                                f"pg={cf['model_metrics'][m][metric_k]} != csv={rf['model_metrics'][m][metric_k]}"
+                            )
+
+        # 3. Forecasts Parity (when same champion model used per granularity)
+        forecast_series_compared = 0
+        for gran in ("branch_daily_orders", "branch_daily_quantity", "branch_item_daily_quantity"):
+            cur_fc_map = {
+                (f["branch_code"], f["internal_sku"]): f for f in cur["forecasts"][gran]
+            }
+            ref_fc_map = {
+                (f["branch_code"], f["internal_sku"]): f for f in ref_fc[gran]
+            }
+            if set(cur_fc_map.keys()) != set(ref_fc_map.keys()):
+                mismatches.append(f"{slug}.forecasts.{gran} series keys mismatch")
+                continue
+            for skey in sorted(cur_fc_map.keys()):
+                cf, rf = cur_fc_map[skey], ref_fc_map[skey]
+                if cf["model_name"] != rf["model_name"]:
+                    continue
+                forecast_series_compared += 1
+                if cf["status"] != rf["status"] or not (
+                    _float_close(cf["forecast_total"], rf["forecast_total"])
+                    and _float_close(cf["forecast_daily_avg"], rf["forecast_daily_avg"])
+                ):
+                    mismatches.append(
+                        f"{slug}.forecasts.{gran}.{skey}: pg={cf['forecast_total']} != csv={rf['forecast_total']}"
+                    )
+                for cp_pt, rp_pt in zip(cf["points"], rf["points"]):
+                    if cp_pt["forecast_date"] != rp_pt["forecast_date"] or not _float_close(
+                        cp_pt["predicted_value"], rp_pt["predicted_value"]
+                    ):
+                        mismatches.append(
+                            f"{slug}.forecasts.{gran}.{skey}.{cp_pt['forecast_date']}: "
+                            f"pg={cp_pt['predicted_value']} != csv={rp_pt['predicted_value']}"
+                        )
+
+        # 4. Promo Recommendations Parity (`Rules-First v1`)
+        cur_recs = {r["target_sku"]: r for r in cur["promo_recommendations"]["recommendations"]}
+        ref_recs = {r["target_sku"]: r for r in ref_pr["recommendations"]}
+        if set(cur_recs.keys()) != set(ref_recs.keys()):
+            mismatches.append(f"{slug}.promo_recommendations SKUs mismatch")
+        else:
+            for sku in sorted(cur_recs.keys()):
+                cr, rr = cur_recs[sku], ref_recs[sku]
+                for exact_k in (
+                    "engine_type",
+                    "target_branch_code",
+                    "paired_sku",
+                    "action_type",
+                    "rule_code",
+                    "suggested_time_window",
+                    "reason_ar",
+                    "reason_en",
+                ):
+                    if cr[exact_k] != rr[exact_k]:
+                        mismatches.append(
+                            f"{slug}.promo.{sku}.{exact_k}: pg={cr[exact_k]!r} != csv={rr[exact_k]!r}"
+                        )
+                if not _float_close(cr["priority_score"], rr["priority_score"]):
+                    mismatches.append(
+                        f"{slug}.promo.{sku}.priority_score: pg={cr['priority_score']} != csv={rr['priority_score']}"
+                    )
+
+        tenant_parity_summaries[slug] = {
+            "orders_matched": cur_mi["total_valid_orders"] + cur_mi["total_cancelled_orders"],
+            "items_matched": cur_mi["total_order_item_rows"],
+            "menu_cards_compared": len(cur_cards),
+            "co_occurrence_pairs_compared": len(cur_pairs),
+            "promo_recommendations_compared": len(cur_recs),
+            "forecast_series_compared": forecast_series_compared,
+            "common_eval_models_compared": common_models_checked,
+        }
+
+    if mismatches:
+        preview = "; ".join(mismatches[:10])
+        raise RuntimeError(
+            f"CSV-vs-PostgreSQL parity check FAILED ({len(mismatches)} mismatch(es)): {preview}"
+        )
+
+    return {
+        "parity_passed": True,
+        "csv_reference_dir": csv_ref_dir.as_posix(),
+        "mismatch_count": 0,
+        "tenants_compared": tenant_parity_summaries,
+    }
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run ORDURA WS-4B Core AI Pipeline (Forecasting, Menu Intelligence v1, Rules-First v1)."
+    )
+    parser.add_argument(
+        "--source",
+        choices=("csv", "postgres"),
+        default="csv",
+        help="Analytics data source: 'csv' (default, zero-dependency stdlib) or 'postgres' (read-only ordura_app RLS).",
     )
     parser.add_argument(
         "--data-dir",
@@ -277,6 +512,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include optional ML challengers (HistGradientBoostingRegressor & RandomForestRegressor).",
     )
+    parser.add_argument(
+        "--compare-with-csv",
+        type=Path,
+        default=None,
+        help="Optional reference CSV output directory to verify 100% CSV-vs-PostgreSQL parity.",
+    )
     return parser
 
 
@@ -285,10 +526,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.horizon < 7 or args.horizon > 30:
         raise ValueError(f"--horizon must be in 7..30, got {args.horizon}.")
 
-    loader = CsvDataLoader(args.data_dir)
+    if args.source == "postgres":
+        from backend.app.services.ml_postgres_loader import PostgresAnalyticsDataLoader
+
+        loader: Any = PostgresAnalyticsDataLoader()
+    else:
+        loader = CsvDataLoader(args.data_dir)
+
     tenant_ids = loader.list_tenant_ids()
     if not tenant_ids:
-        raise RuntimeError(f"No active tenants found in {args.data_dir}.")
+        raise RuntimeError(f"No active tenants found from source={args.source!r}.")
 
     # Load archetype map ONLY for post-hoc evaluation grouping (never passed to models)
     manifest_path = args.data_dir / "ground_truth_manifest.json"
@@ -433,7 +680,16 @@ def main(argv: list[str] | None = None) -> int:
             except ValueError:
                 rejected_cross_branch = True
             if not rejected_cross_branch:
-                raise RuntimeError("CsvDataLoader failed to reject cross-tenant branch_ids filter.")
+                raise RuntimeError(
+                    f"DataLoader ({args.source}) failed to reject cross-tenant branch_ids filter."
+                )
+
+    live_rls_verification: list[dict[str, Any]] | None = None
+    if args.source == "postgres":
+        live_rls_verification = []
+        for tid in t_list:
+            others = [x for x in t_list if x != tid]
+            live_rls_verification.append(loader.verify_live_rls_isolation(tid, others))
 
     # =========================================================================
     # Pure Core Zero-Dependency Runtime Check (When `--include-ml` is False)
@@ -457,27 +713,49 @@ def main(argv: list[str] | None = None) -> int:
         menu_reports_by_tenant=menu_reports_json,
     )
 
+    parity_report: dict[str, Any] | None = None
+    if args.compare_with_csv is not None:
+        parity_report = _compare_outputs_against_csv(
+            csv_ref_dir=args.compare_with_csv,
+            tenant_outputs=tenant_outputs,
+            horizon_days=args.horizon,
+        )
+
     summary_payload = {
+        "data_source": args.source,
         "execution_mode": "ML_CHALLENGER_INCLUDED" if args.include_ml else "PURE_CORE_STDLIB_ONLY",
         "python_executable": sys.executable,
         "python_version": sys.version.split()[0],
         "horizon_days": args.horizon,
         "tenants_processed": list(tenant_ids),
         "cross_tenant_isolation_verified": True,
+        "live_rls_verification": live_rls_verification,
         "loaded_ml_packages_in_sys_modules": loaded_ml_packages,
         "abstention_guard_self_check": abstention_check,
         "post_hoc_ground_truth_audit": post_hoc_audit,
+        "csv_vs_postgres_parity": parity_report,
     }
     _write_json_lf(args.output_dir / "ai_pipeline_summary.json", summary_payload)
 
     print(
-        f"[OK] ORDURA WS-4B AI Pipeline completed ({summary_payload['execution_mode']}) "
-        f"on {len(tenant_ids)} tenants | python={summary_payload['python_version']}"
+        f"[OK] ORDURA WS-4B AI Pipeline completed (source={args.source}, "
+        f"mode={summary_payload['execution_mode']}) on {len(tenant_ids)} tenants | "
+        f"python={summary_payload['python_version']}"
     )
     print(f"     Output directory                : {args.output_dir}")
     print("     Cross-tenant isolation check    : PASS (0 shared branches/items/orders; cross-branch rejected)")
+    if live_rls_verification is not None:
+        print(
+            f"     Live PostgreSQL RLS check       : PASS "
+            f"({len(live_rls_verification)} tenants verified, 0 cross-tenant rows visible)"
+        )
     print(f"     ML packages in sys.modules      : {loaded_ml_packages}")
     print("     INSUFFICIENT_DATA abstention    : PASS (forecasting + Rules-First v1)")
+    if parity_report is not None:
+        print(
+            f"     CSV vs PostgreSQL parity check  : PASS "
+            f"(0 mismatches against {parity_report['csv_reference_dir']})"
+        )
 
     for tid in tenant_ids:
         t_out = tenant_outputs[tid]

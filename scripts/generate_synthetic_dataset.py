@@ -1315,6 +1315,17 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run comprehensive REV_006, hash, arithmetic, T53 hygiene, and determinism verification.",
     )
+    parser.add_argument(
+        "--target",
+        choices=("csv", "postgres", "both"),
+        default="csv",
+        help="Output target: 'csv' (default, zero-dependency stdlib), 'postgres' (load into ordura_dev via T45), or 'both'.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="When --target includes 'postgres', validate DB guard & plan without connecting to PostgreSQL.",
+    )
     return parser
 
 
@@ -1323,6 +1334,18 @@ def main(argv: list[str] | None = None) -> int:
     config = SyntheticGeneratorConfig(seed=args.seed, days=args.days)
 
     dataset = generate_synthetic_dataset(config)
+
+    if args.target == "postgres":
+        with tempfile.TemporaryDirectory(prefix="ordura_synth_pg_stage_") as stage_dir:
+            summary = export_synthetic_dataset_to_csv(dataset, Path(stage_dir))
+            if args.verify:
+                run_comprehensive_verification(summary, config=config)
+            from scripts.load_synthetic_to_postgres import load_csv_dataset_to_postgres
+
+            pg_report = load_csv_dataset_to_postgres(summary.output_dir, dry_run=args.dry_run)
+            print(json.dumps(pg_report, indent=2, ensure_ascii=False))
+        return 0
+
     summary = export_synthetic_dataset_to_csv(dataset, args.output)
 
     total_bytes = sum(a.size_bytes for a in summary.csv_artifacts) + summary.manifest_path.stat().st_size
@@ -1355,6 +1378,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"     5. T53 synthetic hygiene & PII guard : PASS ({report['t53_forbidden_markers_checked']} forbidden markers scanned)")
         print("     6. Byte-for-byte seed determinism    : PASS (identical SHA-256 across independent re-run)")
+
+    if args.target == "both":
+        from scripts.load_synthetic_to_postgres import load_csv_dataset_to_postgres
+
+        pg_report = load_csv_dataset_to_postgres(summary.output_dir, dry_run=args.dry_run)
+        print("[POSTGRES LOAD]", json.dumps(pg_report, indent=2, ensure_ascii=False))
 
     return 0
 

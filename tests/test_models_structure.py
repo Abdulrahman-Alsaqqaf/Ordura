@@ -93,7 +93,7 @@ REV_006_ADDED_FUNCTIONS: frozenset[str] = frozenset(
 REV_006_CURRENT_TABLES: frozenset[str] = REV_005_CURRENT_TABLES | REV_006_ADDED_TABLES
 REV_006_EXPECTED_FUNCTION_COUNT: int = 23
 
-# Forward product slices (`ADR-009` Migration 007 + `ADR-008` Migration 008)
+# Forward product slices (`ADR-008` Migration 007 + Migration 008)
 REV_007_ID = "c3d4e5f60707"
 REV_007_ADDED_TABLES: frozenset[str] = frozenset({"permissions", "user_permissions"})
 REV_007_CURRENT_TABLES: frozenset[str] = REV_006_CURRENT_TABLES | REV_007_ADDED_TABLES

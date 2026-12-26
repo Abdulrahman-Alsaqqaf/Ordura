@@ -89,7 +89,7 @@ __all__ = [
     # Auth Sessions & Refresh Rotation (2 active — Pre-Phase 3 Gate / Migration 006)
     "AuthSession",
     "AuthRefreshToken",
-    # Dynamic Branch-Scoped Permissions (2 active — ADR-009 / Migration 007)
+    # Dynamic Branch-Scoped Permissions (2 active — ADR-008 / Migration 007)
     "Permission",
     "UserPermission",
     # Restaurant Order Operations Lifecycle (2 active — ADR-008 / Migration 008)

@@ -1,5 +1,5 @@
 """
-Dynamic Branch-Scoped Permissions Models (`ADR-009`, `Migration 007`).
+Dynamic Branch-Scoped Permissions Models (`ADR-008`, `Migration 007`).
 
 Built cleanly ON TOP of existing `Custom Auth` (`users`, `user_branch_assignments`,
 `auth_sessions`, `auth_refresh_tokens`) without replacing it:
@@ -55,7 +55,7 @@ INITIAL_PERMISSION_KEYS: frozenset[str] = frozenset(k for k, _, _ in INITIAL_PER
 
 
 class Permission(Base):
-    """Platform-level catalog of supported dynamic permission keys (`ADR-009`)."""
+    """Platform-level catalog of supported dynamic permission keys (`ADR-008`)."""
 
     __tablename__ = "permissions"
 
@@ -80,7 +80,7 @@ class Permission(Base):
 
 class UserPermission(Base):
     """
-    Tenant-scoped explicit allow/deny permission override (`ADR-009`).
+    Tenant-scoped explicit allow/deny permission override (`ADR-008`).
 
     - `branch_id IS NULL`: tenant-wide override for `user_id`.
     - `branch_id IS NOT NULL`: branch-specific override (takes precedence over tenant-wide

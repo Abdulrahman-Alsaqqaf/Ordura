@@ -1,6 +1,6 @@
 """
-Focused offline unit tests for Product Slices S1 (`ADR-009` Dynamic Permissions)
-and S2 (`ADR-008` Order Operations Lifecycle).
+Focused offline unit tests for Product Slices S1 (Dynamic Permissions)
+and S2 (Order Operations Lifecycle) under unified `ADR-008`.
 """
 
 from __future__ import annotations

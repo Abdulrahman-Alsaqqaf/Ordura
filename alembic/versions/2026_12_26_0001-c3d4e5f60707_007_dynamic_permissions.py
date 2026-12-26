@@ -4,7 +4,7 @@ Revision ID: c3d4e5f60707
 Revises: b2c3d4e5f606
 Create Date: 2026-12-26 00:01:00.000000
 
-ORDURA Product Slice S1 (`ADR-009`): Dynamic Tenant & Branch-Scoped Permissions
+ORDURA Product Slice S1 (`ADR-008`): Dynamic Tenant & Branch-Scoped Permissions
 layered cleanly ON TOP of `Custom Auth` (`Migrations 001–006`).
 """
 

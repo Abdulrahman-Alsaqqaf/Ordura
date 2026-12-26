@@ -1,5 +1,5 @@
 """
-Dynamic Branch-Scoped Permissions Service (`ADR-009`, Slice S1).
+Dynamic Branch-Scoped Permissions Service (`ADR-008`, Slice S1).
 
 Pure evaluation logic + DB-authoritative enforcement under direct `ordura_app` RLS:
 - `PLATFORM_SUPER_ADMIN`: zero tenant permissions (always denied `403`).

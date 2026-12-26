@@ -465,7 +465,7 @@ async def require_restaurant_admin_user(
 
 def require_permission(permission_key: str):
     """
-    Dynamic permission dependency factory (`ADR-009`, Slice S1).
+    Dynamic permission dependency factory (`ADR-008`, Slice S1).
 
     Composes directly on `require_tenant_dashboard_user`, enforcing DB-authoritative
     `user_permissions` + `user_branch_assignments` under direct `ordura_app` `FORCE RLS`.

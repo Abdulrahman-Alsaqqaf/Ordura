@@ -1,5 +1,5 @@
 """
-ORDURA Dynamic Permissions Management Endpoints (`/api/v1/permissions` — Slice S1, `ADR-009`).
+ORDURA Dynamic Permissions Management Endpoints (`/api/v1/permissions` — Slice S1, `ADR-008`).
 
 Exposes 5 tenant-scoped endpoints enforcing DB-authoritative dynamic permissions,
 `Tenant`/`Branch` isolation under `ordura_app` `FORCE RLS`, and `security_audit_logs`.

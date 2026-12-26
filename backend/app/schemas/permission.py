@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for Dynamic Permissions (`ADR-009`, Slice S1)."""
+"""Pydantic v2 schemas for Dynamic Permissions (`ADR-008`, Slice S1)."""
 
 from __future__ import annotations
 

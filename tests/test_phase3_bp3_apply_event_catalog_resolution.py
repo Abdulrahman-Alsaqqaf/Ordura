@@ -1374,6 +1374,7 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
         "2026_12_26_0004-f6a708091010_010_catalog_pricing_and_promotions.py",
         "2026_12_26_0005-a7b809101111_011_cashier_role.py",
         "2026_12_26_0006-b8c90a111212_012_outbound_catalog_sync.py",
+        "2026_12_26_0007-c9d01b221313_013_order_status_outbox_and_catalog_metadata.py",
     }.issubset(mig_files)
 
     # 6. `conftest.py` offline test registration check (F-14)

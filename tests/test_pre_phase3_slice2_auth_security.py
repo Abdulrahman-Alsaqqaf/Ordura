@@ -1864,7 +1864,7 @@ def test_slice2_g_migration_006_static_orm_parity_and_frozen_001_to_005_untouche
     rev_ids = [r.revision for r in all_revs]
     assert len(rev_ids) == len(set(rev_ids)), "Duplicate Alembic revision ID detected."
     heads = sd.get_heads()
-    assert len(heads) == 1 and heads[0] in {REV_006, "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212"}
+    assert len(heads) == 1 and heads[0] in {REV_006, "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212", "c9d01b221313"}
     rev006 = sd.get_revision(REV_006)
     assert rev006 is not None
     assert rev006.down_revision == REV_005

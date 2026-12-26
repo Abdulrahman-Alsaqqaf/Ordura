@@ -226,9 +226,6 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert registered_tables == REV_013_CURRENT_TABLES
     assert len(registered_tables) == 43
     assert REV_013_EXPECTED_FUNCTION_COUNT == 26
-    assert registered_tables == REV_012_CURRENT_TABLES
-    assert len(registered_tables) == 42
-    assert REV_012_EXPECTED_FUNCTION_COUNT == 26
 
 
 def test_tenants_table_structure():

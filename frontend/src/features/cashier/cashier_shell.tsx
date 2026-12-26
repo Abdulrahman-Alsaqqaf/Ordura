@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, LogOut, ReceiptText } from "lucide-react";
+import { ArrowRight, BellRing, Clock, ListOrdered, LogOut, ReceiptText, Tags, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
@@ -9,9 +9,9 @@ import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
 
 const CASHIER_TABS = [
-  { to: "/cashier", labelAr: "الطلبات والتشغيل", end: true },
-  { to: "/cashier/exceptions", labelAr: "الملغاة والتنبيهات", end: false },
-  { to: "/cashier/settlements", labelAr: "التسويات المالية", end: false },
+  { to: "/cashier", labelAr: "الطلبات والتشغيل", icon: ListOrdered, end: true },
+  { to: "/cashier/exceptions", icon: BellRing, labelAr: "الملغاة والتنبيهات", end: false },
+  { to: "/cashier/settlements", icon: Wallet, labelAr: "التسويات المالية", end: false },
 ] as const;
 
 const CLOCK_REFRESH_MS = 15_000;
@@ -67,11 +67,11 @@ export function CashierShell() {
 
       {/* Navy #0B2E3B Horizontal Command Header with Orange #F97316 Accent */}
       <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b-2 border-[var(--primitive-orange-500)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
-        <div className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-1.5 sm:px-5 xl:py-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <OrduraLogo variant="app-mark" size="md" product="cashier" decorative />
+        <div className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 py-1.5 min-[380px]:gap-x-4 min-[380px]:px-4 sm:px-5 xl:py-0">
+          <div className="flex flex-1 xl:flex-none items-center gap-2 min-w-0">
+            <OrduraLogo variant="app-mark" size="md" product="cashier" className="max-[380px]:hidden" decorative />
             <div className="min-w-0 leading-tight">
-              <p className="ltr-isolate m-0 truncate font-sans text-sm font-bold tracking-[0.06em] text-[var(--color-rail-fg)]">
+              <p className="ltr-isolate m-0 font-sans text-[0.6875rem] min-[380px]:text-xs sm:text-sm font-bold sm:tracking-[0.06em] text-[var(--color-rail-fg)]">
                 ORDURA Cashier
               </p>
               <p className="m-0 truncate text-xs text-[var(--color-rail-muted)]">
@@ -82,7 +82,7 @@ export function CashierShell() {
 
           <nav
             aria-label="أقسام كاشير التوصيل"
-            className="flex items-center gap-1 overflow-x-auto"
+            className="order-last flex w-full items-center gap-1 overflow-x-auto xl:order-none xl:w-auto"
           >
             {CASHIER_TABS.map((tab) => (
               <NavLink
@@ -91,32 +91,36 @@ export function CashierShell() {
                 end={tab.end}
                 className={({ isActive }) =>
                   cn(
-                    "inline-flex min-h-[3rem] items-center whitespace-nowrap border-b-2 px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-orange-400)] sm:min-h-[3.5rem] sm:px-3 sm:text-sm",
+                    "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg xl:flex-none max-sm:whitespace-normal max-sm:px-1 max-sm:text-center sm:whitespace-nowrap border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-orange-400)] focus-visible:ring-inset sm:px-3 sm:text-sm",
                     isActive
-                      ? "border-[var(--primitive-orange-400)] text-[var(--color-rail-highlight)]"
-                      : "border-transparent text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)]",
+                      ? "border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-[var(--color-rail-highlight)]"
+                      : "border-transparent hover:bg-[var(--color-rail-hover)] text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)]",
                   )
                 }
               >
+                <tab.icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
                 {tab.labelAr}
               </NavLink>
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <CashierLiveClock />
 
             {user?.role === "CASHIER" ? (
               <Link
                 to="/catalog/pricing"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+                aria-label="التوفر والأسعار"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
               >
+                <Tags className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">التوفر والأسعار</span>
               </Link>
             ) : (
               <Link
                 to="/orders"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+                aria-label="إدارة المطعم"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
               >
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">إدارة المطعم</span>
@@ -130,7 +134,7 @@ export function CashierShell() {
               onClick={() => void logout()}
               disabled={isLoggingOut}
               aria-label="تسجيل الخروج"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden md:inline">خروج</span>

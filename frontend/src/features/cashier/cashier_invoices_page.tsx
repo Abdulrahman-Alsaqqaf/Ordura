@@ -670,7 +670,7 @@ export function CashierInvoicesPage() {
             <table
               role="grid"
               aria-label="جدول طلبات الكاشير التشغيلية"
-              className="w-full border-collapse text-start text-xs"
+              className="cashier-orders w-full border-collapse text-start text-xs"
             >
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] font-semibold text-[var(--color-text-secondary)]">
@@ -728,7 +728,7 @@ export function CashierInvoicesPage() {
                       <td className="px-3 py-3">
                         <OpsStatusBadge status={item.operational_status} />
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className={cn("px-3 py-3 whitespace-nowrap", !isPending && !item.is_acceptance_overdue && "max-sm:hidden")}>
                         {item.is_acceptance_overdue ? (
                           <Badge variant="danger" data-testid={`overdue-badge-${item.order_id}`}>
                             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -747,6 +747,7 @@ export function CashierInvoicesPage() {
                         <span className="ltr-isolate font-mono">v{item.version}</span>
                       </td>
                       <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap text-[var(--color-text-muted)]">
+                        <span className="sm:hidden">آخر تحديث </span>
                         {format_time_only_ar(item.updated_at)}
                       </td>
                     </tr>

@@ -116,6 +116,15 @@ def _select_winner_model(
     relative reduction in both `WAPE` and `MAE` overall) AND wins on `>= 2/3` folds.
     """
     base_overall = overall_metrics[baseline_model]
+    if base_overall.evaluated_points == 0 or base_overall.total_actual == 0:
+        return (
+            baseline_model,
+            False,
+            "The evaluation window has no observed positive demand on the common sample. "
+            f"WAPE cannot establish an improvement; retaining {baseline_model} as the fallback.",
+        )
+
+    required_fold_wins = max(1, math.ceil(2 * len(folds) / 3))
 
     def _beats_baseline(model_name: str) -> tuple[bool, float, float, int]:
         cand = overall_metrics[model_name]
@@ -133,12 +142,19 @@ def _select_winner_model(
         for f in folds:
             bm = f.model_metrics[baseline_model]
             cm = f.model_metrics[model_name]
-            if cm.wape < bm.wape and cm.mae < bm.mae:
+            if (
+                bm.evaluated_points > 0
+                and bm.total_actual > 0
+                and cm.evaluated_points == bm.evaluated_points
+                and cm.wape < bm.wape
+                and cm.mae < bm.mae
+            ):
                 fold_wins += 1
         qualifies = (
-            wape_gain >= MIN_RELATIVE_IMPROVEMENT_OVER_BASELINE
+            cand.evaluated_points == base_overall.evaluated_points
+            and wape_gain >= MIN_RELATIVE_IMPROVEMENT_OVER_BASELINE
             and mae_gain >= MIN_RELATIVE_IMPROVEMENT_OVER_BASELINE
-            and fold_wins >= max(1, (len(folds) + 1) // 2)
+            and fold_wins >= required_fold_wins
         )
         return qualifies, wape_gain, mae_gain, fold_wins
 
@@ -151,9 +167,7 @@ def _select_winner_model(
             overall_metrics[m].rmse,
         ),
     )
-    best_model = ranked[0]
-
-    if best_model == baseline_model:
+    if ranked[0] == baseline_model:
         return (
             baseline_model,
             False,
@@ -161,22 +175,23 @@ def _select_winner_model(
             f"and MAE ({base_overall.mae:.4f}); kept as production champion.",
         )
 
-    qualifies, wape_gain, mae_gain, fold_wins = _beats_baseline(best_model)
-    is_ml = best_model in ml_model_names
-
-    if qualifies:
-        return (
-            best_model,
-            is_ml,
-            f"{best_model} outperformed {baseline_model} with {wape_gain * 100:.2f}% relative WAPE "
-            f"reduction and {mae_gain * 100:.2f}% relative MAE reduction across {fold_wins}/{len(folds)} folds.",
-        )
+    for model_name in ranked:
+        if model_name == baseline_model:
+            break
+        qualifies, wape_gain, mae_gain, fold_wins = _beats_baseline(model_name)
+        if qualifies:
+            return (
+                model_name,
+                model_name in ml_model_names,
+                f"{model_name} outperformed {baseline_model} with {wape_gain * 100:.2f}% relative WAPE "
+                f"reduction and {mae_gain * 100:.2f}% relative MAE reduction across {fold_wins}/{len(folds)} folds.",
+            )
 
     return (
         baseline_model,
         False,
-        f"No challenger cleared the measurable-improvement bar (>= 1.0% WAPE & MAE gain on "
-        f">= 2/{len(folds)} folds) over {baseline_model}; retaining {baseline_model} as champion.",
+        f"No challenger achieved at least 1% overall WAPE and MAE improvement and "
+        f"{required_fold_wins}/{len(folds)} fold wins over {baseline_model}; retaining the baseline.",
     )
 
 

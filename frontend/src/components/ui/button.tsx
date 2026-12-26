@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 export const button_variants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--comp-button-radius)] text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--primitive-duration-fast)] ease-[var(--primitive-ease-standard)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-surface)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--comp-button-radius)] text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--primitive-duration-fast)] ease-[var(--primitive-ease-standard)] motion-safe:active:scale-[0.98] pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-surface)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
@@ -26,7 +26,7 @@ export const button_variants = cva(
         sm: "h-[var(--comp-button-height-sm)] px-3 text-xs",
         md: "h-[var(--comp-button-height-md)] px-4 text-sm",
         lg: "h-[var(--comp-button-height-lg)] px-6 text-base",
-        icon: "h-[var(--comp-button-height-md)] w-[var(--comp-button-height-md)] p-0",
+        icon: "pointer-coarse:min-w-11 h-[var(--comp-button-height-md)] w-[var(--comp-button-height-md)] p-0",
       },
     },
     defaultVariants: {

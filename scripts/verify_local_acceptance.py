@@ -25,7 +25,10 @@ def require(condition, label):
         raise RuntimeError(label)
 
 def send(method, url, *, headers=None, body=None, params=None, expected=200):
-    response = client.request(method, url, headers=headers, json=body, params=params)
+    response = client.request(
+        method, url, headers={"X-Partner-Customer-Request": "1", **(headers or {})},
+        json=body, params=params,
+    )
     codes = (expected,) if isinstance(expected, int) else expected
     if response.status_code not in codes:
         error_code = None
@@ -60,13 +63,27 @@ def catalog(brand):
     return send("GET", storefront(brand) + "/bootstrap").json()
 
 def partner_customer(brand):
-    account = send("POST", storefront(brand) + "/customers/register", expected=201, body={
+    base = storefront(brand) + "/customers"
+    credentials = {"phone": f"777{uuid4().int % 1_000_000:06d}", "password": "Local-only-" + uuid4().hex}
+    registered = send("POST", base + "/register", expected=201, body={
         "fullName": "Local acceptance customer",
-        "phone": f"777{uuid4().int % 1_000_000:06d}",
-        "password": "Local-only-" + uuid4().hex,
+        **credentials,
         "deliveryAddress": "Local synthetic acceptance fixture",
-    }).json()
-    return {"Authorization": f"Bearer {account['sessionToken']}"}
+    })
+    registration = session_cookie(registered, brand)
+    logout = send("POST", base + "/logout", headers=registration)
+    require("Max-Age=0" in logout.headers["set-cookie"], "Logout did not clear the session cookie")
+    send("GET", base + "/me", headers=registration, expected=401)
+    return session_cookie(send("POST", base + "/login", body=credentials), brand)
+
+def session_cookie(response, brand):
+    value = response.headers["set-cookie"]
+    require("sessionToken" not in response.json(), "Authentication response exposed a token")
+    parts = {part.strip() for part in value.split(";")}
+    require({"HttpOnly", "Secure", "SameSite=Strict", f"Path=/api/sim/{brand}"} <= parts, "Insecure session cookie")
+    # The loopback HTTP client cannot auto-send Secure cookies. Restrict explicit
+    # forwarding to this script's fixed, isolated demonstration endpoints.
+    return {"Cookie": value.split(";", 1)[0]}
 
 def verify_customer_access(brand, ref, owner, other, other_brand_owner):
     base = storefront(brand)
@@ -238,6 +255,11 @@ def main():
     report["cashier_exceptions"] = {"rejected": reject_ref, "cancelled": cancel_ref}
     report["availability"] = "unavailable and restored on both partners"
     report["customer_order_isolation"] = "owner-only order reads, authenticated checkout, and status authorization verified on both brands"
+    for brand, owner in owners.items():
+        base = storefront(brand) + "/customers"
+        send("POST", base + "/logout", headers=owner)
+        send("GET", base + "/me/orders", headers=owner, expected=401)
+    report["customer_sessions"] = "secure cookie flags, sign-in, logout and server-side revocation verified"
     output = demo / "reports" / f"{run_id}.json"
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"PASS local acceptance: {output}", flush=True)

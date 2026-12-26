@@ -66,7 +66,7 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 | **Database Foundation & Multi-Tenant Security** | Linear frozen Alembic chain (`Migrations 001–006` / `REV_006 = b2c3d4e5f606`), `24` application tables, `8` isolated PostgreSQL roles, `ENABLE + FORCE RLS`, composite foreign keys, and `F-08..F-14` guards |
 | **Backend Core & Order Processing** | Pure Partner A/B adapters, unified webhook Intake API, durable PostgreSQL job queue (`processing_jobs`), standalone `WorkerRuntime` CLI (`PARSE_RAW` & `APPLY_EVENT`), Order Core, and restaurant read APIs |
 | **Auth Hardening & Canonical Catalog** | `HttpOnly` refresh cookie + Double-Submit CSRF + atomic rotation, `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), and `APPLY_EVENT` catalog resolution (`Option 1A`) |
-| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, `.github/workflows/frontend_ci.yml` (`TypeScript` + `203` `Vitest` tests + `Mock`/`Live` builds), and `.github/PULL_REQUEST_TEMPLATE.md` |
+| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, `.github/workflows/frontend_ci.yml` (`npm ci` with default install-time dependency audit, `TypeScript` typecheck, `203` `Vitest` tests, and `Live Mode` production build), and `.github/PULL_REQUEST_TEMPLATE.md` |
 | **Frontend, Analytics, Forecasting & Demo Deployment** | Arabic-First RTL SPA (`React + TypeScript + Vite` under `frontend/`), 180-day synthetic historical data & direct indexed Analytics/BI (`ADR-005`), demand forecasting (`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn`) & `Rules-First v1` recommendations, and Docker + HTTPS cloud demo deployment |
 
 ---
@@ -155,7 +155,7 @@ python scripts/check_api_inventory.py
 
 Every pull request to `main` and push to `main` automatically runs:
 - **Backend Offline CI** ([`.github/workflows/offline_ci.yml`](./.github/workflows/offline_ci.yml)): `python scripts/run_offline_tests.py` and `python scripts/check_api_inventory.py` on Python `3.13` with zero database services.
-- **Frontend CI** ([`.github/workflows/frontend_ci.yml`](./.github/workflows/frontend_ci.yml)): `TypeScript` strict typecheck, the **`203`-test `Vitest` suite** (`26` test files), `npm audit`, and fail-closed `Mock` / `Live` builds.
+- **Frontend CI** ([`.github/workflows/frontend_ci.yml`](./.github/workflows/frontend_ci.yml)): `npm ci` (including npm's default install-time dependency audit report; no separate `npm audit` workflow step), `TypeScript` strict typecheck (`npm run typecheck`), the **`203`-test `Vitest` suite** (`26` test files), and the **`Live Mode` production build only** (`VITE_DATA_MODE=live`). Isolated `Mock` demo builds (`VITE_DATA_MODE=mock` + `VITE_ALLOW_DEMO_BUILD=true`) and standalone `npm audit` runs are local verification gates (see [`frontend/README.md`](./frontend/README.md)).
 
 ### 4. Live PostgreSQL & PoC Suites (Separate — Excluded from Offline CI)
 

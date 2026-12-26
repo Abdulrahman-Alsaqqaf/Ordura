@@ -7,7 +7,7 @@
 
 ---
 
-## 1. ملخص المنجز محلياً (بعد إعادة التصميم وإصلاحات التدقيق والإغلاق البصري)
+## 1. ملخص المنجز في خط أساس الواجهة (بعد إعادة التصميم وإصلاحات التدقيق والإغلاق البصري)
 
 تضم الواجهة الأمامية ثلاث تجارب مستقلة مبنية على منظومة توكنات التصميم المنفّذة حالياً في الكود (`currently implemented design tokens` في `src/styles/tokens.css`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316` مع `#F4F7F9`, `#FFFFFF`, `#E5E7EB`, `#64748B` — موثّقة بوصفها الحالة المنفّذة حالياً في الشيفرة وليست هوية نهائية غير قابلة للتغيير) وبخطوط `IBM Plex` مستضافة محلياً (`SIL OFL 1.1`):
 
@@ -67,10 +67,10 @@
 | **`Live Backend Integration` (`Step 1`)** | **`CLOSED WITH DOCUMENTED EXCEPTION`** (`ordura_dev:5432` اجتاز `Auth/CSRF/Refresh/Logout`, `RLS` عبر API, `Orders`, `Catalog` عبر `Vite Proxy` دون تعديل البيانات؛ استثناء وحيد معتمد: عدم تنفيذ `alembic current` على `ordura_dev:5432` لغياب اعتماد `ordura_migrator`؛ واجتازت `15432 / ordura_step1_verify` بصورة مستقلة `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` وفحص Chrome المعزول) |
 | **`Fail-Closed #1` (`VITE_DATA_MODE` غير مضبوط)** | **`PASS` (`FC_UNSET_EXIT=1`)** |
 | **`Fail-Closed #2` (`VITE_DATA_MODE=mock` بدون `VITE_ALLOW_DEMO_BUILD=true`)** | **`PASS` (`FC_MOCK_NO_OPTIN_EXIT=1`)** |
-| **`Mock Demo Build` مع `VITE_ALLOW_DEMO_BUILD=true`** | **`PASS` (`MOCK_BUILD_EXIT=0`, `MOCK_FONTS_WOFF2=12`)** |
-| **`Live Production Build` معزول** | **`PASS` (`LIVE_BUILD_EXIT=0`, `62` ملف `.js` بإجمالي `978,586` بايت + CSS `89,289` بايت، `LIVE_MOCK_CHUNKS=0`, `LIVE_LEAKS=0`, `LIVE_FONTS_WOFF2=12`, `LIVE_OFL_PRESENT=True`, `LIVE_EXT_FONT_REFS=0`)** |
+| **`Mock Demo Build` مع `VITE_ALLOW_DEMO_BUILD=true` (تحقق محلي)** | **`PASS` (`MOCK_BUILD_EXIT=0`, `MOCK_FONTS_WOFF2=12`)** |
+| **`Live Production Build` معزول (`VITE_DATA_MODE=live` — محلياً وفي `frontend_ci.yml`)** | **`PASS` (`LIVE_BUILD_EXIT=0`, `62` ملف `.js` بإجمالي `978,586` بايت + CSS `89,289` بايت، `LIVE_MOCK_CHUNKS=0`, `LIVE_LEAKS=0`, `LIVE_FONTS_WOFF2=12`, `LIVE_OFL_PRESENT=True`, `LIVE_EXT_FONT_REFS=0`)** |
 | **`Visual QA` (`Playwright + Google Chrome Headless` — `360/390/768/1024/1440px`, `Light`/`Dark`, `RTL`)** | **`PASS` (`overflows: []`, `console_errors: []`, `page_errors: []`, `failed_requests: []`, `external_font_requests: []`, تحميل `11` ملف `.woff2` بحالة `200`، `cashier_arrow_down_focus: MPA-2026-1002 → MPA-2026-1003`, `cashier_receipt_has_6900: true`, `cashier_receipt_has_option: true`, `order_detail_summary_focus.matchesFocusVisible: true`)** |
-| **`npm audit --omit=dev --audit-level=moderate`** | **`found 0 vulnerabilities` (`AUDIT_EXIT=0`)** |
+| **`npm audit --omit=dev --audit-level=moderate` (فحص محلي؛ إلى جانب التدقيق التلقائي لـ `npm ci` في CI)** | **`found 0 vulnerabilities` (`AUDIT_EXIT=0`)** |
 | **`OpenAPI v2.3.0` (`SHA-256`)** | **`8A5C927C51EF677175449AE8D09817A7880502C223D5FC3FC8CBA21F23478A7F` (ثابت)** |
 | **التحليل الساكن (من دفعة `Remediation`)** | **`UNDEFINED_CSS_VARS=0` · `SEED_MISMATCHES=0` · `runtime_circular_sccs=0`** |
 | **نظافة `git diff --check -- frontend/`** | **`DIFF_CHECK_EXIT=0`** |

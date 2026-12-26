@@ -16,7 +16,7 @@ Ordura/
 │   ├── PULL_REQUEST_TEMPLATE.md                       # [نشط] قالب Pull Request المختصر والتحقق من الأصول المجمدة
 │   └── workflows/
 │       ├── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
-│       └── frontend_ci.yml                            # [نشط] GitHub Actions CI لفحص TypeScript واختبارات Vitest (203) وبناء الواجهة
+│       └── frontend_ci.yml                            # [نشط] GitHub Actions CI لـ npm ci وفحص TypeScript واختبارات Vitest (203) وبناء Live Mode
 │
 ├── frontend/                                          # مسار الواجهة الأمامية العربية المدمجة (React 19 RTL SPA + 203 اختبارات Vitest)
 │   ├── README.md                                      # [نشط] دليل تطبيق الواجهة الأمامية والتشغيل وحدود التحقق
@@ -86,7 +86,7 @@ Ordura/
 | **واجهة المستودع** | [`README.md`](../README.md) | نشط (`Active`) | نظرة عامة، المعمارية، أوامر `Offline` و`API Inventory`، وروابط الحزم والأدلة. |
 | **دليل وكلاء الذكاء الاصطناعي** | [`AGENTS.md`](../AGENTS.md) | نشط (`Active`) | المرجع الإلزامي لقواعد الوكلاء، حوكمة النطاق، `Documentation SSOT`، العمل المتوازي، وحماية الأصول المجمدة. |
 | **الحالة التشغيلية الفعلية** | [`docs/project/PROJECT_STATUS.md`](./project/PROJECT_STATUS.md) | نشط (`SSOT`) | **المصدر الوحيد للحالة التشغيلية المدمجة في `main` (`Merged-Only`)** وسجل الـ `PRs` والأدلة الموثّقة وحدود التفويض. |
-| **مرجع متطلبات المنتج المعتمد (`v1.1.1`)** | [`docs/planning/ordura_requirements_baseline_v1_1.md`](./planning/ordura_requirements_baseline_v1_1.md) | نشط (`Active v1.1.1`) | المرجع الموحّد لمتطلبات المنتج المتسارعة، وإغلاق `Step 1` بالاستثناء الموثّق، ونطاق `Step 2` (عقود محاكاة الشركاء في المستودع الخارجي المستقل)، وسجل القرارات المحسومة والمفتوحة وحدود الدمج؛ مع بقاء `ADR-001..006` والترحيلات `001–006` مجمدة حتى اعتماد قرار معماري تسلسلي جديد في `Step 3+`. |
+| **مرجع متطلبات المنتج المعتمد (`v1.1.1`)** | [`docs/planning/ordura_requirements_baseline_v1_1.md`](./planning/ordura_requirements_baseline_v1_1.md) | نشط (`Active v1.1.1`) | المرجع الموحّد لمتطلبات المنتج المتسارعة، وإغلاق `Step 1` بالاستثناء الموثّق، ونطاق `Step 2` (عقود محاكاة الشركاء في المستودع الخارجي المستقل)، وسجل القرارات المحسومة والمفتوحة وحدود الدمج (حُفظ نصه حرفياً ببصمته المعتمدة؛ لذا تعكس عبارة `Pending Governance PR` داخله حالة إصداره في `2026-12-26` قبل دمج `P2-0A` بينما تحكم [`PROJECT_STATUS.md`](./project/PROJECT_STATUS.md) حالته المدمجة النشطة)؛ وتبقى `ADR-001..006` والترحيلات `001–006` مجمدة حتى اعتماد قرار معماري تسلسلي جديد في `Step 3+`. |
 | **خارطة التطوير المتكاملة (`PR #14`)** | [`docs/planning/ORDURA_Integrated_Development_Roadmap_v1.0.md`](./planning/ORDURA_Integrated_Development_Roadmap_v1.0.md) | مرجع تخطيطي تاريخي مع إيضاحات حوكمية | وثيقة التخطيط المدمجة في `PR #14` محفوظة بمحتواها التاريخي مع ملاحظات إيضاح حوكمية تعكس القرارات المعدّلة في `v1.1.1` (`CONF-01`, `CONF-04`, `CONF-06B`) والقرارات المفتوحة (`CONF-02/03`, `CONF-05`, `CONF-06A`, `SEQ-02`, `CONF-07`). |
 | **خارطة الطريق الشاملة** | [`docs/project/PROJECT_ROADMAP.md`](./project/PROJECT_ROADMAP.md) | نشط (`Active`) | تسلسل المراحل (`Phases 0–6`) والمعالم والتبعيات وتصنيف `Deferred` / `Future Work` / `Out of Scope`. |
 | **موجز ونطاق المشروع** | [`docs/project/PROJECT_BRIEF.md`](./project/PROJECT_BRIEF.md) | نشط (`Active`) | التوصيف الرسمي (`Multi-Tenant Cloud-Based Platform`) والمكونات الخمسة وحدود الأعمال. |

@@ -102,7 +102,8 @@ frontend/src/
 
 ## 7. حدود التحقق والنشر
 
-- **`Mock Mode` & `Isolated Live Build` (`Frontend CI`):** محققة عبر `typecheck`، ومجموعة **`Vitest` الكاملة (`26` ملفاً / `203` اختبارات)**، و`npm audit`، وبناء `Fail-Closed` / `Mock` / `Live` عبر [`.github/workflows/frontend_ci.yml`](../.github/workflows/frontend_ci.yml).
+- **فحوص `Frontend CI` الآلية ([`.github/workflows/frontend_ci.yml`](../.github/workflows/frontend_ci.yml)):** ينفّذ سير العمل تلقائياً `npm ci` (شاملاً تقرير تدقيق الاعتماديات الافتراضي أثناء التثبيت دون خطوة `npm audit` مستقلة)، وفحص `TypeScript` الصارم (`npm run typecheck`)، ومجموعة **`Vitest` الكاملة (`26` ملفاً / `203` اختبارات)**، وبناء الإنتاج في وضع **`Live Mode` فقط** (`VITE_DATA_MODE=live`).
+- **التحقق المحلي المعزول (`Mock Mode`, `Fail-Closed Guards` & `npm audit`):** تم التحقق محلياً من بناء العرض التجريبي `Mock` (بشرط `VITE_ALLOW_DEMO_BUILD=true`) وحراس البناء `Fail-Closed` وفحص `npm audit` المستقل (راجع [`frontend_status_report.md`](./frontend_status_report.md)).
 - **`Live Backend Integration` (`Step 1 — CLOSED WITH DOCUMENTED EXCEPTION`):**
   - اكتمل اختبار التكامل الحي مقابل `ordura_dev:5432` واجتاز بنجاح مسارات `Auth / CSRF / Refresh / Logout`، وعزل `RLS` عبر الـ API، و`Orders`، و`Catalog` من خلال `Vite Proxy` دون تعديل بيانات قاعدة البيانات.
   - الاستثناء التوثيقي الوحيد المعتمد على `ordura_dev:5432` هو عدم تنفيذ `alembic current` / التحقق المباشر من `alembic_version.version_num` لعدم توفر بيانات اعتماد صالحة لدور `ordura_migrator` (ولا يُدّعى نجاح `alembic current` على `ordura_dev:5432`).

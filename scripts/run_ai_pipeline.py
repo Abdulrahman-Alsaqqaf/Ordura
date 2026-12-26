@@ -39,9 +39,14 @@ from backend.app.ml.contracts import (  # noqa: E402
     DailyDemandSeries,
     DailySeriesPoint,
     MenuItemIntelligenceCard,
+    ModelComparisonReport,
+    TenantAnalyticsDataset,
 )
 from backend.app.ml.data_loader import CsvDataLoader  # noqa: E402
-from backend.app.ml.evaluation import evaluate_expanding_rolling_origin  # noqa: E402
+from backend.app.ml.evaluation import (  # noqa: E402
+    EXPANDING_ROLLING_ORIGIN_FOLDS,
+    evaluate_expanding_rolling_origin,
+)
 from backend.app.ml.features import (  # noqa: E402
     build_branch_daily_series,
     build_branch_item_daily_series,
@@ -479,6 +484,43 @@ def _compare_outputs_against_csv(
     }
 
 
+def _evaluate_when_ready(
+    series: tuple[DailyDemandSeries, ...],
+    dataset: TenantAnalyticsDataset,
+    *,
+    granularity: str,
+    include_ml: bool,
+    archetype_by_sku: dict[str, str] | None = None,
+) -> ModelComparisonReport:
+    required_days = EXPANDING_ROLLING_ORIGIN_FOLDS[-1][-1]
+    history_days = series[0].history_span_days if series else 0
+    if history_days >= required_days:
+        return evaluate_expanding_rolling_origin(
+            series,
+            tenant_name=dataset.tenant_name,
+            include_ml=include_ml,
+            archetype_by_sku=archetype_by_sku,
+        )
+
+    return ModelComparisonReport(
+        tenant_id=dataset.tenant_id,
+        tenant_name=dataset.tenant_name,
+        granularity=granularity,
+        models_evaluated=(),
+        baseline_model=BASELINE_MODEL_SEASONAL_NAIVE_7,
+        folds=(),
+        overall_metrics={},
+        per_branch_metrics={},
+        per_archetype_metrics=None,
+        winner_model=BASELINE_MODEL_SEASONAL_NAIVE_7,
+        ml_recommended_over_baseline=False,
+        winner_rationale=(
+            f"INSUFFICIENT_DATA: {history_days} history days available; "
+            f"{required_days} required for rolling-origin evaluation."
+        ),
+    )
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run ORDURA WS-4B Core AI Pipeline (Forecasting, Menu Intelligence v1, Rules-First v1)."
@@ -487,7 +529,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--source",
         choices=("csv", "postgres"),
         default="csv",
-        help="Analytics data source: 'csv' (default, zero-dependency stdlib) or 'postgres' (read-only ordura_app RLS).",
+        help="Analytics data source: 'csv' (default, zero-dependency stdlib) or 'postgres' (ordura_test:15432 via ORDURA_ANALYTICS_TEST_DATABASE_URL).",
     )
     parser.add_argument(
         "--data-dir",
@@ -516,7 +558,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--compare-with-csv",
         type=Path,
         default=None,
-        help="Optional reference CSV output directory to verify 100% CSV-vs-PostgreSQL parity.",
+        help="Optional reference CSV reports for datasets with matching demand eligibility.",
     )
     return parser
 
@@ -572,14 +614,16 @@ def main(argv: list[str] | None = None) -> int:
         branch_item_series = build_branch_item_daily_series(dataset)
 
         # 2. Expanding Rolling-Origin 3-Fold Evaluation (Branch-level & Branch x Item)
-        eval_branch_orders = evaluate_expanding_rolling_origin(
+        eval_branch_orders = _evaluate_when_ready(
             branch_order_series,
-            tenant_name=dataset.tenant_name,
+            dataset,
+            granularity="BRANCH_DAILY_ORDERS",
             include_ml=args.include_ml,
         )
-        eval_branch_items = evaluate_expanding_rolling_origin(
+        eval_branch_items = _evaluate_when_ready(
             branch_item_series,
-            tenant_name=dataset.tenant_name,
+            dataset,
+            granularity="BRANCH_ITEM_DAILY_QUANTITY",
             include_ml=args.include_ml,
             archetype_by_sku=post_hoc_arch_by_sku,
         )
@@ -763,20 +807,20 @@ def main(argv: list[str] | None = None) -> int:
         b_ev = t_out["evaluation"]["branch_daily_orders"]
         i_ev = t_out["evaluation"]["branch_item_daily_quantity"]
         print(f"\n--- Tenant: {t_name} ({tid}) ---")
-        print(
-            f"  [Branch Orders Winner]     {b_ev['winner_model']} "
-            f"(ml_recommended={b_ev['ml_recommended_over_baseline']})"
-        )
-        for m in b_ev["models_evaluated"]:
-            om = b_ev["overall_metrics"][m]
-            print(f"    - {m:<30} MAE={om['mae']:.4f}  RMSE={om['rmse']:.4f}  WAPE={om['wape'] * 100:.2f}%")
-        print(
-            f"  [Branch x Item Winner]     {i_ev['winner_model']} "
-            f"(ml_recommended={i_ev['ml_recommended_over_baseline']})"
-        )
-        for m in i_ev["models_evaluated"]:
-            om = i_ev["overall_metrics"][m]
-            print(f"    - {m:<30} MAE={om['mae']:.4f}  RMSE={om['rmse']:.4f}  WAPE={om['wape'] * 100:.2f}%")
+        for label, evaluation in (("Branch Orders", b_ev), ("Branch x Item", i_ev)):
+            if not evaluation["models_evaluated"]:
+                print(f"  [{label} Evaluation] {evaluation['winner_rationale']}")
+                continue
+            print(
+                f"  [{label} Winner] {evaluation['winner_model']} "
+                f"(ml_recommended={evaluation['ml_recommended_over_baseline']})"
+            )
+            for model in evaluation["models_evaluated"]:
+                metrics = evaluation["overall_metrics"][model]
+                print(
+                    f"    - {model:<30} MAE={metrics['mae']:.4f}  RMSE={metrics['rmse']:.4f}  "
+                    f"WAPE={metrics['wape'] * 100:.2f}%"
+                )
         recs = t_out["promo_recommendations"]["recommendations"]
         print(f"  [Rules-First v1 Top 3 Recs] ({len(recs)} total)")
         for rec in recs[:3]:

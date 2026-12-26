@@ -187,6 +187,8 @@ class OrderRecord:
     tax_total_yer: int
     has_quality_warning: bool
     items: tuple[OrderItemRecord, ...]
+    operational_status: str | None = None
+    cashier_lifecycle: bool = False
 
     def __post_init__(self) -> None:
         _require_nonneg_int(self.total_amount_yer, field_name="total_amount_yer")
@@ -202,11 +204,13 @@ class OrderRecord:
 
     @property
     def is_cancelled(self) -> bool:
-        return self.status == "CANCELLED"
+        return self.status == "CANCELLED" or self.operational_status == "CANCELLED_EXCEPTION"
 
     @property
     def is_valid_demand(self) -> bool:
-        return self.status != "CANCELLED"
+        return not self.is_cancelled and (
+            not self.cashier_lifecycle or self.operational_status == "HANDED_TO_COURIER"
+        )
 
     @property
     def total_item_quantity(self) -> int:

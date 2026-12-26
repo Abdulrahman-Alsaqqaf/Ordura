@@ -127,6 +127,8 @@ def _compute_item_cards_for_scope(
                     cancelled_orders_with_item[mid] += 1
                     seen_in_order.add(mid)
                 continue
+            if not order.is_valid_demand:
+                continue
             daily_qty_by_item[mid][order.local_date] += item.quantity
             total_qty_by_item[mid] += item.quantity
             total_sales_by_item[mid] += item.line_total_yer
@@ -394,7 +396,7 @@ def compute_basket_co_occurrence(
 ) -> tuple[BasketCoOccurrencePair, ...]:
     """
     Computes directed basket co-occurrence (`anchor -> companion`) strictly within a single
-    tenant's valid demand orders (`status != 'CANCELLED'`), returning `(support, confidence, lift)`.
+    tenant's eligible demand orders, returning `(support, confidence, lift)`.
     """
     valid_orders = [
         o

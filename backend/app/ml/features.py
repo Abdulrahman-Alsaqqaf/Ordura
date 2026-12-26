@@ -65,7 +65,7 @@ def build_branch_daily_series(
     target_metric: str = "order_count",
 ) -> tuple[DailyDemandSeries, ...]:
     """
-    Aggregates strictly single-tenant valid demand (`status != 'CANCELLED'`) into continuous
+    Aggregates strictly single-tenant eligible demand into continuous
     daily branch-level series with explicit zero-filling on true zero-demand days.
 
     `target_metric`:
@@ -93,6 +93,8 @@ def build_branch_daily_series(
         key = (order.branch_id, order.local_date)
         if order.is_cancelled:
             cancelled_by_bd[key] += 1
+            continue
+        if not order.is_valid_demand:
             continue
         valid_orders_by_bd[key] += 1
         valid_qty_by_bd[key] += order.total_item_quantity
@@ -140,7 +142,7 @@ def build_branch_item_daily_series(
     dataset: TenantAnalyticsDataset,
 ) -> tuple[DailyDemandSeries, ...]:
     """
-    Aggregates strictly single-tenant valid demand (`status != 'CANCELLED'`) into continuous
+    Aggregates strictly single-tenant eligible demand into continuous
     daily `Branch x Canonical Menu Item` quantity series with explicit zero-filling.
 
     Unmapped items (`menu_item_id is None`) are intentionally excluded from canonical item
@@ -164,6 +166,8 @@ def build_branch_item_daily_series(
                 if mid not in seen_items_in_order:
                     item_cancelled_by_key[key] += 1
                     seen_items_in_order.add(mid)
+                continue
+            if not order.is_valid_demand:
                 continue
             item_qty_by_key[key] += item.quantity
             item_sales_by_key[key] += item.line_total_yer

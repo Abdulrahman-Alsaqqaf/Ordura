@@ -7,15 +7,15 @@ Architecture & Security Guardrails:
   imports (`DEC-03` & `WS-4` isolation boundary).
 - Implements the exact `AnalyticsDataLoader` `Protocol` defined in `backend/app/ml/data_loader.py`,
   returning identical `TenantAnalyticsDataset` dataclass contracts.
-- Connects strictly via `APP_DATABASE_URL` (`ordura_app`, non-superuser, `NOBYPASSRLS`) and
-  validates local `ordura_dev @ 127.0.0.1:5432` via `scripts/dev_db_guard.py`.
+- Connects as ordura_app exclusively to ordura_test at 127.0.0.1:15432.
+  Credentials come from ORDURA_ANALYTICS_TEST_DATABASE_URL in the caller's environment.
 - Inside EVERY query transaction sets:
   * `SET LOCAL TRANSACTION READ ONLY`
   * `SET LOCAL statement_timeout = '5000ms'`
   * `SET LOCAL ordura.is_platform_admin = 'false'` (except `list_tenant_ids`)
   * `SET LOCAL ordura.current_tenant_id = '<tenant_uuid>'`
 - Queries ONLY WS-4 allowlisted tables: `tenants`, `branches`, `delivery_partners`,
-  `integrations`, `menu_items`, `orders`, `order_items`, `order_status_history`.
+  integrations, menu_items, orders, order_operations_states, order_items, order_status_history.
   NEVER queries restricted ingestion queue, auth, source configuration, or security audit tables.
 - Zero bare `assert` statements (`python -O` safe) and never prints passwords or raw DSNs.
 """
@@ -23,16 +23,16 @@ Architecture & Security Guardrails:
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import os
-from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, AsyncIterator, Sequence
+from urllib.parse import urlsplit
 import uuid
 
 import asyncpg
-from dotenv import load_dotenv
 
 from backend.app.ml.contracts import (
     BranchRecord,
@@ -43,13 +43,14 @@ from backend.app.ml.contracts import (
     TenantAnalyticsDataset,
 )
 from backend.app.ml.synthetic.generator_config import resolve_aden_timezone
-from scripts.dev_db_guard import (
-    assert_development_environment,
-    assert_safe_dev_db_url,
-    assert_safe_live_dev_db,
-)
+from tests.db_guard import assert_safe_live_db, assert_safe_test_db_url
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+
+ANALYTICS_TEST_DATABASE_URL_ENV = "ORDURA_ANALYTICS_TEST_DATABASE_URL"
+ANALYTICS_TEST_PORT = 15432
+ANALYTICS_TEST_DATABASE = "ordura_test"
+ANALYTICS_TEST_HOST = "127.0.0.1"
+ANALYTICS_ROLES = frozenset({"ordura_app"})
 
 WS4_ALLOWED_TABLES: frozenset[str] = frozenset(
     {
@@ -59,6 +60,7 @@ WS4_ALLOWED_TABLES: frozenset[str] = frozenset(
         "integrations",
         "menu_items",
         "orders",
+        "order_operations_states",
         "order_items",
         "order_status_history",
     }
@@ -85,29 +87,32 @@ def _decimal_to_whole_yer_int(val: Any, *, field_name: str, default_zero: bool =
     return int(dec)
 
 
-def _resolve_readonly_app_dsn(
-    *,
-    app_database_url: str | None = None,
-    env_file: Path | None = None,
-    env: Mapping[str, str] | None = None,
-) -> str:
-    if env is None:
-        dotenv_path = env_file if env_file is not None else (REPO_ROOT / ".env")
-        if dotenv_path.is_file():
-            load_dotenv(dotenv_path=dotenv_path, override=False)
-        source: Mapping[str, str] = os.environ
-    else:
-        source = env
-
-    assert_development_environment(env=source)
-    raw_url = app_database_url if app_database_url is not None else source.get("APP_DATABASE_URL")
-    validated = assert_safe_dev_db_url(
+def _resolve_readonly_app_dsn(app_database_url: str | None = None) -> str:
+    if os.environ.get("ENVIRONMENT") != "testing":
+        raise RuntimeError("PostgreSQL analytics requires ENVIRONMENT=testing.")
+    raw_url = (
+        app_database_url
+        if app_database_url is not None
+        else os.environ.get(ANALYTICS_TEST_DATABASE_URL_ENV, "")
+    ).strip()
+    if not raw_url:
+        raise RuntimeError(f"Set {ANALYTICS_TEST_DATABASE_URL_ENV} to the isolated analytics DSN.")
+    parsed = urlsplit(raw_url)
+    if (
+        parsed.scheme not in {"postgresql", "postgresql+asyncpg"}
+        or parsed.hostname != ANALYTICS_TEST_HOST
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise RuntimeError("Analytics requires a plain PostgreSQL URL for 127.0.0.1.")
+    assert_safe_test_db_url(
         raw_url,
-        allowed_users={"ordura_app"},
-        allow_maintenance_db=False,
-        env=source,
+        scope="functional",
+        allowed_users=ANALYTICS_ROLES,
+        expected_port=ANALYTICS_TEST_PORT,
+        allowed_names={ANALYTICS_TEST_DATABASE},
     )
-    return _to_asyncpg_dsn(validated)
+    return _to_asyncpg_dsn(raw_url)
 
 
 class PostgresAnalyticsDataLoader:
@@ -120,7 +125,6 @@ class PostgresAnalyticsDataLoader:
         self,
         *,
         app_database_url: str | None = None,
-        env_file: Path | None = None,
         statement_timeout_ms: int = DEFAULT_STATEMENT_TIMEOUT_MS,
     ) -> None:
         if (
@@ -132,18 +136,35 @@ class PostgresAnalyticsDataLoader:
             raise ValueError(
                 f"statement_timeout_ms must be an integer in 500..60000, got {statement_timeout_ms!r}."
             )
-        self._dsn = _resolve_readonly_app_dsn(
-            app_database_url=app_database_url,
-            env_file=env_file,
-        )
+        self._dsn = _resolve_readonly_app_dsn(app_database_url)
         self._statement_timeout_ms = statement_timeout_ms
         self._aden_tz = resolve_aden_timezone()
 
-    async def _list_tenant_ids_async(self) -> tuple[str, ...]:
+    @asynccontextmanager
+    async def _validated_connection(self) -> AsyncIterator[asyncpg.Connection]:
         conn = await asyncpg.connect(self._dsn)
         try:
-            await assert_safe_live_dev_db(conn, allowed_users={"ordura_app"})
-            async with conn.transaction(readonly=True):
+            await assert_safe_live_db(
+                conn,
+                scope="functional",
+                allowed_users=ANALYTICS_ROLES,
+                allowed_current_users=ANALYTICS_ROLES,
+                expected_port=ANALYTICS_TEST_PORT,
+                allowed_names={ANALYTICS_TEST_DATABASE},
+            )
+            identity_is_safe = await conn.fetchval(
+                "SELECT inet_server_addr() = '127.0.0.1'::inet AND NOT rolsuper AND NOT rolbypassrls "
+                "FROM pg_catalog.pg_roles WHERE rolname = current_user"
+            )
+            if identity_is_safe is not True:
+                raise RuntimeError("PostgreSQL analytics requires a local role constrained by RLS.")
+            yield conn
+        finally:
+            await conn.close()
+
+    async def _list_tenant_ids_async(self) -> tuple[str, ...]:
+        async with self._validated_connection() as conn:
+            async with conn.transaction(isolation="repeatable_read", readonly=True):
                 await conn.execute(
                     "SELECT set_config('statement_timeout', $1, true)",
                     f"{self._statement_timeout_ms}ms",
@@ -153,8 +174,6 @@ class PostgresAnalyticsDataLoader:
                     "SELECT id FROM public.tenants WHERE is_active = true ORDER BY id::text ASC"
                 )
                 return tuple(str(r["id"]) for r in rows)
-        finally:
-            await conn.close()
 
     def list_tenant_ids(self) -> tuple[str, ...]:
         """Returns all active tenant UUID strings in deterministic order (READ ONLY)."""
@@ -185,10 +204,8 @@ class PostgresAnalyticsDataLoader:
             allowed_branch_set = set(deduped)
             branch_filter_tuple = deduped
 
-        conn = await asyncpg.connect(self._dsn)
-        try:
-            await assert_safe_live_dev_db(conn, allowed_users={"ordura_app"})
-            async with conn.transaction(readonly=True):
+        async with self._validated_connection() as conn:
+            async with conn.transaction(isolation="repeatable_read", readonly=True):
                 await conn.execute(
                     "SELECT set_config('statement_timeout', $1, true)",
                     f"{self._statement_timeout_ms}ms",
@@ -289,32 +306,29 @@ class PostgresAnalyticsDataLoader:
                     for r in menu_rows
                 }
 
-                # 5. Orders (strictly tenant-scoped under RLS + optional branch_ids filter)
-                if allowed_branch_set is not None:
-                    branch_uuids = [uuid.UUID(b) for b in sorted(allowed_branch_set)]
-                    order_rows = await conn.fetch(
-                        """
-                        SELECT id, tenant_id, branch_id, source_id, integration_id,
-                               external_order_id, placed_at, status, currency,
-                               total_amount, subtotal_amount, discount_total,
-                               delivery_fee, tax_total, has_quality_warning
-                        FROM public.orders
-                        WHERE branch_id = ANY($1::uuid[])
-                        ORDER BY placed_at ASC, external_order_id ASC, id::text ASC
-                        """,
-                        branch_uuids,
-                    )
-                else:
-                    order_rows = await conn.fetch(
-                        """
-                        SELECT id, tenant_id, branch_id, source_id, integration_id,
-                               external_order_id, placed_at, status, currency,
-                               total_amount, subtotal_amount, discount_total,
-                               delivery_fee, tax_total, has_quality_warning
-                        FROM public.orders
-                        ORDER BY placed_at ASC, external_order_id ASC, id::text ASC
-                        """
-                    )
+                # Join the cashier state by the same tenant and order identity.
+                branch_uuids = (
+                    [uuid.UUID(b) for b in sorted(allowed_branch_set)]
+                    if allowed_branch_set is not None
+                    else None
+                )
+                order_rows = await conn.fetch(
+                    """
+                    SELECT o.id, o.tenant_id, o.branch_id, o.source_id, o.integration_id,
+                           o.external_order_id, o.placed_at, o.status, o.currency,
+                           o.total_amount, o.subtotal_amount, o.discount_total,
+                           o.delivery_fee, o.tax_total, o.has_quality_warning,
+                           ops.operational_status
+                    FROM public.orders AS o
+                    LEFT JOIN public.order_operations_states AS ops
+                      ON ops.tenant_id = o.tenant_id AND ops.order_id = o.id
+                    WHERE o.tenant_id = $1::uuid
+                      AND ($2::uuid[] IS NULL OR o.branch_id = ANY($2::uuid[]))
+                    ORDER BY o.placed_at ASC, o.external_order_id ASC, o.id::text ASC
+                    """,
+                    tenant_uuid,
+                    branch_uuids,
+                )
 
                 matched_orders: dict[str, tuple[Any, datetime, date]] = {}
                 matched_order_uuids: list[uuid.UUID] = []
@@ -411,6 +425,8 @@ class PostgresAnalyticsDataLoader:
                             ),
                             has_quality_warning=bool(r["has_quality_warning"]),
                             items=sorted_items,
+                            operational_status=r["operational_status"],
+                            cashier_lifecycle=True,
                         )
                     )
 
@@ -438,8 +454,6 @@ class PostgresAnalyticsDataLoader:
                     menu_items=menu_items,
                     orders=tuple(orders_list),
                 )
-        finally:
-            await conn.close()
 
     def load_tenant_dataset(
         self,
@@ -469,10 +483,8 @@ class PostgresAnalyticsDataLoader:
         ZERO rows belonging to `other_tenant_ids` are visible across WS-4 allowlisted tables.
         """
         other_uuids = [uuid.UUID(x) for x in other_tenant_ids]
-        conn = await asyncpg.connect(self._dsn)
-        try:
-            await assert_safe_live_dev_db(conn, allowed_users={"ordura_app"})
-            async with conn.transaction(readonly=True):
+        async with self._validated_connection() as conn:
+            async with conn.transaction(isolation="repeatable_read", readonly=True):
                 await conn.execute(
                     "SELECT set_config('statement_timeout', $1, true)",
                     f"{self._statement_timeout_ms}ms",
@@ -513,6 +525,12 @@ class PostgresAnalyticsDataLoader:
                             other_uuids,
                         )
                     ),
+                    "order_operations_states": int(
+                        await conn.fetchval(
+                            "SELECT COUNT(*) FROM public.order_operations_states WHERE tenant_id = ANY($1::uuid[])",
+                            other_uuids,
+                        )
+                    ),
                     "order_items": int(
                         await conn.fetchval(
                             "SELECT COUNT(*) FROM public.order_items WHERE tenant_id = ANY($1::uuid[])",
@@ -538,8 +556,6 @@ class PostgresAnalyticsDataLoader:
                     "total_leaked": total_leaked,
                     "rls_isolated": True,
                 }
-        finally:
-            await conn.close()
 
     def verify_live_rls_isolation(
         self,

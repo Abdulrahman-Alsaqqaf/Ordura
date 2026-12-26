@@ -21,6 +21,9 @@
 
 ### 1.1 التمييز الإلزامي بين `main` والعمل المحلي الجاري
 
+> **تنويه لقطة تاريخية (`Historical Snapshot Notice — Governed by PROJECT_STATUS.md & Baseline v1.1.1`):**
+> يعكس الجدول أدناه **لقطة تاريخية زمنية** لحالة المستودع وقت إعداد هذه الخارطة قبل دمج `PR #14` (ولذلك يظهر فيه وصف قديم يشير إلى أن الواجهة الأمامية `Not yet merged into main` ويقترح وضع تطبيقات الشركاء داخل `partner_apps/`). **الحالة التشغيلية والحدود المعتمدة حالياً تحكمها حصراً وثيقة [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) ومرجع المتطلبات [`docs/planning/ordura_requirements_baseline_v1_1.md`](./ordura_requirements_baseline_v1_1.md) (`v1.1.1`)**: حيث دُمج تطبيق الواجهة الأمامية `React 19 RTL SPA` وسير عمل `Frontend CI` فعلياً في `main` (`PR #14`, `PR #16`, `PR #17` — `203` اختبارات `Vitest`) وأُغلق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، كما حُسم استضافة تطبيقي محاكاة `Partner A` و`Partner B` القائمين **خارج مستودع ORDURA** في مستودع شركاء خارجي مستقل (`CONF-01: Resolved — Separate Partner Repository`) مع حظر إنشاء مجلد `partner_apps/` داخل مستودع ORDURA.
+
 | الطبقة / المسار | الحالة المدمجة في `main` | الحالة المحلية الفعلية (الفرع `feat/frontend-foundation`) | حالة التحقق الفعلي |
 | :--- | :--- | :--- | :--- |
 | **Backend Core & Canonical Catalog (`Python 3.13 / FastAPI`)** | مكتمل ومُدمج حتى `Phase 3 Backend Prep` (`21` عملية OpenAPI `3.1.0`: `2` صحة + `19` أعمال وظيفية + `4` مسارات توثيق FastAPI)؛ يشمل CRUD للكتالوج الأساسي (`menu_items`) وإدارة `partner_menu_item_mappings` و`GET /catalog/stores` | مطابقة لـ `main` (لا تعديلات غير مدمجة في `backend/`) | `Offline`: `200` دالة أساسية (`252` حالة `pytest`) + `Offline CI` · `Live PG 18.4`: مُغلق (`B0–B2 PASS`) |

@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
 
 const CASHIER_TABS = [
-  { to: "/cashier", labelAr: "فواتير التوصيل", end: true },
+  { to: "/cashier", labelAr: "الطلبات والتشغيل", end: true },
   { to: "/cashier/exceptions", labelAr: "الملغاة والتنبيهات", end: false },
   { to: "/cashier/settlements", labelAr: "التسويات والورديات", end: false },
 ] as const;
@@ -140,7 +140,7 @@ export function CashierShell() {
           طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع (POS) والمبيعات المحلية.
         </span>
         <span className="text-xs font-medium">
-          للقراءة فقط · المدفوعات والتسويات والورديات غير مفعّلة حالياً
+          وضع التشغيل الفعلي حتى التسليم للمندوب · التسويات والمزامنة الصادرة غير مفعّلة هنا
         </span>
       </div>
 

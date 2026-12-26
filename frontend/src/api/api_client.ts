@@ -23,6 +23,14 @@ import type {
   TokenResponse,
   TrustedStoreDTO,
 } from "./api_types";
+import type {
+  EffectivePermissionsResponse,
+  OrderOperationsDetailDTO,
+  OrderOpsQueueQuery,
+  OrderTransitionRequest,
+  OrderTransitionResponse,
+  PaginatedOrderOpsResponse,
+} from "./order_ops_types";
 import type { LoginResult } from "./http_client";
 import type { DataMode } from "@/lib/env_config";
 
@@ -98,4 +106,24 @@ export interface OrduraApiClient {
     mappingId: string,
     payload: PartnerMappingUpdateRequest,
   ): Promise<PartnerMappingDTO>;
+
+  /* Dynamic Permissions (S1 — ADR-008) */
+  get_my_permissions(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<EffectivePermissionsResponse>;
+
+  /* Cashier Order Operations Lifecycle (S2 — ADR-008) */
+  list_order_ops_queue(
+    query?: OrderOpsQueueQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrderOpsResponse>;
+  get_order_ops_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderOperationsDetailDTO>;
+  transition_order_ops(
+    orderId: string,
+    payload: OrderTransitionRequest,
+  ): Promise<OrderTransitionResponse>;
 }

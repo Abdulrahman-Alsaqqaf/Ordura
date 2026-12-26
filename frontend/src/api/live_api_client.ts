@@ -25,6 +25,14 @@ import type {
   TokenResponse,
   TrustedStoreDTO,
 } from "./api_types";
+import type {
+  EffectivePermissionsResponse,
+  OrderOperationsDetailDTO,
+  OrderOpsQueueQuery,
+  OrderTransitionRequest,
+  OrderTransitionResponse,
+  PaginatedOrderOpsResponse,
+} from "./order_ops_types";
 import { AUTH_ME_PATH, HttpClient, type HttpClientConfig, type LoginResult } from "./http_client";
 
 function is_health_response(value: unknown): value is HealthResponse {
@@ -225,6 +233,54 @@ export class LiveApiClient implements OrduraApiClient {
       `/api/v1/catalog/mappings/${encodeURIComponent(mappingId)}`,
       {
         method: "PATCH",
+        body: payload,
+      },
+    );
+  }
+
+  get_my_permissions(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<EffectivePermissionsResponse> {
+    return this.http.request<EffectivePermissionsResponse>("/api/v1/permissions/me", {
+      method: "GET",
+      query: branchId ? { branch_id: branchId } : undefined,
+      signal: options?.signal,
+    });
+  }
+
+  list_order_ops_queue(
+    query?: OrderOpsQueueQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrderOpsResponse> {
+    return this.http.request<PaginatedOrderOpsResponse>("/api/v1/order-ops/queue", {
+      method: "GET",
+      query,
+      signal: options?.signal,
+    });
+  }
+
+  get_order_ops_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderOperationsDetailDTO> {
+    return this.http.request<OrderOperationsDetailDTO>(
+      `/api/v1/order-ops/${encodeURIComponent(orderId)}`,
+      {
+        method: "GET",
+        signal: options?.signal,
+      },
+    );
+  }
+
+  transition_order_ops(
+    orderId: string,
+    payload: OrderTransitionRequest,
+  ): Promise<OrderTransitionResponse> {
+    return this.http.request<OrderTransitionResponse>(
+      `/api/v1/order-ops/${encodeURIComponent(orderId)}/transitions`,
+      {
+        method: "POST",
         body: payload,
       },
     );

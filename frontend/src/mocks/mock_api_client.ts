@@ -26,6 +26,17 @@ import type {
   TokenResponse,
   TrustedStoreDTO,
 } from "@/api/api_types";
+import type {
+  EffectivePermissionsResponse,
+  OperationalOrderStatus,
+  OrderOperationEventDTO,
+  OrderOperationsDetailDTO,
+  OrderOperationsStateDTO,
+  OrderOpsQueueQuery,
+  OrderTransitionRequest,
+  OrderTransitionResponse,
+  PaginatedOrderOpsResponse,
+} from "@/api/order_ops_types";
 import type { LoginResult } from "@/api/http_client";
 import { validate_timezone_date_range } from "@/lib/format_datetime";
 import { compare_money_strings } from "@/lib/format_money";
@@ -1792,6 +1803,337 @@ export class MockApiClient implements OrduraApiClient {
         .filter((entry) => entry.tenantId === user.tenant_id)
         .map((entry) => entry.branch.id),
     );
+  }
+
+  private readonly opsStates = new Map<string, OrderOperationsStateDTO>();
+  private readonly opsEvents = new Map<string, OrderOperationEventDTO[]>();
+  private readonly opsIdemKeys = new Map<string, OrderOperationEventDTO>();
+
+  private static readonly MOCK_OPS_TRANSITIONS: Readonly<
+    Record<OperationalOrderStatus, ReadonlySet<OperationalOrderStatus>>
+  > = {
+    PENDING_RESTAURANT: new Set(["ACCEPTED", "REJECTED"]),
+    ACCEPTED: new Set(["PREPARING", "CANCELLED_EXCEPTION"]),
+    PREPARING: new Set(["READY_FOR_PICKUP", "CANCELLED_EXCEPTION"]),
+    READY_FOR_PICKUP: new Set(["HANDED_TO_COURIER", "CANCELLED_EXCEPTION"]),
+    HANDED_TO_COURIER: new Set(),
+    REJECTED: new Set(),
+    CANCELLED_EXCEPTION: new Set(),
+  };
+
+  private static readonly MOCK_OPS_PERMISSION: Readonly<
+    Partial<Record<OperationalOrderStatus, string>>
+  > = {
+    ACCEPTED: "orders.accept",
+    REJECTED: "orders.reject",
+    PREPARING: "orders.update_status",
+    READY_FOR_PICKUP: "orders.update_status",
+    HANDED_TO_COURIER: "orders.update_status",
+    CANCELLED_EXCEPTION: "orders.reject",
+  };
+
+  private ensure_mock_ops_state(orderEntry: MockSeedDataset["orders"][number]): OrderOperationsStateDTO {
+    const existing = this.opsStates.get(orderEntry.detail.id);
+    if (existing) {
+      return existing;
+    }
+    const statusMap: Record<string, OperationalOrderStatus> = {
+      NEW: "PENDING_RESTAURANT",
+      PENDING_CONFIRMATION: "PENDING_RESTAURANT",
+      PREPARING: "PREPARING",
+      READY: "READY_FOR_PICKUP",
+      OUT_FOR_DELIVERY: "HANDED_TO_COURIER",
+      DELIVERED: "HANDED_TO_COURIER",
+      CANCELLED: "REJECTED",
+    };
+    const initialStatus = statusMap[orderEntry.detail.status] ?? "PENDING_RESTAURANT";
+    const placedMs = Date.parse(orderEntry.detail.placed_at);
+    const deadlineIso = new Date(
+      (Number.isNaN(placedMs) ? Date.now() : placedMs) + 300_000,
+    ).toISOString();
+    const isOverdue = initialStatus === "PENDING_RESTAURANT" && Date.now() > Date.parse(deadlineIso);
+    const overdueSeconds = isOverdue ? Math.floor((Date.now() - Date.parse(deadlineIso)) / 1000) : 0;
+    const state: OrderOperationsStateDTO = {
+      order_id: orderEntry.detail.id,
+      external_order_id: orderEntry.detail.external_order_id,
+      branch_id: orderEntry.detail.branch_id,
+      operational_status: initialStatus,
+      version: 1,
+      accept_deadline_at: deadlineIso,
+      is_acceptance_overdue: isOverdue,
+      overdue_seconds: overdueSeconds,
+      accepted_at: null,
+      preparing_started_at: initialStatus === "PREPARING" ? orderEntry.detail.updated_at : null,
+      ready_at: initialStatus === "READY_FOR_PICKUP" ? orderEntry.detail.updated_at : null,
+      handed_to_courier_at:
+        initialStatus === "HANDED_TO_COURIER" ? orderEntry.detail.updated_at : null,
+      rejected_at:
+        initialStatus === "REJECTED" ? (orderEntry.detail.cancelled_at ?? null) : null,
+      cancelled_exception_at: null,
+      reason: initialStatus === "REJECTED" ? (orderEntry.detail.cancel_reason_raw ?? "إلغاء مسبق") : null,
+      last_actor_user_id: null,
+      updated_at: orderEntry.detail.updated_at,
+    };
+    const enrollEvent: OrderOperationEventDTO = {
+      id: `ops-ev-${orderEntry.detail.id}-1`,
+      order_id: orderEntry.detail.id,
+      branch_id: orderEntry.detail.branch_id,
+      from_status: null,
+      to_status: initialStatus,
+      actor_user_id: null,
+      reason: state.reason,
+      version_after: 1,
+      occurred_at: orderEntry.detail.placed_at,
+    };
+    this.opsStates.set(orderEntry.detail.id, state);
+    this.opsEvents.set(orderEntry.detail.id, [enrollEvent]);
+    return state;
+  }
+
+  private get_mock_effective_permissions(user: CurrentUserResponse): string[] {
+    if (user.role === "PLATFORM_SUPER_ADMIN") {
+      return [];
+    }
+    if (user.role === "RESTAURANT_ADMIN") {
+      return [
+        "orders.read",
+        "orders.accept",
+        "orders.reject",
+        "orders.update_status",
+        "catalog.manage_prices",
+        "catalog.manage_inventory",
+        "catalog.manage_promotions",
+        "settlements.read",
+        "reports.read",
+        "users.manage",
+        "permissions.manage",
+      ];
+    }
+    return ["orders.read"];
+  }
+
+  async get_my_permissions(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<EffectivePermissionsResponse> {
+    if (options?.signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const user = this.require_restaurant_user("/api/v1/permissions/me");
+    if (branchId && user.role === "BRANCH_SUPERVISOR") {
+      const allowed = new Set(user.assigned_branch_ids ?? []);
+      if (!allowed.has(branchId)) {
+        throw new ApiError({
+          status: 403,
+          code: "FORBIDDEN",
+          endpoint: "/api/v1/permissions/me",
+          detail: "Branch access denied.",
+        });
+      }
+    }
+    return clone_value({
+      user_id: user.id,
+      role: user.role,
+      branch_id: branchId ?? null,
+      effective_permissions: this.get_mock_effective_permissions(user),
+      overrides: [],
+    });
+  }
+
+  async list_order_ops_queue(
+    query?: OrderOpsQueueQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrderOpsResponse> {
+    if (options?.signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const user = this.require_restaurant_user("/api/v1/order-ops/queue");
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (query?.branch_id && !allowedBranches.has(query.branch_id)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint: "/api/v1/order-ops/queue",
+        detail: "Branch access denied.",
+      });
+    }
+    const states = this.dataset.orders
+      .filter(
+        (entry) =>
+          entry.tenantId === user.tenant_id &&
+          allowedBranches.has(entry.detail.branch_id) &&
+          (!query?.branch_id || entry.detail.branch_id === query.branch_id),
+      )
+      .map((entry) => {
+        const st = this.ensure_mock_ops_state(entry);
+        const isOverdue =
+          st.operational_status === "PENDING_RESTAURANT" &&
+          Date.now() > Date.parse(st.accept_deadline_at);
+        return {
+          ...st,
+          is_acceptance_overdue: isOverdue,
+          overdue_seconds: isOverdue
+            ? Math.max(0, Math.floor((Date.now() - Date.parse(st.accept_deadline_at)) / 1000))
+            : 0,
+        };
+      })
+      .filter((st) =>
+        query?.operational_status ? st.operational_status === query.operational_status : true,
+      )
+      .filter((st) => (query?.overdue_only ? st.is_acceptance_overdue : true))
+      .sort((a, b) => Date.parse(a.accept_deadline_at) - Date.parse(b.accept_deadline_at));
+
+    const page = Math.max(1, query?.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, query?.page_size ?? 20));
+    const total = states.length;
+    const totalPages = total > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 0;
+    const start = (page - 1) * pageSize;
+    return clone_value({
+      items: states.slice(start, start + pageSize),
+      total,
+      page,
+      page_size: pageSize,
+      total_pages: totalPages,
+    });
+  }
+
+  async get_order_ops_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderOperationsDetailDTO> {
+    if (options?.signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const endpoint = `/api/v1/order-ops/${encodeURIComponent(orderId)}`;
+    const user = this.require_restaurant_user(endpoint);
+    const entry = this.find_authorized_order(user, orderId, endpoint);
+    const st = this.ensure_mock_ops_state(entry);
+    const isOverdue =
+      st.operational_status === "PENDING_RESTAURANT" &&
+      Date.now() > Date.parse(st.accept_deadline_at);
+    const events = this.opsEvents.get(orderId) ?? [];
+    return clone_value({
+      ...st,
+      is_acceptance_overdue: isOverdue,
+      overdue_seconds: isOverdue
+        ? Math.max(0, Math.floor((Date.now() - Date.parse(st.accept_deadline_at)) / 1000))
+        : 0,
+      events,
+    });
+  }
+
+  async transition_order_ops(
+    orderId: string,
+    payload: OrderTransitionRequest,
+  ): Promise<OrderTransitionResponse> {
+    const endpoint = `/api/v1/order-ops/${encodeURIComponent(orderId)}/transitions`;
+    const user = this.require_restaurant_user(endpoint);
+    const entry = this.find_authorized_order(user, orderId, endpoint);
+    const reqPerm = MockApiClient.MOCK_OPS_PERMISSION[payload.target_status];
+    if (!reqPerm) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail: `Target status '${payload.target_status}' cannot be set directly.`,
+      });
+    }
+    const effective = new Set(this.get_mock_effective_permissions(user));
+    if (!effective.has(reqPerm)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: `Missing required permission: ${reqPerm}`,
+      });
+    }
+    const st = this.ensure_mock_ops_state(entry);
+    const cleanedIdem = payload.idempotency_key?.trim() || null;
+    if (cleanedIdem) {
+      const idemKey = `${user.tenant_id}:${orderId}:${cleanedIdem}`;
+      const existingEvent = this.opsIdemKeys.get(idemKey);
+      if (existingEvent) {
+        return clone_value({
+          state: st,
+          event: existingEvent,
+          idempotent_replay: true,
+          metadata: { permission_checked: reqPerm },
+        });
+      }
+    }
+    if (st.version !== payload.expected_version) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail: `Order operational version conflict: expected ${payload.expected_version}, actual ${st.version}.`,
+      });
+    }
+    const allowed = MockApiClient.MOCK_OPS_TRANSITIONS[st.operational_status];
+    if (!allowed.has(payload.target_status)) {
+      throw new ApiError({
+        status: 409,
+        code: "CONFLICT",
+        endpoint,
+        detail: `Invalid transition from '${st.operational_status}' to '${payload.target_status}'.`,
+      });
+    }
+    const cleanedReason = payload.reason?.trim() || null;
+    if (
+      (payload.target_status === "REJECTED" || payload.target_status === "CANCELLED_EXCEPTION") &&
+      !cleanedReason
+    ) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: `A non-empty reason is required when transitioning to '${payload.target_status}'.`,
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const nextVersion = st.version + 1;
+    const updated: OrderOperationsStateDTO = {
+      ...st,
+      operational_status: payload.target_status,
+      version: nextVersion,
+      is_acceptance_overdue: false,
+      overdue_seconds: 0,
+      accepted_at: payload.target_status === "ACCEPTED" ? nowIso : st.accepted_at,
+      preparing_started_at:
+        payload.target_status === "PREPARING" ? nowIso : st.preparing_started_at,
+      ready_at: payload.target_status === "READY_FOR_PICKUP" ? nowIso : st.ready_at,
+      handed_to_courier_at:
+        payload.target_status === "HANDED_TO_COURIER" ? nowIso : st.handed_to_courier_at,
+      rejected_at: payload.target_status === "REJECTED" ? nowIso : st.rejected_at,
+      cancelled_exception_at:
+        payload.target_status === "CANCELLED_EXCEPTION" ? nowIso : st.cancelled_exception_at,
+      reason: cleanedReason ?? st.reason,
+      last_actor_user_id: user.id,
+      updated_at: nowIso,
+    };
+    const ev: OrderOperationEventDTO = {
+      id: `ops-ev-${orderId}-${nextVersion}`,
+      order_id: orderId,
+      branch_id: entry.detail.branch_id,
+      from_status: st.operational_status,
+      to_status: payload.target_status,
+      actor_user_id: user.id,
+      reason: cleanedReason,
+      version_after: nextVersion,
+      occurred_at: nowIso,
+    };
+    this.opsStates.set(orderId, updated);
+    const prevEvents = this.opsEvents.get(orderId) ?? [];
+    this.opsEvents.set(orderId, [...prevEvents, ev]);
+    if (cleanedIdem) {
+      this.opsIdemKeys.set(`${user.tenant_id}:${orderId}:${cleanedIdem}`, ev);
+    }
+    return clone_value({
+      state: updated,
+      event: ev,
+      idempotent_replay: false,
+      metadata: { permission_checked: reqPerm },
+    });
   }
 
   private find_authorized_order(

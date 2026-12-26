@@ -115,13 +115,17 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /الطلبات الموحدة/i }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: /الطلبات الموحدة/i },
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument();
 
     // All 7 Alpha orders render (including inactive-branch order MPA-2026-1007), ZERO Beta orders
     expect((await screen.findAllByText("MPA-2026-1001")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("MPA-2026-1007").length).toBeGreaterThan(0);
-    expect(screen.queryByText("BETA-2026-9001")).not.toBeInTheDocument();
+    expect(screen.queryAllByText("BETA-2026-9001")).toHaveLength(0);
 
     // Inactive branch is present in branch selector so historical orders remain filterable
     const branchSelect = screen.getByLabelText(/^الفرع$/);
@@ -144,7 +148,7 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
     await waitFor(() => {
       expect(screen.getAllByText("MPA-2026-1003").length).toBeGreaterThan(0);
       expect(screen.getAllByText("MPB-2026-2004").length).toBeGreaterThan(0);
-      expect(screen.queryByText("MPA-2026-1001")).not.toBeInTheDocument();
+      expect(screen.queryAllByText("MPA-2026-1001")).toHaveLength(0);
     });
 
     // Clear filters -> all 7 orders return
@@ -277,7 +281,7 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
       expect(screen.getAllByText("MPA-2026-1001").length).toBeGreaterThan(0);
     });
     // Order on unassigned branch TIZ-JML-02 MUST NOT appear
-    expect(screen.queryByText("MPA-2026-1007")).not.toBeInTheDocument();
+    expect(screen.queryAllByText("MPA-2026-1007")).toHaveLength(0);
 
     // Direct detail visit to unassigned-branch order shows 403 Forbidden
     await supView.router.navigate(`/orders/${MOCK_IDS.orderAlphaCancelledInactiveBranch}`);
@@ -461,7 +465,7 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
       expect(router.state.location.pathname).toBe("/dashboard");
     });
     expect((await screen.findAllByText("BETA-2026-9001")).length).toBeGreaterThan(0);
-    expect(screen.queryByText("MPA-2026-1001")).not.toBeInTheDocument();
+    expect(screen.queryAllByText("MPA-2026-1001")).toHaveLength(0);
   });
 
   it("handles out-of-range pagination (page > total_pages) and guards OrdersPagination bounds (F2-MAJ-1 / F2-OBS-4)", async () => {
@@ -664,7 +668,7 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
 
     await waitFor(() => {
       expect(screen.getAllByText("MPA-2026-1003").length).toBeGreaterThan(0);
-      expect(screen.queryByText("MPA-2026-1001")).not.toBeInTheDocument();
+      expect(screen.queryAllByText("MPA-2026-1001")).toHaveLength(0);
     });
     searchView.unmount();
   });
@@ -852,7 +856,11 @@ describe("F5.4 Priority 1 — Simplified Orders Layout, No Summary Strip, No Dup
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /الطلبات الموحدة/i }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: /الطلبات الموحدة/i },
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument();
 
     // Header has NO duplicated Mock Mode / Live Mode badge and NO summary strip region

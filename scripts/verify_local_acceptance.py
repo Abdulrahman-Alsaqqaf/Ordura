@@ -59,11 +59,40 @@ def storefront(brand):
 def catalog(brand):
     return send("GET", storefront(brand) + "/bootstrap").json()
 
+def partner_customer(brand):
+    account = send("POST", storefront(brand) + "/customers/register", expected=201, body={
+        "fullName": "Local acceptance customer",
+        "phone": f"777{uuid4().int % 1_000_000:06d}",
+        "password": "Local-only-" + uuid4().hex,
+        "deliveryAddress": "Local synthetic acceptance fixture",
+    }).json()
+    return {"Authorization": f"Bearer {account['sessionToken']}"}
+
+def verify_customer_access(brand, ref, owner, other, other_brand_owner):
+    base = storefront(brand)
+    path = f"{base}/orders/{ref}"
+    public_data = catalog(brand)
+    require(bool(public_data["restaurants"]), "Public catalog is unavailable")
+    require(not public_data["orders"] and not public_data["syncAuditLog"], "Public data contains private orders or logs")
+    send("GET", path, expected=401)
+    send("GET", path, headers=other, expected=404)
+    send("GET", path, headers=other_brand_owner, expected=401)
+    require(send("GET", path, headers=owner).json()["order"]["orderRef"] == ref, "Owner order lookup failed")
+    mine = send("GET", base + "/customers/me/orders", headers=owner).json()["orders"]
+    theirs = send("GET", base + "/customers/me/orders", headers=other).json()["orders"]
+    require(any(order["orderRef"] == ref for order in mine), "Order missing from its owner's list")
+    require(all(order["orderRef"] != ref for order in theirs), "Foreign order visible in customer list")
+    send("POST", path + "/status", body={"status": "PREPARING"}, expected=401)
+    send("POST", path + "/status", headers=owner, body={"status": "PREPARING"}, expected=403)
+    send("POST", path + "/status", headers=other, body={"status": "CANCELLED"}, expected=404)
+    send("POST", path + "/receipts/refresh", headers=other, expected=404)
+    send("POST", path + "/retry", headers=owner, body={"deliveryId": "local-fixture"}, expected=401)
+
 def find_order(headers, ref):
     items = send("GET", f"{api}/api/v1/orders", headers=headers, params={"search": ref, "page_size": 50}).json()["items"]
     return [item for item in items if item["external_order_id"] == ref]
 
-def create(brand, branch, item_id, case, admin):
+def create(brand, branch, item_id, case, admin, customer, other=None):
     body = {
         "tenantId": tenant,
         "branchId": branch,
@@ -72,9 +101,12 @@ def create(brand, branch, item_id, case, admin):
         "deliveryAddress": "Local synthetic acceptance fixture",
     }
     url = storefront(brand) + "/orders"
-    ref = send("POST", url, body=body, expected=201).json()["order"]["orderRef"]
-    replay = send("POST", url, body=body).json()
+    send("POST", url, body=body, expected=401)
+    ref = send("POST", url, headers=customer, body=body, expected=201).json()["order"]["orderRef"]
+    replay = send("POST", url, headers=customer, body=body).json()
     require(replay["isDuplicateClientRequest"] and replay["order"]["orderRef"] == ref, "Partner duplicate guard")
+    if other is not None:
+        send("POST", url, headers=other, body=body, expected=409)
     matches = eventually(lambda: find_order(admin, ref), lambda items: bool(items), f"ingestion {ref}")
     require(len(matches) == 1, "Duplicate order in ORDURA")
     return ref, matches[0]["id"]
@@ -132,22 +164,36 @@ def main():
     item_id = common_items[0]
     created = datetime.now(timezone.utc) - timedelta(seconds=1)
     report = {"run_id": run_id, "orders": {}, "database": state["ordura_pg"]}
-    for brand in origins:
-        ref, order_id = create(brand, shared_branch, item_id, "handover", admin)
+    owners = {brand: partner_customer(brand) for brand in origins}
+    others = {brand: partner_customer(brand) for brand in origins}
+    for brand, owner in owners.items():
+        other_brand = "partner_b" if brand == "partner_a" else "partner_a"
+        ref, order_id = create(brand, shared_branch, item_id, "handover", admin, owner, others[brand])
+        verify_customer_access(brand, ref, owner, others[brand], owners[other_brand])
         require(not find_order(outsiders, ref), "Cross-tenant order was visible")
         advance(cashier, order_id, ("ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "HANDED_TO_COURIER"))
         partner = eventually(
-            lambda: send("GET", f"{storefront(brand)}/orders/{ref}").json()["order"],
+            lambda: send("GET", f"{storefront(brand)}/orders/{ref}", headers=owner).json()["order"],
             lambda x: x.get("orduraOperationalStatus") == "HANDED_TO_COURIER",
             f"handover reached {brand}",
         )
         require(partner["status"] == "OUT_FOR_DELIVERY", "Partner status mismatch")
+        send(
+            "POST", f"{storefront(brand)}/orders/{ref}/status",
+            headers=owner, body={"status": "CANCELLED"}, expected=409,
+        )
+        own_ref, _ = create(brand, shared_branch, item_id, "customer-cancel", admin, owner)
+        own_cancel = send(
+            "POST", f"{storefront(brand)}/orders/{own_ref}/status",
+            headers=owner, body={"status": "CANCELLED", "cancelReason": "Local acceptance fixture"},
+        ).json()["order"]
+        require(own_cancel["status"] == "CANCELLED", "Owner could not cancel an eligible order")
         report["orders"][brand] = ref
         print(f"PASS {brand}: {ref} deduplicated, isolated, handed over, mirrored", flush=True)
 
-    reject_ref, rejected = create("partner_a", shared_branch, item_id, "reject", admin)
+    reject_ref, rejected = create("partner_a", shared_branch, item_id, "reject", admin, owners["partner_a"])
     advance(cashier, rejected, ("REJECTED",))
-    cancel_ref, cancelled = create("partner_b", shared_branch, item_id, "cancel", admin)
+    cancel_ref, cancelled = create("partner_b", shared_branch, item_id, "cancel", admin, owners["partner_b"])
     advance(cashier, cancelled, ("ACCEPTED", "CANCELLED_EXCEPTION"))
     end = datetime.now(timezone.utc) + timedelta(seconds=3)
     for brand, ref in report["orders"].items():
@@ -191,7 +237,8 @@ def main():
 
     report["cashier_exceptions"] = {"rejected": reject_ref, "cancelled": cancel_ref}
     report["availability"] = "unavailable and restored on both partners"
-    output = Path("C:/ordura_demo/reports") / f"{run_id}.json"
+    report["customer_order_isolation"] = "owner-only order reads, authenticated checkout, and status authorization verified on both brands"
+    output = demo / "reports" / f"{run_id}.json"
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"PASS local acceptance: {output}", flush=True)
 

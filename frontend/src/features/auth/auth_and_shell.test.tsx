@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -154,7 +154,9 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
 
     // Navigate inside AppShell to /orders and /analytics (coming soon placeholder with zero fake numbers)
     await user.click(screen.getByRole("link", { name: /^الطلبات$/i }));
-    expect(await screen.findByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /الطلبات الموحدة/i }, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التحليلات/i }));
     expect(await screen.findByText(/وحدة مستقبلية مخططة/i)).toBeInTheDocument();
@@ -1105,5 +1107,455 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     await user.type(screen.getByLabelText(/^كلمة المرور$/i), "wrong-password");
     await user.click(screen.getByRole("button", { name: /تسجيل الدخول/i }));
     expect(screen.queryByText(/انتهت صلاحية الجلسة/i)).not.toBeInTheDocument();
+  });
+
+  it("Scenario A (Logout 401 Race): fires ZERO post-logout protected requests or 401s when logging out from /catalog/mappings after initial queries settle", async () => {
+    const user = userEvent.setup();
+    const queryClient = create_query_client();
+    let liveClient: LiveApiClient | null = null;
+    let csrfCookie: string | null = null;
+    let sessionRevoked = false;
+    let logoutStarted = false;
+
+    const requestLog: Array<{
+      readonly phase: "before_logout" | "after_logout";
+      readonly method: string;
+      readonly url: string;
+      readonly status: number;
+    }> = [];
+
+    const alphaToken: TokenResponse = {
+      access_token: "live-alpha-token-scenario-a",
+      token_type: "bearer",
+      expires_in: 900,
+      user_id: MOCK_IDS.userAlphaAdmin,
+      email: "dev.admin@ordura.example",
+      full_name: "طارق باوزير",
+      role: "RESTAURANT_ADMIN",
+      tenant_id: MOCK_IDS.tenantAlpha,
+    };
+    const alphaUser: CurrentUserResponse = {
+      id: MOCK_IDS.userAlphaAdmin,
+      email: "dev.admin@ordura.example",
+      full_name: "طارق باوزير",
+      role: "RESTAURANT_ADMIN",
+      tenant_id: MOCK_IDS.tenantAlpha,
+      tenant_name: "Synthetic Restaurant Alpha",
+      is_active: true,
+      assigned_branch_ids: [],
+    };
+    const sampleStore = {
+      id: "11111111-1111-4111-8111-111111111001",
+      integration_id: MOCK_IDS.integrationAlphaA,
+      source_id: MOCK_IDS.partnerA,
+      source_code: "mock_partner_a",
+      source_name: "Synthetic Mock Partner A",
+      branch_id: MOCK_IDS.branchAlpha01,
+      branch_code: "ALP-RYD-01",
+      branch_name: "Branch Alpha-Main",
+      external_store_id: "MOCK-A-STORE-101",
+      is_active: true,
+      branch_is_active: true,
+      integration_is_active: true,
+    };
+    const sampleItem = {
+      id: "22222222-2222-4222-8222-222222222001",
+      internal_sku: "ALP-SKU-001",
+      canonical_name_ar: "مندي لحم ألفا",
+      canonical_name_en: "Alpha Lamb Mandi",
+      category: "أطباق رئيسية",
+      is_active: true,
+      created_at: "2026-12-26T10:00:00Z",
+      updated_at: "2026-12-26T10:00:00Z",
+    };
+    const sampleMapping = {
+      id: "33333333-3333-4333-8333-333333333001",
+      integration_id: MOCK_IDS.integrationAlphaA,
+      source_id: MOCK_IDS.partnerA,
+      source_code: "mock_partner_a",
+      source_name: "Synthetic Mock Partner A",
+      branch_id: MOCK_IDS.branchAlpha01,
+      branch_code: "ALP-RYD-01",
+      branch_name: "Branch Alpha-Main",
+      external_store_id: "MOCK-A-STORE-101",
+      match_method: "EXTERNAL_ID",
+      external_item_id: "EXT-ALP-101",
+      normalized_name_key: null,
+      menu_item_id: sampleItem.id,
+      menu_item_sku: sampleItem.internal_sku,
+      menu_item_name_ar: sampleItem.canonical_name_ar,
+      menu_item_is_active: true,
+      is_active: true,
+      created_at: "2026-12-26T10:00:00Z",
+      updated_at: "2026-12-26T10:00:00Z",
+    };
+
+    const record = (method: string, url: string, status: number) => {
+      requestLog.push({
+        phase: logoutStarted ? "after_logout" : "before_logout",
+        method,
+        url,
+        status,
+      });
+    };
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const authHeader = (init?.headers as Headers | undefined)?.get("Authorization") ?? "";
+      const hasValidBearer = !sessionRevoked && authHeader === `Bearer ${alphaToken.access_token}`;
+
+      if (url === "/api/v1/auth/login" && method === "POST") {
+        csrfCookie = "csrf-scenario-a";
+        sessionRevoked = false;
+        record(method, url, 200);
+        return json_response(alphaToken, 200);
+      }
+      if (url === "/api/v1/auth/logout" && method === "POST") {
+        sessionRevoked = true;
+        csrfCookie = null;
+        record(method, url, 200);
+        return json_response({ status: "logged_out" }, 200);
+      }
+      if (url === "/api/v1/auth/refresh" && method === "POST") {
+        const status = sessionRevoked ? 401 : 200;
+        record(method, url, status);
+        return status === 200
+          ? json_response(alphaToken, 200)
+          : json_response({ detail: "Session revoked" }, 401);
+      }
+
+      // Enforce real 401 Unauthorized (never suppress or fake-succeed 401s)
+      if (!hasValidBearer) {
+        record(method, url, 401);
+        return json_response({ detail: "Not authenticated" }, 401);
+      }
+
+      if (url === "/api/v1/auth/me") {
+        record(method, url, 200);
+        return json_response(alphaUser, 200);
+      }
+      if (url.startsWith("/api/v1/catalog/stores")) {
+        record(method, url, 200);
+        return json_response([sampleStore], 200);
+      }
+      if (url.startsWith("/api/v1/catalog/mappings")) {
+        record(method, url, 200);
+        return json_response(
+          { items: [sampleMapping], total: 1, page: 1, page_size: 20, total_pages: 1 },
+          200,
+        );
+      }
+      if (url.startsWith("/api/v1/catalog/items")) {
+        record(method, url, 200);
+        return json_response(
+          { items: [sampleItem], total: 1, page: 1, page_size: 100, total_pages: 1 },
+          200,
+        );
+      }
+      record(method, url, 404);
+      return json_response({ detail: "Not found" }, 404);
+    });
+
+    const { router } = render_f1_app({
+      initialEntries: ["/catalog/mappings"],
+      dataMode: "live",
+      queryClient,
+      apiClientFactory: (onSessionInvalidated) => {
+        liveClient = new LiveApiClient({
+          baseUrl: "",
+          fetchImpl: fetchMock as unknown as typeof fetch,
+          readCsrfCookie: () => csrfCookie,
+          onSessionInvalidated,
+        });
+        return liveClient;
+      },
+    });
+
+    // 1. Log in and resume protected deep link /catalog/mappings
+    await user.type(
+      await screen.findByLabelText(/البريد الإلكتروني/i, undefined, { timeout: 4000 }),
+      "dev.admin@ordura.example",
+    );
+    await user.type(screen.getByLabelText(/^كلمة المرور$/i), "SyntheticLivePw!2026");
+    await user.click(screen.getByRole("button", { name: /تسجيل الدخول/i }));
+
+    await waitFor(
+      () => {
+        expect(router.state.location.pathname).toBe("/catalog/mappings");
+      },
+      { timeout: 4000 },
+    );
+
+    // 2. Wait until ALL 3 initial catalog queries settle completely
+    await waitFor(
+      () => {
+        expect(screen.getAllByText("EXT-ALP-101").length).toBeGreaterThan(0);
+        expect(
+          requestLog.some((r) => r.url.startsWith("/api/v1/catalog/stores") && r.status === 200),
+        ).toBe(true);
+        expect(
+          requestLog.some((r) => r.url.startsWith("/api/v1/catalog/mappings") && r.status === 200),
+        ).toBe(true);
+        expect(
+          requestLog.some((r) => r.url.startsWith("/api/v1/catalog/items") && r.status === 200),
+        ).toBe(true);
+      },
+      { timeout: 4000 },
+    );
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    // 3. Open account menu, record explicit logout-start marker, and click Logout
+    await user.click(screen.getByRole("button", { name: /قائمة حساب المستخدم/i }));
+    const logoutMenuItem = await screen.findByRole("menuitem", { name: /تسجيل الخروج/i });
+
+    logoutStarted = true;
+    await user.click(logoutMenuItem);
+
+    // 4. Verify clean redirect to /login, cleared session/cache, and ZERO post-logout protected calls or 401s
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
+    expect(await screen.findByText(/تم تسجيل الخروج بنجاح/i)).toBeInTheDocument();
+    expect(liveClient!.http.get_access_token()).toBeNull();
+    expect(queryClient.getQueryCache().getAll().length).toBe(0);
+
+    const afterLogoutRequests = requestLog.filter((r) => r.phase === "after_logout");
+    expect(afterLogoutRequests).toEqual([
+      { phase: "after_logout", method: "POST", url: "/api/v1/auth/logout", status: 200 },
+    ]);
+    expect(requestLog.filter((r) => r.status === 401)).toHaveLength(0);
+  });
+
+  it("Scenario B (Logout While Protected Query In Flight): aborts pending /catalog/mappings request, stays clean if a late transport resolves after logout, and blocks retries/refetches", async () => {
+    const user = userEvent.setup();
+    const queryClient = create_query_client();
+    let liveClient: LiveApiClient | null = null;
+    let csrfCookie: string | null = "csrf-scenario-b";
+    let sessionRevoked = false;
+    let logoutStarted = false;
+
+    let pendingMappingsSignal: AbortSignal | null = null;
+    let mappingsAborted = false;
+    const pendingMappingsControl: { resolve: ((res: Response) => void) | null } = {
+      resolve: null,
+    };
+
+    const requestLog: Array<{
+      readonly phase: "before_logout" | "after_logout";
+      readonly method: string;
+      readonly url: string;
+      readonly outcome: number | "ABORT_SIGNAL_FIRED";
+    }> = [];
+
+    const alphaToken: TokenResponse = {
+      access_token: "live-alpha-token-scenario-b",
+      token_type: "bearer",
+      expires_in: 900,
+      user_id: MOCK_IDS.userAlphaAdmin,
+      email: "dev.admin@ordura.example",
+      full_name: "طارق باوزير",
+      role: "RESTAURANT_ADMIN",
+      tenant_id: MOCK_IDS.tenantAlpha,
+    };
+    const alphaUser: CurrentUserResponse = {
+      id: MOCK_IDS.userAlphaAdmin,
+      email: "dev.admin@ordura.example",
+      full_name: "طارق باوزير",
+      role: "RESTAURANT_ADMIN",
+      tenant_id: MOCK_IDS.tenantAlpha,
+      tenant_name: "Synthetic Restaurant Alpha",
+      is_active: true,
+      assigned_branch_ids: [],
+    };
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const phase: "before_logout" | "after_logout" = logoutStarted
+        ? "after_logout"
+        : "before_logout";
+      const authHeader = (init?.headers as Headers | undefined)?.get("Authorization") ?? "";
+      const hasValidBearer = !sessionRevoked && authHeader === `Bearer ${alphaToken.access_token}`;
+
+      if (url === "/api/v1/auth/refresh" && method === "POST") {
+        const status = sessionRevoked ? 401 : 200;
+        requestLog.push({ phase, method, url, outcome: status });
+        return Promise.resolve(
+          status === 200
+            ? json_response(alphaToken, 200)
+            : json_response({ detail: "Session revoked" }, 401),
+        );
+      }
+      if (url === "/api/v1/auth/logout" && method === "POST") {
+        sessionRevoked = true;
+        csrfCookie = null;
+        requestLog.push({ phase, method, url, outcome: 200 });
+        return Promise.resolve(json_response({ status: "logged_out" }, 200));
+      }
+
+      if (!hasValidBearer) {
+        requestLog.push({ phase, method, url, outcome: 401 });
+        return Promise.resolve(json_response({ detail: "Not authenticated" }, 401));
+      }
+
+      if (url === "/api/v1/auth/me") {
+        requestLog.push({ phase, method, url, outcome: 200 });
+        return Promise.resolve(json_response(alphaUser, 200));
+      }
+      if (url.startsWith("/api/v1/catalog/stores")) {
+        requestLog.push({ phase, method, url, outcome: 200 });
+        return Promise.resolve(json_response([], 200));
+      }
+      if (url.startsWith("/api/v1/catalog/items")) {
+        requestLog.push({ phase, method, url, outcome: 200 });
+        return Promise.resolve(
+          json_response({ items: [], total: 0, page: 1, page_size: 100, total_pages: 0 }, 200),
+        );
+      }
+      if (url.startsWith("/api/v1/catalog/mappings")) {
+        // Hold GET /api/v1/catalog/mappings pending even when AbortSignal fires (do NOT reject on abort)
+        // so we can deliberately resolve it AFTER logout to simulate a late-completing transport.
+        pendingMappingsSignal = init?.signal ?? null;
+        return new Promise<Response>((resolve) => {
+          pendingMappingsControl.resolve = resolve;
+          const onAbort = () => {
+            mappingsAborted = true;
+            requestLog.push({ phase: "before_logout", method, url, outcome: "ABORT_SIGNAL_FIRED" });
+          };
+          if (pendingMappingsSignal?.aborted) {
+            onAbort();
+          } else {
+            pendingMappingsSignal?.addEventListener("abort", onAbort, { once: true });
+          }
+        });
+      }
+
+      requestLog.push({ phase, method, url, outcome: 404 });
+      return Promise.resolve(json_response({ detail: "Not found" }, 404));
+    });
+
+    const { router } = render_f1_app({
+      initialEntries: ["/catalog/mappings"],
+      dataMode: "live",
+      queryClient,
+      apiClientFactory: (onSessionInvalidated) => {
+        liveClient = new LiveApiClient({
+          baseUrl: "",
+          fetchImpl: fetchMock as unknown as typeof fetch,
+          readCsrfCookie: () => csrfCookie,
+          onSessionInvalidated,
+        });
+        return liveClient;
+      },
+    });
+
+    // Wait deterministically until /catalog/mappings has mounted and its mappings query is in flight
+    await waitFor(
+      () => {
+        expect(router.state.location.pathname).toBe("/catalog/mappings");
+        expect(pendingMappingsSignal).not.toBeNull();
+        expect(pendingMappingsSignal!.aborted).toBe(false);
+        expect(pendingMappingsControl.resolve).not.toBeNull();
+      },
+      { timeout: 4000 },
+    );
+
+    // Open account menu and trigger Logout while GET /api/v1/catalog/mappings is pending
+    await user.click(await screen.findByRole("button", { name: /قائمة حساب المستخدم/i }));
+    const logoutMenuItem = await screen.findByRole("menuitem", { name: /تسجيل الخروج/i });
+
+    logoutStarted = true;
+    await user.click(logoutMenuItem);
+
+    // 1. Verify AbortSignal fired while the deferred transport Promise remains pending
+    await waitFor(() => {
+      expect(mappingsAborted).toBe(true);
+      expect(pendingMappingsSignal!.aborted).toBe(true);
+    });
+
+    // 2. Verify protected routes unmounted, auth state unauthenticated, and QueryClient cache cleared
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
+    expect(await screen.findByText(/تم تسجيل الخروج بنجاح/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: /ربط أصناف الشركاء/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /قائمة حساب المستخدم/i })).not.toBeInTheDocument();
+    expect(liveClient!.http.get_access_token()).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+
+    // 3. Deliberately resolve the still-pending deferred mock request AFTER logout completes
+    //    with realistic synthetic stale tenant data, proving the response body is actually consumed
+    //    by HttpClient yet cannot repopulate QueryClient or render tenant data.
+    const lateStaleResponse = json_response(
+      {
+        items: [
+          {
+            id: "33333333-3333-4333-8333-333333333999",
+            integration_id: MOCK_IDS.integrationAlphaA,
+            source_id: MOCK_IDS.partnerA,
+            source_code: "mock_partner_a",
+            source_name: "Synthetic Mock Partner A",
+            branch_id: MOCK_IDS.branchAlpha01,
+            branch_code: "ALP-RYD-01",
+            branch_name: "Branch Alpha-Main",
+            external_store_id: "MOCK-A-STORE-101",
+            match_method: "EXTERNAL_ID",
+            external_item_id: "STALE-EXT-ALPHA-LEAK",
+            normalized_name_key: null,
+            menu_item_id: "22222222-2222-4222-8222-222222222999",
+            menu_item_sku: "STALE-SKU-999",
+            menu_item_name_ar: "مندي مسرب ألفا",
+            menu_item_is_active: true,
+            is_active: true,
+            created_at: "2026-12-26T10:00:00Z",
+            updated_at: "2026-12-26T10:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      },
+      200,
+    );
+    let lateJsonConsumed = false;
+    const origJson = lateStaleResponse.json.bind(lateStaleResponse);
+    const lateBodyReadControl: { notify: (() => void) | null } = { notify: null };
+    const lateBodyReadDone = new Promise<void>((resolve) => {
+      lateBodyReadControl.notify = resolve;
+    });
+    lateStaleResponse.json = async () => {
+      const parsed = await origJson();
+      lateJsonConsumed = true;
+      lateBodyReadControl.notify?.();
+      return parsed;
+    };
+
+    await act(async () => {
+      pendingMappingsControl.resolve!(lateStaleResponse);
+      await lateBodyReadDone;
+      // Deterministically drain async continuations (HttpClient -> LiveApiClient -> TanStack Query Retryer -> React)
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+      await new Promise<void>((resolve) => {
+        queueMicrotask(resolve);
+      });
+    });
+
+    // 4. Verify the late response actually resolved through HttpClient, yet QueryClient stays empty,
+    //    no stale tenant data is rendered, and ZERO retries / new protected requests / 401s occur.
+    expect(lateJsonConsumed).toBe(true);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(queryClient.getQueriesData({ queryKey: ["catalog"] })).toHaveLength(0);
+    expect(screen.queryByText(/STALE-EXT-ALPHA-LEAK/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/مندي مسرب ألفا/i)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
+    expect(liveClient!.http.get_access_token()).toBeNull();
+
+    const afterLogoutRequests = requestLog.filter((r) => r.phase === "after_logout");
+    expect(afterLogoutRequests).toEqual([
+      { phase: "after_logout", method: "POST", url: "/api/v1/auth/logout", outcome: 200 },
+    ]);
+    expect(requestLog.filter((r) => r.outcome === 401)).toHaveLength(0);
   });
 });

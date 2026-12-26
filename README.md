@@ -2,7 +2,7 @@
 
 **ORDURA** is a **Multi-Tenant Cloud-Based Platform** (**منصة سحابية متعددة المستأجرين**) for order data integration and operational analytics designed for restaurant brands operating across multiple external delivery partner platforms. Built as a **Modular Monolith** (`Python 3.13` + `FastAPI` + `SQLAlchemy 2.0 Async` + `Pydantic v2` + `PostgreSQL 18.4`), ORDURA ingests, validates, standardizes, maps, and persists order lifecycle events in a unified, tenant-isolated operational data hub.
 
-> **Architectural Boundary (`ADR-001`):** External delivery partner platforms remain the operational **Single Source of Truth** for dispatching, drivers, live GPS tracking, and courier logistics. ORDURA is strictly an **ingestion, standardization, catalog mapping, and analytics repository** — it does not dispatch drivers, manage fleets, allow manual `STAFF` order-status mutations, mutate partner menus/prices, or include commercial subscription/billing tiers.
+> **Architectural Boundary (`ADR-001` Baseline & `v1.1.1` Evolution Governance):** External delivery partner platforms remain the operational **Single Source of Truth** for dispatching, drivers, live GPS tracking, and courier logistics. In the current `REV_006` / `v2.3.0` backend implementation (`ADR-001`), ORDURA does not dispatch drivers, manage fleets, expose `STAFF` order-status mutations, mutate partner menus/prices, or include commercial subscription/billing tiers. Planned operational expansions (external partner simulator contracts in `Step 2`, and future `Step 3+` restaurant lifecycle up to `Handed Over`, outbound partner sync, dynamic RBAC, and initial settlements) are governed by [`docs/planning/ordura_requirements_baseline_v1_1.md`](./docs/planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`), where any backend/schema expansion beyond `ADR-001`..`ADR-006` requires an approved new sequential ADR before modifying `backend/` or `REV_006`.
 
 ---
 
@@ -66,7 +66,7 @@ Delivery Partners (Webhooks — Push Model, ADR-002)
 | **Database Foundation & Multi-Tenant Security** | Linear frozen Alembic chain (`Migrations 001–006` / `REV_006 = b2c3d4e5f606`), `24` application tables, `8` isolated PostgreSQL roles, `ENABLE + FORCE RLS`, composite foreign keys, and `F-08..F-14` guards |
 | **Backend Core & Order Processing** | Pure Partner A/B adapters, unified webhook Intake API, durable PostgreSQL job queue (`processing_jobs`), standalone `WorkerRuntime` CLI (`PARSE_RAW` & `APPLY_EVENT`), Order Core, and restaurant read APIs |
 | **Auth Hardening & Canonical Catalog** | `HttpOnly` refresh cookie + Double-Submit CSRF + atomic rotation, `GET /api/v1/auth/me` (`tenant_name`), `GET /api/v1/integrations/active`, canonical catalog normalization (`OAD-01`), `8` `/api/v1/catalog/*` routes (`v2.3.0` / `21` OpenAPI operations), and `APPLY_EVENT` catalog resolution (`Option 1A`) |
-| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, and `.github/PULL_REQUEST_TEMPLATE.md` |
+| **Testing, Reproducibility & CI** | `.gitattributes` (LF enforcement), unified fail-closed offline runner `scripts/run_offline_tests.py`, `scripts/check_api_inventory.py`, isolated live PostgreSQL runbooks (`ordura_test:15432`), `.github/workflows/offline_ci.yml`, `.github/workflows/frontend_ci.yml` (`npm ci` with default install-time dependency audit, `TypeScript` typecheck, `203` `Vitest` tests, and `Live Mode` production build), and `.github/PULL_REQUEST_TEMPLATE.md` |
 | **Frontend, Analytics, Forecasting & Demo Deployment** | Arabic-First RTL SPA (`React + TypeScript + Vite` under `frontend/`), 180-day synthetic historical data & direct indexed Analytics/BI (`ADR-005`), demand forecasting (`SeasonalNaive(7)` / `StatsForecast` / `Scikit-learn`) & `Rules-First v1` recommendations, and Docker + HTTPS cloud demo deployment |
 
 ---
@@ -151,9 +151,11 @@ python scripts/run_offline_tests.py
 python scripts/check_api_inventory.py
 ```
 
-### 3. GitHub Actions Offline CI
+### 3. GitHub Actions Offline & Frontend CI
 
-Every pull request to `main` and push to `main` automatically runs both `python scripts/run_offline_tests.py` and `python scripts/check_api_inventory.py` on Python `3.13` with zero database services via [`.github/workflows/offline_ci.yml`](./.github/workflows/offline_ci.yml).
+Every pull request to `main` and push to `main` automatically runs:
+- **Backend Offline CI** ([`.github/workflows/offline_ci.yml`](./.github/workflows/offline_ci.yml)): `python scripts/run_offline_tests.py` and `python scripts/check_api_inventory.py` on Python `3.13` with zero database services.
+- **Frontend CI** ([`.github/workflows/frontend_ci.yml`](./.github/workflows/frontend_ci.yml)): `npm ci` (including npm's default install-time dependency audit report; no separate `npm audit` workflow step), `TypeScript` strict typecheck (`npm run typecheck`), the **`203`-test `Vitest` suite** (`26` test files), and the **`Live Mode` production build only** (`VITE_DATA_MODE=live`). Isolated `Mock` demo builds (`VITE_DATA_MODE=mock` + `VITE_ALLOW_DEMO_BUILD=true`) and standalone `npm audit` runs are local verification gates (see [`frontend/README.md`](./frontend/README.md)).
 
 ### 4. Live PostgreSQL & PoC Suites (Separate — Excluded from Offline CI)
 
@@ -162,15 +164,16 @@ Every pull request to `main` and push to `main` automatically runs both `python 
 
 ---
 
-## Frontend Handoff Package (`frontend/`)
+## Frontend Application (`frontend/`)
 
-The [`frontend/`](./frontend/) directory includes the reconciled Frontend Foundation Handoff documentation (`v1.1`) and static OpenAPI schema snapshot for TypeScript client generation:
+The [`frontend/`](./frontend/) directory contains the merged **Arabic-First RTL SPA** (`React 19 + TypeScript + Vite`), its **`203`-test `Vitest` suite** (`26` test files), and the static OpenAPI `3.1.0` (`v2.3.0`) schema snapshot:
 
-- [`frontend/README.md`](./frontend/README.md) — Frontend quick-start guide, branch rules, and boundaries.
-- [`frontend/teammate_handoff_v1.1.md`](./frontend/teammate_handoff_v1.1.md) — Reconciled Frontend Foundation Handoff (`v1.1`).
+- [`frontend/README.md`](./frontend/README.md) — Frontend architecture, commands, fail-closed `Mock`/`Live` build guards, and verification boundaries.
+- [`frontend/frontend_status_report.md`](./frontend/frontend_status_report.md) — Detailed frontend status report, currently implemented design tokens, and verification gates.
 - [`frontend/openapi/ordura_api_v2.3.0.json`](./frontend/openapi/ordura_api_v2.3.0.json) — Static OpenAPI `3.1.0` (`v2.3.0`) schema snapshot for TypeScript client generation.
+- [`frontend/teammate_handoff_v1.1.md`](./frontend/teammate_handoff_v1.1.md) — Historical Frontend Foundation Handoff reference (`v1.1`).
 
-> **Mock Mode & Implementation Status:** The handoff documentation specifies starting frontend integration in **`Mock Mode`** (`VITE_DATA_MODE=mock`) against the static OpenAPI `v2.3.0` snapshot, with live integration (`VITE_DATA_MODE=live`) requiring dedicated live verification against the FastAPI backend. For current implementation and live-verification status merged in `main`, see [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md).
+> **Step 1 Verification Closure (`CLOSED WITH DOCUMENTED EXCEPTION`):** Live Backend Integration against `ordura_dev:5432` completed and passed for `Auth / CSRF / Refresh / Logout`, `RLS` via API, `Orders`, and `Catalog` through `Vite Proxy` without modifying database data. The sole documented exception on `ordura_dev:5432` is `alembic current` / direct inspection of `alembic_version.version_num` (not executed due to unavailable valid `ordura_migrator` credentials), while the isolated PostgreSQL environment on `15432` (`ordura_step1_verify`) independently passed `alembic current` and `alembic check` at `b2c3d4e5f606 (head)`, direct multi-tenant `RLS`, and isolated Chrome live UI verification. See [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) and [`docs/planning/ordura_requirements_baseline_v1_1.md`](./docs/planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`).
 
 ---
 
@@ -180,7 +183,7 @@ The [`frontend/`](./frontend/) directory includes the reconciled Frontend Founda
 Ordura/
 ├── README.md                    # Repository entry point (this file)
 ├── AGENTS.md                    # Mandatory AI agent operating manual & guardrails
-├── .github/                     # Pull request template & Offline GitHub Actions CI
+├── .github/                     # Pull request template, Offline CI, and Frontend CI
 ├── .env.example                 # Role-isolated environment variable template
 ├── .gitattributes               # Cross-OS LF line-ending & binary policy
 ├── alembic.ini                  # Alembic configuration & migration template
@@ -196,7 +199,7 @@ Ordura/
 │   ├── services/                # Intake, pipeline steps, catalog, order core, and read services
 │   └── workers/                 # Standalone durable WorkerRuntime CLI & maintenance loops
 ├── docs/                        # Complete documentation catalog (see docs/README.md)
-├── frontend/                    # Frontend workspace, handoff documentation (v1.1), and OpenAPI v2.3.0 snapshot
+├── frontend/                    # Merged Arabic-First RTL SPA (React 19 / Vite), Vitest suite (203), and OpenAPI v2.3.0 snapshot
 ├── scripts/                     # Offline runner, API inventory check, DB bootstraps, seeders, mock senders
 └── tests/                       # Fail-closed Offline (200), Live (98), and PoC (9) test suites
 ```
@@ -210,6 +213,7 @@ Ordura/
 | [`docs/README.md`](./docs/README.md) | Complete documentation catalog & frozen-asset inventory |
 | [`AGENTS.md`](./AGENTS.md) | AI coding agent operating manual, scope policy, and guardrails |
 | [`docs/project/PROJECT_STATUS.md`](./docs/project/PROJECT_STATUS.md) | Single Source of Truth (SSOT) for operational status merged in `main`, PR history, and verified evidence |
+| [`docs/planning/ordura_requirements_baseline_v1_1.md`](./docs/planning/ordura_requirements_baseline_v1_1.md) | Active Product Requirements Baseline (`v1.1.1`): Step 1 closure record, Step 2 external partner simulator contracts, decision register, and execution boundaries |
 | [`docs/project/PROJECT_ROADMAP.md`](./docs/project/PROJECT_ROADMAP.md) | End-to-end roadmap (`Phases 0–6`) and `Deferred` / `Future Work` / `Out of Scope` classifications |
 | [`docs/project/PROJECT_BRIEF.md`](./docs/project/PROJECT_BRIEF.md) | Domain scope, personas, boundaries, and partner integration roles |
 | [`docs/project/TEAM_WORKFLOW.md`](./docs/project/TEAM_WORKFLOW.md) | Team collaboration workflow, branching, PR review, and scope discipline |

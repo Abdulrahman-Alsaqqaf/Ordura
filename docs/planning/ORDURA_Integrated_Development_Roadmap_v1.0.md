@@ -6,11 +6,23 @@
 > **مرجع الحالة المدمجة في `main`:** تظل [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) المصدر الوحيد للحالة التشغيلية المدمجة في `main` (`Merged-Only SSOT` وفق [`AGENTS.md §11`](../../AGENTS.md)).
 > **تنويه تكامل الشركاء:** `Partner A` و`Partner B` هما قناتان تجريبيتان/محاكيتان (`Simulated Delivery Partner Channels`) لبرهنة وتجربة التكامل ثنائي الاتجاه، ولا يدّعي المشروع وجود تكامل رسمي أو اتفاق مع أي شركة توصيل حقيقية قبل توفر API رسمي وتفعيل بروتوكول الإنتاج `OD-07`.
 
+> [!IMPORTANT]
+> **ملاحظة إيضاح حوكمية (`Governance Clarification — Requirements Baseline v1.1.1 / 2026-12-26`):**
+> يُحفظ المحتوى الأصلي لهذه الوثيقة أدناه كما دُمج في **PR #14** بوصفه سجلاً تخطيطياً تاريخياً دون حذف أو إعادة كتابة؛ وتُحكم المتطلبات المعتمدة وحالات القرارات الراهنة بمرجع المتطلبات المحدّث [`docs/planning/ordura_requirements_baseline_v1_1.md`](./ordura_requirements_baseline_v1_1.md) (**`v1.1.1`**) ووثيقة الحالة [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) وفق الإيضاحات الإلزامية التالية:
+> 1. **`CONF-01` (`Resolved — Separate Partner Repository`):** يُستضاف تطبيقا محاكاة `Partner A` و`Partner B` القائمان خارج مستودع ORDURA في **مستودع شركاء خارجي مستقل** (وليس داخل مجلد `partner_apps/` في مستودع ORDURA).
+> 2. **`CONF-04` (`Resolved with Scope Clarification`):** يُستخدم `external_store_id` لتوجيه تحديثات الكتالوج/السعر/العروض/التوفر للمتجر المقابل لدى الشريك فقط، بينما يظل نموذج التسعير الداخلي في ORDURA محصوراً في `Base Price + Partner Override` مع بقاء `Branch-Specific Pricing` مؤجلاً خارج النطاق الحالي.
+> 3. **`CONF-06B` (`Resolved — Step 4`) مقابل `CONF-06A` (`Unresolved`):** اعتُمدت الطباعة عند الطلب والتصدير بصيغة PDF من المتصفح ضمن `Step 4` بصورة مستقلة عن معمارية التحليلات، بينما تبقى آلية عزل قراءات التحليلات `OLTP vs OLAP` (`CONF-06A`) قراراً معمارياً غير محسوم.
+> 4. **`GAP-01` و`GAP-02`:** دُمج تطبيق الواجهة الأمامية في `main` (`PR #14`, `PR #16`, `PR #17` — `203` اختبارات `Vitest`) وأُغلق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، كما توجد توكنات التصميم المنفّذة حالياً في الكود (`currently implemented design tokens`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316`) داخل `frontend/src/styles/tokens.css` (موثّقة كحالة الكود الحالية وليست هوية نهائية غير قابلة للتغيير).
+> 5. **القرارات التي لا تزال غير محسومة (`Unresolved`):** تبقى مقترحات `DEC-01` (`CONF-02 / CONF-03` — آلة حالات دورة الطلب وإدارة الحالة الصادرة) و`DEC-05` (`CONF-05` — دور `CASHIER` المستقل و`Toggle Permissions`) و`SEQ-02` و`CONF-07 / DEC-GATE-08` غير محسومة بانتظار حوكمة `Step 3` و`Step 4`؛ وأي قرار معماري جديد يرد ترقيمه تاريخياً في هذه الوثيقة لم يُعيَّن رقمه رسمياً بعد، بل سيصدر كقرار معماري تسلسلي جديد يُرقَّم بعد التحقق من مجلد `docs/decisions/` عند إعداد طلب الدمج دون المساس بالأصول المجمدة الـ `21`.
+
 ---
 
-## 1. الحالة الفعلية الحالية (`Actual Current State`)
+## 1. لقطة الحالة التاريخية وقت إعداد الخارطة (`Historical State Snapshot — Pre-PR #14`)
 
 ### 1.1 التمييز الإلزامي بين `main` والعمل المحلي الجاري
+
+> **تنويه لقطة تاريخية (`Historical Snapshot Notice — Governed by PROJECT_STATUS.md & Baseline v1.1.1`):**
+> يعكس الجدول أدناه **لقطة تاريخية زمنية** لحالة المستودع وقت إعداد هذه الخارطة قبل دمج `PR #14` (ولذلك يظهر فيه وصف قديم يشير إلى أن الواجهة الأمامية `Not yet merged into main` ويقترح وضع تطبيقات الشركاء داخل `partner_apps/`). **الحالة التشغيلية والحدود المعتمدة حالياً تحكمها حصراً وثيقة [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) ومرجع المتطلبات [`docs/planning/ordura_requirements_baseline_v1_1.md`](./ordura_requirements_baseline_v1_1.md) (`v1.1.1`)**: حيث دُمج تطبيق الواجهة الأمامية `React 19 RTL SPA` وسير عمل `Frontend CI` فعلياً في `main` (`PR #14`, `PR #16`, `PR #17` — `203` اختبارات `Vitest`) وأُغلق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، كما حُسم استضافة تطبيقي محاكاة `Partner A` و`Partner B` القائمين **خارج مستودع ORDURA** في مستودع شركاء خارجي مستقل (`CONF-01: Resolved — Separate Partner Repository`) مع حظر إنشاء مجلد `partner_apps/` داخل مستودع ORDURA.
 
 | الطبقة / المسار | الحالة المدمجة في `main` | الحالة المحلية الفعلية (الفرع `feat/frontend-foundation`) | حالة التحقق الفعلي |
 | :--- | :--- | :--- | :--- |
@@ -50,6 +62,10 @@
 | **`GAP-11`** | **توازي العامل ومراقبة الطابور ومحدد المعدل الموزّع:** `WorkerRuntime.run_worker_forever()` ينفذ مهمة واحدة بالتسلسل داخل العملية الواحدة؛ لا مؤشرات لمراقبة تراكم الطابور؛ و`RateLimiter` محصور محلياً وعلى `/auth` و`/ingest` فقط. | **عالي للتوسع (P1)** | `backend/app/workers/runtime.py:556` · `backend/app/core/rate_limit.py` · `backend/app/services/intake_service.py` |
 | **`GAP-12`** | **غياب تغليف الحاويات وCI للواجهة وتثبيت التبعيات:** لا يوجد `Dockerfile`/`docker-compose`، ولا `frontend` job أو `pip-audit`/`npm audit` في CI، و`requirements.txt` غير مقفل (`>=`). | **متوسط-عالي (P1)** | `.github/workflows/offline_ci.yml` · `requirements.txt` |
 | **`GAP-13`** | **نقص طبقة إدارة الكتالوج المركزي والعروض والمزامنة الصادرة (`Core Product Gap`):** `menu_items` (`Migration 005`) يفتقر إلى `description_ar/en` و`base_price` و`currency` و`catalog_version`؛ ولا توجد جداول/عقود للتسعير والتوفر حسب الفرع والقناة، ولا محرك `Promotions` المستهدف حسب الشريك/الفرع/التاريخ، ولا `Partner Capability Matrix`، ولا `Transactional Outbox` / `Outbound Partner Sync Worker`؛ كما أن تعديل قوائم وأسعار الشركاء مقيد حالياً في `ADR-001` ويحتاج تعديلاً معمارياً صريحاً (`ADR-007`). | **جوهري (P0 — قرار `DEC-06`)** | `backend/app/models/menu_models.py` · `backend/app/services/catalog_service.py` · `docs/decisions/ADR-001` |
+
+> **إيضاح حوكمي (`Baseline v1.1.1`) على جدول الفجوات التاريخي أعلاه:**
+> - بخصوص **`GAP-01`** و**`GAP-02`**: دُمجت الواجهة الأمامية لاحقاً في `main` (`PR #14`, `PR #16`, `PR #17`) وأُغلق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، وتحتوي `frontend/src/styles/tokens.css` فعلياً على توكنات التصميم المنفّذة حالياً في الكود (`currently implemented design tokens`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316` — موثّقة بوصفها الحالة البرمجية القائمة حالياً وليست هوية نهائية مجمدة).
+> - بخصوص **`GAP-06` (`CONF-07 / DEC-GATE-08`)**: لا تزال مواءمة عملة ومنطقة بيانات البذر الخلفية (`SAR` مقابل `YER`) قراراً مفتوحاً غير محسوم (`Unresolved`).
 
 ---
 
@@ -169,6 +185,8 @@ flowchart LR
 
 ## 7. خطة Partner Apps والتكامل ثنائي الاتجاه (`Partner Apps & Bi-Directional Integration`)
 
+> **إيضاح حوكمي (`CONF-01: Resolved — Separate Partner Repository` وفق `v1.1.1 §2.1`):** حُسم في المراجعة `v1.1.1` أن تطبيقي محاكاة `Partner A` و`Partner B` يُستضافان خارج مستودع ORDURA في **مستودع شركاء خارجي مستقل** (وهما قائمان فيه مسبقاً للمراجعة والمواءمة في `Step 2`)، و**يُحظر** إنشاء مجلد `partner_apps/` داخل مستودع ORDURA. يُحفظ التوصيف أدناه لسياقه التاريخي فقط.
+
 ### 7.1 المعمارية المعتمدة: `Single Codebase (2 Brands)` + `Partner Simulator BFF`
 
 ```mermaid
@@ -229,6 +247,8 @@ flowchart TB
 > يمثل هذا المسار الركيزة الثانية لـ ORDURA إلى جانب محرك استيعاب الطلبات: تحويل ORDURA إلى **مصدر الحقيقة المركزي للكتالوج والتسعير والتوفر والعروض للمطعم** مع مزامنة موثوقة وغير حاجبة إلى تطبيقات التوصيل، دون أي مساس باستقلالية `Order Core` أو `Ingestion Pipeline`.
 
 ### 7-ب.1 جرد إعادة الاستخدام مقابل المكونات الجديدة (مبني على فحص الكود الفعلي)
+
+> **إيضاح حوكمي (`CONF-04: Resolved with Scope Clarification` وفق `v1.1.1 §4.1–4.2`):** حُسم في المراجعة `v1.1.1` أن `external_store_id` يُستخدم لتوجيه التحديثات للمتجر الصحيح لدى الشريك فقط، بينما يبقى نموذج التسعير الداخلي في ORDURA محصوراً في `Base Price` (على مستوى المطعم) + `Partner Override` (على مستوى الشريك) + `Apply to All` + `Force Override`، ويظل التسعير المخصص لكل فرع (`Branch-Specific Pricing`) **مؤجلاً خارج النطاق الحالي** (بخلاف مقترح التسعير لكل فرع وقناة في الجدول التاريخي أدناه).
 
 | الطبقة / القدرة | ما يُعاد استخدامه مباشرة من الأساس الحالي | ما يحتاج إضافة عقود / Modules / جداول (بعد اعتماد `DEC-06`) |
 | :--- | :--- | :--- |
@@ -297,6 +317,8 @@ flowchart TB
 ---
 
 ## 8. حدود Analytics وAI لبقية الفريق (`Analytics & AI Integration Boundaries`)
+
+> **إيضاح حوكمي (`CONF-06A` مقابل `CONF-06B` و`SEQ-02` وفق `v1.1.1 §5.2, §8.1–8.2, §13.1`):** فُصل قرار الطباعة والتصدير بصيغة PDF من المتصفح (`CONF-06B: Resolved — Step 4`) عن معمارية التحليلات؛ بينما تظل آلية عزل قراءات التحليلات `OLTP vs OLAP` (`CONF-06A`) والعقد الانتقالي لتمثيل حالة `Handed Over` لمسارَي `Analytics` و`AI` (`SEQ-02`) غير محسومَين (`Unresolved`).
 
 ### 8.1 القواعد المعمارية الملزمة لحماية النواة (`Non-Negotiable Boundaries`)
 
@@ -427,3 +449,7 @@ flowchart TB
 | **`DEC-04`** | **اختيار مزوّد استضافة Backend + Workers المجاني (`$0`)** | • **خيار 1:** تفعيل **Oracle Cloud Always Free VM** لتشغيل Docker Compose (`API + Ingestion Worker + Sync Worker + Partner BFF`) بشكل دائم `24/7`.<br>• **خيار 2:** **Koyeb / Render Free** لـ `Staging` المؤقت فقط (قيود الخمول والذاكرة `512 MB`). | **خيار 1 (`OCI Always Free`)** إذا توفّر التفعيل؛ وإلا **خيار 2 لـ `Staging`** مع جاهزية Docker للانتقال الفوري. |
 | **`DEC-05`** | **خصوصية المستودع والتوسع التجاري اللاحق (`CASHIER` / إدارة المستأجرين)** | إعادة مستودع GitHub من `Public` إلى `Private` فوراً، وتأجيل دور `CASHIER` المستقل وبوابة `Platform Admin` الكاملة وأي فوترة/اشتراكات لما بعد إغلاق `Waves 1–3`. | إعادة المستودع إلى `Private` فوراً وإبقاء الحدود الحالية طوال `Waves 1–3`. |
 | **`DEC-06`** | **اعتماد `ADR-007` وتصميم `Migration 007` وعقد OpenAPI `v2.4.0` لمسار `Centralized Catalog, Promotions & Partner Synchronization`** | يتطلب تنفيذ `WS-3` في Backend/DB ثلاثة اعتمادات صريحة:<br>1. **`ADR-007`:** تعديل مضبوط على `ADR-001` يجيز لـ ORDURA إدارة ونشر الكتالوج والأسعار والتوفر والعروض الموجهة إلى الشركاء (عبر `Partner Capability Matrix` و`Outbound Sync`) مع الإبقاء التام على حدود `Order Core` (لا إدارة سائقين/GPS ولا تعديل فواتير تاريخية).<br>2. **`Migration 007` (خطية عبر `ordura_migrator`):** توسيع `menu_items` (`description_ar/en`, `base_price`, `currency`, `catalog_version`) + إنشاء `menu_item_channel_configs` + `promotions` + `promotion_items/branches/integrations` + `partner_sync_jobs/attempts/entity_states/capabilities` + `integration_credentials` (مع `DEC-02`) + الدور الأقل امتيازاً `ordura_worker_sync` تحت `ENABLE + FORCE RLS`.<br>3. **توسعة OpenAPI `v2.3.0 → v2.4.0`:** إضافة مسارات إدارة التسعير/التوفر بالقناة، العروض الموجهة، حالة المزامنة وإعادة المحاولة، وتحديث `scripts/check_api_inventory.py`. | **الاعتماد الموحّد لـ `ADR-007` + تصميم `Migration 007` + OpenAPI `v2.4.0`** كحزمة معمارية واحدة قبل كتابة أي DDL أو تعديل `backend/` (في حين تبدأ `WS-1A` و`WS-2A/2B` فوراً الآن بلا انتظار). |
+
+> **إيضاح حوكمي (`Baseline v1.1.1 §13.1`) على جدول القرارات التاريخي أعلاه:**
+> - يظل كلٌّ من **`DEC-01` (`CONF-02 / CONF-03` — آلة حالات دورة الطلب وإدارة الحالة الصادرة)** و**`DEC-05` (`CONF-05` — دور `CASHIER` المستقل والصلاحيات الديناميكية `Toggle Permissions`)** **غير محسومَين (`Unresolved`)** بانتظار حوكمة `Step 3` و`Step 4` على التوالي؛ ولا تُعامَل التوصيات الهندسية التاريخية الواردة أعلاه على أنها قرارات نافذة.
+> - أي قرار معماري جديد مشار إليه تاريخياً أعلاه سيصدر بوصفه **قراراً معمارياً تسلسلياً جديداً** يُحدَّد رقمه بعد التحقق من مجلد `docs/decisions/` عند إعداد طلب الدمج، مع بقاء جميع الأصول المجمدة الـ `21` دون أي مساس.

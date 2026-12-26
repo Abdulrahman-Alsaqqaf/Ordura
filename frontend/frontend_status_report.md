@@ -1,15 +1,15 @@
 # تقرير الحالة الموحد لمسار الواجهة الأمامية (`frontend/`) — بعد الإغلاق البصري النهائي (`Visual Closure`)
 
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** لتكامل بيانات الطلبات والتحليلات التشغيلية للمطاعم متعددة تطبيقات التوصيل — مخصصة للسوق اليمني (`ar-YE-u-nu-latn`, `Asia/Aden`, `YER` / `ر.ي`).\
-> **تاريخ التحديث:** `2026-12-23`\
-> **نطاق الوثيقة ووضعها الحوكمي:** **لقطة حالة محلية غير مدمجة في `main` (`Local Working-Tree Snapshot — Not Yet Merged into main`).** لا تُعد هذه الوثيقة بديلاً عن مصدر الحقيقة الرسمي للحالة المدمجة في `main`؛ راجع [`docs/project/PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) (`Merged-Only SSOT` وفق `AGENTS.md §11`).\
-> **حالة التحقق الصريحة:** تم التحقق محلياً عبر `TypeScript` و`Vitest` و`npm audit` وبناءَي `Mock`/`Live` المعزولَين و`Fail-Closed` · **`Browser Visual QA`: ناجح (`PASS`) عبر `Playwright + Google Chrome Headless`** *(بقي `chrome_devtools MCP` متوقفاً بسبب `DevToolsActivePort ENOENT`)* · **`Live Backend Integration`: غير متحقق منه (`Not Verified`)** · **`Production Deployment`: غير متحقق منه (`Not Verified`)**.
+> **تاريخ التحديث:** `2026-12-26`\
+> **نطاق الوثيقة ووضعها الحوكمي:** **تقرير حالة مسار الواجهة الأمامية المدمجة في `main` (`PR #14`, `PR #16`, `PR #17`) وسجل إغلاق `Step 1`.** تظل وثيقة [`docs/project/PROJECT_STATUS.md`](../docs/project/PROJECT_STATUS.md) المصدر الرسمي الوحيد للحالة المدمجة على مستوى المستودع (`Merged-Only SSOT` وفق `AGENTS.md §11`).\
+> **حالة التحقق الصريحة (`Step 1 — CLOSED WITH DOCUMENTED EXCEPTION`):** تم التحقق عبر `TypeScript`، و**`203` اختبارات `Vitest`** (`26` ملفاً)، و`npm audit`، وبناءَي `Mock`/`Live` المعزولَين و`Fail-Closed`، و`Browser Visual QA` عبر `Playwright + Google Chrome Headless` · **`Live Backend Integration` (`Step 1`): مغلق بالاستثناء الموثّق (`CLOSED WITH DOCUMENTED EXCEPTION`)** (اجتاز `Auth/CSRF/Refresh/Logout` و`RLS` عبر الـ API و`Orders` و`Catalog` مقابل `ordura_dev:5432` عبر `Vite Proxy` دون تعديل البيانات، باستثناء وحيد معتمد هو عدم تشغيل `alembic current` / الفحص المباشر لـ `alembic_version.version_num` على `ordura_dev:5432` لعدم توفر اعتماد صالح لـ `ordura_migrator`؛ بينما اجتازت البيئة المعزولة `15432 / ordura_step1_verify` بصورة مستقلة `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` متعدد المستأجرين والتحقق الحي للواجهة عبر Chrome المعزول) · **`Production Deployment`: غير متحقق منه (`Not Verified`)**.
 
 ---
 
-## 1. ملخص المنجز محلياً (بعد إعادة التصميم وإصلاحات التدقيق والإغلاق البصري)
+## 1. ملخص المنجز في خط أساس الواجهة (بعد إعادة التصميم وإصلاحات التدقيق والإغلاق البصري)
 
-تضم الواجهة الأمامية الآن ثلاث تجارب مستقلة تحت هوية بصرية موحدة (**`Warm Gypsum`**, **`Espresso`**, **`Carnelian`**, **`Cardamom`**, **`Saffron`**, **`Cobalt`**) وبخطوط `IBM Plex` مستضافة محلياً (`SIL OFL 1.1`):
+تضم الواجهة الأمامية ثلاث تجارب مستقلة مبنية على منظومة توكنات التصميم المنفّذة حالياً في الكود (`currently implemented design tokens` في `src/styles/tokens.css`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316` مع `#F4F7F9`, `#FFFFFF`, `#E5E7EB`, `#64748B` — موثّقة بوصفها الحالة المنفّذة حالياً في الشيفرة وليست هوية نهائية غير قابلة للتغيير) وبخطوط `IBM Plex` مستضافة محلياً (`SIL OFL 1.1`):
 
 | المنتج / المسار | المسارات | الحالة الوظيفية ضمن `API Contract v2.3.0` |
 | :--- | :--- | :--- |
@@ -50,6 +50,12 @@
   4. `platform_unavailable_page.tsx`: إضافة عرض بطاقات مكدّس للهواتف (`sm:hidden`) بدلاً من الجدول الأفقي لمنع قص شارة حالة API عند `390px`.
   5. `platform_health_page.tsx`: إصلاح محاذاة BiDi لقيمة البيئة (`mock`) وإزالة النقطة المعلقة بجانب `GET /api/v1/health`.
 
+### ج. دفعات الدمج والاستقرار وإغلاق الخطوة 1 (`PR #14`, `PR #16`, `PR #17` & `Step 1 Closure`)
+- **`PR #14` (`6a46802`):** دمج تطبيق الواجهة الأمامية في `main` مع توكنات التصميم المنفّذة حالياً في `src/styles/tokens.css` (`#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316`) وسير عمل `.github/workflows/frontend_ci.yml`.
+- **`PR #16` (`dc7fcdd`):** استقرار اختبار `DEF-TEST-01` لمهلة المسارات الكسولة وفحوص DOM المزدوجة.
+- **`PR #17` (`ddc8539`):** منع إعادة الجلب للاستعلامات المحمية وسباق `401` أثناء تسجيل الخروج (`Logout 401 Race`)، مما رفع مجموعة اختبارات `Vitest` إلى **`203` حالات اختبار عبر `26` ملفاً**.
+- **إغلاق `Step 1` (`CLOSED WITH DOCUMENTED EXCEPTION`):** اجتياز التكامل الحي للواجهة عبر `Vite Proxy` مقابل `ordura_dev:5432` دون تعديل البيانات (باستثناء عدم تشغيل `alembic current` على `ordura_dev:5432` لعدم توفر اعتماد `ordura_migrator`)، واجتياز `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` والتحقق الحي عبر Chrome على البيئة المعزولة `15432 / ordura_step1_verify`.
+
 ---
 
 ## 3. نتائج التحقق الفعلية
@@ -57,13 +63,14 @@
 | البوابة | النتيجة |
 | :--- | :--- |
 | **`TypeScript Strict Typecheck`** | **`PASS` (`TC_EXIT=0`)** |
-| **مجموعة `Vitest` الكاملة** | **`26/26` ملفات — `200/200 PASS` (`40.25s`, `CLEAN_TEST_EXIT=0`)** |
+| **مجموعة `Vitest` الكاملة (بعد `PR #16` و`PR #17`)** | **`26/26` ملفات — `203/203 PASS` (مفحوصة آلياً في `frontend_ci.yml`)** |
+| **`Live Backend Integration` (`Step 1`)** | **`CLOSED WITH DOCUMENTED EXCEPTION`** (`ordura_dev:5432` اجتاز `Auth/CSRF/Refresh/Logout`, `RLS` عبر API, `Orders`, `Catalog` عبر `Vite Proxy` دون تعديل البيانات؛ استثناء وحيد معتمد: عدم تنفيذ `alembic current` على `ordura_dev:5432` لغياب اعتماد `ordura_migrator`؛ واجتازت `15432 / ordura_step1_verify` بصورة مستقلة `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` وفحص Chrome المعزول) |
 | **`Fail-Closed #1` (`VITE_DATA_MODE` غير مضبوط)** | **`PASS` (`FC_UNSET_EXIT=1`)** |
 | **`Fail-Closed #2` (`VITE_DATA_MODE=mock` بدون `VITE_ALLOW_DEMO_BUILD=true`)** | **`PASS` (`FC_MOCK_NO_OPTIN_EXIT=1`)** |
-| **`Mock Demo Build` مع `VITE_ALLOW_DEMO_BUILD=true`** | **`PASS` (`MOCK_BUILD_EXIT=0`, `MOCK_FONTS_WOFF2=12`)** |
-| **`Live Production Build` معزول** | **`PASS` (`LIVE_BUILD_EXIT=0`, `62` ملف `.js` بإجمالي `978,586` بايت + CSS `89,289` بايت، `LIVE_MOCK_CHUNKS=0`, `LIVE_LEAKS=0`, `LIVE_FONTS_WOFF2=12`, `LIVE_OFL_PRESENT=True`, `LIVE_EXT_FONT_REFS=0`)** |
+| **`Mock Demo Build` مع `VITE_ALLOW_DEMO_BUILD=true` (تحقق محلي)** | **`PASS` (`MOCK_BUILD_EXIT=0`, `MOCK_FONTS_WOFF2=12`)** |
+| **`Live Production Build` معزول (`VITE_DATA_MODE=live` — محلياً وفي `frontend_ci.yml`)** | **`PASS` (`LIVE_BUILD_EXIT=0`, `62` ملف `.js` بإجمالي `978,586` بايت + CSS `89,289` بايت، `LIVE_MOCK_CHUNKS=0`, `LIVE_LEAKS=0`, `LIVE_FONTS_WOFF2=12`, `LIVE_OFL_PRESENT=True`, `LIVE_EXT_FONT_REFS=0`)** |
 | **`Visual QA` (`Playwright + Google Chrome Headless` — `360/390/768/1024/1440px`, `Light`/`Dark`, `RTL`)** | **`PASS` (`overflows: []`, `console_errors: []`, `page_errors: []`, `failed_requests: []`, `external_font_requests: []`, تحميل `11` ملف `.woff2` بحالة `200`، `cashier_arrow_down_focus: MPA-2026-1002 → MPA-2026-1003`, `cashier_receipt_has_6900: true`, `cashier_receipt_has_option: true`, `order_detail_summary_focus.matchesFocusVisible: true`)** |
-| **`npm audit --omit=dev --audit-level=moderate`** | **`found 0 vulnerabilities` (`AUDIT_EXIT=0`)** |
+| **`npm audit --omit=dev --audit-level=moderate` (فحص محلي؛ إلى جانب التدقيق التلقائي لـ `npm ci` في CI)** | **`found 0 vulnerabilities` (`AUDIT_EXIT=0`)** |
 | **`OpenAPI v2.3.0` (`SHA-256`)** | **`8A5C927C51EF677175449AE8D09817A7880502C223D5FC3FC8CBA21F23478A7F` (ثابت)** |
 | **التحليل الساكن (من دفعة `Remediation`)** | **`UNDEFINED_CSS_VARS=0` · `SEED_MISMATCHES=0` · `runtime_circular_sccs=0`** |
 | **نظافة `git diff --check -- frontend/`** | **`DIFF_CHECK_EXIT=0`** |
@@ -77,5 +84,5 @@
   - لقطة `branches_light_1440.png` التُقطت لحظة انتقال المسار قبل استبدال جدول `/catalog/mappings` بجدول `/branches` (بسبب `wait_for_selector("table")`)، لذا فهي تُظهر صفحة روابط الشركاء لا صفوف الفروع.
   - لقطة `platform_tenants_light_1440.png` التُقطت أثناء انتقال لون `NavLink` النشط (`end: true` مفعّل في `platform_admin_shell.tsx` لرابط `نظرة عامة`).
 - **معاينة الطباعة (`@media print`):** التُقطت بمعاينة المتصفح الافتراضية فقط؛ لا يوجد زر طباعة مخصص ولا أنماط `@media print` خاصة التزاماً بعدم اختراع وظيفة طباعة رسمية خارج `v2.3.0`.
-- **`Live Backend Integration` و`PostgreSQL` الحي و`Production Deployment` وقارئات الشاشة:** غير متحققة (`Not Verified`).
-- **متطلبات Backend مستقبلية:** دور `CASHIER` مستقل، جداول ومسارات المدفوعات/العمولات/التسويات/الورديات، مسارات `/api/v1/admin/*`، ووظيفة طباعة الفواتير الرسمية.
+- **حالة `Step 1` مقابل بيئات النشر:** أُغلق `Live Backend Integration` لـ `Step 1` بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** كما هو موثّق في القسم `3` أعلاه (دون الادعاء بتنفيذ `alembic current` على `ordura_dev:5432`)، بينما تظل **`Production Deployment`** وفحوص **قارئات الشاشة** غير متحققة (`Not Verified`).
+- **متطلبات المراحل التالية وفق [`docs/planning/ordura_requirements_baseline_v1_1.md`](../docs/planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`):** الطباعة والتصدير بصيغة PDF من المتصفح عند الطلب ضمن `Step 4` (`CONF-06B: Resolved — Step 4`)، بينما تنتظر دورة حياة الطلب الداخلية حتى `Handed Over` (`CONF-02/03` — `Step 3`) ودور `CASHIER` و`Toggle Permissions` (`CONF-05` — `Step 4`) ومزامنة الكتالوج الصادرة (`Step 5`) والتسويات الأولية (`Step 6`) استيفاء بوابات القرار المعماري الخاصة بها.

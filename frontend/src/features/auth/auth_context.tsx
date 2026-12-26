@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -74,12 +75,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [subscribeSessionInvalidation]);
 
   // Clear QueryClient deterministically AFTER React commits `unauthenticated` and unmounts
-  // protected routes on `session_expired`, closing the race window where a route/lazy chunk
-  // mounting between `handleSessionInvalidated()`'s synchronous `clear()` and route unmount
-  // could re-register queries in QueryCache. Guarded by `authOpIdRef` so a newer login is
-  // never cleared, with zero artificial delays.
-  useEffect(() => {
-    if (status !== "unauthenticated" || notice !== "session_expired") {
+  // protected routes (covers `logged_out`, `session_expired`, and failed account switches),
+  // closing the race window where clearing while `useQuery` observers are still mounted
+  // triggers immediate unauthenticated refetches -> 401 responses. Guarded by `authOpIdRef`
+  // so a newer login is never cleared, with zero artificial delays.
+  useLayoutEffect(() => {
+    if (status !== "unauthenticated") {
       return;
     }
     if (activeIntentionalOpIdRef.current !== null) {
@@ -152,7 +153,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // immediately before starting an account switch so a failed login can NEVER leave
         // AuthProvider in `authenticated` while HttpClient/MockApiClient cleared the token.
         if (hadActiveSession) {
-          queryClient.clear();
+          void queryClient.cancelQueries();
           setUser(null);
           setStatus("unauthenticated");
           setNotice(null);
@@ -192,17 +193,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     activeLogoutOpIdRef.current = opId;
     setIsLoggingOut(true);
 
+    // Abort any in-flight protected queries immediately when logout begins so pending
+    // requests are canceled cleanly and cannot race or repopulate cached tenant data.
+    const cancelPromise = queryClient.cancelQueries();
+
     try {
       await apiClient.logout();
     } finally {
-      // Contract §5.2.ج: ALWAYS clear local session & QueryClient cache inside finally even on failure,
+      // Contract §5.2.ج: ALWAYS end local session inside finally even on /logout failure,
       // guarded by `opId` so a slow logout can NEVER clobber a newer login session (MAJ-4).
-      if (authOpIdRef.current === opId) {
-        queryClient.clear();
-        setUser(null);
-        setStatus("unauthenticated");
-        setNotice("logged_out");
-      }
+      // Reset intentional refs BEFORE transitioning `status` to `unauthenticated` so
+      // `useLayoutEffect` clears QueryClient deterministically AFTER protected routes unmount.
       if (activeLogoutOpIdRef.current === opId) {
         activeLogoutOpIdRef.current = null;
         setIsLoggingOut(false);
@@ -210,6 +211,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (activeIntentionalOpIdRef.current === opId) {
         activeIntentionalOpIdRef.current = null;
       }
+      if (authOpIdRef.current === opId) {
+        setUser(null);
+        setStatus("unauthenticated");
+        setNotice("logged_out");
+      }
+      void cancelPromise.finally(() => {
+        if (
+          authOpIdRef.current === opId &&
+          statusRef.current === "unauthenticated" &&
+          activeIntentionalOpIdRef.current === null
+        ) {
+          queryClient.clear();
+        }
+      });
     }
   }, [apiClient, queryClient]);
 

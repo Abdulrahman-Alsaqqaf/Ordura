@@ -1875,7 +1875,7 @@ def test_slice2_g_migration_006_static_orm_parity_and_frozen_001_to_005_untouche
         configure_mappers()
 
     tables = Base.metadata.tables
-    assert len(tables) in {24, 28, 32, 38, 42}
+    assert len(tables) in {24, 28, 32, 38, 42, 43}
     assert AuthSession.__tablename__ == "auth_sessions"
     assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
 

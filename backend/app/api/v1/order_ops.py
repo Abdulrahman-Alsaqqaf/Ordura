@@ -31,7 +31,7 @@ from backend.app.schemas.order_ops import (
     OrderTransitionRequest,
     OrderTransitionResponse,
 )
-from backend.app.services.order_status_callback import notify_partner_order_status
+from backend.app.services.outbound_sync_service import default_outbound_sync_service
 from backend.app.services.order_ops_service import (
     REQUIRED_PERMISSION_BY_TARGET,
     OrderOpsBranchDeniedError,
@@ -224,7 +224,7 @@ async def transition_order_ops_status(
     try:
         # Resolve owning branch & partner metadata under tenant RLS before committing
         order_meta_res = await db.execute(
-            select(Order.branch_id, Order.external_order_id, DeliveryPartner.code)
+            select(Order.branch_id, Order.external_order_id, Order.source_id, DeliveryPartner.code)
             .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
             .where(
                 Order.tenant_id == principal.tenant_id,
@@ -234,7 +234,7 @@ async def transition_order_ops_status(
         order_meta = order_meta_res.one_or_none()
         if order_meta is None:
             raise OrderOpsNotFoundError("Order not found.")
-        branch_id, external_order_id, source_code = order_meta
+        branch_id, external_order_id, source_id, source_code = order_meta
 
         await perm_service.assert_has_permission(
             db,
@@ -279,17 +279,24 @@ async def transition_order_ops_status(
                     "version_after": state_dto.version,
                 },
             )
-        await db.commit()
+        # Durable Transactional Outbox (Migration 013): persist ORDER_STATUS event
+        # atomically in the SAME DB transaction as the order transition!
         if not is_replay:
-            await notify_partner_order_status(
+            await default_outbound_sync_service.enqueue_order_status_sync(
+                db,
+                tenant_id=principal.tenant_id,
+                branch_id=branch_id,
+                actor_user_id=principal.user_id,
+                source_id=source_id,
                 source_code=source_code,
-                external_order_id=external_order_id,
                 ordura_order_id=order_id,
+                external_order_id=external_order_id,
                 operational_status=state_dto.operational_status,
                 version=state_dto.version,
                 reason=body.reason,
                 occurred_at=event_dto.occurred_at,
             )
+        await db.commit()
     except OrderOpsNotFoundError as exc:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

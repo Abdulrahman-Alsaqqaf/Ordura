@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.models.catalog_pricing_models import (
     CatalogAuditEvent,
     MenuCategory,
+    MenuItemDisplayMetadata,
     MenuItemPartnerPrice,
     Promotion,
     PromotionIntegration,
@@ -341,6 +342,14 @@ class CatalogPricingService:
                 )
             )
         ).scalars().all()
+        meta_row = (
+            await db.execute(
+                select(MenuItemDisplayMetadata).where(
+                    MenuItemDisplayMetadata.tenant_id == tenant_id,
+                    MenuItemDisplayMetadata.menu_item_id == item.id,
+                )
+            )
+        ).scalar_one_or_none()
         states_by_int: dict[uuid.UUID, list[PartnerSyncState]] = {}
         for st_row in sync_states_rows:
             states_by_int.setdefault(st_row.integration_id, []).append(st_row)
@@ -414,6 +423,9 @@ class CatalogPricingService:
             description_en=item.description_en,
             category=item.category,
             category_id=item.category_id,
+            image_url=meta_row.image_url if meta_row is not None else None,
+            is_popular=bool(meta_row.is_popular) if meta_row is not None else False,
+            modifiers=list(meta_row.modifiers_json or []) if meta_row is not None else [],
             base_price=item.base_price,
             currency=base_curr,
             is_active=item.is_active,
@@ -435,6 +447,9 @@ class CatalogPricingService:
         description_ar: Optional[str],
         description_en: Optional[str],
         category_id: Optional[uuid.UUID],
+        image_url: Optional[str] = None,
+        is_popular: Optional[bool] = None,
+        modifiers: Optional[list[dict[str, Any]]] = None,
         reason: Optional[str],
         fields_set: set[str],
     ) -> MenuItemPricingDetailDTO:
@@ -468,6 +483,35 @@ class CatalogPricingService:
                 item.category = cat.name_ar
             else:
                 item.category_id = None
+        if fields_set & {"image_url", "is_popular", "modifiers"}:
+            meta = (
+                await db.execute(
+                    select(MenuItemDisplayMetadata)
+                    .where(
+                        MenuItemDisplayMetadata.tenant_id == tenant_id,
+                        MenuItemDisplayMetadata.menu_item_id == item.id,
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if meta is None:
+                meta = MenuItemDisplayMetadata(
+                    tenant_id=tenant_id,
+                    menu_item_id=item.id,
+                    image_url=None,
+                    is_popular=False,
+                    modifiers_json=[],
+                    updated_by_user_id=actor_user_id,
+                )
+                db.add(meta)
+            if "image_url" in fields_set:
+                meta.image_url = image_url.strip() if image_url and image_url.strip() else None
+            if "is_popular" in fields_set and is_popular is not None:
+                meta.is_popular = bool(is_popular)
+            if "modifiers" in fields_set and modifiers is not None:
+                meta.modifiers_json = list(modifiers)
+            meta.updated_by_user_id = actor_user_id
+            meta.updated_at = datetime.now(timezone.utc)
         item.catalog_version += 1
         await db.flush()
         after = {

@@ -58,6 +58,7 @@ export function OutboundSyncPage() {
   const canManagePrices = perms?.has("catalog.manage_prices") ?? false;
   const canManageInventory = perms?.has("catalog.manage_inventory") ?? false;
   const canManagePromotions = perms?.has("catalog.manage_promotions") ?? false;
+  const canUpdateOrders = perms?.has("orders.update_status") ?? false;
 
   const events = eventsQuery.data ?? [];
   const states = statesQuery.data ?? [];
@@ -92,6 +93,7 @@ export function OutboundSyncPage() {
   };
 
   const canRetryEvent = (op: string, entityType: string) => {
+    if (entityType === "ORDER_STATUS") return canUpdateOrders;
     if (op === "AVAILABILITY_UPDATE") return canManageInventory;
     if (entityType === "PROMOTION") return canManagePromotions;
     return canManagePrices;
@@ -106,7 +108,7 @@ export function OutboundSyncPage() {
             مزامنة الكتالوج الصادرة مع الشركاء
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            طابور Outbox دائم مع إعادة المحاولة وقاطع الدائرة والمطابقة — لا تُعرض حالة «متزامن (مؤكد)»
+            طابور Outbox دائم للكتالوج والعروض وحالات الطلبات مع إعادة المحاولة وقاطع الدائرة والمطابقة — لا تُعرض حالة «متزامن (مؤكد)»
             إلا بعد استلام تأكيد فعلي من تطبيق الشريك.
           </p>
         </div>
@@ -253,6 +255,18 @@ export function OutboundSyncPage() {
                     labelAr: ev.sync_status,
                     variant: "neutral" as const,
                   };
+                  const opLabel =
+                    ev.operation === "ORDER_STATUS_UPDATE"
+                      ? "تحديث حالة الطلب"
+                      : ev.operation === "PRICE_UPDATE"
+                        ? "تحديث السعر"
+                        : ev.operation === "AVAILABILITY_UPDATE"
+                          ? "تحديث التوفر"
+                          : ev.operation === "PROMOTION_UPSERT"
+                            ? "نشر/تعديل عرض"
+                            : ev.operation === "PROMOTION_EXPIRE"
+                              ? "إيقاف عرض"
+                              : "مزامنة صنف";
                   const allowRetry =
                     (ev.sync_status === "FAILED" || ev.sync_status === "RETRYING") &&
                     canRetryEvent(ev.operation, ev.entity_type);
@@ -263,7 +277,7 @@ export function OutboundSyncPage() {
                           {ev.source_code}
                         </p>
                         <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                          {ev.operation}
+                          {opLabel} ({ev.entity_type})
                         </p>
                       </td>
                       <td className="px-3 py-2.5">

@@ -11,9 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field
 OutboundSyncStatus = Literal[
     "PENDING", "PROCESSING", "SYNCED", "RETRYING", "FAILED", "UNMAPPED", "SUPERSEDED"
 ]
-OutboundEntityType = Literal["MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY", "PROMOTION"]
+OutboundEntityType = Literal[
+    "MENU_ITEM", "PARTNER_PRICE", "AVAILABILITY", "PROMOTION", "ORDER_STATUS"
+]
 OutboundOperation = Literal[
-    "ITEM_UPSERT", "PRICE_UPDATE", "AVAILABILITY_UPDATE", "PROMOTION_UPSERT", "PROMOTION_EXPIRE"
+    "ITEM_UPSERT",
+    "PRICE_UPDATE",
+    "AVAILABILITY_UPDATE",
+    "PROMOTION_UPSERT",
+    "PROMOTION_EXPIRE",
+    "ORDER_STATUS_UPDATE",
 ]
 CircuitBreakerState = Literal["CLOSED", "OPEN", "HALF_OPEN"]
 ReconcileRunStatus = Literal["COMPLETED", "PARTIAL", "FAILED"]

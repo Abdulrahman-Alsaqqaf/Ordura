@@ -321,3 +321,51 @@ class CatalogAuditEvent(Base):
         ),
         Index("idx_cae_tenant_recent", "tenant_id", text("occurred_at DESC")),
     )
+
+
+class MenuItemDisplayMetadata(Base):
+    """
+    Central ORDURA-owned display metadata (`image_url`, `is_popular`, `modifiers_json`)
+    as a 1-to-1 extension of `menu_items` (`Migration 013`).
+
+    Keeping this in a dedicated extension table preserves Migration 005's exact 16-column
+    `menu_items` layout and column-level grants while making ORDURA the Single Source of
+    Truth for images, popularity flags, and modifiers across all partner channels.
+    """
+
+    __tablename__ = "menu_item_display_metadata"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="RESTRICT"), primary_key=True
+    )
+    menu_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    is_popular: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    modifiers_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    updated_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "menu_item_id"],
+            ["menu_items.tenant_id", "menu_items.id"],
+            name="fk_midm_menu_item",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "image_url IS NULL OR btrim(image_url) <> ''",
+            name="ck_midm_image_url_nonempty",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(modifiers_json) = 'array'",
+            name="ck_midm_modifiers_array",
+        ),
+    )

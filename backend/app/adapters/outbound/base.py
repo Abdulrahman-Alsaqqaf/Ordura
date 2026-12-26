@@ -151,11 +151,12 @@ class OutboundSyncAdapter(ABC):
                 error_message=f"Partner '{self.source_code}' does not support promotions sync.",
             )
 
-        path = (
-            f"/api/sim/{self.brand_key}/sync/promotions"
-            if is_promo
-            else f"/api/sim/{self.brand_key}/sync/catalog"
-        )
+        if operation == "ORDER_STATUS_UPDATE":
+            path = f"/api/sim/{self.brand_key}/sync/order-status"
+        elif is_promo:
+            path = f"/api/sim/{self.brand_key}/sync/promotions"
+        else:
+            path = f"/api/sim/{self.brand_key}/sync/catalog"
         url = f"{cfg.base_url.rstrip('/')}{path}"
         headers = self._headers(cfg, idempotency_key, correlation_id)
         owns_client = client is None

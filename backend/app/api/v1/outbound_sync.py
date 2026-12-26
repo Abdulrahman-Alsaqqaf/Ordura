@@ -154,9 +154,13 @@ async def retry_sync_event(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     required_perm = (
-        "catalog.manage_inventory"
-        if target.operation == "AVAILABILITY_UPDATE"
-        else ("catalog.manage_promotions" if target.entity_type == "PROMOTION" else "catalog.manage_prices")
+        "orders.update_status"
+        if target.entity_type == "ORDER_STATUS"
+        else (
+            "catalog.manage_inventory"
+            if target.operation == "AVAILABILITY_UPDATE"
+            else ("catalog.manage_promotions" if target.entity_type == "PROMOTION" else "catalog.manage_prices")
+        )
     )
     await _assert_perm(db, perm_service, principal, required_perm)
     ip, ua = _meta(request)

@@ -26,6 +26,7 @@ from backend.app.models.branch_partner_mapping import BranchPartnerMapping
 from backend.app.models.catalog_pricing_models import (
     CatalogAuditEvent,
     MenuCategory,
+    MenuItemDisplayMetadata,
     MenuItemPartnerPrice,
     Promotion,
     PromotionIntegration,
@@ -127,6 +128,8 @@ __all__ = [
     "PromotionItem",
     "PromotionIntegration",
     "CatalogAuditEvent",
+    # Central Catalog Display Metadata (1 active — Migration 013)
+    "MenuItemDisplayMetadata",
     # Outbound Catalog Synchronization (4 active — ADR-007 / Migration 012, Slice S6)
     "OutboundSyncEvent",
     "PartnerSyncState",

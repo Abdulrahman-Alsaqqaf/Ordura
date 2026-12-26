@@ -136,6 +136,11 @@ REV_012_ADDED_TABLES: frozenset[str] = frozenset(
 )
 REV_012_CURRENT_TABLES: frozenset[str] = REV_011_CURRENT_TABLES | REV_012_ADDED_TABLES
 REV_012_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward S7.1 Remediation (Migration 013: durable ORDER_STATUS outbox + catalog display metadata)
+REV_013_ID = "c9d01b221313"
+REV_013_ADDED_TABLES: frozenset[str] = frozenset({"menu_item_display_metadata"})
+REV_013_CURRENT_TABLES: frozenset[str] = REV_012_CURRENT_TABLES | REV_013_ADDED_TABLES
+REV_013_EXPECTED_FUNCTION_COUNT: int = 26
 
 
 def test_mapper_configuration_integrity():
@@ -211,8 +216,16 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert len(REV_011_CURRENT_TABLES) == 38
     assert REV_011_EXPECTED_FUNCTION_COUNT == 26
 
-    # 8. Current Product Slice S6 REV_012 ORM metadata baseline (42 tables / 26 functions)
-    assert registered_tables - REV_011_CURRENT_TABLES == REV_012_ADDED_TABLES
+    # 8. Historical Product Slice S6 REV_012 baseline (42 tables / 26 functions)
+    assert REV_012_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_012_CURRENT_TABLES) == 42
+    assert REV_012_EXPECTED_FUNCTION_COUNT == 26
+
+    # 9. Current S7.1 Remediation REV_013 ORM metadata baseline (43 tables / 26 functions)
+    assert registered_tables - REV_012_CURRENT_TABLES == REV_013_ADDED_TABLES
+    assert registered_tables == REV_013_CURRENT_TABLES
+    assert len(registered_tables) == 43
+    assert REV_013_EXPECTED_FUNCTION_COUNT == 26
     assert registered_tables == REV_012_CURRENT_TABLES
     assert len(registered_tables) == 42
     assert REV_012_EXPECTED_FUNCTION_COUNT == 26

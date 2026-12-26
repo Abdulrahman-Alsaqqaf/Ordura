@@ -315,16 +315,22 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert rev_011_expected_tables.issubset(registered_tables)
     assert len(rev_011_expected_tables) == 38
 
-    # 8. Current REV_012 ORM metadata baseline (42 tables: +S6 outbound catalog sync)
+    # 8. Historical REV_012 baseline (42 tables: +S6 outbound catalog sync)
     rev_012_added_tables = {
         "outbound_sync_events",
         "partner_sync_states",
         "partner_circuit_breakers",
         "partner_sync_reconciliation_runs",
     }
-    assert registered_tables - rev_011_expected_tables == rev_012_added_tables
-    assert registered_tables == (rev_011_expected_tables | rev_012_added_tables)
-    assert len(registered_tables) == 42
+    rev_012_expected_tables = rev_011_expected_tables | rev_012_added_tables
+    assert rev_012_expected_tables.issubset(registered_tables)
+    assert len(rev_012_expected_tables) == 42
+
+    # 9. Current REV_013 ORM metadata baseline (43 tables: +S7.1 catalog display metadata)
+    rev_013_added_tables = {"menu_item_display_metadata"}
+    assert registered_tables - rev_012_expected_tables == rev_013_added_tables
+    assert registered_tables == (rev_012_expected_tables | rev_013_added_tables)
+    assert len(registered_tables) == 43
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18

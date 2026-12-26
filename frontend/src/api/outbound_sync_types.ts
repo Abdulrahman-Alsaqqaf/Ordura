@@ -9,13 +9,19 @@ export type OutboundSyncStatus =
   | "UNMAPPED"
   | "SUPERSEDED";
 
-export type OutboundEntityType = "MENU_ITEM" | "PARTNER_PRICE" | "AVAILABILITY" | "PROMOTION";
+export type OutboundEntityType =
+  | "MENU_ITEM"
+  | "PARTNER_PRICE"
+  | "AVAILABILITY"
+  | "PROMOTION"
+  | "ORDER_STATUS";
 export type OutboundOperation =
   | "ITEM_UPSERT"
   | "PRICE_UPDATE"
   | "AVAILABILITY_UPDATE"
   | "PROMOTION_UPSERT"
-  | "PROMOTION_EXPIRE";
+  | "PROMOTION_EXPIRE"
+  | "ORDER_STATUS_UPDATE";
 export type CircuitBreakerState = "CLOSED" | "OPEN" | "HALF_OPEN";
 export type ReconcileRunStatus = "COMPLETED" | "PARTIAL" | "FAILED";
 

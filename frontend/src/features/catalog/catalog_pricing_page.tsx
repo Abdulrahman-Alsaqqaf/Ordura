@@ -74,11 +74,13 @@ export function CatalogPricingPage() {
   const [catNameEn, setCatNameEn] = useState("");
   const [catSort, setCatSort] = useState("0");
 
-  // Base price form state
+  // Base price & central display metadata form state
   const [basePrice, setBasePrice] = useState("0.000");
   const [currency, setCurrency] = useState("YER");
   const [categoryId, setCategoryId] = useState("");
   const [descAr, setDescAr] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [isPopular, setIsPopular] = useState(false);
   const [priceReason, setPriceReason] = useState("");
 
   // Partner Override modal state
@@ -115,6 +117,8 @@ export function CatalogPricingPage() {
     setCurrency(activeItem.currency);
     setCategoryId(activeItem.category_id ?? "");
     setDescAr(activeItem.description_ar ?? "");
+    setImageUrl(activeItem.image_url ?? "");
+    setIsPopular(Boolean(activeItem.is_popular));
     setPriceReason("");
   }, [activeItem?.id, activeItem?.catalog_version]);
 
@@ -148,6 +152,8 @@ export function CatalogPricingPage() {
           currency: currency.trim().toUpperCase(),
           description_ar: descAr.trim() || null,
           category_id: categoryId || null,
+          image_url: imageUrl.trim() || null,
+          is_popular: isPopular,
           ...(priceReason.trim() ? { reason: priceReason.trim() } : {}),
         },
       });
@@ -455,6 +461,32 @@ export function CatalogPricingPage() {
                     value={descAr}
                     onChange={(e) => setDescAr(e.target.value)}
                   />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="s5-image-url">رابط صورة الصنف (مصدر مركزي ORDURA)</Label>
+                  <Input
+                    id="s5-image-url"
+                    dir="ltr"
+                    disabled={!canManagePrices}
+                    value={imageUrl}
+                    placeholder="/images/yemeni_mandi.jpg"
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    className="font-mono text-left text-[11px]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] px-2.5 py-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-medium">
+                    <input
+                      type="checkbox"
+                      disabled={!canManagePrices}
+                      checked={isPopular}
+                      onChange={(e) => setIsPopular(e.target.checked)}
+                    />
+                    <span>ضمن الأكثر طلباً (is_popular)</span>
+                  </label>
+                  <span className="text-[11px] text-[var(--color-text-muted)]">
+                    الإضافات (Modifiers): {activeItem.modifiers?.length ?? 0}
+                  </span>
                 </div>
                 {canManagePrices ? (
                   <div className="flex flex-wrap gap-2">

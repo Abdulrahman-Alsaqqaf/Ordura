@@ -72,6 +72,13 @@ export interface MenuItemPartnerPriceDTO {
   readonly updated_at: string | null;
 }
 
+export interface MenuModifierOptionDTO {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly priceDeltaMinor: number;
+  readonly group?: "size" | "extra" | null;
+}
+
 export interface MenuItemPricingDetailDTO {
   readonly id: string;
   readonly internal_sku: string;
@@ -81,6 +88,9 @@ export interface MenuItemPricingDetailDTO {
   readonly description_en: string | null;
   readonly category: string | null;
   readonly category_id: string | null;
+  readonly image_url?: string | null;
+  readonly is_popular?: boolean;
+  readonly modifiers?: readonly MenuModifierOptionDTO[];
   readonly base_price: string;
   readonly currency: string;
   readonly is_active: boolean;
@@ -96,6 +106,9 @@ export interface UpdateMenuItemPricingRequest {
   readonly description_ar?: string | null;
   readonly description_en?: string | null;
   readonly category_id?: string | null;
+  readonly image_url?: string | null;
+  readonly is_popular?: boolean;
+  readonly modifiers?: readonly MenuModifierOptionDTO[];
   readonly reason?: string | null;
 }
 

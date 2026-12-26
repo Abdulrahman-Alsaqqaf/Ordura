@@ -204,6 +204,9 @@ async def update_item_pricing(
             description_ar=body.description_ar,
             description_en=body.description_en,
             category_id=body.category_id,
+            image_url=body.image_url,
+            is_popular=body.is_popular,
+            modifiers=[m.model_dump() for m in body.modifiers] if body.modifiers is not None else None,
             reason=body.reason,
             fields_set=set(body.model_fields_set),
         )

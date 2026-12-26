@@ -40,6 +40,7 @@ from backend.app.adapters.outbound.registry import (
 from backend.app.core.config import settings
 from backend.app.models.catalog_pricing_models import (
     CatalogAuditEvent,
+    MenuItemDisplayMetadata,
     MenuItemPartnerPrice,
     Promotion,
     PromotionIntegration,
@@ -184,33 +185,59 @@ def build_catalog_item_outbound_payload(
     override_price: Optional[Decimal],
     is_partner_available: bool,
     sync_version: int,
+    image_url: Optional[str] = None,
+    is_popular: bool = False,
+    modifiers: Optional[list[dict[str, Any]]] = None,
 ) -> dict[str, Any]:
     """Builds exact `Ordura-Partners` `CatalogSyncPayload` with integer minor units (1000 = 1.000)."""
     base_minor = decimal_to_minor(item.base_price)
     channel_minor = decimal_to_minor(override_price) if override_price is not None else None
     is_published = bool(item.is_active)
     effective_available = bool(item.is_active and item.is_available and is_partner_available)
+    item_payload: dict[str, Any] = {
+        "canonicalMenuItemId": str(item.id),
+        "internalSku": item.internal_sku,
+        "externalItemId": external_item_id,
+        "nameAr": item.canonical_name_ar,
+        "descriptionAr": item.description_ar,
+        "categoryAr": item.category or "عام",
+        "imageUrl": image_url,
+        "isPopular": bool(is_popular),
+        "basePriceMinor": base_minor,
+        "channelPriceMinor": channel_minor,
+        "isPublished": is_published,
+        "isAvailable": effective_available,
+        "branchIds": [str(b) for b in branch_ids],
+        "modifiers": list(modifiers or []),
+        "syncVersion": sync_version,
+    }
     return {
         "idempotencyKey": idempotency_key,
         "syncVersion": sync_version,
         "tenantId": str(tenant_id),
-        "items": [
-            {
-                "canonicalMenuItemId": str(item.id),
-                "internalSku": item.internal_sku,
-                "externalItemId": external_item_id,
-                "nameAr": item.canonical_name_ar,
-                "descriptionAr": item.description_ar,
-                "categoryAr": item.category or "عام",
-                "basePriceMinor": base_minor,
-                "channelPriceMinor": channel_minor,
-                "isPublished": is_published,
-                "isAvailable": effective_available,
-                "branchIds": [str(b) for b in branch_ids],
-                "modifiers": [],
-                "syncVersion": sync_version,
-            }
-        ],
+        "items": [item_payload],
+    }
+
+
+def build_order_status_outbound_payload(
+    *,
+    idempotency_key: str,
+    external_order_id: str,
+    ordura_order_id: uuid.UUID,
+    operational_status: str,
+    version: int,
+    reason: Optional[str],
+    occurred_at: datetime,
+) -> dict[str, Any]:
+    """Builds exact `Ordura-Partners` `OrduraOrderStatusSyncPayload`."""
+    return {
+        "idempotencyKey": idempotency_key,
+        "externalOrderId": external_order_id,
+        "orduraOrderId": str(ordura_order_id),
+        "operationalStatus": operational_status,
+        "version": version,
+        "reason": reason.strip() if reason and reason.strip() else None,
+        "occurredAtIso": occurred_at.astimezone(timezone.utc).isoformat(),
     }
 
 
@@ -533,6 +560,17 @@ class OutboundSyncService:
                 )
             ).scalars().all()
         }
+        meta = (
+            await db.execute(
+                select(MenuItemDisplayMetadata).where(
+                    MenuItemDisplayMetadata.tenant_id == tenant_id,
+                    MenuItemDisplayMetadata.menu_item_id == item.id,
+                )
+            )
+        ).scalar_one_or_none()
+        meta_image_url = meta.image_url if meta is not None else None
+        meta_is_popular = bool(meta.is_popular) if meta is not None else False
+        meta_modifiers = list(meta.modifiers_json or []) if meta is not None else []
 
         created: list[OutboundSyncEvent] = []
         now = _utcnow()
@@ -558,11 +596,23 @@ class OutboundSyncService:
                     override_price=ov.override_price if ov is not None else None,
                     is_partner_available=bool(ov.is_available) if ov is not None else True,
                     sync_version=version,
+                    image_url=meta_image_url,
+                    is_popular=meta_is_popular,
+                    modifiers=meta_modifiers,
                 )
                 if is_mapped
                 else {}
             )
             ev_id = uuid.uuid4()
+            if is_mapped:
+                # Global lock order: advisory family lock -> event -> circuit breaker -> sync state
+                await self._acquire_family_lock(
+                    db,
+                    tenant_id=tenant_id,
+                    integration_id=integ.id,
+                    entity_id=item.id,
+                    entity_type=entity_type,
+                )
             ev = OutboundSyncEvent(
                 id=ev_id,
                 tenant_id=tenant_id,
@@ -591,13 +641,6 @@ class OutboundSyncService:
             db.add(ev)
             await db.flush()
             if is_mapped:
-                await self._acquire_family_lock(
-                    db,
-                    tenant_id=tenant_id,
-                    integration_id=integ.id,
-                    entity_id=item.id,
-                    entity_type=entity_type,
-                )
                 await self._supersede_older_queued(
                     db,
                     tenant_id=tenant_id,
@@ -666,6 +709,13 @@ class OutboundSyncService:
                 action=action,
             )
             ev_id = uuid.uuid4()
+            await self._acquire_family_lock(
+                db,
+                tenant_id=tenant_id,
+                integration_id=integ.id,
+                entity_id=promo.id,
+                entity_type="PROMOTION",
+            )
             ev = OutboundSyncEvent(
                 id=ev_id,
                 tenant_id=tenant_id,
@@ -713,6 +763,120 @@ class OutboundSyncService:
         await db.flush()
         return created
 
+    async def enqueue_order_status_sync(
+        self,
+        db: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        branch_id: uuid.UUID,
+        actor_user_id: Optional[uuid.UUID],
+        source_id: uuid.UUID,
+        source_code: str,
+        ordura_order_id: uuid.UUID,
+        external_order_id: str,
+        operational_status: str,
+        version: int,
+        reason: Optional[str],
+        occurred_at: datetime,
+        correlation_id: Optional[str] = None,
+    ) -> Optional[OutboundSyncEvent]:
+        """
+        Durable Transactional Outbox enqueue for Cashier `ORDER_STATUS_UPDATE` (`Migration 013`).
+        Participates in the CALLER's active DB transaction (NEVER commits, ZERO HTTP inside DB tx).
+        """
+        if self._registry.get(source_code) is None:
+            return None
+        integ = (
+            await db.execute(
+                select(Integration).where(
+                    Integration.tenant_id == tenant_id,
+                    Integration.source_id == source_id,
+                    Integration.is_active.is_(True),
+                )
+            )
+        ).scalar_one_or_none()
+        if integ is None:
+            return None
+
+        # Global lock order: advisory family lock -> event -> circuit breaker -> sync state
+        await self._acquire_family_lock(
+            db,
+            tenant_id=tenant_id,
+            integration_id=integ.id,
+            entity_id=ordura_order_id,
+            entity_type="ORDER_STATUS",
+        )
+        now = _utcnow()
+        corr = correlation_id or f"ordops-{ordura_order_id.hex[:8]}-v{version}"
+        idem_key = f"ordura-order-ops-{ordura_order_id}-v{version}-{operational_status}"
+        existing = (
+            await db.execute(
+                select(OutboundSyncEvent).where(
+                    OutboundSyncEvent.tenant_id == tenant_id,
+                    OutboundSyncEvent.integration_id == integ.id,
+                    OutboundSyncEvent.idempotency_key == idem_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return existing
+
+        payload = build_order_status_outbound_payload(
+            idempotency_key=idem_key,
+            external_order_id=external_order_id,
+            ordura_order_id=ordura_order_id,
+            operational_status=operational_status,
+            version=version,
+            reason=reason,
+            occurred_at=occurred_at,
+        )
+        ev_id = uuid.uuid4()
+        ev = OutboundSyncEvent(
+            id=ev_id,
+            tenant_id=tenant_id,
+            branch_id=branch_id,
+            integration_id=integ.id,
+            source_code=source_code,
+            entity_type="ORDER_STATUS",
+            entity_id=ordura_order_id,
+            operation="ORDER_STATUS_UPDATE",
+            catalog_version=version,
+            idempotency_key=idem_key,
+            correlation_id=corr,
+            payload=payload,
+            sync_status="PENDING",
+            attempt_count=0,
+            max_attempts=settings.OUTBOUND_SYNC_MAX_ATTEMPTS,
+            next_attempt_at=now,
+            created_by_user_id=actor_user_id,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(ev)
+        await db.flush()
+        await self._supersede_older_queued(
+            db,
+            tenant_id=tenant_id,
+            integration_id=integ.id,
+            entity_type="ORDER_STATUS",
+            entity_id=ordura_order_id,
+            new_version=version,
+            new_event_id=ev_id,
+        )
+        await self._upsert_sync_state(
+            db,
+            tenant_id=tenant_id,
+            integration_id=integ.id,
+            entity_type="ORDER_STATUS",
+            entity_id=ordura_order_id,
+            sync_status="PENDING",
+            local_version=version,
+            last_event_id=ev_id,
+            clear_error=True,
+        )
+        await db.flush()
+        return ev
+
     # --- Worker Claim / Lease / CB / Outcome Persistence (`ordura_worker_queue`) ---
     async def claim_next_due_event(
         self,
@@ -723,18 +887,89 @@ class OutboundSyncService:
         now: Optional[datetime] = None,
     ) -> Optional[OutboundSyncEvent]:
         """
-        Atomically claims ONE due event via `FOR UPDATE SKIP LOCKED`, including crash recovery
-        for expired `PROCESSING` leases. Enforces:
-        - Family-wide monotonic ordering across `MENU_ITEM`/`PARTNER_PRICE`/`AVAILABILITY`
-          via transaction-scoped PostgreSQL advisory lock (NEVER held during HTTP!).
-        - Supersedes stale queued/expired-lease events when any newer version exists in the family.
-        - Defers concurrent dispatch when another event in the same entity family holds an active lease.
-        - Respects per-partner Circuit Breaker (`CLOSED | OPEN | HALF_OPEN`).
+        Atomically claims ONE due event via non-blocking advisory family lock +
+        single-row `FOR UPDATE SKIP LOCKED`, including crash recovery for expired
+        `PROCESSING` leases and expired `HALF_OPEN` Circuit Breaker probes.
+
+        Global lock order (identical across enqueue / claim / outcome to prevent deadlocks):
+          1. Advisory family lock (`pg_try_advisory_xact_lock`)
+          2. Single `outbound_sync_events` row (`FOR UPDATE SKIP LOCKED`)
+          3. `partner_circuit_breakers` row (`FOR UPDATE`)
+          4. `partner_sync_states` row (`FOR UPDATE`)
+
+        Starvation protection:
+          - Advances due events belonging to `OPEN` breakers (`open_until > ts`) out of the
+            immediate claim window so healthy partners/items are never blocked behind an outage.
+          - SQL-filters out families with an active non-expired `PROCESSING` lease so bursts on
+            one busy item cannot starve unrelated items or orders behind a fixed `LIMIT`.
         """
         ts = now or _utcnow()
-        rows = (
+
+        # Defer due queued events for integrations whose Circuit Breaker is actively OPEN.
+        open_breakers = (
             await db.execute(
-                select(OutboundSyncEvent)
+                select(
+                    PartnerCircuitBreaker.tenant_id,
+                    PartnerCircuitBreaker.integration_id,
+                    PartnerCircuitBreaker.open_until,
+                ).where(
+                    PartnerCircuitBreaker.state == "OPEN",
+                    PartnerCircuitBreaker.open_until.is_not(None),
+                    PartnerCircuitBreaker.open_until > ts,
+                )
+            )
+        ).all()
+        for ob_tenant, ob_integ, ob_until in open_breakers:
+            await db.execute(
+                update(OutboundSyncEvent)
+                .where(
+                    OutboundSyncEvent.tenant_id == ob_tenant,
+                    OutboundSyncEvent.integration_id == ob_integ,
+                    OutboundSyncEvent.sync_status.in_(("PENDING", "RETRYING")),
+                    OutboundSyncEvent.next_attempt_at <= ts,
+                )
+                .values(
+                    sync_status="RETRYING",
+                    next_attempt_at=ob_until,
+                    last_error_code="CIRCUIT_OPEN",
+                    last_error_message="قاطع الدائرة مفتوح مؤقتاً لهذا الشريك.",
+                    locked_by=None,
+                    locked_until=None,
+                    updated_at=ts,
+                )
+            )
+
+        # Lightweight unlocked candidate scan skipping actively in-flight families (prevents starvation)
+        active_ev = OutboundSyncEvent.__table__.alias("active_ev")
+        in_flight_exists = (
+            select(active_ev.c.id)
+            .where(
+                active_ev.c.tenant_id == OutboundSyncEvent.tenant_id,
+                active_ev.c.integration_id == OutboundSyncEvent.integration_id,
+                active_ev.c.entity_id == OutboundSyncEvent.entity_id,
+                active_ev.c.id != OutboundSyncEvent.id,
+                active_ev.c.sync_status == "PROCESSING",
+                active_ev.c.locked_until.is_not(None),
+                active_ev.c.locked_until > ts,
+                or_(
+                    active_ev.c.entity_type == OutboundSyncEvent.entity_type,
+                    and_(
+                        OutboundSyncEvent.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
+                        active_ev.c.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
+                    ),
+                ),
+            )
+            .exists()
+        )
+        candidates = (
+            await db.execute(
+                select(
+                    OutboundSyncEvent.id,
+                    OutboundSyncEvent.tenant_id,
+                    OutboundSyncEvent.integration_id,
+                    OutboundSyncEvent.entity_id,
+                    OutboundSyncEvent.entity_type,
+                )
                 .where(
                     or_(
                         and_(
@@ -746,27 +981,53 @@ class OutboundSyncService:
                             OutboundSyncEvent.locked_until.is_not(None),
                             OutboundSyncEvent.locked_until <= ts,
                         ),
-                    )
+                    ),
+                    ~in_flight_exists,
                 )
                 .order_by(
                     OutboundSyncEvent.next_attempt_at.asc(),
-                    OutboundSyncEvent.catalog_version.asc(),
                     OutboundSyncEvent.created_at.asc(),
+                    OutboundSyncEvent.catalog_version.asc(),
                 )
-                .limit(25)
-                .with_for_update(skip_locked=True)
+                .limit(50)
             )
-        ).scalars().all()
+        ).all()
 
-        for ev in rows:
+        for cand_id, cand_tenant, cand_integ, cand_entity, cand_type in candidates:
+            # 1. Advisory lock FIRST (non-blocking — zero deadlocks, zero stalls!)
             if not await self._try_acquire_family_lock(
                 db,
-                tenant_id=ev.tenant_id,
-                integration_id=ev.integration_id,
-                entity_id=ev.entity_id,
-                entity_type=ev.entity_type,
+                tenant_id=cand_tenant,
+                integration_id=cand_integ,
+                entity_id=cand_entity,
+                entity_type=cand_type,
             ):
                 continue
+
+            # 2. Single Outbox row lock
+            ev = (
+                await db.execute(
+                    select(OutboundSyncEvent)
+                    .where(
+                        OutboundSyncEvent.id == cand_id,
+                        or_(
+                            and_(
+                                OutboundSyncEvent.sync_status.in_(("PENDING", "RETRYING")),
+                                OutboundSyncEvent.next_attempt_at <= ts,
+                            ),
+                            and_(
+                                OutboundSyncEvent.sync_status == "PROCESSING",
+                                OutboundSyncEvent.locked_until.is_not(None),
+                                OutboundSyncEvent.locked_until <= ts,
+                            ),
+                        ),
+                    )
+                    .with_for_update(skip_locked=True)
+                )
+            ).scalar_one_or_none()
+            if ev is None:
+                continue
+
             family = entity_version_family(ev.entity_type)
             max_confirmed, max_newer_event = await self._get_family_version_high_water(
                 db,
@@ -797,7 +1058,7 @@ class OutboundSyncService:
                 await db.flush()
                 continue
 
-            # In-flight serialization: never dispatch two versions of the same item family concurrently.
+            # Re-verify under family lock that no other version started PROCESSING concurrently
             active_in_flight = (
                 await db.execute(
                     select(OutboundSyncEvent.id)
@@ -817,20 +1078,7 @@ class OutboundSyncService:
             if active_in_flight is not None:
                 continue
 
-            state = (
-                await db.execute(
-                    select(PartnerSyncState)
-                    .where(
-                        PartnerSyncState.tenant_id == ev.tenant_id,
-                        PartnerSyncState.integration_id == ev.integration_id,
-                        PartnerSyncState.entity_type == ev.entity_type,
-                        PartnerSyncState.entity_id == ev.entity_id,
-                    )
-                    .with_for_update()
-                )
-            ).scalar_one_or_none()
-
-            # Circuit Breaker guard
+            # 3. Circuit Breaker lock BEFORE PartnerSyncState (matches apply_dispatch_outcome!)
             cb = (
                 await db.execute(
                     select(PartnerCircuitBreaker)
@@ -866,15 +1114,46 @@ class OutboundSyncService:
                     ev.updated_at = ts
                     await db.flush()
                     continue
-                # Transition to HALF_OPEN for a single probe request
                 cb.state = "HALF_OPEN"
                 cb.half_open_probe_in_flight = True
                 cb.updated_at = ts
             elif cb.state == "HALF_OPEN" and cb.half_open_probe_in_flight:
-                ev.next_attempt_at = ts + timedelta(seconds=2)
-                ev.updated_at = ts
-                await db.flush()
-                continue
+                # Crash recovery: reclaim probe if no live non-expired lease exists for this integration
+                live_probe_exists = (
+                    await db.execute(
+                        select(OutboundSyncEvent.id)
+                        .where(
+                            OutboundSyncEvent.tenant_id == ev.tenant_id,
+                            OutboundSyncEvent.integration_id == ev.integration_id,
+                            OutboundSyncEvent.id != ev.id,
+                            OutboundSyncEvent.sync_status == "PROCESSING",
+                            OutboundSyncEvent.locked_until.is_not(None),
+                            OutboundSyncEvent.locked_until > ts,
+                        )
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if live_probe_exists is not None:
+                    ev.next_attempt_at = ts + timedelta(seconds=2)
+                    ev.updated_at = ts
+                    await db.flush()
+                    continue
+                cb.half_open_probe_in_flight = True
+                cb.updated_at = ts
+
+            # 4. PartnerSyncState lock LAST
+            state = (
+                await db.execute(
+                    select(PartnerSyncState)
+                    .where(
+                        PartnerSyncState.tenant_id == ev.tenant_id,
+                        PartnerSyncState.integration_id == ev.integration_id,
+                        PartnerSyncState.entity_type == ev.entity_type,
+                        PartnerSyncState.entity_id == ev.entity_id,
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
 
             ev.sync_status = "PROCESSING"
             ev.attempt_count += 1
@@ -912,6 +1191,28 @@ class OutboundSyncService:
     ) -> Optional[OutboundSyncEvent]:
         """Persists partner dispatch result, Circuit Breaker state, and entity sync status with strict fencing."""
         ts = now or _utcnow()
+        # Unlocked metadata lookup so we strictly follow global lock order:
+        # 1. advisory family lock -> 2. event row -> 3. circuit breaker -> 4. sync state
+        meta_row = (
+            await db.execute(
+                select(
+                    OutboundSyncEvent.tenant_id,
+                    OutboundSyncEvent.integration_id,
+                    OutboundSyncEvent.entity_id,
+                    OutboundSyncEvent.entity_type,
+                ).where(OutboundSyncEvent.id == event_id)
+            )
+        ).one_or_none()
+        if meta_row is None:
+            return None
+        m_tenant, m_integ, m_entity, m_type = meta_row
+        await self._acquire_family_lock(
+            db,
+            tenant_id=m_tenant,
+            integration_id=m_integ,
+            entity_id=m_entity,
+            entity_type=m_type,
+        )
         ev = (
             await db.execute(
                 select(OutboundSyncEvent)
@@ -921,14 +1222,6 @@ class OutboundSyncService:
         ).scalar_one_or_none()
         if ev is None:
             return None
-        # Acquire entity-family lock to prevent late older responses racing with newer versions.
-        await self._acquire_family_lock(
-            db,
-            tenant_id=ev.tenant_id,
-            integration_id=ev.integration_id,
-            entity_id=ev.entity_id,
-            entity_type=ev.entity_type,
-        )
         # Fence against stale worker reclaiming after lease expiry or already-superseded events.
         if ev.locked_by not in (None, worker_id) or ev.sync_status != "PROCESSING":
             return ev
@@ -1256,21 +1549,22 @@ class OutboundSyncService:
             last_event_id=ev.id,
             clear_error=True,
         )
-        db.add(
-            CatalogAuditEvent(
-                tenant_id=tenant_id,
-                entity_type="PARTNER_PRICE" if ev.entity_type == "PARTNER_PRICE" else (
-                    "PROMOTION" if ev.entity_type == "PROMOTION" else (
-                        "AVAILABILITY" if ev.entity_type == "AVAILABILITY" else "MENU_ITEM"
-                    )
-                ),
-                entity_id=ev.entity_id,
-                action="OUTBOUND_SYNC_MANUAL_RETRY",
-                actor_user_id=actor_user_id,
-                before_snapshot={"event_id": str(ev.id), "previous_status": "FAILED/RETRYING"},
-                after_snapshot={"event_id": str(ev.id), "sync_status": "PENDING"},
+        if ev.entity_type != "ORDER_STATUS":
+            db.add(
+                CatalogAuditEvent(
+                    tenant_id=tenant_id,
+                    entity_type="PARTNER_PRICE" if ev.entity_type == "PARTNER_PRICE" else (
+                        "PROMOTION" if ev.entity_type == "PROMOTION" else (
+                            "AVAILABILITY" if ev.entity_type == "AVAILABILITY" else "MENU_ITEM"
+                        )
+                    ),
+                    entity_id=ev.entity_id,
+                    action="OUTBOUND_SYNC_MANUAL_RETRY",
+                    actor_user_id=actor_user_id,
+                    before_snapshot={"event_id": str(ev.id), "previous_status": "FAILED/RETRYING"},
+                    after_snapshot={"event_id": str(ev.id), "sync_status": "PENDING"},
+                )
             )
-        )
         await db.flush()
         return OutboundSyncEventDTO.model_validate(ev)
 
@@ -1351,6 +1645,14 @@ class OutboundSyncService:
         ).scalars().all()
         overrides_by_int_item: dict[tuple[uuid.UUID, uuid.UUID], MenuItemPartnerPrice] = {
             (r.integration_id, r.menu_item_id): r for r in overrides_rows
+        }
+        meta_rows = (
+            await db.execute(
+                select(MenuItemDisplayMetadata).where(MenuItemDisplayMetadata.tenant_id == tenant_id)
+            )
+        ).scalars().all()
+        meta_by_item: dict[uuid.UUID, MenuItemDisplayMetadata] = {
+            m.menu_item_id: m for m in meta_rows
         }
 
         local_promos = (
@@ -1512,6 +1814,23 @@ class OutboundSyncService:
                             }
                         )
 
+                if "imageUrl" in p_it and it.id in meta_by_item:
+                    expected_img = meta_by_item[it.id].image_url
+                    partner_img = p_it.get("imageUrl")
+                    if partner_img != expected_img:
+                        item_has_drift = True
+                        drifts.append(
+                            {
+                                "entity_type": "MENU_ITEM",
+                                "entity_id": str(it.id),
+                                "local_version": int(it.catalog_version),
+                                "partner_version": partner_ver,
+                                "issue": "METADATA_MISMATCH",
+                                "expected_image_url": expected_img,
+                                "partner_image_url": partner_img,
+                            }
+                        )
+
                 if item_has_drift:
                     drf_items += 1
 
@@ -1534,17 +1853,35 @@ class OutboundSyncService:
                             "issue": "MISSING_ON_PARTNER",
                         }
                     )
-                elif int(p_pr.get("syncVersion", 0)) < int(pr.version):
-                    drf_promos += 1
-                    drifts.append(
-                        {
-                            "entity_type": "PROMOTION",
-                            "entity_id": str(pr.id),
-                            "local_version": int(pr.version),
-                            "partner_version": int(p_pr.get("syncVersion", 0)),
-                            "issue": "VERSION_BEHIND",
-                        }
-                    )
+                else:
+                    p_ver = int(p_pr.get("syncVersion", 0))
+                    promo_drifted = False
+                    if p_ver < int(pr.version):
+                        promo_drifted = True
+                        drifts.append(
+                            {
+                                "entity_type": "PROMOTION",
+                                "entity_id": str(pr.id),
+                                "local_version": int(pr.version),
+                                "partner_version": p_ver,
+                                "issue": "VERSION_BEHIND",
+                            }
+                        )
+                    if "isActive" in p_pr and bool(p_pr["isActive"]) != bool(pr.is_active):
+                        promo_drifted = True
+                        drifts.append(
+                            {
+                                "entity_type": "PROMOTION",
+                                "entity_id": str(pr.id),
+                                "local_version": int(pr.version),
+                                "partner_version": p_ver,
+                                "issue": "PROMOTION_STATUS_MISMATCH",
+                                "expected_is_active": bool(pr.is_active),
+                                "partner_is_active": bool(p_pr["isActive"]),
+                            }
+                        )
+                    if promo_drifted:
+                        drf_promos += 1
 
             run = PartnerSyncReconciliationRun(
                 tenant_id=tenant_id,

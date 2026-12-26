@@ -90,6 +90,15 @@ class MenuItemPartnerPriceDTO(BaseModel):
         return _fmt3(val)
 
 
+class MenuModifierOptionDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(..., min_length=1, max_length=64)
+    nameAr: str = Field(..., min_length=1, max_length=150)
+    priceDeltaMinor: int = Field(..., ge=0)
+    group: Optional[Literal["size", "extra"]] = None
+
+
 class MenuItemPricingDetailDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -101,6 +110,9 @@ class MenuItemPricingDetailDTO(BaseModel):
     description_en: Optional[str] = None
     category: Optional[str] = None
     category_id: Optional[uuid.UUID] = None
+    image_url: Optional[str] = None
+    is_popular: bool = False
+    modifiers: list[MenuModifierOptionDTO] = Field(default_factory=list)
     base_price: Decimal
     currency: str
     is_active: bool
@@ -122,6 +134,9 @@ class UpdateMenuItemPricingRequest(BaseModel):
     description_ar: Optional[str] = Field(default=None, max_length=1000)
     description_en: Optional[str] = Field(default=None, max_length=1000)
     category_id: Optional[uuid.UUID] = None
+    image_url: Optional[str] = Field(default=None, max_length=500)
+    is_popular: Optional[bool] = None
+    modifiers: Optional[list[MenuModifierOptionDTO]] = None
     reason: Optional[str] = Field(default=None, max_length=500)
 
 

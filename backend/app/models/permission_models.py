@@ -53,6 +53,19 @@ INITIAL_PERMISSION_DEFINITIONS: tuple[tuple[str, str, str], ...] = (
 
 INITIAL_PERMISSION_KEYS: frozenset[str] = frozenset(k for k, _, _ in INITIAL_PERMISSION_DEFINITIONS)
 
+# Added in Slice S4 (`Migration 009`) without altering S1's `INITIAL_PERMISSION_KEYS`.
+SETTLEMENT_MUTATION_PERMISSION_DEFINITIONS: tuple[tuple[str, str, str], ...] = (
+    ("settlements.create", "settlements", "إنشاء مسودات التسويات وإلغاء المسودات غير المدفوعة"),
+    ("settlements.approve", "settlements", "اعتماد التسويات للمدفوعات"),
+    ("settlements.record_payment", "settlements", "تسجيل الدفعات الجزئية والكاملة للتسويات"),
+)
+
+SETTLEMENT_MUTATION_PERMISSION_KEYS: frozenset[str] = frozenset(
+    k for k, _, _ in SETTLEMENT_MUTATION_PERMISSION_DEFINITIONS
+)
+
+ALL_PERMISSION_KEYS: frozenset[str] = INITIAL_PERMISSION_KEYS | SETTLEMENT_MUTATION_PERMISSION_KEYS
+
 
 class Permission(Base):
     """Platform-level catalog of supported dynamic permission keys (`ADR-008`)."""

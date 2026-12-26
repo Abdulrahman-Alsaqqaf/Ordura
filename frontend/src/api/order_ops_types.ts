@@ -25,6 +25,9 @@ export type PermissionKey =
   | "catalog.manage_inventory"
   | "catalog.manage_promotions"
   | "settlements.read"
+  | "settlements.create"
+  | "settlements.approve"
+  | "settlements.record_payment"
   | "reports.read"
   | "users.manage"
   | "permissions.manage";

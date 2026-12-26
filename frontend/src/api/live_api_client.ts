@@ -33,6 +33,18 @@ import type {
   OrderTransitionResponse,
   PaginatedOrderOpsResponse,
 } from "./order_ops_types";
+import type {
+  ApproveSettlementRequest,
+  CancelSettlementRequest,
+  CreateSettlementRequest,
+  EligibleOrdersPreviewQuery,
+  EligibleOrdersPreviewResponse,
+  PaginatedSettlementsResponse,
+  RecordSettlementPaymentRequest,
+  SettlementDetailDTO,
+  SettlementMutationResponse,
+  SettlementsListQuery,
+} from "./settlement_types";
 import { AUTH_ME_PATH, HttpClient, type HttpClientConfig, type LoginResult } from "./http_client";
 
 function is_health_response(value: unknown): value is HealthResponse {
@@ -283,6 +295,74 @@ export class LiveApiClient implements OrduraApiClient {
         method: "POST",
         body: payload,
       },
+    );
+  }
+
+  preview_eligible_settlement_orders(
+    query: EligibleOrdersPreviewQuery,
+    options?: RequestControlOptions,
+  ): Promise<EligibleOrdersPreviewResponse> {
+    return this.http.request<EligibleOrdersPreviewResponse>(
+      "/api/v1/settlements/eligible-orders",
+      { method: "GET", query, signal: options?.signal },
+    );
+  }
+
+  list_settlements(
+    query?: SettlementsListQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedSettlementsResponse> {
+    return this.http.request<PaginatedSettlementsResponse>("/api/v1/settlements", {
+      method: "GET",
+      query,
+      signal: options?.signal,
+    });
+  }
+
+  create_settlement(payload: CreateSettlementRequest): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>("/api/v1/settlements", {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  get_settlement_detail(
+    settlementId: string,
+    options?: RequestControlOptions,
+  ): Promise<SettlementDetailDTO> {
+    return this.http.request<SettlementDetailDTO>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}`,
+      { method: "GET", signal: options?.signal },
+    );
+  }
+
+  approve_settlement(
+    settlementId: string,
+    payload: ApproveSettlementRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/approve`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  record_settlement_payment(
+    settlementId: string,
+    payload: RecordSettlementPaymentRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/payments`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  cancel_settlement(
+    settlementId: string,
+    payload: CancelSettlementRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/cancel`,
+      { method: "POST", body: payload },
     );
   }
 }

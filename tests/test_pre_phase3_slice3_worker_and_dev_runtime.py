@@ -995,7 +995,7 @@ async def test_slice3_def05_releaser_fairness_beyond_200_and_401_keys_no_starvat
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "alembic"))
     script_dir = ScriptDirectory.from_config(alembic_cfg)
     heads = script_dir.get_heads()
-    assert len(heads) == 1 and heads[0] in {"b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808"}
+    assert len(heads) == 1 and heads[0] in {"b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808", "e5f607080909"}
 
 
 # =============================================================================
@@ -1745,6 +1745,7 @@ async def test_slice3_def07_dev_bootstrap_guards_dry_run_multistage_and_frozen_i
     authorized_s1_s2_migrations = {
         "2026_12_26_0001-c3d4e5f60707_007_dynamic_permissions.py",
         "2026_12_26_0002-d4e5f6070808_008_cashier_order_operations_lifecycle.py",
+        "2026_12_26_0003-e5f607080909_009_settlements_ledger.py",
     }
     assert frozen_names.issubset(actual_migration_files)
     assert actual_migration_files - frozen_names == authorized_s1_s2_migrations, (

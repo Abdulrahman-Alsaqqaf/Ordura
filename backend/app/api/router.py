@@ -9,6 +9,7 @@ from backend.app.api.v1.integrations import router as integrations_router
 from backend.app.api.v1.order_ops import router as order_ops_router
 from backend.app.api.v1.orders import router as orders_router
 from backend.app.api.v1.permissions import router as permissions_router
+from backend.app.api.v1.settlements import router as settlements_router
 
 api_router = APIRouter()
 
@@ -21,4 +22,5 @@ api_router.include_router(integrations_router, prefix="/integrations", tags=["In
 api_router.include_router(orders_router, prefix="/orders", tags=["Orders"])
 api_router.include_router(order_ops_router, prefix="/order-ops", tags=["Order Operations"])
 api_router.include_router(permissions_router, prefix="/permissions", tags=["Permissions"])
+api_router.include_router(settlements_router, prefix="/settlements", tags=["Settlements"])
 api_router.include_router(catalog_router, prefix="/catalog", tags=["Catalog"])

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.branch import Branch
 from backend.app.models.permission_models import (
+    ALL_PERMISSION_KEYS,
     INITIAL_PERMISSION_KEYS,
     Permission,
     UserPermission,
@@ -64,7 +65,7 @@ def evaluate_effective_permissions(
     assigned_branch_ids: Iterable[uuid.UUID],
     overrides: Sequence[OverrideRule],
     branch_id: Optional[uuid.UUID] = None,
-    catalog_keys: frozenset[str] = INITIAL_PERMISSION_KEYS,
+    catalog_keys: frozenset[str] = ALL_PERMISSION_KEYS,
 ) -> frozenset[str]:
     """
     Pure deterministic effective permission resolver (zero DB I/O).
@@ -258,7 +259,7 @@ class PermissionService:
         is_granted: bool,
     ) -> UserPermission:
         key = permission_key.strip()
-        if key not in INITIAL_PERMISSION_KEYS:
+        if key not in ALL_PERMISSION_KEYS:
             raise PermissionNotFoundError(f"Unknown permission key: {key}")
 
         target = await self._get_tenant_user(

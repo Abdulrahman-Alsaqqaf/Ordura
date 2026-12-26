@@ -280,7 +280,7 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert rev_006_expected_tables.issubset(registered_tables)
     assert len(rev_006_expected_tables) == 24
 
-    # 5. Current REV_008 ORM metadata baseline (28 tables: +S1 permissions +S2 order_ops)
+    # 5. Historical REV_008 ORM metadata baseline (28 tables: +S1 permissions +S2 order_ops)
     rev_007_008_added_tables = {
         "permissions",
         "user_permissions",
@@ -288,9 +288,19 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "order_operation_events",
     }
     rev_008_expected_tables = rev_006_expected_tables | rev_007_008_added_tables
-    assert registered_tables - rev_006_expected_tables == rev_007_008_added_tables
-    assert registered_tables == rev_008_expected_tables
-    assert len(registered_tables) == 28
+    assert rev_008_expected_tables.issubset(registered_tables)
+    assert len(rev_008_expected_tables) == 28
+
+    # 6. Current REV_009 ORM metadata baseline (32 tables: +S4 settlements ledger)
+    rev_009_added_tables = {
+        "settlements",
+        "settlement_orders",
+        "settlement_payments",
+        "settlement_audit_events",
+    }
+    assert registered_tables - rev_008_expected_tables == rev_009_added_tables
+    assert registered_tables == (rev_008_expected_tables | rev_009_added_tables)
+    assert len(registered_tables) == 32
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18

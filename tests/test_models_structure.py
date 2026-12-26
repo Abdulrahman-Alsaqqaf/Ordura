@@ -101,6 +101,13 @@ REV_008_ID = "d4e5f6070808"
 REV_008_ADDED_TABLES: frozenset[str] = frozenset({"order_operations_states", "order_operation_events"})
 REV_008_CURRENT_TABLES: frozenset[str] = REV_007_CURRENT_TABLES | REV_008_ADDED_TABLES
 REV_008_EXPECTED_FUNCTION_COUNT: int = 24
+# Forward product slice S4 (Migration 009)
+REV_009_ID = "e5f607080909"
+REV_009_ADDED_TABLES: frozenset[str] = frozenset(
+    {"settlements", "settlement_orders", "settlement_payments", "settlement_audit_events"}
+)
+REV_009_CURRENT_TABLES: frozenset[str] = REV_008_CURRENT_TABLES | REV_009_ADDED_TABLES
+REV_009_EXPECTED_FUNCTION_COUNT: int = 26
 
 
 def test_mapper_configuration_integrity():
@@ -160,12 +167,17 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert AuthSession.__tablename__ == "auth_sessions"
     assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
 
-    # 5. Current Product Slices S1/S2 REV_008 ORM metadata baseline (28 tables / 24 functions)
+    # 5. Historical S1/S2 REV_008 baseline (28 tables / 24 functions)
     assert REV_007_CURRENT_TABLES.issubset(registered_tables)
-    assert registered_tables - REV_006_CURRENT_TABLES == (REV_007_ADDED_TABLES | REV_008_ADDED_TABLES)
-    assert registered_tables == REV_008_CURRENT_TABLES
-    assert len(registered_tables) == 28
+    assert REV_008_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_008_CURRENT_TABLES) == 28
     assert REV_008_EXPECTED_FUNCTION_COUNT == 24
+
+    # 6. Current Product Slice S4 REV_009 ORM metadata baseline (32 tables / 26 functions)
+    assert registered_tables - REV_008_CURRENT_TABLES == REV_009_ADDED_TABLES
+    assert registered_tables == REV_009_CURRENT_TABLES
+    assert len(registered_tables) == 32
+    assert REV_009_EXPECTED_FUNCTION_COUNT == 26
 
 
 def test_tenants_table_structure():

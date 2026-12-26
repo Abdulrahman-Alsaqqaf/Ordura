@@ -399,9 +399,9 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       await screen.findByRole("link", { name: /الملغاة والتنبيهات/i }, { timeout: 5000 }),
     );
     expect(await screen.findByRole("heading", { level: 1, name: /الملغاة والتنبيهات/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: /التسويات والورديات/i }));
+    await user.click(screen.getByRole("link", { name: /التسويات المالية/i }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: /التسويات والمدفوعات وإغلاق الوردية/i }),
+      await screen.findByRole("heading", { level: 1, name: /التسويات المالية لشركات التوصيل/i }),
     ).toBeInTheDocument();
   });
 

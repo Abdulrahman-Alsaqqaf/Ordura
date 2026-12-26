@@ -31,6 +31,18 @@ import type {
   OrderTransitionResponse,
   PaginatedOrderOpsResponse,
 } from "./order_ops_types";
+import type {
+  ApproveSettlementRequest,
+  CancelSettlementRequest,
+  CreateSettlementRequest,
+  EligibleOrdersPreviewQuery,
+  EligibleOrdersPreviewResponse,
+  PaginatedSettlementsResponse,
+  RecordSettlementPaymentRequest,
+  SettlementDetailDTO,
+  SettlementMutationResponse,
+  SettlementsListQuery,
+} from "./settlement_types";
 import type { LoginResult } from "./http_client";
 import type { DataMode } from "@/lib/env_config";
 
@@ -126,4 +138,31 @@ export interface OrduraApiClient {
     orderId: string,
     payload: OrderTransitionRequest,
   ): Promise<OrderTransitionResponse>;
+
+  /* Periodic Partner Settlements (Slice S4 — Migration 009) */
+  preview_eligible_settlement_orders(
+    query: EligibleOrdersPreviewQuery,
+    options?: RequestControlOptions,
+  ): Promise<EligibleOrdersPreviewResponse>;
+  list_settlements(
+    query?: SettlementsListQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedSettlementsResponse>;
+  create_settlement(payload: CreateSettlementRequest): Promise<SettlementMutationResponse>;
+  get_settlement_detail(
+    settlementId: string,
+    options?: RequestControlOptions,
+  ): Promise<SettlementDetailDTO>;
+  approve_settlement(
+    settlementId: string,
+    payload: ApproveSettlementRequest,
+  ): Promise<SettlementMutationResponse>;
+  record_settlement_payment(
+    settlementId: string,
+    payload: RecordSettlementPaymentRequest,
+  ): Promise<SettlementMutationResponse>;
+  cancel_settlement(
+    settlementId: string,
+    payload: CancelSettlementRequest,
+  ): Promise<SettlementMutationResponse>;
 }

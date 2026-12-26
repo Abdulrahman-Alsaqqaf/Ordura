@@ -37,6 +37,23 @@ import type {
   OrderTransitionResponse,
   PaginatedOrderOpsResponse,
 } from "@/api/order_ops_types";
+import type {
+  ApproveSettlementRequest,
+  CancelSettlementRequest,
+  CreateSettlementRequest,
+  EligibleOrdersPreviewQuery,
+  EligibleOrdersPreviewResponse,
+  PaginatedSettlementsResponse,
+  RecordSettlementPaymentRequest,
+  SettlementAuditEventDTO,
+  SettlementDetailDTO,
+  SettlementMutationResponse,
+  SettlementOrderDTO,
+  SettlementPaymentDTO,
+  SettlementsListQuery,
+  SettlementSummaryDTO,
+} from "@/api/settlement_types";
+import { parse_decimal_micro, format_micro_decimal } from "@/features/cashier/settlement_constants";
 import type { LoginResult } from "@/api/http_client";
 import { validate_timezone_date_range } from "@/lib/format_datetime";
 import { compare_money_strings } from "@/lib/format_money";
@@ -1904,6 +1921,9 @@ export class MockApiClient implements OrduraApiClient {
         "catalog.manage_inventory",
         "catalog.manage_promotions",
         "settlements.read",
+        "settlements.create",
+        "settlements.approve",
+        "settlements.record_payment",
         "reports.read",
         "users.manage",
         "permissions.manage",
@@ -2134,6 +2154,267 @@ export class MockApiClient implements OrduraApiClient {
       idempotent_replay: false,
       metadata: { permission_checked: reqPerm },
     });
+  }
+
+  private readonly settlementsMap = new Map<string, SettlementDetailDTO>();
+
+  private require_settlement_perm(user: CurrentUserResponse, key: string, endpoint: string): void {
+    if (!this.get_mock_effective_permissions(user).includes(key)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: `Missing required permission: ${key}` });
+    }
+  }
+
+  async preview_eligible_settlement_orders(
+    query: EligibleOrdersPreviewQuery,
+    options?: RequestControlOptions,
+  ): Promise<EligibleOrdersPreviewResponse> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = "/api/v1/settlements/eligible-orders";
+    const user = this.require_restaurant_user(ep);
+    const perms = this.get_mock_effective_permissions(user);
+    if (!perms.includes("settlements.read") && !perms.includes("settlements.create")) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Forbidden" });
+    }
+    const startMs = Date.parse(query.period_start);
+    const endMs = Date.parse(query.period_end);
+    if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+      throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "Invalid period range" });
+    }
+    const claimedIds = new Set<string>();
+    for (const s of this.settlementsMap.values()) {
+      for (const o of s.orders) if (o.is_active) claimedIds.add(o.order_id);
+    }
+    const resolveOrderIntegrationId = (tenantId: string, sourceId: string): string =>
+      this.dataset.integrations.find(
+        (i) => i.tenantId === tenantId && i.integration.source_id === sourceId,
+      )?.integration.integration_id ?? "";
+    const matching = this.dataset.orders
+      .filter(
+        (e) =>
+          e.tenantId === user.tenant_id &&
+          e.detail.branch_id === query.branch_id &&
+          resolveOrderIntegrationId(e.tenantId, e.detail.source_id) === query.integration_id,
+      )
+      .map((e) => ({ entry: e, st: this.ensure_mock_ops_state(e) }))
+      .filter(({ entry, st }) => {
+        if (st.operational_status !== "HANDED_TO_COURIER" || claimedIds.has(entry.detail.id)) return false;
+        const ts = Date.parse(st.handed_to_courier_at ?? st.updated_at);
+        return ts >= startMs && ts < endMs;
+      })
+      .filter(({ entry }) => !query.currency || entry.detail.currency === query.currency.toUpperCase());
+
+    let gross = 0n;
+    for (const { entry } of matching) gross += parse_decimal_micro(entry.detail.total_amount) ?? 0n;
+    return clone_value({
+      branch_id: query.branch_id,
+      integration_id: query.integration_id,
+      currency: query.currency ?? matching[0]?.entry.detail.currency ?? null,
+      period_start: query.period_start,
+      period_end: query.period_end,
+      orders_count: matching.length,
+      gross_sales_amount: format_micro_decimal(gross),
+      items: matching.map(({ entry, st }) => ({
+        order_id: entry.detail.id,
+        external_order_id: entry.detail.external_order_id,
+        branch_id: entry.detail.branch_id,
+        integration_id: resolveOrderIntegrationId(entry.tenantId, entry.detail.source_id),
+        currency: entry.detail.currency,
+        total_amount: entry.detail.total_amount,
+        handed_to_courier_at: st.handed_to_courier_at ?? st.updated_at,
+      })),
+    });
+  }
+
+  async list_settlements(
+    query?: SettlementsListQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedSettlementsResponse> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = "/api/v1/settlements";
+    const user = this.require_restaurant_user(ep);
+    this.require_settlement_perm(user, "settlements.read", ep);
+    const all = Array.from(this.settlementsMap.values())
+      .filter((s) => !query?.branch_id || s.branch_id === query.branch_id)
+      .filter((s) => !query?.integration_id || s.integration_id === query.integration_id)
+      .filter((s) => !query?.status || s.status === query.status)
+      .filter((s) => !query?.period_type || s.period_type === query.period_type);
+    const page = Math.max(1, query?.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, query?.page_size ?? 20));
+    const items: SettlementSummaryDTO[] = all.slice((page - 1) * pageSize, page * pageSize).map((s) => {
+      const { orders: _o, payments: _p, audit_events: _a, ...sum } = s;
+      return sum;
+    });
+    return clone_value({
+      items,
+      total: all.length,
+      page,
+      page_size: pageSize,
+      total_pages: all.length > 0 ? Math.ceil(all.length / pageSize) : 0,
+    });
+  }
+
+  async create_settlement(payload: CreateSettlementRequest): Promise<SettlementMutationResponse> {
+    const ep = "/api/v1/settlements";
+    const user = this.require_restaurant_user(ep);
+    this.require_settlement_perm(user, "settlements.create", ep);
+    const preview = await this.preview_eligible_settlement_orders({
+      branch_id: payload.branch_id,
+      integration_id: payload.integration_id,
+      period_start: payload.period_start,
+      period_end: payload.period_end,
+      ...(payload.currency ? { currency: payload.currency } : {}),
+    });
+    if (preview.items.length === 0) {
+      throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "No eligible HANDED_TO_COURIER un-settled orders found." });
+    }
+    const gross = parse_decimal_micro(preview.gross_sales_amount) ?? 0n;
+    const ded = parse_decimal_micro(payload.partner_deductions_amount ?? "0.000") ?? 0n;
+    const adj = parse_decimal_micro(payload.manual_adjustment_amount ?? "0.000") ?? 0n;
+    const due = gross - ded + adj;
+    if (due < 0n) {
+      throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "due_amount cannot be negative" });
+    }
+    const id = `stl-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+    const nowIso = new Date().toISOString();
+    const orders: SettlementOrderDTO[] = preview.items.map((o, idx) => ({
+      id: `${id}-o-${idx}`,
+      order_id: o.order_id,
+      order_external_id: o.external_order_id,
+      order_total_amount: o.total_amount,
+      currency: o.currency,
+      handed_to_courier_at: o.handed_to_courier_at,
+      is_active: true,
+    }));
+    const audit: SettlementAuditEventDTO[] = [{
+      id: `${id}-ev-1`,
+      event_type: "SETTLEMENT_CREATED",
+      from_status: null,
+      to_status: "DRAFT",
+      amount: format_micro_decimal(due),
+      actor_user_id: user.id,
+      reason: payload.notes ?? null,
+      version_after: 1,
+      occurred_at: nowIso,
+    }];
+    const created: SettlementDetailDTO = {
+      id,
+      branch_id: payload.branch_id,
+      source_id: preview.items[0]!.integration_id,
+      integration_id: payload.integration_id,
+      currency: preview.currency ?? "SAR",
+      period_type: payload.period_type,
+      period_start: payload.period_start,
+      period_end: payload.period_end,
+      status: "DRAFT",
+      orders_count: orders.length,
+      gross_sales_amount: format_micro_decimal(gross),
+      partner_deductions_amount: format_micro_decimal(ded),
+      manual_adjustment_amount: format_micro_decimal(adj),
+      due_amount: format_micro_decimal(due),
+      paid_amount: "0.000",
+      remaining_amount: format_micro_decimal(due),
+      difference_amount: format_micro_decimal(due - gross),
+      notes: payload.notes ?? null,
+      version: 1,
+      created_by_user_id: user.id,
+      approved_by_user_id: null,
+      approved_at: null,
+      settled_at: null,
+      cancelled_at: null,
+      cancel_reason: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+      orders,
+      payments: [],
+      audit_events: audit,
+    };
+    this.settlementsMap.set(id, created);
+    return clone_value({ settlement: created, idempotent_replay: false, metadata: {} });
+  }
+
+  async get_settlement_detail(settlementId: string, options?: RequestControlOptions): Promise<SettlementDetailDTO> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = `/api/v1/settlements/${encodeURIComponent(settlementId)}`;
+    const user = this.require_restaurant_user(ep);
+    this.require_settlement_perm(user, "settlements.read", ep);
+    const st = this.settlementsMap.get(settlementId);
+    if (!st) throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: ep, detail: "Settlement not found." });
+    return clone_value(st);
+  }
+
+  async approve_settlement(settlementId: string, payload: ApproveSettlementRequest): Promise<SettlementMutationResponse> {
+    const ep = `/api/v1/settlements/${encodeURIComponent(settlementId)}/approve`;
+    const user = this.require_restaurant_user(ep);
+    this.require_settlement_perm(user, "settlements.approve", ep);
+    const st = this.settlementsMap.get(settlementId);
+    if (!st) throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: ep, detail: "Settlement not found." });
+    if (st.version !== payload.expected_version) throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Settlement version conflict" });
+    if (st.status !== "DRAFT") throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Must be DRAFT" });
+    const nowIso = new Date().toISOString();
+    const updated: SettlementDetailDTO = {
+      ...st, status: "APPROVED", approved_by_user_id: user.id, approved_at: nowIso, version: st.version + 1, updated_at: nowIso,
+      audit_events: [...st.audit_events, { id: `${settlementId}-ev-${st.version + 1}`, event_type: "SETTLEMENT_APPROVED", from_status: "DRAFT", to_status: "APPROVED", amount: st.due_amount, actor_user_id: user.id, reason: payload.notes ?? null, version_after: st.version + 1, occurred_at: nowIso }],
+    };
+    this.settlementsMap.set(settlementId, updated);
+    return clone_value({ settlement: updated, idempotent_replay: false, metadata: {} });
+  }
+
+  async record_settlement_payment(settlementId: string, payload: RecordSettlementPaymentRequest): Promise<SettlementMutationResponse> {
+    const ep = `/api/v1/settlements/${encodeURIComponent(settlementId)}/payments`;
+    const user = this.require_restaurant_user(ep);
+    this.require_settlement_perm(user, "settlements.record_payment", ep);
+    const st = this.settlementsMap.get(settlementId);
+    if (!st) throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: ep, detail: "Settlement not found." });
+    if (st.version !== payload.expected_version) throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Settlement version conflict" });
+    const amt = parse_decimal_micro(payload.amount) ?? -1n;
+    const rem = parse_decimal_micro(st.remaining_amount) ?? 0n;
+    const paid = parse_decimal_micro(st.paid_amount) ?? 0n;
+    if (amt <= 0n) throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "Payment must be > 0" });
+    if (amt > rem) throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Payment amount exceeds remaining balance; overpayment is forbidden." });
+    const nextPaid = paid + amt;
+    const nextRem = rem - amt;
+    const nextStatus = nextRem === 0n ? "SETTLED" : "PARTIALLY_PAID";
+    const nowIso = new Date().toISOString();
+    const pay: SettlementPaymentDTO = {
+      id: `${settlementId}-p-${st.payments.length + 1}`,
+      amount: format_micro_decimal(amt),
+      currency: st.currency,
+      payment_reference: payload.payment_reference ?? null,
+      notes: payload.notes ?? null,
+      recorded_by_user_id: user.id,
+      paid_at: payload.paid_at ?? nowIso,
+      created_at: nowIso,
+    };
+    const updated: SettlementDetailDTO = {
+      ...st, status: nextStatus, paid_amount: format_micro_decimal(nextPaid), remaining_amount: format_micro_decimal(nextRem),
+      settled_at: nextStatus === "SETTLED" ? nowIso : null, version: st.version + 1, updated_at: nowIso,
+      payments: [...st.payments, pay],
+      audit_events: [...st.audit_events, { id: `${settlementId}-ev-${st.version + 1}`, event_type: "PAYMENT_RECORDED", from_status: st.status, to_status: nextStatus, amount: pay.amount, actor_user_id: user.id, reason: payload.notes ?? null, version_after: st.version + 1, occurred_at: nowIso }],
+    };
+    this.settlementsMap.set(settlementId, updated);
+    return clone_value({ settlement: updated, idempotent_replay: false, metadata: {} });
+  }
+
+  async cancel_settlement(settlementId: string, payload: CancelSettlementRequest): Promise<SettlementMutationResponse> {
+    const ep = `/api/v1/settlements/${encodeURIComponent(settlementId)}/cancel`;
+    const user = this.require_restaurant_user(ep);
+    const perms = this.get_mock_effective_permissions(user);
+    if (!perms.includes("settlements.approve") && !perms.includes("settlements.create")) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Forbidden" });
+    }
+    const st = this.settlementsMap.get(settlementId);
+    if (!st) throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: ep, detail: "Settlement not found." });
+    if (st.version !== payload.expected_version) throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Settlement version conflict" });
+    if (!payload.reason.trim()) throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "Reason required" });
+    if ((parse_decimal_micro(st.paid_amount) ?? 0n) > 0n) throw new ApiError({ status: 409, code: "CONFLICT", endpoint: ep, detail: "Cannot cancel paid settlement" });
+    const nowIso = new Date().toISOString();
+    const updated: SettlementDetailDTO = {
+      ...st, status: "CANCELLED", cancel_reason: payload.reason.trim(), cancelled_at: nowIso, version: st.version + 1, updated_at: nowIso,
+      orders: st.orders.map((o) => ({ ...o, is_active: false })),
+      audit_events: [...st.audit_events, { id: `${settlementId}-ev-${st.version + 1}`, event_type: "SETTLEMENT_CANCELLED", from_status: st.status, to_status: "CANCELLED", amount: st.due_amount, actor_user_id: user.id, reason: payload.reason.trim(), version_after: st.version + 1, occurred_at: nowIso }],
+    };
+    this.settlementsMap.set(settlementId, updated);
+    return clone_value({ settlement: updated, idempotent_replay: false, metadata: {} });
   }
 
   private find_authorized_order(

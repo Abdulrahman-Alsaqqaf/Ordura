@@ -11,7 +11,7 @@ import { format_time_only_ar } from "@/lib/format_datetime";
 const CASHIER_TABS = [
   { to: "/cashier", labelAr: "الطلبات والتشغيل", end: true },
   { to: "/cashier/exceptions", labelAr: "الملغاة والتنبيهات", end: false },
-  { to: "/cashier/settlements", labelAr: "التسويات والورديات", end: false },
+  { to: "/cashier/settlements", labelAr: "التسويات المالية", end: false },
 ] as const;
 
 const CLOCK_REFRESH_MS = 15_000;
@@ -140,7 +140,7 @@ export function CashierShell() {
           طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع (POS) والمبيعات المحلية.
         </span>
         <span className="text-xs font-medium">
-          وضع التشغيل الفعلي حتى التسليم للمندوب · التسويات والمزامنة الصادرة غير مفعّلة هنا
+          وضع التشغيل والتسويات المالية · المزامنة الصادرة مع الشركاء غير مفعّلة هنا
         </span>
       </div>
 

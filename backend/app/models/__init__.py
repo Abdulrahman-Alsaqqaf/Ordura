@@ -47,6 +47,12 @@ from backend.app.models.order_ops_models import (
     OrderOperationEvent,
     OrderOperationsState,
 )
+from backend.app.models.settlement_models import (
+    Settlement,
+    SettlementAuditEvent,
+    SettlementOrder,
+    SettlementPayment,
+)
 from backend.app.models.partner_api_credential import PartnerApiCredential
 from backend.app.models.partner_integration import Integration
 from backend.app.models.permission_models import (
@@ -95,4 +101,9 @@ __all__ = [
     # Restaurant Order Operations Lifecycle (2 active — ADR-008 / Migration 008)
     "OrderOperationsState",
     "OrderOperationEvent",
+    # Periodic Partner Settlements Ledger (4 active — Slice S4 / Migration 009)
+    "Settlement",
+    "SettlementOrder",
+    "SettlementPayment",
+    "SettlementAuditEvent",
 ]

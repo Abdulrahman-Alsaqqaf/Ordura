@@ -1,0 +1,14 @@
+# ORDURA Optional AI / Machine Learning Dependencies (`WS-4B`, `DEC-03`)
+#
+# Architectural Isolation (`DEC-03`):
+# - Intentionally separated from `requirements.txt` so the lightweight FastAPI API
+#   runtime (`<= 512 MB`) and `Offline CI` stay completely free of heavy ML packages.
+# - Core AI modules (`contracts.py`, `data_loader.py`, `features.py`, `forecasting.py`,
+#   `evaluation.py`, `menu_intelligence.py`, `promo_recommender.py`) use ONLY the
+#   Python standard library.
+# - Install this file ONLY in the isolated ML worker or offline ML benchmarking
+#   environment when enabling optional ML challenger models (`backend/app/ml/ml_models.py`).
+
+numpy>=1.26.0,<3.0.0
+pandas>=2.1.0,<3.0.0
+scikit-learn>=1.4.0,<2.0.0

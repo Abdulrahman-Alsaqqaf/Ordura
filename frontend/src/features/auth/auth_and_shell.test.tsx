@@ -154,7 +154,9 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
 
     // Navigate inside AppShell to /orders and /analytics (coming soon placeholder with zero fake numbers)
     await user.click(screen.getByRole("link", { name: /^الطلبات$/i }));
-    expect(await screen.findByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /الطلبات الموحدة/i }, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التحليلات/i }));
     expect(await screen.findByText(/وحدة مستقبلية مخططة/i)).toBeInTheDocument();

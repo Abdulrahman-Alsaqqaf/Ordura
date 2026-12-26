@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_db, log_security_event, require_tenant_dashboard_user
 from backend.app.core.config import Settings, settings
+from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.order_models import Order
 from backend.app.schemas.common import PaginatedResponse
 from backend.app.schemas.order import TenantDashboardPrincipal
@@ -30,6 +31,7 @@ from backend.app.schemas.order_ops import (
     OrderTransitionRequest,
     OrderTransitionResponse,
 )
+from backend.app.services.order_status_callback import notify_partner_order_status
 from backend.app.services.order_ops_service import (
     REQUIRED_PERMISSION_BY_TARGET,
     OrderOpsBranchDeniedError,
@@ -220,16 +222,19 @@ async def transition_order_ops_status(
     ip = request.client.host if request.client else None
     ua = request.headers.get("user-agent")
     try:
-        # Resolve owning branch first under tenant RLS to enforce branch-scoped permission
-        branch_res = await db.execute(
-            select(Order.branch_id).where(
+        # Resolve owning branch & partner metadata under tenant RLS before committing
+        order_meta_res = await db.execute(
+            select(Order.branch_id, Order.external_order_id, DeliveryPartner.code)
+            .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
+            .where(
                 Order.tenant_id == principal.tenant_id,
                 Order.id == order_id,
             )
         )
-        branch_id = branch_res.scalar_one_or_none()
-        if branch_id is None:
+        order_meta = order_meta_res.one_or_none()
+        if order_meta is None:
             raise OrderOpsNotFoundError("Order not found.")
+        branch_id, external_order_id, source_code = order_meta
 
         await perm_service.assert_has_permission(
             db,
@@ -275,6 +280,16 @@ async def transition_order_ops_status(
                 },
             )
         await db.commit()
+        if not is_replay:
+            await notify_partner_order_status(
+                source_code=source_code,
+                external_order_id=external_order_id,
+                ordura_order_id=order_id,
+                operational_status=state_dto.operational_status,
+                version=state_dto.version,
+                reason=body.reason,
+                occurred_at=event_dto.occurred_at,
+            )
     except OrderOpsNotFoundError as exc:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

@@ -307,6 +307,22 @@ class OutboundSyncService:
             {"lock_key": entity_family_lock_key(tenant_id, integration_id, entity_id, entity_type)},
         )
 
+    async def _try_acquire_family_lock(
+        self,
+        db: AsyncSession,
+        *,
+        tenant_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        entity_id: uuid.UUID,
+        entity_type: str,
+    ) -> bool:
+        """Non-blocking advisory lock to avoid row-lock <-> advisory-lock deadlocks in workers."""
+        got = await db.scalar(
+            text("SELECT pg_try_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": entity_family_lock_key(tenant_id, integration_id, entity_id, entity_type)},
+        )
+        return bool(got)
+
     async def _get_family_version_high_water(
         self,
         db: AsyncSession,
@@ -743,13 +759,14 @@ class OutboundSyncService:
         ).scalars().all()
 
         for ev in rows:
-            await self._acquire_family_lock(
+            if not await self._try_acquire_family_lock(
                 db,
                 tenant_id=ev.tenant_id,
                 integration_id=ev.integration_id,
                 entity_id=ev.entity_id,
                 entity_type=ev.entity_type,
-            )
+            ):
+                continue
             family = entity_version_family(ev.entity_type)
             max_confirmed, max_newer_event = await self._get_family_version_high_water(
                 db,

@@ -133,9 +133,20 @@ async def run_outbound_forever(
     try:
         async with httpx.AsyncClient(timeout=settings.OUTBOUND_SYNC_TIMEOUT_SECONDS) as client:
             while True:
-                summary = await run_outbound_once(
-                    session_factory, worker_id=worker_id, http_client=client
-                )
+                try:
+                    summary = await run_outbound_once(
+                        session_factory, worker_id=worker_id, http_client=client
+                    )
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning(
+                        "Outbound sync iteration failed transiently (worker=%s): %s",
+                        worker_id,
+                        exc,
+                    )
+                    await asyncio.sleep(poll_interval)
+                    continue
                 if summary is None:
                     await asyncio.sleep(idle_sleep)
                     idle_sleep = min(max_idle_interval, idle_sleep * 1.5)

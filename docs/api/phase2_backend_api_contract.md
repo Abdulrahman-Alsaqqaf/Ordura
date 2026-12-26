@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `19` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 19`) | `21` | Yes |
+| `functional_business_routes` | Functional Business APIs | `27` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 27`) | `29` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -84,6 +84,14 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `GET` | `/api/v1/catalog/mappings` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped + branch-scoped RLS (via `branch_partner_mappings`) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (assigned branches only; `403` for `PLATFORM_SUPER_ADMIN` or unauthorized `branch_id`) | List paginated partner menu item mappings (`PaginatedResponse[PartnerMappingDTO]`), including mappings of inactive stores/branches for review & deactivation |
 | `POST` | `/api/v1/catalog/mappings` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (`tenant_id` derived server-side) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Create an Option A partner item mapping (`201 Created`, `PartnerMappingDTO`; requires active store & parent branch; `409 Conflict` on duplicate scope key or inactive store/branch) |
 | `PATCH` | `/api/v1/catalog/mappings/{mapping_id}` | Canonical Catalog Management | Bearer Access JWT (`require_restaurant_admin_user`) | Tenant-scoped RLS (updates strictly `menu_item_id` and/or `is_active`) | `RESTAURANT_ADMIN` only (`403 Forbidden` for `BRANCH_SUPERVISOR` and `PLATFORM_SUPER_ADMIN`) | Update `menu_item_id` and/or `is_active` in place under Option A (`200 OK`, `PartnerMappingDTO`; deactivation-only always allowed; reactivation or reassignment requires active store & parent branch) |
+| `GET` | `/api/v1/permissions` | Dynamic Permissions (`ADR-009`) | Bearer Access JWT (`permissions.manage`) | Tenant-scoped RLS | Users holding `permissions.manage` (`403` for `PLATFORM_SUPER_ADMIN`) | List the 11 canonical dynamic permission definitions (`PermissionDefinitionDTO`) |
+| `GET` | `/api/v1/permissions/me` | Dynamic Permissions (`ADR-009`) | Bearer Access JWT | Tenant-scoped + optional `branch_id` scope | All active tenant users (`403` for `PLATFORM_SUPER_ADMIN`) | Resolve caller's effective dynamic permissions and explicit overrides |
+| `GET` | `/api/v1/permissions/users/{user_id}` | Dynamic Permissions (`ADR-009`) | Bearer Access JWT (`permissions.manage`) | Tenant-scoped RLS | Users holding `permissions.manage` (`403` for `PLATFORM_SUPER_ADMIN`) | Inspect a tenant user's explicit permission overrides and effective set |
+| `PUT` | `/api/v1/permissions/users/{user_id}` | Dynamic Permissions (`ADR-009`) | Bearer Access JWT (`permissions.manage`) | Tenant-scoped + branch-validated RLS | Users holding `permissions.manage` (`403` for `PLATFORM_SUPER_ADMIN`) | Grant or deny a dynamic permission (tenant-wide or branch-scoped) with `security_audit_logs` |
+| `DELETE` | `/api/v1/permissions/users/{user_id}/{permission_id}` | Dynamic Permissions (`ADR-009`) | Bearer Access JWT (`permissions.manage`) | Tenant-scoped RLS | Users holding `permissions.manage` (`403` for `PLATFORM_SUPER_ADMIN`) | Remove an explicit dynamic permission override with `security_audit_logs` |
+| `GET` | `/api/v1/order-ops/queue` | Order Operations (`ADR-008`) | Bearer Access JWT (`orders.read`) | Tenant-scoped + branch-scoped RLS | Users holding `orders.read` on branch (`403` for `PLATFORM_SUPER_ADMIN`) | Paginated Cashier operational queue with SLA acceptance delay alerts (zero auto-reject) |
+| `GET` | `/api/v1/order-ops/{order_id}` | Order Operations (`ADR-008`) | Bearer Access JWT (`orders.read`) | Tenant-scoped + branch-scoped RLS | Users holding `orders.read` on order branch (`403` for `PLATFORM_SUPER_ADMIN`) | Operational state, SLA alert, and append-only transition timeline |
+| `POST` | `/api/v1/order-ops/{order_id}/transitions` | Order Operations (`ADR-008`) | Bearer Access JWT (`orders.accept` / `orders.reject` / `orders.update_status`) | Tenant-scoped + branch-scoped RLS | Authorized restaurant staff on order branch (`403` for `PLATFORM_SUPER_ADMIN`) | Apply validated operational transition with optimistic `version` locking and `idempotency_key` |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

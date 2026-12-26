@@ -1552,8 +1552,8 @@ def test_bp2_e_openapi_inventory_parity_no_unmapped_items_ast_purity_and_frozen_
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 19
-    assert snapshot.openapi_total == 21
+    assert len(snapshot.functional_routes) == 27
+    assert snapshot.openapi_total == 29
     assert len(snapshot.docs_utility_routes) == 4
 
     schema = app.openapi()

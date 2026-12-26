@@ -43,8 +43,16 @@ from backend.app.models.order_models import (
     OrderItem,
     OrderStatusHistory,
 )
+from backend.app.models.order_ops_models import (
+    OrderOperationEvent,
+    OrderOperationsState,
+)
 from backend.app.models.partner_api_credential import PartnerApiCredential
 from backend.app.models.partner_integration import Integration
+from backend.app.models.permission_models import (
+    Permission,
+    UserPermission,
+)
 from backend.app.models.security_audit_log import SecurityAuditLog
 from backend.app.models.tenant import Tenant
 from backend.app.models.user import User
@@ -81,4 +89,10 @@ __all__ = [
     # Auth Sessions & Refresh Rotation (2 active — Pre-Phase 3 Gate / Migration 006)
     "AuthSession",
     "AuthRefreshToken",
+    # Dynamic Branch-Scoped Permissions (2 active — ADR-009 / Migration 007)
+    "Permission",
+    "UserPermission",
+    # Restaurant Order Operations Lifecycle (2 active — ADR-008 / Migration 008)
+    "OrderOperationsState",
+    "OrderOperationEvent",
 ]

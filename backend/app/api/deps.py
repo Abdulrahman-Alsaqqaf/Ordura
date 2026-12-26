@@ -461,3 +461,39 @@ async def require_restaurant_admin_user(
             detail="Operation not permitted. Required role: RESTAURANT_ADMIN.",
         )
     return principal
+
+
+def require_permission(permission_key: str):
+    """
+    Dynamic permission dependency factory (`ADR-009`, Slice S1).
+
+    Composes directly on `require_tenant_dashboard_user`, enforcing DB-authoritative
+    `user_permissions` + `user_branch_assignments` under direct `ordura_app` `FORCE RLS`.
+    """
+    from backend.app.services.permission_service import (
+        PermissionDeniedError,
+        default_permission_service,
+    )
+
+    async def _permission_checker(
+        principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> TenantDashboardPrincipal:
+        try:
+            await default_permission_service.assert_has_permission(
+                db,
+                tenant_id=principal.tenant_id,
+                user_id=principal.user_id,
+                role=principal.role,
+                assigned_branch_ids=principal.assigned_branch_ids,
+                permission_key=permission_key,
+            )
+        except PermissionDeniedError as exc:
+            await clear_rls_context(db)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=str(exc),
+            ) from exc
+        return principal
+
+    return _permission_checker

@@ -93,6 +93,15 @@ REV_006_ADDED_FUNCTIONS: frozenset[str] = frozenset(
 REV_006_CURRENT_TABLES: frozenset[str] = REV_005_CURRENT_TABLES | REV_006_ADDED_TABLES
 REV_006_EXPECTED_FUNCTION_COUNT: int = 23
 
+# Forward product slices (`ADR-009` Migration 007 + `ADR-008` Migration 008)
+REV_007_ID = "c3d4e5f60707"
+REV_007_ADDED_TABLES: frozenset[str] = frozenset({"permissions", "user_permissions"})
+REV_007_CURRENT_TABLES: frozenset[str] = REV_006_CURRENT_TABLES | REV_007_ADDED_TABLES
+REV_008_ID = "d4e5f6070808"
+REV_008_ADDED_TABLES: frozenset[str] = frozenset({"order_operations_states", "order_operation_events"})
+REV_008_CURRENT_TABLES: frozenset[str] = REV_007_CURRENT_TABLES | REV_008_ADDED_TABLES
+REV_008_EXPECTED_FUNCTION_COUNT: int = 24
+
 
 def test_mapper_configuration_integrity():
     """Verify that all relationships and mappers configure cleanly without errors."""
@@ -143,14 +152,20 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert MenuItem.__tablename__ == "menu_items"
     assert PartnerMenuItemMapping.__tablename__ == "partner_menu_item_mappings"
 
-    # 4. Current Pre-Phase 3 Gate REV_006 ORM metadata baseline (24 tables / 23 functions)
-    assert registered_tables - REV_005_CURRENT_TABLES == REV_006_ADDED_TABLES
-    assert registered_tables == REV_006_CURRENT_TABLES
-    assert len(registered_tables) == 24
+    # 4. Historical Pre-Phase 3 Gate REV_006 baseline (24 tables / 23 functions)
+    assert REV_006_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_006_CURRENT_TABLES) == 24
     assert REV_005_EXPECTED_FUNCTION_COUNT + len(REV_006_ADDED_FUNCTIONS) == REV_006_EXPECTED_FUNCTION_COUNT
     assert REV_006_EXPECTED_FUNCTION_COUNT == 23
     assert AuthSession.__tablename__ == "auth_sessions"
     assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
+
+    # 5. Current Product Slices S1/S2 REV_008 ORM metadata baseline (28 tables / 24 functions)
+    assert REV_007_CURRENT_TABLES.issubset(registered_tables)
+    assert registered_tables - REV_006_CURRENT_TABLES == (REV_007_ADDED_TABLES | REV_008_ADDED_TABLES)
+    assert registered_tables == REV_008_CURRENT_TABLES
+    assert len(registered_tables) == 28
+    assert REV_008_EXPECTED_FUNCTION_COUNT == 24
 
 
 def test_tenants_table_structure():

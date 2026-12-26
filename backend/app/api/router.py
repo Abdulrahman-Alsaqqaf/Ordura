@@ -6,7 +6,9 @@ from backend.app.api.v1.catalog import router as catalog_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.api.v1.ingest import router as ingest_router
 from backend.app.api.v1.integrations import router as integrations_router
+from backend.app.api.v1.order_ops import router as order_ops_router
 from backend.app.api.v1.orders import router as orders_router
+from backend.app.api.v1.permissions import router as permissions_router
 
 api_router = APIRouter()
 
@@ -17,4 +19,6 @@ api_router.include_router(ingest_router, prefix="/ingest", tags=["Ingestion"])
 api_router.include_router(branches_router, prefix="/branches", tags=["Branches"])
 api_router.include_router(integrations_router, prefix="/integrations", tags=["Integrations"])
 api_router.include_router(orders_router, prefix="/orders", tags=["Orders"])
+api_router.include_router(order_ops_router, prefix="/order-ops", tags=["Order Operations"])
+api_router.include_router(permissions_router, prefix="/permissions", tags=["Permissions"])
 api_router.include_router(catalog_router, prefix="/catalog", tags=["Catalog"])

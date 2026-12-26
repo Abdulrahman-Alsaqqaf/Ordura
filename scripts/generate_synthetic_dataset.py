@@ -204,6 +204,7 @@ def _load_production_verification_oracles() -> _ProductionVerificationOracles:
             NormalizedCanonicalEvent,
             ResolvedEvent,
             SourceConfigSnapshot,
+            build_ordering_key,
         )
         from backend.app.services.catalog_normalization import (
             normalize_catalog_item_name,
@@ -314,7 +315,6 @@ def _load_production_verification_oracles() -> _ProductionVerificationOracles:
             )
             snap = SourceConfigSnapshot(
                 source_id=uuid.UUID(order_row["source_id"]),
-                source_code=src_code,
                 freshness_mode=fresh_mode,
                 require_freshness_token=has_ver,
                 latest_snapshot_guaranteed=True,
@@ -329,11 +329,18 @@ def _load_production_verification_oracles() -> _ProductionVerificationOracles:
                 integration_id=uuid.UUID(order_row["integration_id"]),
                 raw_event_id=uuid.UUID("00000000-0000-4000-8000-000000000001"),
                 job_id=uuid.UUID("00000000-0000-4000-8000-000000000002"),
+                event_ordinal=0,
                 received_at=_parse_utc_ms_iso(
                     order_row["received_at"], context="orders.received_at"
                 ),
                 event=norm_ev,
                 source_config=snap,
+                ordering_key=build_ordering_key(
+                    order_row["tenant_id"],
+                    order_row["source_id"],
+                    order_row["integration_id"],
+                    norm_ev.external_order_id,
+                ),
                 canonical_status=can_st,
                 mapping_version=1,
             )

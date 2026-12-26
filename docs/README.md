@@ -15,11 +15,13 @@ Ordura/
 ├── .github/
 │   ├── PULL_REQUEST_TEMPLATE.md                       # [نشط] قالب Pull Request المختصر والتحقق من الأصول المجمدة
 │   └── workflows/
-│       └── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
+│       ├── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
+│       └── frontend_ci.yml                            # [نشط] GitHub Actions CI لفحص TypeScript واختبارات Vitest (203) وبناء الواجهة
 │
-├── frontend/                                          # مسار الواجهة الأمامية (يتضمن حزمة التسليم التوثيقية v1.1 ولقطة OpenAPI)
-│   ├── README.md                                      # [نشط] دليل البدء السريع لمطور الواجهة الأمامية (v1.1)
-│   ├── teammate_handoff_v1.1.md                       # [نشط] حزمة تسليم الواجهة الأمامية الموحدة (v1.1 — Mock Mode)
+├── frontend/                                          # مسار الواجهة الأمامية العربية المدمجة (React 19 RTL SPA + 203 اختبارات Vitest)
+│   ├── README.md                                      # [نشط] دليل تطبيق الواجهة الأمامية والتشغيل وحدود التحقق
+│   ├── frontend_status_report.md                      # [نشط] تقرير حالة الواجهة الأمامية وبوابات التحقق وإغلاق Step 1
+│   ├── teammate_handoff_v1.1.md                       # [مرجع تاريخي] حزمة تسليم الواجهة الأمامية التأسيسية (v1.1)
 │   └── openapi/
 │       └── ordura_api_v2.3.0.json                     # [مرجع عقد] لقطة OpenAPI 3.1.0 الثابتة (v2.3.0 — 21 عملية)
 │
@@ -57,7 +59,10 @@ Ordura/
     │   ├── ordura_test_isolated_setup.md              # [نشط] إنشاء واستعادة ordura_test @ 127.0.0.1:15432
     │   └── phase3_live_postgresql_test_runbook.md     # [نشط] دليل تشغيل حزمة اختبارات المرحلة 3 الحية (13)
     │
-    ├── planning/                                      # خطط التنفيذ الهندسية المعتمدة والمجمدة
+    ├── planning/                                      # مراجع المتطلبات وخطط التنفيذ الهندسية المعتمدة والمجمدة
+    │   ├── ordura_requirements_baseline_v1_1.md       # [نشط v1.1.1] مرجع متطلبات المنتج المعتمد، إغلاق Step 1، نطاق Step 2، وسجل القرارات
+    │   ├── ORDURA_Integrated_Development_Roadmap_v1.0.md # [مرجع تخطيطي تاريخي مع إيضاحات حوكمية v1.1.1] خارطة التطوير المدمجة في PR #14
+    │   ├── ORDURA_Project_Status_and_Team_Checklist.md # [مرجع تخطيطي مساند] قائمة متابعة مسارات الفريق المدمجة في PR #14
     │   ├── ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md # [مجمّد + SHA-256] خطة Phase 2 (v1.7.0-draft)
     │   └── ordura_phase3_backend_prep_plan_v1.0.3.md  # [مجمّد + SHA-256] خطة Phase 3 Backend Prep المعتمدة (v1.0.3)
     │
@@ -81,6 +86,8 @@ Ordura/
 | **واجهة المستودع** | [`README.md`](../README.md) | نشط (`Active`) | نظرة عامة، المعمارية، أوامر `Offline` و`API Inventory`، وروابط الحزم والأدلة. |
 | **دليل وكلاء الذكاء الاصطناعي** | [`AGENTS.md`](../AGENTS.md) | نشط (`Active`) | المرجع الإلزامي لقواعد الوكلاء، حوكمة النطاق، `Documentation SSOT`، العمل المتوازي، وحماية الأصول المجمدة. |
 | **الحالة التشغيلية الفعلية** | [`docs/project/PROJECT_STATUS.md`](./project/PROJECT_STATUS.md) | نشط (`SSOT`) | **المصدر الوحيد للحالة التشغيلية المدمجة في `main` (`Merged-Only`)** وسجل الـ `PRs` والأدلة الموثّقة وحدود التفويض. |
+| **مرجع متطلبات المنتج المعتمد (`v1.1.1`)** | [`docs/planning/ordura_requirements_baseline_v1_1.md`](./planning/ordura_requirements_baseline_v1_1.md) | نشط (`Active v1.1.1`) | المرجع الموحّد لمتطلبات المنتج المتسارعة، وإغلاق `Step 1` بالاستثناء الموثّق، ونطاق `Step 2` (عقود محاكاة الشركاء في المستودع الخارجي المستقل)، وسجل القرارات المحسومة والمفتوحة وحدود الدمج؛ مع بقاء `ADR-001..006` والترحيلات `001–006` مجمدة حتى اعتماد قرار معماري تسلسلي جديد في `Step 3+`. |
+| **خارطة التطوير المتكاملة (`PR #14`)** | [`docs/planning/ORDURA_Integrated_Development_Roadmap_v1.0.md`](./planning/ORDURA_Integrated_Development_Roadmap_v1.0.md) | مرجع تخطيطي تاريخي مع إيضاحات حوكمية | وثيقة التخطيط المدمجة في `PR #14` محفوظة بمحتواها التاريخي مع ملاحظات إيضاح حوكمية تعكس القرارات المعدّلة في `v1.1.1` (`CONF-01`, `CONF-04`, `CONF-06B`) والقرارات المفتوحة (`CONF-02/03`, `CONF-05`, `CONF-06A`, `SEQ-02`, `CONF-07`). |
 | **خارطة الطريق الشاملة** | [`docs/project/PROJECT_ROADMAP.md`](./project/PROJECT_ROADMAP.md) | نشط (`Active`) | تسلسل المراحل (`Phases 0–6`) والمعالم والتبعيات وتصنيف `Deferred` / `Future Work` / `Out of Scope`. |
 | **موجز ونطاق المشروع** | [`docs/project/PROJECT_BRIEF.md`](./project/PROJECT_BRIEF.md) | نشط (`Active`) | التوصيف الرسمي (`Multi-Tenant Cloud-Based Platform`) والمكونات الخمسة وحدود الأعمال. |
 | **ميثاق عمل الفريق** | [`docs/project/TEAM_WORKFLOW.md`](./project/TEAM_WORKFLOW.md) | نشط (`Active`) | ملكية المهام، `Branch → Commit → Push → PR → Review`، والاختبارات الملائمة (مع الإحالة لقواعد `AGENTS.md`). |
@@ -94,7 +101,7 @@ Ordura/
 | **مواصفات مخطط المرحلة 1** | [`docs/architecture/phase1_schema_spec.md`](./architecture/phase1_schema_spec.md) | معتمد (`Approved`) | مواصفات الجداول الأساسية الثمانية والقيود المركبة وعزل RLS في المرحلة 1. |
 | **نطاق النسخة الأولية MVP** | [`docs/architecture/ORDURA_MVP_Scope_v0.1.1-draft.md`](./architecture/ORDURA_MVP_Scope_v0.1.1-draft.md) | مسودة تاريخية | نطاق MVP الأولي مع مواءمة البيانات الوصفية. |
 | **القرارات المعمارية المفتوحة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | نشط (`Active`) | تتبع القرارات المحسومة (`ADR-001..006`, `OAD-01..07`) والمؤجلات والمسائل المفتوحة. |
-| **حزمة تسليم الواجهة الأمامية** | [`frontend/README.md`](../frontend/README.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | تسليم توثيقي (`Handoff v1.1`) | حزمة `Documentation Handoff v1.1` الموثّقة حول `Mock Mode` ولقطة العقد الثابتة `ordura_api_v2.3.0.json`. |
+| **الواجهة الأمامية العربية وحزمة التسليم** | [`frontend/README.md`](../frontend/README.md) · [`frontend_status_report.md`](../frontend/frontend_status_report.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | نشط (`Merged SPA` + مرجع تسليم تاريخي) | دليل وتقرير حالة تطبيق `React 19 RTL SPA` المدمج في `main` (`203` اختبارات `Vitest`، وإغلاق `Step 1` بالاستثناء الموثّق، ولقطة `ordura_api_v2.3.0.json`) مع حفظ حزمة التسليم التاريخية `v1.1`. |
 | **الأرشيف التاريخي** | [`docs/architecture/archive/design_v1_archive.md`](./architecture/archive/design_v1_archive.md) | مؤرشف (`Archived`) | مسودة الإصدار 1.0 التشغيلي الملغاة (محفوظة للقراءة التاريخية فقط). |
 
 ---

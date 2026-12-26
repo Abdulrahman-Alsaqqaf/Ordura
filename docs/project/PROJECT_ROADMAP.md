@@ -1,9 +1,9 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.4.0` (متوافقة مع `Pre-Phase 3 Decision Freeze v1.0` وسياسة `Documentation SSOT` دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-21` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
-> **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
-> **مرجع الحالة التشغيلية الراهنة:** تركّز هذه الوثيقة على المراحل ونطاقها والمعالم والتبعيات فقط؛ ولمعرفة الحالة التشغيلية الراهنة وآخر الإنجازات المدمجة في `main`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+> **الإصدار:** `2.5.0` (متوافقة مع مرجع المتطلبات المبدئية `v1.1.1` وسياسة `Documentation SSOT` دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-26` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React 19/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
+> **مرجع المتطلبات المعتمد والحالة التشغيلية:** لتفاصيل تسلسل الخطوات المتسارع (`Steps 1–7` والمسارين الموازيين `Analytics` و`AI / Forecasting`) راجع [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`)؛ ولمعرفة الحالة التشغيلية الراهنة المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 ---
 
@@ -36,17 +36,22 @@
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 3 Frontend: Arabic RTL SPA (Pending merge into main)           │ [Not Yet Merged into main]
+│ Phase 3 Frontend Baseline: Arabic RTL SPA (PR #14/#16/#17; Step 1*)  │ [Merged in main — Step 1 Closed*]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI (ADR-005)│ [Planned — Not Yet Merged into main]
+│ Accelerated MVP Steps 2–7 & Parallel Tracks A/B (Baseline v1.1.1)    │ [Step 2 Scoped · Steps 3–7 Planned]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Planned — Not Yet Merged into main]
+│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI          │ [Parallel Track A — Not Yet Merged]
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │
+                                   ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Parallel Track B — Not Yet Merged]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
@@ -54,6 +59,8 @@
 │ Phase 6: Cloud Demo Deployment (Docker + HTTPS) & Final Polish       │ [Planned — Not Yet Merged into main]
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+> **`*Step 1` (`Frontend Re-verification & Live Integration`):** أُغلق رسمياً بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** (التفاصيل التشغيلية في [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) و[`ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) `§12`). تظل القرارات المعمارية المجمدة `ADR-001`..`ADR-006` وسلسلة الترحيلات `001–006` (`REV_006`) قائمة دون تعديل إلى أن يُعتمد قرار معماري تسلسلي جديد في `Step 3+`.
 
 ---
 
@@ -99,9 +106,9 @@
 
 ---
 
-### المرحلة 3: لوحة تحكم المطعم العربية (`Phase 3 — Arabic Restaurant Dashboard`)
-* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED & MERGED IN MAIN (PR #7 & PR #8)` · `Frontend Handoff v1.1: Merged (PR #10 — Docs Only)` · `Offline Reproducibility & Isolated DB Guide: Merged (PR #11)` · `Offline CI & PR Template: Merged (PR #12)` · `Phase 3 Frontend (Arabic RTL SPA / Slice F0): Not yet merged into main` (غياب التنفيذ عن `main` لا يثبت عدم وجود عمل متوازٍ غير مدمج؛ ويتطلب بدء أو تعديل أي مسار تفويضاً صريحاً ومستقلاً).
-* **التبعيات والانتقال:** تحتوي `frontend/` في `main` حالياً على حزمة التوثيق والتسليم فقط (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified` في `main`)، ولا يمنح اكتمال أي مرحلة أو دمج أي PR تفويضاً تلقائياً لبدء الشريحة التالية. لمعرفة الحالة التشغيلية المدمجة وسجل الـ `PRs`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+### المرحلة 3: لوحة تحكم المطعم العربية وتسلسل متطلبات `v1.1.1` (`Phase 3 — Arabic Restaurant Dashboard & Baseline v1.1.1`)
+* **الحالة العامة:** `Phase 3 Backend Prep: CLOSED — APPROVED — VERIFIED & MERGED IN MAIN (PR #7 & PR #8)` · `Offline Reproducibility & CI: Merged (PR #11, PR #12, PR #13)` · `Phase 3 Frontend Baseline (React 19 RTL SPA + Frontend CI / 203 Vitest): MERGED IN MAIN (PR #14, PR #16, PR #17)` · `Step 1 (Frontend Re-verification & Live Integration): CLOSED WITH DOCUMENTED EXCEPTION` · `Step 2 (Partner Simulator Contracts & Capability Verification): Scoped (P2-0A, S2-1..S2-4)`.
+* **التبعيات والانتقال:** دُمجت الواجهة الأمامية التأسيسية (`React 19 + TypeScript + Vite` مقابل عقد `API v2.3.0`) وأُغلق `Step 1` بالاستثناء الموثّق؛ ويوجه مرجع المتطلبات [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`) خطوات التوسعة التشغيلية (`Steps 2–7` والمسارين الموازيين `A/B`). لا يمنح اكتمال أي مرحلة أو دمج أي PR تفويضاً تلقائياً لبدء الشريحة التالية. لمعرفة الحالة التشغيلية المدمجة وسجل الـ `PRs`، راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
 
 #### أ. `Phase 3 Backend Prep` — `CLOSED — APPROVED — VERIFIED & MERGED IN MAIN`
 
@@ -120,17 +127,21 @@
   - **PR #10** (`658189ff60665b4d0950635f88633e4ffd9f3af4`): إضافة حزمة تسليم وتوثيق الواجهة الأمامية **`Documentation Handoff v1.1`** (`frontend/README.md`, `frontend/teammate_handoff_v1.1.md`, `frontend/openapi/ordura_api_v2.3.0.json`) — حزمة توثيق فقط في `main`.
   - **PR #11** (`02546f2f66f15ea548cd98da90f29ffab6659f39`): تثبيت قابلية إعادة تشغيل اختبارات `Offline` على Windows (`.gitattributes`, `scripts/run_offline_tests.py` لـ `200` دالة أساسية، ودليل [`docs/development/ordura_test_isolated_setup.md`](../development/ordura_test_isolated_setup.md)) دون تشغيل اختبارات `Live` أو تهيئة قاعدة حية ضمن PR #11.
   - **PR #12** (`b0d3396413bedf033b0cd25c8a22387d66e1ce42`): مواءمة الوثائق النشطة وإضافة `.github/workflows/offline_ci.yml` و`.github/PULL_REQUEST_TEMPLATE.md` وتوضيح سياسة `main` مقابل حماية GitHub دون أي تغيير برمجي أو معماري.
+  - **PR #13** (`b85c77afce3dbb502f367382068b1ce1a918c767`): ترسيخ حوكمة `Merged-Only SSOT` في الوثائق النشطة.
+  - **PR #14** (`6a468022fb1f08b261f8eb68058bb6f38074bcd0`)، **PR #16** (`dc7fcddfaa71fcb4145547e5dc55a22e298bba6a`)، و**PR #17** (`ddc853914e68457f2dc048a7d438332b6b2b0745`): دمج تطبيق `React 19 RTL SPA` وسير عمل `.github/workflows/frontend_ci.yml` واستقرار الاختبارات وتسجيل الخروج (`203` اختبارات `Vitest`).
 * **بوابة التحقق الحي لـ PostgreSQL (`B0-Template → B0 → B1 → B2`) — `CLOSED — PASS` (نُفِّذت قبل PR #8):** `B0-Template` PASS (بناء القالب `ordura_test_rev006_template` على `REV_006`) → `B0` PASS (فحص قراءة فقط للهوية والأدوار و`RLS`) → `B1` PASS (`13/13` اختباراً حياً عبر `AUTH02` و`AUTH03` + `23/23` انحدار إلزامي في `AUTH03`) → `B2` PASS (`Final Clean Restore` وإيقاف PostgreSQL المعزول). حدث نجاح `B1` هذا **قبل دمج PR #8** ولم يُعِد PR #8 تشغيل الاختبارات الحية. التفاصيل في [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (`§5-C`)، ودليل التشغيل المستقل في [`docs/development/phase3_live_postgresql_test_runbook.md`](../development/phase3_live_postgresql_test_runbook.md).
 * **حدود النطاق:** هذا الإغلاق والدمج يخصان `Phase 3 Backend Prep` فقط، ولا يعنيان تنفيذ الواجهة الأمامية أو التحليلات أو `Historical Backfill`. لم تُنشأ `Migration 007`؛ تبقى `Migrations 001–006` (`REV_006 = b2c3d4e5f606`) السلسلة المعتمدة.
 * **المؤجَّل بوضوح (غير منفّذ):** `P3-BP-4 — Historical Backfill` (`OAD-04`)، ومسار `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)، وأي `Migration 007` مستقبلية (تحتاج قراراً معمارياً مستقلاً).
 
-#### ب. `Phase 3 Frontend` — `Not yet merged into main (Handoff v1.1 Merged via PR #10 · Live Mode Not Verified in main)`
-* **الموجود فعلياً في `main` (`PR #10`):** حزمة التسليم التوثيقية فقط في [`frontend/README.md`](../../frontend/README.md) و[`frontend/teammate_handoff_v1.1.md`](../../frontend/teammate_handoff_v1.1.md) ولقطة [`frontend/openapi/ordura_api_v2.3.0.json`](../../frontend/openapi/ordura_api_v2.3.0.json) (`Mock Mode` موثق؛ `Frontend Live Mode = Not Verified` في `main`؛ وغياب تنفيذ SPA عن `main` لا يثبت عدم وجود عمل متوازٍ غير مدمج).
-* **مخرجات الواجهة الأمامية المخططة (`React + TypeScript + Vite` — `Arabic-First RTL SPA`):**
-  - تسجيل الدخول وإدارة الجلسات (`access_token` في الذاكرة + `HttpOnly` Refresh Cookie + CSRF).
-  - مستكشف الطلبات وتفاصيل الطلب والخط الزمني للحالات مع فلاتر الفروع والشركاء النشطين (`GET /api/v1/integrations/active`).
-  - شاشات إدارة `menu_items` وربط أصناف `Partner A` و`Partner B`.
-  - أداة محاكاة حية لـ `Partner A/B` لأغراض التطوير والعرض فقط (معطّلة في الإنتاج)، وبذر تطويري مضبوط، وحجز تبويبي `Analytics` و`ML` دون عرض مؤشرات وهمية غير منفذة.
+#### ب. `Phase 3 Frontend Baseline` — `Merged in main (PR #14, PR #16, PR #17 · Step 1: CLOSED WITH DOCUMENTED EXCEPTION)`
+* **المنجز والمدمج فعلياً في `main`:** تطبيق `React 19 + TypeScript + Vite` (`Arabic-First RTL SPA`) مقابل عقد `API v2.3.0` (`21` عملية OpenAPI)، مع `.github/workflows/frontend_ci.yml` و**`203` اختبارات `Vitest`** (`26` ملفاً)، وتوكنات التصميم المنفّذة حالياً في الكود (`currently implemented design tokens` في `frontend/src/styles/tokens.css`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316`), ويشمل:
+  - تسجيل الدخول وإدارة الجلسات (`access_token` في الذاكرة + `HttpOnly` Refresh Cookie + CSRF + حماية الخروج من سباق `401`).
+  - تجربة `ORDURA Restaurant` (مستكشف الطلبات، تفاصيل الطلب، الخط الزمني للحالات، الفروع، التكاملات النشطة، وإدارة `menu_items` وروابط أصناف `Partner A/B`).
+  - تجربة `ORDURA Cashier` التأسيسية للقراءة فقط وفصلها عن POS المحلي، وتجربة `ORDURA Platform Admin` المعزولة عن مسارات المستأجرين، وشاشتَي الحجز `/analytics` و`/forecasting` دون أرقام وهمية.
+  - إغلاق **`Step 1 (Frontend Re-verification & Live Integration)`** بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** (راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) `§5-D`).
+* **توسعات المنتج المعتمدة في [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`) (`Steps 2–7`):**
+  - **`Step 2 — Partner Simulator Contracts & Capability Verification` (`P2-0A`, `S2-1`..`S2-4`):** مراجعة ومواءمة تطبيقي `Partner A` و`Partner B` القائمين في مستودع الشركاء الخارجي المستقل (`CONF-01`)، وتثبيت عقود `Inbound/Outbound` ومصفوفة القدرات ومغلف `Ack/Error` دون تعديل `backend/` أو `REV_006`.
+  - **`Steps 3–7` (مشروطة ببوابات القرار المعماري وإصدار قرار معماري تسلسلي جديد يُرقَّم بعد التحقق من `docs/decisions/` عند إعداد طلب الدمج قبل أي تعديل في `backend/` أو إنشاء `Migration 007`):** دورة حياة الطلب الداخلية حتى `Handed Over` (`Step 3`)، الكاشير التشغيلي والطباعة/التصدير PDF من المتصفح (`CONF-06B`) ودور `CASHIER` و`Toggle Permissions` (`Step 4`)، مزامنة الكتالوج الصادرة عبر `Outbox/Retry` بنموذج `Base Price + Partner Override` مع توجيه `external_store_id` (`Step 5` — `CONF-04`)، التسويات المالية الأولية (`Step 6`)، والاختبار الشامل واختبار الحمل `>= 10,000` طلب/يوم (`Step 7`).
 
 ---
 
@@ -175,10 +186,9 @@
 * **أنظمة الرسائل والطوابير الموزعة (`Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Spark`, `Airflow`, `Kubernetes`) والتجميع المسبق للتحليلات (`ADR-005`).**
 * **الاعتماد التلقائي للمطابقة النصية التقريبية للأصناف** (تبقى المطابقة الآلية حتمية فقط، بينما يظل اعتماد أي اقتراحات يدوياً).
 
-### ج. خارج النطاق (`Out of Scope`)
-* **تغيير حالة الطلب يدوياً من لوحة المطعم (`origin = STAFF`):** خارج النطاق التزاماً بـ `ADR-001`.
-* **إدارة السائقين أو التوجيه أو تتبع `GPS` أو تعديل قوائم وأسعار تطبيقات التوصيل (`ADR-001`).**
-* **متطلبات تجارية لاشتراكات أو فئات مدفوعة أو فوترة أو دورة حياة اشتراكات:** ORDURA مصنّفة رسمياً كـ **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** ولا تفرض أي متطلبات اشتراكات أو فوترة.
+### ج. حدود خط الأساس المعماري المجمد الحالي (`Current Frozen ADR-001 Baseline`) مقابل توسعات `Step 3+`
+* **على خط الأساس البرمجي المنفذ حالياً (`REV_006` / `ADR-001..006`):** لا يوجد تغيير يدوي لحالة الطلب (`origin = STAFF`) ولا تعديل صادر لقوائم وأسعار الشركاء؛ وتظل وثائق `ADR-001`..`ADR-006` والترحيلات `001–006` مجمدة دون تعديل. وأي تفعيل لانتقالات حالة المطعم حتى `Handed Over` أو مزامنة الكتالوج الصادرة المخطط لها في [`ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`, `Steps 3–5`) مشروط مسبقاً باعتماد قرار معماري تسلسلي جديد (يُحدَّد رقمه بعد التحقق من `docs/decisions/` عند إعداد طلب الدمج) وترحيل `Migration 007` مستقل.
+* **خارج النطاق دائماً (`Permanently Out of Scope`):** إدارة السائقين أو التوجيه أو تتبع `GPS` الميداني، وأي متطلبات تجارية لاشتراكات أو فئات مدفوعة أو فوترة أو دورة حياة اشتراكات (ORDURA مصنّفة رسمياً كـ **منصة سحابية متعددة المستأجرين [`Multi-Tenant Cloud-Based Platform`]** ولا تفرض أي متطلبات اشتراكات أو فوترة)، فضلاً عن تأجيل `Branch-Specific Pricing` (`CONF-04`) وتصدير/استيراد كشوف `Excel/CSV` (`CONF-06B` / `v1.1.1 §11`).
 
 ---
 
@@ -192,3 +202,4 @@
 | `2.2.0` | `2026-12-19` | مواءمة ما بعد الدمج (`Post-Merge Documentation Alignment`): توثيق دمج **PR #6** (`1745062`)، و**PR #7** (`e51592c` — شرائح `P3-BP-1..3` واختباراتها `Offline` وعقد الـ API `v2.3.0`)، و**PR #8** (`9e347f8` — حزمة اختبارات PostgreSQL الحية الـ `13`) في `main @ 9e347f8e1914eb2615ebda7a093299aee72a7298`، مع التمييز الصريح بأن نجاح `B1` (`13/13` عبر `AUTH02`/`AUTH03`) سبق PR #8 ولم يُعِد PR #8 تشغيلها، والربط بدليل التشغيل المستقل `docs/development/phase3_live_postgresql_test_runbook.md` دون تغيير أي قرار معماري مجمد. |
 | `2.3.0` | `2026-12-19` | تحديث الحالة لخط أساس **PR #11** (`main @ 02546f2`): توثيق دمج **PR #9** (`8066ca7`)، و**PR #10** (`658189f` — حزمة `Frontend Documentation Handoff v1.1` فقط، `Slice F0` لم يبدأ، و`Frontend Live Mode = Not Verified`)، و**PR #11** (`02546f2` — `.gitattributes` و`scripts/run_offline_tests.py` و`docs/development/ordura_test_isolated_setup.md`) دون تعديل أي قرار أو أصل مجمّد. |
 | `2.4.0` | `2026-12-21` | مواءمة مع سياسة `Documentation SSOT & Merged-Only Status`: إزالة ربط الحالة الراهنة بـ `main @ <SHA>` المتغيّر، وإضافة معلم **PR #12** (`b0d3396` — مواءمة الوثائق و`Offline CI` وقالب PR)، واعتماد صياغة `Not yet merged into main` بدلاً من افتراض عدم بدء العمل خارج `main`، والإحالة إلى `PROJECT_STATUS.md` كـ `SSOT` للحالة التشغيلية المدمجة. |
+| `2.5.0` | `2026-12-26` | مواءمة حوكمة `P2-0A`: توثيق دمج تطبيق الواجهة الأمامية `React 19 RTL SPA` و`Frontend CI` (**PR #13** @ `b85c77a`، **PR #14** @ `6a46802`، **PR #16** @ `dc7fcdd`، **PR #17** @ `ddc8539` — `203` اختبارات `Vitest`)، وإغلاق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، والربط المرجعي بوثيقة المتطلبات المعتمدة `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`) لتسلسل `Steps 2–7` والمسارين الموازيين مع الحفاظ الكامل على تجميد `ADR-001..006` والترحيلات `001–006`. |

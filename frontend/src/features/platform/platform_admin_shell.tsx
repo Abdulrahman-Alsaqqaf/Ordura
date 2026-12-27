@@ -67,7 +67,7 @@ export function PlatformAdminShell() {
             type="button"
             onClick={() => void logout()}
             disabled={isLoggingOut}
-            className="inline-flex h-8 items-center gap-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2 text-xs text-[var(--color-rail-fg)] lg:hidden cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2 text-xs text-[var(--color-rail-fg)] lg:hidden cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>خروج</span>
@@ -76,7 +76,7 @@ export function PlatformAdminShell() {
 
         <nav
           aria-label="أقسام بوابة إدارة المنصة"
-          className="flex gap-1 overflow-x-auto px-3 py-2.5 lg:flex-1 lg:flex-col lg:py-4"
+          className="grid grid-cols-3 gap-1 px-2 py-2 sm:flex sm:flex-wrap sm:px-3 lg:flex-1 lg:flex-col lg:flex-nowrap lg:gap-2 lg:overflow-y-auto lg:py-4"
         >
           {PLATFORM_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -87,9 +87,9 @@ export function PlatformAdminShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    "inline-flex items-center gap-2.5 rounded-[var(--primitive-radius-sm)] px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-teal-400)] lg:text-sm",
+                    "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[var(--primitive-radius-lg)] px-1 py-2 text-xs font-medium max-sm:flex-col max-sm:text-center sm:gap-2.5 sm:whitespace-nowrap sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-teal-400)] lg:text-sm",
                     isActive
-                      ? "bg-[var(--color-rail-active-bg)] font-semibold text-[var(--color-rail-active-fg)]"
+                      ? "bg-[var(--ordura-primary-500)] font-semibold text-[var(--primitive-navy-950)]"
                       : "text-[var(--color-rail-muted)] hover:bg-[var(--color-rail-surface)] hover:text-[var(--color-rail-fg)]",
                   )
                 }
@@ -112,7 +112,7 @@ export function PlatformAdminShell() {
             type="button"
             onClick={() => void logout()}
             disabled={isLoggingOut}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-xs font-semibold text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-xs font-semibold text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isLoggingOut ? "جارٍ تسجيل الخروج..." : "تسجيل الخروج"}</span>

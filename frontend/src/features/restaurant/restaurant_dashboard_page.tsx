@@ -1,4 +1,6 @@
-import { AlertCircle, AlertTriangle, ArrowLeft, ClipboardList, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { ChannelBreakdown } from "./channel_breakdown";
+import { Activity, Store, AlertCircle, AlertTriangle, ArrowLeft, ClipboardList, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
@@ -42,6 +44,9 @@ export function RestaurantDashboardPage() {
     user?.role === "BRANCH_SUPERVISOR" && (user.assigned_branch_ids?.length ?? 0) === 0;
 
   const orders = ordersQuery.data?.items ?? [];
+  const [source, setSource] = useState<string | null>(null);
+  const selectedChannel = orders.find((order) => order.source_code === source);
+  const recentOrders = selectedChannel ? orders.filter((order) => order.source_code === source) : orders;
   const totalOrders = ordersQuery.data?.total ?? 0;
   const isPartialSample = totalOrders > orders.length;
 
@@ -148,10 +153,13 @@ export function RestaurantDashboardPage() {
       {/* Open Hairline Metric Strip (Zero floating shadow cards) */}
       <section
         aria-label="ملخص المؤشرات التشغيلية"
-        className="grid grid-cols-2 overflow-hidden rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] xl:grid-cols-4"
+        className="grid grid-cols-2 overflow-hidden rounded-[var(--comp-card-radius)] shadow-[var(--elevation-raised)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] xl:grid-cols-4"
       >
         <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-e border-b border-[var(--color-border-subtle)] xl:border-b-0">
-          <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">إجمالي الطلبات</p>
+          <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-secondary)]">
+            <ClipboardList aria-hidden="true" className="size-4 shrink-0" />
+            إجمالي الطلبات
+          </p>
           {isLoading ? (
             <Skeleton className="h-7 w-16" />
           ) : ordersQuery.isError ? (
@@ -171,7 +179,10 @@ export function RestaurantDashboardPage() {
         </div>
 
         <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-brand-subtle)] xl:border-e xl:border-b-0">
-          <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">طلبات نشطة حالياً</p>
+          <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-secondary)]">
+            <Activity aria-hidden="true" className="size-4 shrink-0" />
+            طلبات نشطة حالياً
+          </p>
           {isLoading ? (
             <Skeleton className="h-7 w-16" />
           ) : ordersQuery.isError ? (
@@ -187,7 +198,8 @@ export function RestaurantDashboardPage() {
         </div>
 
         <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-e border-[var(--color-border-subtle)]">
-          <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">
+          <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-secondary)]">
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
             تنبيهات جودة أو تعارض
           </p>
           {isLoading ? (
@@ -205,7 +217,10 @@ export function RestaurantDashboardPage() {
         </div>
 
         <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5">
-          <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">الفروع والقنوات</p>
+          <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-secondary)]">
+            <Store aria-hidden="true" className="size-4 shrink-0" />
+            الفروع والقنوات
+          </p>
           {branchesQuery.isPending ? (
             <Skeleton className="h-7 w-24" />
           ) : branchesQuery.isError ? (
@@ -239,63 +254,71 @@ export function RestaurantDashboardPage() {
         />
       ) : (
         <>
-          {/* 7-Status Distribution Bar (Strictly derived from fetched orders, shared tokens) */}
-          <section
-            aria-label="توزيع حالات الطلبات"
-            className="rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-5 py-3.5">
-              <h2 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
-                توزيع الحالات الرسمية
-              </h2>
-              {isPartialSample ? (
-                <Badge variant="neutral">محسوب من أحدث {orders.length} طلب</Badge>
-              ) : null}
-            </div>
+          <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
+            <ChannelBreakdown
+              orders={orders}
+              selected={source}
+              onSelect={setSource}
+              partial={isPartialSample}
+              loading={isLoading}
+            />
+            <section
+              aria-label="توزيع حالات الطلبات"
+              className="rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-5 py-3.5">
+                <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
+                  توزيع الحالات الرسمية
+                </h2>
+                {isPartialSample ? (
+                  <Badge variant="neutral">محسوب من أحدث {orders.length} طلب</Badge>
+                ) : null}
+              </div>
 
-            <div className="space-y-4 p-5">
-              {isLoading ? (
-                <Skeleton className="h-3 w-full rounded-full" />
-              ) : statusCounts.length === 0 ? (
-                <p className="m-0 text-sm text-[var(--color-text-muted)]">
-                  لا توجد طلبات مسجّلة لعرض التوزيع حتى الآن.
-                </p>
-              ) : (
-                <>
-                  <div
-                    role="img"
-                    aria-label={statusCounts
-                      .map((item) => `${item.meta.labelAr}: ${item.count}`)
-                      .join("، ")}
-                    className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--color-bg-subtle)]"
-                  >
-                    {statusCounts.map(({ status, count, meta }) => (
-                      <div
-                        key={status}
-                        title={`${meta.labelAr}: ${count}`}
-                        style={{ flexGrow: count }}
-                        className={meta.barClassName}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[var(--color-text-secondary)]">
-                    {statusCounts.map(({ status, count, meta }) => (
-                      <span key={status} className="inline-flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={`h-2.5 w-2.5 rounded-[3px] ${meta.barClassName}`}
+              <div className="space-y-4 p-5">
+                {isLoading ? (
+                  <Skeleton className="h-3 w-full rounded-full" />
+                ) : statusCounts.length === 0 ? (
+                  <p className="m-0 text-sm text-[var(--color-text-muted)]">
+                    لا توجد طلبات مسجّلة لعرض التوزيع حتى الآن.
+                  </p>
+                ) : (
+                  <>
+                    <div
+                      role="img"
+                      aria-label={statusCounts
+                        .map((item) => `${item.meta.labelAr}: ${item.count}`)
+                        .join("، ")}
+                      className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--color-bg-subtle)]"
+                    >
+                      {statusCounts.map(({ status, count, meta }) => (
+                        <div
+                          key={status}
+                          title={`${meta.labelAr}: ${count}`}
+                          style={{ flexGrow: count }}
+                          className={meta.barClassName}
                         />
-                        <span>{meta.labelAr}</span>
-                        <strong className="tabular-nums text-[var(--color-text-primary)]">
-                          {count}
-                        </strong>
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
+                      ))}
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-x-5 gap-y-3 text-sm text-[var(--color-text-secondary)]">
+                      {statusCounts.map(({ status, count, meta }) => (
+                        <span key={status} className="inline-flex items-center gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2.5 w-2.5 rounded-[3px] ${meta.barClassName}`}
+                          />
+                          <span>{meta.labelAr}</span>
+                          <strong className="ms-auto tabular-nums text-[var(--color-text-primary)]">
+                            {count}
+                          </strong>
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
 
           {/* Latest Orders Flat Hairline Table */}
           <section
@@ -303,8 +326,18 @@ export function RestaurantDashboardPage() {
             className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-5 py-3.5">
-              <h2 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
+              <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
                 أحدث الطلبات الواردة
+                {selectedChannel && (
+                  <button
+                    type="button"
+                    className="ms-2 min-h-10 cursor-pointer rounded-xl bg-[var(--color-bg-brand-subtle)] px-3 text-sm text-[var(--color-text-brand)]"
+                    aria-label="إلغاء تصفية الشركة"
+                    onClick={() => setSource(null)}
+                  >
+                    {selectedChannel.source_name} ×
+                  </button>
+                )}
               </h2>
               <Link
                 to="/orders"
@@ -351,7 +384,7 @@ export function RestaurantDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border-subtle)]">
-                    {orders.slice(0, 6).map((order) => (
+                    {recentOrders.slice(0, 6).map((order) => (
                       <tr
                         key={order.id}
                         className="transition-colors hover:bg-[var(--color-bg-canvas)]"

@@ -10,6 +10,14 @@ export interface PartnerMonogramProps {
   readonly className?: string;
 }
 
+const partnerLogos = new Map([
+  ["mock_partner_a", "/brand/partner_a.svg"],
+  ["partner_a", "/brand/partner_a.svg"],
+  ["luqma", "/brand/partner_b.svg"],
+  ["wassali", "/brand/partner_a.svg"],
+  ["partner_b", "/brand/partner_b.svg"],
+]);
+
 const MONOGRAM_TONES: readonly string[] = [
   "border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]",
   "border-[var(--color-status-info-border)] bg-[var(--color-status-info-bg)] text-[var(--color-status-info-fg)]",
@@ -66,6 +74,17 @@ export function PartnerMonogram({
   decorative = true,
   className,
 }: PartnerMonogramProps) {
+  const logo = partnerLogos.get(code.trim().toLowerCase());
+  if (logo) {
+    return (
+      <img
+        src={logo}
+        alt={decorative ? "" : name ?? code}
+        className={cn("shrink-0", SIZE_CLASSES[size], className)}
+      />
+    );
+  }
+
   const chars = derive_monogram_chars(code);
   const toneClass = MONOGRAM_TONES[hash_tone_index(code)] ?? MONOGRAM_TONES[0]!;
 

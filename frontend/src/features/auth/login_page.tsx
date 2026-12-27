@@ -1,6 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
+  ArrowLeft,
+  Store,
+  ReceiptText,
+  PanelsTopLeft,
   CheckCircle2,
   Clock,
   Eye,
@@ -16,13 +20,13 @@ import { is_api_error } from "@/api/api_error";
 import { AUTH_ME_PATH } from "@/api/http_client";
 import { use_runtime_env } from "@/app/api_client_context";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
-import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { use_auth } from "@/features/auth/auth_context";
 import type { LoginRedirectState } from "@/features/auth/route_guards";
-import { cn } from "@/lib/cn";
+import { DeliveryScene } from "./delivery_scene";
+import "./login.css";
 
 const login_form_schema = z.object({
   email: z
@@ -37,40 +41,23 @@ type LoginFormValues = z.infer<typeof login_form_schema>;
 
 type LoginWorkspaceId = "restaurant" | "cashier" | "admin";
 
-interface WorkspaceSpotlight {
-  readonly id: LoginWorkspaceId;
-  readonly labelEn: string;
-  readonly headlineAr: string;
-  readonly descriptionAr: string;
-  readonly activeBorderClass: string;
-}
-
-const WORKSPACE_SPOTLIGHTS: readonly WorkspaceSpotlight[] = [
+const WORKSPACE_SPOTLIGHTS = [
   {
-    id: "restaurant",
-    labelEn: "ORDURA Restaurant",
-    headlineAr: "كل طلبات التوصيل لمطعمك في مكان واحد.",
-    descriptionAr:
-      "وحّد طلبات شركات التوصيل، ونظّم قائمة الأصناف وروابط الفروع لكل مطعم بوضوح.",
-    activeBorderClass: "border-[var(--ordura-primary-500)]",
+    id: "restaurant", label: "المطعم", icon: Store,
+    title: "طلبات مطعمك في مكان واحد",
+    detail: "تابع طلبات التوصيل من كل الشركات، وأدر قوائم فروعك وأسعارها.",
   },
   {
-    id: "cashier",
-    labelEn: "ORDURA Cashier",
-    headlineAr: "متابعة فواتير التوصيل بدقة واستقلالية كاملة.",
-    descriptionAr:
-      "استعرض طلبات قنوات التوصيل وحالاتها والتنبيهات التشغيلية بواجهة مخصصة منفصلة عن نقاط البيع.",
-    activeBorderClass: "border-[var(--ordura-accent-500)]",
+    id: "cashier", label: "الكاشير", icon: ReceiptText,
+    title: "من استلام الطلب إلى تسليمه",
+    detail: "راجع تفاصيل كل طلب وتابع حالته مع فريقك لحظة بلحظة.",
   },
   {
-    id: "admin",
-    labelEn: "Platform Admin",
-    headlineAr: "إشراف مركزي معزول على صحة واستقرار المنصة.",
-    descriptionAr:
-      "راقب جاهزية النظام وتكامل القنوات ببيئة إدارية معزولة تماماً عن بيانات المطاعم.",
-    activeBorderClass: "border-[var(--ordura-primary-500)]",
+    id: "admin", label: "إدارة المنصة", icon: PanelsTopLeft,
+    title: "نظرة شاملة على المنصة",
+    detail: "راقب جاهزية الخدمات واتصال المطاعم بشركات التوصيل.",
   },
-];
+] as const;
 
 function format_login_error_ar(error: unknown): string {
   if (is_api_error(error)) {
@@ -151,27 +138,24 @@ export function LoginPage() {
     <div
       dir="rtl"
       data-product="restaurant"
-      className="flex min-h-screen flex-col bg-[var(--color-bg-canvas)] lg:grid lg:grid-cols-12"
+      className="login-layout"
     >
-      {/* Form Column (Clean Flat Surface) */}
-      <div className="flex flex-1 flex-col justify-between border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-5 py-6 sm:px-10 sm:py-8 lg:col-span-6 lg:min-h-screen lg:border-e xl:px-16">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="login-panel">
+        <main className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
           <OrduraLogo
             variant="full"
-            size="md"
+            size="lg"
+            showTagline
             product="restaurant"
             label={env.appTitle}
+            className="mb-3 self-start max-w-full"
           />
-          <ThemeToggle />
-        </header>
-
-        <main className="mx-auto flex w-full max-w-[28rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
           <div className="space-y-2">
-            <h1 className="m-0 text-[1.75rem] font-bold leading-tight tracking-tight text-[var(--color-text-primary)]">
+            <h1 className="m-0 text-[2rem] font-bold leading-snug text-[var(--color-text-primary)]">
               تسجيل الدخول
             </h1>
             <p className="m-0 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              أدخل بريدك الإلكتروني وكلمة المرور للوصول إلى مساحة عملك.
+              أدخل بيانات حسابك للوصول إلى مساحة عملك.
             </p>
           </div>
 
@@ -251,7 +235,7 @@ export function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   dir="ltr"
-                  placeholder="••••••••••••"
+                  placeholder="••••••••"
                   className="h-12 rounded-xl text-base pr-9 pl-11 text-left"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
@@ -284,162 +268,33 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <Button type="submit" className="min-h-12 w-full rounded-xl" size="lg" isLoading={isSubmitting}>
+            <Button type="submit" className="group min-h-12 w-full rounded-xl" size="lg" isLoading={isSubmitting}>
               {isSubmitting ? "جارٍ التحقق من البيانات..." : "تسجيل الدخول"}
+              {!isSubmitting && <ArrowLeft aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />}
             </Button>
           </form>
         </main>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-4 text-xs text-[var(--color-text-muted)]">
-          <span className="ltr-isolate font-semibold text-[var(--color-text-secondary)]">
-            {env.appTitle}
-          </span>
-          <span>إدارة طلبات التوصيل للمطاعم</span>
-        </footer>
       </div>
-
-      {/* Architectural Navy Brand Column — Official Dark Lockup & Token-Driven Geometric Backdrop */}
-      <aside
-        aria-label="نبذة عن منصة ORDURA"
-        className="relative flex flex-col justify-between overflow-hidden bg-[var(--color-rail-bg)] px-6 py-8 text-[var(--color-rail-fg)] sm:px-10 sm:py-10 lg:col-span-6 lg:min-h-screen lg:px-14 lg:py-12"
-      >
-        {/* Refined Geometric Backdrop (100% CSS Design Tokens, restrained Orange accent) */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 640 760"
-          fill="none"
-          preserveAspectRatio="xMidYMid slice"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        >
-          {/* Soft brand sweep mirroring ORDURA Modern Brand System dark banner */}
-          <path
-            d="M-40 540 C130 440 310 470 460 390 C550 342 610 270 680 210 V800 H-40 Z"
-            fill="var(--color-login-wave-fill)"
-            fillOpacity="0.24"
-          />
-          <path
-            d="M80 780 C210 620 400 560 660 440 V780 Z"
-            fill="var(--color-login-wave-fill)"
-            fillOpacity="0.18"
-          />
-          {/* Precision geometric flow arcs placed cleanly in lower & upper decorative zones */}
-          <path
-            d="M-10 730 C150 610 340 580 650 475"
-            stroke="var(--color-login-arc-primary)"
-            strokeOpacity="0.26"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M90 770 C240 655 430 620 660 545"
-            stroke="var(--color-login-arc-subtle)"
-            strokeOpacity="0.12"
-            strokeWidth="1"
-          />
-          <circle
-            cx="520"
-            cy="130"
-            r="146"
-            stroke="var(--color-login-arc-primary)"
-            strokeOpacity="0.12"
-            strokeWidth="1"
-          />
-          <circle
-            cx="520"
-            cy="130"
-            r="92"
-            stroke="var(--color-login-arc-subtle)"
-            strokeOpacity="0.08"
-            strokeWidth="1"
-            strokeDasharray="4 8"
-          />
-          {/* Single restrained Orange accent vector placed clear of typography */}
-          <path
-            d="M72 676 L138 646"
-            stroke="var(--color-login-accent-spark)"
-            strokeOpacity="0.48"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle
-            cx="140"
-            cy="645"
-            r="3.25"
-            fill="var(--color-login-accent-spark)"
-            fillOpacity="0.72"
-          />
-        </svg>
-
-        {/* Top Workspace Strip — ONLY the active item is highlighted (single clean row on all viewports) */}
-        <nav
-          aria-label="تجارب منصة ORDURA"
-          className="relative z-10 flex items-center gap-x-4 overflow-x-auto border-b border-[var(--color-rail-border)] text-[0.72rem] sm:gap-x-6 sm:text-xs"
-        >
-          {WORKSPACE_SPOTLIGHTS.map((item) => {
-            const isActive = item.id === activeWorkspace;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveWorkspace(item.id)}
-                className={cn(
-                  "ltr-isolate shrink-0 whitespace-nowrap border-b-2 pb-2.5 font-sans tracking-[0.02em] transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ordura-primary-500)] cursor-pointer",
-                  isActive
-                    ? cn("font-semibold text-[var(--color-rail-fg)]", item.activeBorderClass)
-                    : "border-transparent font-medium text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)]",
-                )}
-              >
-                {item.labelEn}
-              </button>
-            );
-          })}
+      <aside aria-label="نبذة عن منصة ORDURA" className="login-story">
+        <DeliveryScene />
+        <div key={spotlight.id} aria-live="polite" className="login-copy animate-ordura-fade-in">
+          <h2>{spotlight.title}</h2>
+          <p>{spotlight.detail}</p>
+        </div>
+        <nav aria-label="تجارب منصة ORDURA">
+          {WORKSPACE_SPOTLIGHTS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === activeWorkspace}
+              onClick={() => setActiveWorkspace(id)}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {label}
+            </button>
+          ))}
         </nav>
-
-        {/* Centered Hero Identity Lockup + Focused Message */}
-        <div className="relative z-10 my-7 max-w-lg space-y-6 lg:my-auto lg:space-y-8">
-          <div className="flex flex-col items-start gap-5">
-            <OrduraLogo
-              variant="full"
-              tone="dark"
-              size="lg"
-              showTagline
-              label={env.appTitle}
-              className="sm:hidden"
-              decorative
-            />
-            <OrduraLogo
-              variant="full"
-              tone="dark"
-              size="xl"
-              showTagline
-              label={env.appTitle}
-              className="hidden sm:inline-flex"
-              decorative
-            />
-            {/* Restrained Orange accent rule (strictly limited highlight) */}
-            <div className="flex items-center gap-2" aria-hidden="true">
-              <span className="h-0.5 w-10 rounded-full bg-[var(--ordura-primary-500)]" />
-              <span className="h-0.5 w-3 rounded-full bg-[var(--ordura-accent-500)]" />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="m-0 text-2xl font-bold leading-snug text-[var(--color-rail-fg)] sm:text-[1.75rem] lg:text-[2.125rem] lg:leading-[1.45] text-balance">
-              {spotlight.headlineAr}
-            </h2>
-            <p className="m-0 max-w-md text-sm leading-relaxed text-[var(--color-rail-muted)] sm:text-[0.9375rem]">
-              {spotlight.descriptionAr}
-            </p>
-          </div>
-        </div>
-
-        {/* Clean Structural Footer Accent */}
-        <div className="relative z-10 flex items-center justify-between border-t border-[var(--color-rail-border)] pt-4 text-xs text-[var(--color-rail-muted)]">
-          <span>منصة تشغيل وتكامل طلبات المطاعم</span>
-          <span className="ltr-isolate font-mono text-[0.6875rem] opacity-80">
-            RTL · YER · Asia/Aden
-          </span>
-        </div>
       </aside>
     </div>
   );

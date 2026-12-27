@@ -1,3 +1,4 @@
+import { ViewSwitch } from "@/components/ui/view_switch";
 import {
   AlertCircle,
   AlertTriangle,
@@ -92,6 +93,7 @@ function OpsStatusBadge({ status }: { readonly status: OperationalOrderStatus })
  */
 export function CashierInvoicesPage() {
   const { user } = use_auth();
+  const [cards, setCards] = useState(false);
   const [page, setPage] = useState(1);
   const [branchId, setBranchId] = useState("");
   const [statusFilter, setStatusFilter] = useState<OperationalOrderStatus | "">("");
@@ -415,8 +417,9 @@ export function CashierInvoicesPage() {
         ) : null}
 
         {/* Compact Operational Counter Strip (click to filter) */}
-        <div className="grid grid-cols-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-canvas)] sm:grid-cols-4">
+        <div className="grid grid-cols-2 [&>button]:flex [&>button]:items-center [&>button]:justify-between [&>button]:gap-2 [&>button]:min-h-12 [&>button]:focus-visible:-outline-offset-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-canvas)] sm:grid-cols-4">
           <button
+            aria-pressed={statusFilter === "PENDING_RESTAURANT"}
             type="button"
             onClick={() => {
               setStatusFilter("PENDING_RESTAURANT");
@@ -428,13 +431,14 @@ export function CashierInvoicesPage() {
               statusFilter === "PENDING_RESTAURANT" && "bg-[var(--color-bg-accent-subtle)]",
             )}
           >
-            <p className="m-0 text-xs text-[var(--color-text-muted)]">بانتظار القبول</p>
+            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">بانتظار القبول</p>
             <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-accent)]">
               {queueQuery.isPending ? "—" : pendingCount}
             </p>
           </button>
 
           <button
+            aria-pressed={overdueOnly}
             type="button"
             onClick={() => {
               setOverdueOnly((prev) => !prev);
@@ -446,7 +450,7 @@ export function CashierInvoicesPage() {
               overdueOnly && "bg-[var(--color-status-danger-bg)]",
             )}
           >
-            <p className="m-0 text-xs text-[var(--color-text-muted)]">متأخرة في القبول</p>
+            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">متأخرة في القبول</p>
             <p
               className={cn(
                 "m-0 text-lg font-bold tabular-nums",
@@ -460,6 +464,7 @@ export function CashierInvoicesPage() {
           </button>
 
           <button
+            aria-pressed={statusFilter === "PREPARING"}
             type="button"
             onClick={() => {
               setStatusFilter("PREPARING");
@@ -471,13 +476,14 @@ export function CashierInvoicesPage() {
               statusFilter === "PREPARING" && "bg-[var(--color-bg-brand-subtle)]",
             )}
           >
-            <p className="m-0 text-xs text-[var(--color-text-muted)]">قيد التجهيز</p>
+            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">قيد التجهيز</p>
             <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-brand)]">
               {queueQuery.isPending ? "—" : preparingCount}
             </p>
           </button>
 
           <button
+            aria-pressed={statusFilter === "HANDED_TO_COURIER"}
             type="button"
             onClick={() => {
               setStatusFilter("HANDED_TO_COURIER");
@@ -489,7 +495,7 @@ export function CashierInvoicesPage() {
               statusFilter === "HANDED_TO_COURIER" && "bg-[var(--color-bg-subtle)]",
             )}
           >
-            <p className="m-0 text-xs text-[var(--color-text-muted)]">سُلّمت للمندوب</p>
+            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">سُلّمت للمندوب</p>
             <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-primary)]">
               {queueQuery.isPending ? "—" : handedCount}
             </p>
@@ -601,6 +607,7 @@ export function CashierInvoicesPage() {
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               ) : null}
             </Button>
+            <ViewSwitch cards={cards} onChange={setCards} className="hidden sm:inline-flex" />
           </div>
         </div>
 
@@ -671,6 +678,7 @@ export function CashierInvoicesPage() {
               role="grid"
               aria-label="جدول طلبات الكاشير التشغيلية"
               className="cashier-orders w-full border-collapse text-start text-xs"
+              data-cards={cards}
             >
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] font-semibold text-[var(--color-text-secondary)]">

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ViewSwitch } from "@/components/ui/view_switch";
 import { ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Power } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
@@ -70,6 +72,7 @@ export function CatalogItemsTable({
   onToggleActiveItem,
   embedded = false,
 }: CatalogItemsTableProps) {
+  const [cards, setCards] = useState(false);
   return (
     <div
       className={cn(
@@ -77,10 +80,10 @@ export function CatalogItemsTable({
         isFetching && "opacity-75",
       )}
     >
-      {/* Desktop Table View (>= 1024px) — intentionally overflow-visible so DropdownMenu never clips */}
+      <ViewSwitch cards={cards} onChange={setCards} className="mx-4 my-2 hidden lg:inline-flex" />
       <div
         className={cn(
-          "hidden lg:block",
+          cards ? "hidden" : "hidden lg:block",
           !embedded &&
             "rounded-[var(--comp-card-radius)] border border-[var(--color-border-subtle)] bg-[var(--comp-card-bg)]",
         )}
@@ -250,7 +253,7 @@ export function CatalogItemsTable({
       </div>
 
       {/* Mobile & Tablet Clean Card Grid (< 1024px) */}
-      <div className={cn("grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden", embedded && "p-4")}>
+      <div className={cn("grid grid-cols-1 gap-3 md:grid-cols-2", cards ? "xl:grid-cols-3" : "lg:hidden", embedded && "p-4")}>
         {items.map((item) => {
           const detailHref = `/catalog/items/${encodeURIComponent(item.id)}`;
           const hasSecondaryMenu =

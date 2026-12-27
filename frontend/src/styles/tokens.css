@@ -340,11 +340,11 @@
   --comp-button-height-sm: 1.9375rem;
   --comp-button-height-md: 2.375rem;
   --comp-button-height-lg: 2.75rem;
-  --comp-button-radius: var(--primitive-radius-sm);
+  --comp-button-radius: var(--primitive-radius-lg);
 
   --comp-card-bg: var(--color-bg-surface);
   --comp-card-border: var(--color-border-default);
-  --comp-card-radius: var(--primitive-radius-md);
+  --comp-card-radius: var(--primitive-radius-xl);
   --comp-card-padding: var(--primitive-space-5);
   --comp-card-shadow: none;
 
@@ -355,7 +355,7 @@
   --comp-input-height: 2.375rem;
   --comp-input-bg: var(--color-bg-surface);
   --comp-input-border: var(--color-border-control);
-  --comp-input-radius: var(--primitive-radius-sm);
+  --comp-input-radius: var(--primitive-radius-lg);
 
   --comp-layout-header-height: 3.625rem;
   --comp-layout-sidebar-width: 15rem;

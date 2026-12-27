@@ -113,6 +113,7 @@ python -c "import secrets; [print(k + '=' + secrets.token_urlsafe(48)) for k in 
 - وصّلي يرسل `POST /api/v1/ingest/mock_partner_a`، ولقمة يرسل `POST /api/v1/ingest/mock_partner_b`. الأنواع هي `ORDER_UPSERT` و`STATUS_CHANGE` وفق المحولين الحاليين.
 - استخدم `Content-Type: application/json` و`X-Ordura-Key-Id` و`X-Ordura-Timestamp` و`X-Ordura-Delivery-Id` و`X-Ordura-Signature`. التوقيت ثواني Unix عشرية بلا أصفار بادئة، ضمن `INTAKE_TIMESTAMP_SKEW_WINDOW_SECONDS` (300 افتراضيًا). احتفظ بمعرف التسليم والحمولة نفسها عند إعادة المحاولة، واحسب توقيتًا وتوقيعًا جديدين.
 - وقّع الأجزاء التالية بالترتيب: `ORDURA-WEBHOOK-v1`، معرف المفتاح، `POST`، مسار الطلب الخام بما فيه query إن وجدت، التوقيت كما أرسلته، معرف التسليم، والحمولة الخام قبل أي إعادة ترميز. غلّف كل جزء بصيغة `<byte_length>:<bytes>\n`، واجمعها. التوقيع `lowercase_hex(HMAC_SHA256(hex_decode(secret), framed_parts))`.
+- لقراءة الإيصال، وقّع `GET /api/v1/ingest/events/{raw_event_id}` بالطريقة نفسها مع `GET` وحمولة فارغة. تقرأ الخدمة الإيصال فقط ضمن المطعم والتكامل المرتبطين بالمفتاح.
 - ولّد مفتاحين مستقلين عبر `python -c "import secrets; print(secrets.token_hex(32)); print(secrets.token_hex(32))"`. ضع لكل مفتاح سجله في `INTAKE_PRODUCTION_KEYS_JSON` على Render. `PARTNER_KEY_PEPPER_V1` مستقل، وجدول `partner_api_credentials` يظل معزولًا.
 - إعداد Render بعد التهيئة:
 

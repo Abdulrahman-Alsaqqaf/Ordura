@@ -691,7 +691,7 @@ def verify_production_request(
     request_target: str,
     raw_headers: Sequence[Tuple[Any, Any]],
     raw_body: bytes,
-    expected_source_code: str,
+    expected_source_code: Optional[str],
     now_epoch_fn: Callable[[], float] = time.time,
 ) -> tuple[SenderBinding, str, dict[str, str]]:
     """Verify ORDURA-WEBHOOK-v1 before performing any SQL."""
@@ -703,7 +703,9 @@ def verify_production_request(
     delivery_id = headers.get(HEADER_DELIVERY_ID, "")
     signature = headers.get(HEADER_SIGNATURE, "")
     if (
-        method != "POST"
+        (method != "POST" and method != "GET")
+        or (method == "POST" and expected_source_code is None)
+        or (method == "GET" and (expected_source_code is not None or raw_body))
         or HEADER_DEV_SENDER in headers
         or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", key_id)
         or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", delivery_id)
@@ -723,7 +725,7 @@ def verify_production_request(
         if (
             not isinstance(secret, str)
             or not re.fullmatch(r"[a-f0-9]{64}", secret)
-            or source_code != expected_source_code
+            or (expected_source_code is not None and source_code != expected_source_code)
             or not _SOURCE_CODE_RE.fullmatch(source_code)
             or any(other_id != key_id and other["secret"] == secret for other_id, other in keys.items())
         ):
@@ -734,7 +736,7 @@ def verify_production_request(
     signing_input = encode_length_prefixed_parts((
         b"ORDURA-WEBHOOK-v1",
         key_id.encode("ascii"),
-        b"POST",
+        method.encode("ascii"),
         request_target.encode("ascii"),
         timestamp.encode("ascii"),
         delivery_id.encode("ascii"),
@@ -1255,7 +1257,8 @@ class IntakeService:
 
         cfg = self._settings_provider()
 
-        binding, delivery_id, filtered_headers = verify_dev_mock_request(
+        verifier = verify_production_request if cfg.ENVIRONMENT == "production" else verify_dev_mock_request
+        binding, delivery_id, filtered_headers = verifier(
             settings_obj=cfg,
             method="GET",
             request_target=request_target,

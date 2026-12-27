@@ -19,6 +19,7 @@ import ast
 import asyncio
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -74,6 +75,7 @@ from backend.app.services.intake_service import (
     validate_json_content_type,
     validate_raw_json_payload,
     verify_dev_mock_request,
+    verify_production_request,
 )
 from scripts import mock_partner_a_sender as sender_a
 from scripts import mock_partner_b_sender as sender_b
@@ -590,6 +592,39 @@ def test_slice3_dev_auth_production_fail_closed_and_disabled_guard():
     )
     assert SECRET_ALPHA_A not in repr(binding)
     assert "***REDACTED***" in repr(binding)
+
+    # OD-07 signs scoped receipt reads with the empty body and GET in the frame.
+    receipt_path = "/api/v1/ingest/events/11111111-1111-1111-1111-111111111111"
+    timestamp = b"1766570000"
+    key = b"\xa5" * 32
+    key_id = b"example-wassali"
+    delivery = b"receipt-check"
+    frame = encode_length_prefixed_parts((
+        b"ORDURA-WEBHOOK-v1", key_id, b"GET", receipt_path.encode(), timestamp, delivery, b"",
+    ))
+    cfg = prod_cfg.model_copy(update={
+        "INTAKE_PRODUCTION_KEYS_JSON": json.dumps({key_id.decode(): {
+            "secret": key.hex(), "tenant_id": str(TENANT_ALPHA_ID),
+            "integration_id": str(INT_ALPHA_A_ID), "source_code": "mock_partner_a",
+        }}),
+    })
+    arguments = {
+        "settings_obj": cfg, "method": "GET", "request_target": receipt_path, "raw_body": b"",
+        "expected_source_code": None, "now_epoch_fn": lambda: int(timestamp),
+        "raw_headers": [
+            (b"x-ordura-key-id", key_id), (b"x-ordura-timestamp", timestamp),
+            (b"x-ordura-delivery-id", delivery),
+            (b"x-ordura-signature", hmac.new(key, frame, hashlib.sha256).hexdigest().encode()),
+        ],
+    }
+    verified, _, stored = verify_production_request(**arguments)
+    assert verified.tenant_id == TENANT_ALPHA_ID
+    assert verified.integration_id == INT_ALPHA_A_ID
+    assert "x-ordura-key-id" not in stored
+    with pytest.raises(IntakeAuthError):
+        verify_production_request(**(arguments | {"request_target": receipt_path + "?other=true"}))
+    with pytest.raises(IntakeAuthError):
+        verify_production_request(**(arguments | {"raw_body": b"{}"}))
 
 
 @pytest.mark.structural

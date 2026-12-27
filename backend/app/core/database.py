@@ -42,6 +42,8 @@ from backend.app.core.config import (
     WORKER_ROLE_TO_ENV_VAR,
     Settings,
     normalize_async_database_url,
+    database_login_role,
+    is_supabase_session_pooler,
     resolve_app_database_url,
     resolve_validated_worker_settings,
     resolve_worker_database_url,
@@ -70,7 +72,7 @@ def _build_pool_kwargs(is_testing: bool, pool_size: int = 10, max_overflow: int 
 
 def _extract_url_username(url: str) -> Optional[str]:
     try:
-        return make_url(normalize_async_database_url(url)).username
+        return database_login_role(make_url(normalize_async_database_url(url)))
     except Exception:
         return None
 
@@ -139,7 +141,12 @@ def create_role_async_engine(
     if effective_idle_ms is not None:
         server_settings["idle_in_transaction_session_timeout"] = str(int(effective_idle_ms))
 
-    connect_args = {"server_settings": server_settings} if server_settings else {}
+    use_session_pooler = is_supabase_session_pooler(make_url(normalized_url))
+    connect_args = (
+        {"server_settings": server_settings} if server_settings and not use_session_pooler else {}
+    )
+    if use_session_pooler:
+        pool_size, max_overflow = 2, 0
     role_engine = create_async_engine(
         normalized_url,
         echo=settings.DEBUG and not use_testing_pool,
@@ -150,6 +157,15 @@ def create_role_async_engine(
     )
     if url_username in WORKER_ROLE_TO_ENV_VAR:
         _attach_worker_role_pool_guards(role_engine, expected_role=url_username)
+    if use_session_pooler and server_settings:
+        # Apply LK-8 timeouts on the PostgreSQL session after Supavisor routes it.
+        async def set_session_timeouts(connection):
+            for name, value in server_settings.items():
+                await connection.fetchval("SELECT pg_catalog.set_config($1, $2, false)", name, value)
+
+        @event.listens_for(role_engine.sync_engine, "connect")
+        def _configure_session(dbapi_connection, _connection_record):
+            dbapi_connection.run_async(set_session_timeouts)
     return role_engine
 
 
@@ -523,12 +539,13 @@ def create_app_async_engine(
     """
     validated_url = resolve_app_database_url(url)
     use_testing_pool = _is_testing_env(testing)
+    pool_size, max_overflow = (4, 0) if is_supabase_session_pooler(make_url(validated_url)) else (10, 20)
     app_engine = create_async_engine(
         validated_url,
         echo=settings.DEBUG and not use_testing_pool,
         pool_pre_ping=True,
         isolation_level="READ COMMITTED",
-        **_build_pool_kwargs(use_testing_pool, pool_size=10, max_overflow=20),
+        **_build_pool_kwargs(use_testing_pool, pool_size=pool_size, max_overflow=max_overflow),
     )
     return _attach_app_role_pool_guards(app_engine)
 

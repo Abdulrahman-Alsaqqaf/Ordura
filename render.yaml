@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: ordura-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --timeout-graceful-shutdown 25
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.12"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: EMBED_WORKERS_IN_API
+        value: "true"
+      - key: ALLOW_DEV_MOCK_PARTNER_AUTH
+        value: "false"
+      - key: AUTH_REFRESH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_REFRESH_COOKIE_SAMESITE
+        value: lax
+      - key: CORS_ORIGINS
+        value: '["https://ordura.vercel.app","https://ordura-wassali.vercel.app","https://ordura-luqma.vercel.app"]'
+      - key: APP_DATABASE_URL
+        sync: false
+      - key: WORKER_QUEUE_DATABASE_URL
+        sync: false
+      - key: WORKER_PARSE_DATABASE_URL
+        sync: false
+      - key: WORKER_APPLY_DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: PARTNER_KEY_PEPPER_V1
+        sync: false
+      - key: INTAKE_PRODUCTION_KEYS_JSON
+        sync: false

@@ -79,6 +79,14 @@ def upgrade() -> None:
             v_missing_roles INTEGER;
             v_bad_role_attrs INTEGER;
             v_bad_memberships INTEGER;
+            v_managed_pg17 boolean :=
+                pg_catalog.current_setting('ordura.managed_pg17_migrations', true) IS NOT DISTINCT FROM 'on'
+                AND pg_catalog.current_database() = 'postgres'
+                AND pg_catalog.current_setting('server_version_num')::integer BETWEEN 170000 AND 179999
+                AND EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_roles
+                    WHERE oid = 10 AND rolname = 'supabase_admin' AND rolsuper
+                );
             v_expected_memberships INTEGER;
         BEGIN
             IF current_user <> 'ordura_migrator' THEN
@@ -165,7 +173,21 @@ def upgrade() -> None:
                 AND am.inherit_option = false
                 AND am.set_option = true
                 AND am.admin_option = false
-            );
+            )
+              AND NOT (
+                  v_managed_pg17
+                  AND r.rolname IN (
+                      'ordura_migrator', 'ordura_definer_order_core', 'ordura_definer_releaser',
+                      'ordura_app', 'ordura_worker_queue', 'ordura_worker_parse', 'ordura_worker_apply'
+                  )
+                  AND m.rolname = 'postgres'
+                  AND m.rolcreaterole
+                  AND NOT m.rolsuper
+                  AND am.grantor = 10
+                  AND am.admin_option
+                  AND NOT am.inherit_option
+                  AND NOT am.set_option
+              );
 
             IF v_bad_memberships > 0 THEN
                 RAISE EXCEPTION 'FAIL-CLOSED 002 GUARD: Found % unauthorized role membership(s) in pg_auth_members.', v_bad_memberships;

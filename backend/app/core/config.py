@@ -1,13 +1,14 @@
 import ipaddress
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Optional, Union
 from urllib.parse import quote_plus, urlsplit
 
 from pydantic import Field, ValidationError, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
-from sqlalchemy.engine.url import make_url
+from sqlalchemy.engine.url import URL, make_url
 
 from backend.app.core.exceptions import ConfigurationError, WorkerDatabaseGuardError
 
@@ -337,6 +338,29 @@ def normalize_async_database_url(url: str) -> str:
     return cleaned
 
 
+def is_supabase_session_pooler(url: URL) -> bool:
+    return (
+        url.port == 5432
+        and url.database == "postgres"
+        and re.fullmatch(r"aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com", url.host or "") is not None
+        and url.query.get("ssl") in ("require", "verify-full")
+        and set(url.query) == {"ssl"}
+    )
+
+
+def database_login_role(url: URL) -> str | None:
+    """Supavisor routes by role.project_ref, while PostgreSQL authenticates the role."""
+    username = url.username or ""
+    if (url.host or "").endswith(".pooler.supabase.com"):
+        if not is_supabase_session_pooler(url):
+            return None
+        role, separator, project_ref = username.partition(".")
+        if separator and re.fullmatch(r"[a-z0-9]{20}", project_ref):
+            return role
+        return None
+    return url.username
+
+
 def validate_app_database_url(raw_url: Optional[str]) -> str:
     """
     Validates and normalizes `APP_DATABASE_URL` in strict fail-closed mode (F-14).
@@ -371,7 +395,7 @@ def validate_app_database_url(raw_url: Optional[str]) -> str:
             f"('postgresql' or 'postgresql+asyncpg'), got '{driver or '<missing>'}'."
         )
 
-    username = parsed.username
+    username = database_login_role(parsed)
     if username != REQUIRED_APP_DB_ROLE:
         role_label = username if username else "<missing>"
         raise RuntimeError(
@@ -435,7 +459,7 @@ def validate_worker_database_url(
             f"('postgresql' or 'postgresql+asyncpg'), got '{driver or '<missing>'}'."
         )
 
-    username = parsed.username
+    username = database_login_role(parsed)
     if username != expected_role:
         role_label = username if username else "<missing>"
         raise WorkerDatabaseGuardError(
@@ -522,7 +546,9 @@ class Settings(BaseSettings):
 
     # Dev-Only Mock Partner Authentication (`UD-P2-02 Approved Option A` — Production Fail-Closed)
     ALLOW_DEV_MOCK_PARTNER_AUTH: bool = False
+    EMBED_WORKERS_IN_API: bool = False
     DEV_MOCK_PARTNER_CREDENTIALS_JSON: str = ""
+    INTAKE_PRODUCTION_KEYS_JSON: str = Field(default="", repr=False)
 
     # Worker Lifecycle & Maintenance Timing Defaults (`Ingestion Pipeline v0.3.1.1 §6.5`, `LK-8`)
     WORKER_LEASE_SECONDS: int = 60

@@ -51,6 +51,7 @@ DEV_AUTH_PROTOCOL_VERSION: str = "ORDURA-DEV-AUTH-v1"
 IDM5_FINGERPRINT_VERSION: str = "ORDURA-IDM5-FINGERPRINT-v1"
 
 HEADER_DEV_SENDER: str = "x-ordura-dev-sender"
+HEADER_PROD_KEY_ID: str = "x-ordura-key-id"
 HEADER_TIMESTAMP: str = "x-ordura-timestamp"
 HEADER_DELIVERY_ID: str = "x-ordura-delivery-id"
 HEADER_SIGNATURE: str = "x-ordura-signature"
@@ -58,6 +59,7 @@ HEADER_SIGNATURE: str = "x-ordura-signature"
 REQUIRED_AUTH_HEADERS: frozenset[str] = frozenset(
     {
         HEADER_DEV_SENDER,
+        HEADER_PROD_KEY_ID,
         HEADER_TIMESTAMP,
         HEADER_DELIVERY_ID,
         HEADER_SIGNATURE,
@@ -80,6 +82,7 @@ ALLOWED_FILTERED_HEADERS: frozenset[str] = frozenset(
 SECURITY_CRITICAL_HEADERS: frozenset[str] = frozenset(
     {
         HEADER_DEV_SENDER,
+        HEADER_PROD_KEY_ID,
         HEADER_TIMESTAMP,
         HEADER_DELIVERY_ID,
         HEADER_SIGNATURE,
@@ -147,10 +150,9 @@ class NonEmptyGetBodyError(Exception):
 
 
 @dataclass(frozen=True)
-class DevMockSenderBinding:
+class SenderBinding:
     """
-    Trusted server-side credential binding loaded from `DEV_MOCK_PARTNER_CREDENTIALS_JSON`.
-    Redacts `dev_secret` in `repr()` to prevent accidental leakage into logs or tracebacks.
+    Trusted server-side integration binding with redacted key material.
     """
 
     sender_id: str
@@ -161,11 +163,14 @@ class DevMockSenderBinding:
 
     def __repr__(self) -> str:
         return (
-            f"DevMockSenderBinding(sender_id={self.sender_id!r}, "
+            f"SenderBinding(sender_id={self.sender_id!r}, "
             f"tenant_id={str(self.tenant_id)!r}, "
             f"integration_id={str(self.integration_id)!r}, "
             f"source_code={self.source_code!r}, dev_secret='***REDACTED***')"
         )
+
+
+DevMockSenderBinding = SenderBinding
 
 
 @dataclass(frozen=True)
@@ -670,6 +675,77 @@ def verify_dev_mock_request(
     return binding, delivery_id, filtered_headers
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for name, value in pairs:
+        if name in result:
+            raise ValueError("Duplicate webhook configuration field.")
+        result[name] = value
+    return result
+
+
+def verify_production_request(
+    *,
+    settings_obj: Settings,
+    method: str,
+    request_target: str,
+    raw_headers: Sequence[Tuple[Any, Any]],
+    raw_body: bytes,
+    expected_source_code: str,
+    now_epoch_fn: Callable[[], float] = time.time,
+) -> tuple[SenderBinding, str, dict[str, str]]:
+    """Verify ORDURA-WEBHOOK-v1 before performing any SQL."""
+    if settings_obj.ENVIRONMENT != "production" or settings_obj.ALLOW_DEV_MOCK_PARTNER_AUTH:
+        raise IntakeAuthError("Authentication failed.")
+    headers, filtered = parse_and_filter_request_headers(raw_headers)
+    key_id = headers.get(HEADER_PROD_KEY_ID, "")
+    timestamp = headers.get(HEADER_TIMESTAMP, "")
+    delivery_id = headers.get(HEADER_DELIVERY_ID, "")
+    signature = headers.get(HEADER_SIGNATURE, "")
+    if (
+        method != "POST"
+        or HEADER_DEV_SENDER in headers
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", key_id)
+        or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", delivery_id)
+        or not re.fullmatch(r"[1-9][0-9]{0,14}", timestamp)
+        or not _LOWER_HEX_64_RE.fullmatch(signature)
+        or abs(now_epoch_fn() - int(timestamp)) > settings_obj.INTAKE_TIMESTAMP_SKEW_WINDOW_SECONDS
+    ):
+        raise IntakeAuthError("Authentication failed.")
+
+    try:
+        keys = json.loads(settings_obj.INTAKE_PRODUCTION_KEYS_JSON, object_pairs_hook=_unique_json_object)
+        entry = keys[key_id]
+        secret = entry["secret"]
+        tenant_id = uuid.UUID(entry["tenant_id"])
+        integration_id = uuid.UUID(entry["integration_id"])
+        source_code = entry["source_code"]
+        if (
+            not isinstance(secret, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", secret)
+            or source_code != expected_source_code
+            or not _SOURCE_CODE_RE.fullmatch(source_code)
+            or any(other_id != key_id and other["secret"] == secret for other_id, other in keys.items())
+        ):
+            raise ValueError("Invalid webhook binding.")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise IntakeAuthError("Authentication failed.") from None
+
+    signing_input = encode_length_prefixed_parts((
+        b"ORDURA-WEBHOOK-v1",
+        key_id.encode("ascii"),
+        b"POST",
+        request_target.encode("ascii"),
+        timestamp.encode("ascii"),
+        delivery_id.encode("ascii"),
+        raw_body,
+    ))
+    expected = hmac.new(bytes.fromhex(secret), signing_input, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise IntakeAuthError("Authentication failed.")
+    return SenderBinding(key_id, tenant_id, integration_id, source_code, secret), delivery_id, filtered
+
+
 # =============================================================================
 # 7. Process-Local Rate Limiter (`Pipeline A9` — Single-Process MVP Control)
 # =============================================================================
@@ -1003,7 +1079,8 @@ class IntakeService:
             raise PayloadTooLargeError(cfg.INTAKE_MAX_PAYLOAD_BYTES)
 
         # 2. Signed request & credential verification
-        binding, delivery_id, filtered_headers = verify_dev_mock_request(
+        verifier = verify_production_request if cfg.ENVIRONMENT == "production" else verify_dev_mock_request
+        binding, delivery_id, filtered_headers = verifier(
             settings_obj=cfg,
             method="POST",
             request_target=request_target,

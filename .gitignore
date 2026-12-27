@@ -56,5 +56,9 @@ scratch/
 *.db
 *.sqlite3
 *.sql
+!scripts/supabase_preflight.sql
+!scripts/supabase_step1_bootstrap_roles.sql
+!scripts/supabase_step2_post_001_cleanup.sql
+!scripts/supabase_step3_auth_definer.sql
 *.dump
 

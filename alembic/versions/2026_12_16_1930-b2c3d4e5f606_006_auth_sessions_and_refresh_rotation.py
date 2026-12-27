@@ -113,6 +113,14 @@ def upgrade() -> None:
             v_bad_roles INTEGER;
             v_valid_auth_definer_membership INTEGER;
             v_stray_auth_definer_membership INTEGER;
+            v_managed_pg17 boolean :=
+                pg_catalog.current_setting('ordura.managed_pg17_migrations', true) IS NOT DISTINCT FROM 'on'
+                AND pg_catalog.current_database() = 'postgres'
+                AND pg_catalog.current_setting('server_version_num')::integer BETWEEN 170000 AND 179999
+                AND EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_roles
+                    WHERE oid = 10 AND rolname = 'supabase_admin' AND rolsuper
+                );
         BEGIN
             IF current_user <> 'ordura_migrator' THEN
                 RAISE EXCEPTION 'FAIL-CLOSED 006 GUARD: Migration must run as ordura_migrator, got %', current_user;
@@ -212,6 +220,17 @@ def upgrade() -> None:
                   AND am.inherit_option = false
                   AND am.set_option = true
                   AND am.admin_option = false
+              )
+              AND NOT (
+                  v_managed_pg17
+                  AND r.rolname = 'ordura_definer_auth'
+                  AND m.rolname = 'postgres'
+                  AND m.rolcreaterole
+                  AND NOT m.rolsuper
+                  AND am.grantor = 10
+                  AND am.admin_option
+                  AND NOT am.inherit_option
+                  AND NOT am.set_option
               );
 
             IF v_stray_auth_definer_membership > 0 THEN

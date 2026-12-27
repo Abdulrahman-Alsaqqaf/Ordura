@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import os
 from typing import Optional
 import uuid
 
@@ -29,7 +28,7 @@ from backend.app.adapters.outbound.registry import (
     DEFAULT_OUTBOUND_ADAPTER_REGISTRY,
     OutboundAdapterRegistry,
 )
-from backend.app.core.config import settings
+from backend.app.core.config import REQUIRED_WORKER_QUEUE_ROLE, Settings, resolve_worker_database_url, settings
 from backend.app.core.database import create_role_async_engine
 from backend.app.services.outbound_sync_service import (
     OutboundSyncService,
@@ -123,32 +122,33 @@ async def run_outbound_forever(
     worker_id: str,
     poll_interval: float = 0.5,
     max_idle_interval: float = 3.0,
+    stop_event: asyncio.Event | None = None,
+    settings_obj: Settings | None = None,
 ) -> None:
-    wq_url = os.environ.get("WORKER_QUEUE_DATABASE_URL", "").strip()
-    if not wq_url:
-        raise RuntimeError("WORKER_QUEUE_DATABASE_URL is required for outbound_sync_worker.")
-    engine = create_role_async_engine(wq_url)
+    wq_url = resolve_worker_database_url(
+        expected_role=REQUIRED_WORKER_QUEUE_ROLE, settings_obj=settings_obj
+    )
+    engine = create_role_async_engine(wq_url, settings_obj=settings_obj)
+    stop = stop_event if stop_event is not None else asyncio.Event()
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     idle_sleep = poll_interval
     try:
         async with httpx.AsyncClient(timeout=settings.OUTBOUND_SYNC_TIMEOUT_SECONDS) as client:
-            while True:
+            while not stop.is_set():
                 try:
                     summary = await run_outbound_once(
                         session_factory, worker_id=worker_id, http_client=client
                     )
                 except asyncio.CancelledError:
                     raise
-                except Exception as exc:
-                    logger.warning(
-                        "Outbound sync iteration failed transiently (worker=%s): %s",
-                        worker_id,
-                        exc,
-                    )
-                    await asyncio.sleep(poll_interval)
-                    continue
+                except Exception:
+                    logger.warning("Outbound sync iteration failed (worker=%s)", worker_id)
+                    summary = None
                 if summary is None:
-                    await asyncio.sleep(idle_sleep)
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=idle_sleep)
+                    except TimeoutError:
+                        pass
                     idle_sleep = min(max_idle_interval, idle_sleep * 1.5)
                 else:
                     idle_sleep = poll_interval

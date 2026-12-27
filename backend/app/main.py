@@ -16,10 +16,16 @@ async def lifespan(app: FastAPI):
     # Startup: re-validate active security invariants fail-closed before serving traffic
     active_settings: Settings = getattr(app.state, "settings", settings)
     validate_production_fail_closed(active_settings)
-    # Engine remains lazily initialized on first connect
-    yield
-    # Shutdown: cleanly dispose of database connection pools
-    await engine.dispose()
+    try:
+        if active_settings.EMBED_WORKERS_IN_API:
+            from backend.app.core.embedded_workers import embedded_workers
+
+            async with embedded_workers(active_settings):
+                yield
+        else:
+            yield
+    finally:
+        await engine.dispose()
 
 
 def create_application(settings_obj: Optional[Settings] = None) -> FastAPI:

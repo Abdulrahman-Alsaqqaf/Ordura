@@ -60,7 +60,8 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     const user = userEvent.setup();
     render_restaurant("/dashboard");
     const channels = await screen.findByLabelText("الطلبات حسب شركة التوصيل");
-    const channel = await within(channels).findByRole("button", { name: /سفرة عدن/ });
+    const channel = await within(channels).findByRole("button", { name: /تطبيق لقمة/ });
+    expect(channel.querySelector("img")).toHaveAttribute("src", "/brand/partner_b.svg");
     const recent = within(screen.getByLabelText("أحدث الطلبات"));
     expect(recent.getByText("MPA-2026-1001")).toBeVisible();
     await user.click(channel);

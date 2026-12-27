@@ -47,7 +47,7 @@ const ELIGIBLE_STORE_INACTIVE_INTEGRATION: TrustedStoreDTO = {
   integration_id: MOCK_IDS.integrationAlphaBInactive,
   source_id: MOCK_IDS.partnerB,
   source_code: "mock_partner_b",
-  source_name: "سفرة عدن",
+  source_name: "تطبيق لقمة",
   external_store_id: "STORE-ALP-B-INFO",
   is_active: true,
   branch_is_active: true,

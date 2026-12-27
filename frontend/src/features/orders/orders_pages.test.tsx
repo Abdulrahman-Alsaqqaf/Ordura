@@ -131,10 +131,10 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
     const branchSelect = screen.getByLabelText(/^الفرع$/);
     expect(branchSelect).toHaveTextContent(/TIZ-JML-02.*غير نشط/);
 
-    // Source filter lists ONLY active integrations (تطبيق وصّلي, NOT inactive سفرة عدن)
+    // Source filter lists ONLY active integrations (تطبيق وصّلي, NOT inactive تطبيق لقمة)
     const sourceSelect = screen.getByLabelText(/شركة التوصيل/i);
     expect(sourceSelect).toHaveTextContent("تطبيق وصّلي");
-    expect(sourceSelect).not.toHaveTextContent("سفرة عدن");
+    expect(sourceSelect).not.toHaveTextContent("تطبيق لقمة");
 
     // Multi-select canonical statuses -> repeated ?status=... query params (never CSV)
     await user.click(screen.getByRole("button", { name: /^قيد التحضير$/ }));
@@ -991,7 +991,7 @@ describe("F5.4 Priority 2 — Operational Copy & Collapsible Technical Details (
     });
     const header = heading.closest("header");
     expect(header).not.toBeNull();
-    expect(within(header!).getByText("سفرة عدن")).toBeInTheDocument();
+    expect(within(header!).getByText("تطبيق لقمة")).toBeInTheDocument();
     expect(within(header!).getByText(/أصناف/)).toBeInTheDocument();
     expect(within(header!).getByText("للقراءة فقط")).toBeInTheDocument();
     expect(within(header!).getByText("الإجمالي النهائي")).toBeInTheDocument();

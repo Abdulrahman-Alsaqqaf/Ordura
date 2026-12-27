@@ -64,7 +64,7 @@ const SAMPLE_STORES: readonly TrustedStoreDTO[] = [
     integration_id: MOCK_IDS.integrationAlphaBInactive,
     source_id: MOCK_IDS.partnerB,
     source_code: "mock_partner_b",
-    source_name: "سفرة عدن",
+    source_name: "تطبيق لقمة",
     branch_id: MOCK_IDS.branchAlpha01,
     branch_code: "SAN-HDA-01",
     branch_name: "فرع حدة — صنعاء",
@@ -271,7 +271,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
 
     // Store with active store + active branch + INACTIVE integration -> STILL eligible & Create allowed
     const createInactiveIntegrationB = screen.getByRole("button", {
-      name: /إضافة ربط للمتجر STORE-ALP-B-01 — سفرة عدن/i,
+      name: /إضافة ربط للمتجر STORE-ALP-B-01 — تطبيق لقمة/i,
     });
     expect(screen.getByText(/التكامل: غير نشط \(معلوماتي\)/i)).toBeInTheDocument();
     await user.click(createInactiveIntegrationB);
@@ -414,7 +414,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
         integration_id: MOCK_IDS.integrationAlphaBInactive,
         source_id: MOCK_IDS.partnerB,
         source_code: "mock_partner_b",
-        source_name: "سفرة عدن",
+        source_name: "تطبيق لقمة",
         branch_id: MOCK_IDS.branchAlpha01,
         branch_code: "SAN-HDA-01",
         branch_name: "فرع حدة — صنعاء",
@@ -460,7 +460,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     await user.click(storesToggle);
 
     const filterBBtn = await screen.findByRole("button", {
-      name: `تصفية الروابط للمتجر ${sharedStoreId} — سفرة عدن`,
+      name: `تصفية الروابط للمتجر ${sharedStoreId} — تطبيق لقمة`,
     });
     const filterABtn = screen.getByRole("button", {
       name: `تصفية الروابط للمتجر ${sharedStoreId} — تطبيق وصّلي`,
@@ -477,7 +477,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
 
     expect(
       await screen.findByRole("button", {
-        name: `إلغاء تصفية المتجر ${sharedStoreId} — سفرة عدن`,
+        name: `إلغاء تصفية المتجر ${sharedStoreId} — تطبيق لقمة`,
       }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(filterABtn).toHaveAttribute("aria-pressed", "false");
@@ -1304,7 +1304,7 @@ describe("F4.4 — Axis D: Activation / Deactivation Dialog (PartnerMappingToggl
       integration_id: MOCK_IDS.integrationAlphaBInactive,
       source_id: MOCK_IDS.partnerB,
       source_code: "mock_partner_b",
-      source_name: "سفرة عدن",
+      source_name: "تطبيق لقمة",
       external_store_id: "STORE-ALP-B-01",
       external_item_id: "B-007-OLD",
       is_active: false,

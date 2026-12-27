@@ -12,6 +12,7 @@ export interface PartnerMonogramProps {
 
 const partnerLogos = new Map([
   ["mock_partner_a", "/brand/partner_a.svg"],
+  ["mock_partner_b", "/brand/partner_b.svg"],
   ["partner_a", "/brand/partner_a.svg"],
   ["luqma", "/brand/partner_b.svg"],
   ["wassali", "/brand/partner_a.svg"],

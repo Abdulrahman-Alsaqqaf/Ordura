@@ -261,12 +261,12 @@ export function AppShell() {
                   aria-label={isCompactRail ? item.labelAr : undefined}
                   className={({ isActive }) =>
                     cn(
-                      "group relative flex items-center rounded-[var(--primitive-radius-sm)] text-sm font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
+                      "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-sm font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
                       isCompactRail
                         ? "mx-auto h-9 w-9 justify-center"
-                        : "min-h-[2.375rem] justify-between gap-2 px-2.5 py-1.5",
+                        : "min-h-10 pointer-coarse:min-h-11 justify-between gap-2 px-2.5 py-1.5",
                       isActive
-                        ? "bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)] font-semibold before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-[var(--color-action-primary)]"
+                        ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)] font-semibold"
                         : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]",
                     )
                   }
@@ -281,7 +281,7 @@ export function AppShell() {
                     {!isCompactRail ? <span className="truncate">{item.labelAr}</span> : null}
                   </span>
                   {!isCompactRail && item.isComingSoon ? (
-                    <span className="text-xs text-[var(--color-text-muted)]">قريباً</span>
+                    <span className="text-xs">قريباً</span>
                   ) : null}
                 </NavLink>
               );

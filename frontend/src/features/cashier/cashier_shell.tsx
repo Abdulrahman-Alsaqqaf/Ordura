@@ -1,4 +1,4 @@
-import { ArrowRight, BellRing, Clock, ListOrdered, LogOut, ReceiptText, Tags, Wallet } from "lucide-react";
+import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, ReceiptText, Tags, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
@@ -15,6 +15,43 @@ const CASHIER_TABS = [
 ] as const;
 
 const CLOCK_REFRESH_MS = 15_000;
+
+function FullscreenButton() {
+  const [active, setActive] = useState(Boolean(document.fullscreenElement));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const update = () => setActive(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+
+  if (!document.fullscreenEnabled) return null;
+  const label = active ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+  const Icon = active ? Minimize : Maximize;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        className="hidden size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--color-rail-hover)] sm:inline-flex"
+        onClick={async () => {
+          setFailed(false);
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+          } catch {
+            setFailed(true);
+          }
+        }}
+      >
+        <Icon aria-hidden="true" className="size-4" />
+      </button>
+      {failed && <span role="alert" className="text-xs">تعذّر تغيير وضع الشاشة</span>}
+    </>
+  );
+}
 
 function CashierLiveClock() {
   const [nowIso, setNowIso] = useState(() => new Date().toISOString());
@@ -66,7 +103,7 @@ export function CashierShell() {
       </a>
 
       {/* Navy #0B2E3B Horizontal Command Header with Orange #F97316 Accent */}
-      <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b-2 border-[var(--primitive-orange-500)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
+      <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-rail-border)] shadow-[var(--elevation-raised)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
         <div className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 py-1.5 min-[380px]:gap-x-4 min-[380px]:px-4 sm:px-5 xl:py-0">
           <div className="flex flex-1 xl:flex-none items-center gap-2 min-w-0">
             <OrduraLogo variant="app-mark" size="md" product="cashier" className="max-[380px]:hidden" decorative />
@@ -93,7 +130,7 @@ export function CashierShell() {
                   cn(
                     "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg xl:flex-none max-sm:whitespace-normal max-sm:px-1 max-sm:text-center sm:whitespace-nowrap border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-orange-400)] focus-visible:ring-inset sm:px-3 sm:text-sm",
                     isActive
-                      ? "border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-[var(--color-rail-highlight)]"
+                      ? "border-transparent bg-[var(--primitive-orange-400)] text-[var(--primitive-navy-950)]"
                       : "border-transparent hover:bg-[var(--color-rail-hover)] text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)]",
                   )
                 }
@@ -106,6 +143,7 @@ export function CashierShell() {
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <CashierLiveClock />
+            <FullscreenButton />
 
             {user?.role === "CASHIER" ? (
               <Link
@@ -146,14 +184,14 @@ export function CashierShell() {
       {/* Mandatory POS Separation Strip */}
       <div
         role="note"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] px-4 py-2 text-xs font-semibold text-[var(--color-text-brand)] sm:px-5"
+        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-b border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] px-4 py-2 text-xs font-semibold text-[var(--color-text-brand)] sm:px-5"
       >
         <span className="inline-flex items-center gap-1.5">
           <ReceiptText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع (POS) والمبيعات المحلية.
+          طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع (POS).
         </span>
         <span className="text-xs font-medium">
-          وضع التشغيل والتسويات المالية · المزامنة الصادرة مع الشركاء غير مفعّلة هنا
+          المزامنة الصادرة مع الشركاء غير مفعّلة هنا
         </span>
       </div>
 

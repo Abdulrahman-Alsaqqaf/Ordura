@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Luqmah logo">
+  <rect width="64" height="64" rx="18" fill="#059669"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#d1fae5" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M14 40h36" stroke="#fde68a" stroke-width="3.8" stroke-linecap="round"/>
+  <path d="M18 36a14 14 0 0 1 28 0" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round"/>
+  <circle cx="32" cy="18" r="3.4" fill="#fde68a"/>
+  <path d="M22 46h20" stroke="#d1fae5" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

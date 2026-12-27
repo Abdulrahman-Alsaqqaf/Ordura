@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/api_error";
@@ -53,6 +54,21 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     expect(variants).toHaveLength(7);
     expect(new Set(variants).size).toBe(7);
     expect(variants).not.toContain("brand");
+  });
+
+  it("filters recent orders by channel and restores the combined list", async () => {
+    const user = userEvent.setup();
+    render_restaurant("/dashboard");
+    const channels = await screen.findByLabelText("الطلبات حسب شركة التوصيل");
+    const channel = await within(channels).findByRole("button", { name: /سفرة عدن/ });
+    const recent = within(screen.getByLabelText("أحدث الطلبات"));
+    expect(recent.getByText("MPA-2026-1001")).toBeVisible();
+    await user.click(channel);
+    expect(channel).toHaveAttribute("aria-pressed", "true");
+    expect(recent.queryByText("MPA-2026-1001")).toBeNull();
+    expect(recent.getByText("MPB-2026-2004")).toBeVisible();
+    await user.click(recent.getByRole("button", { name: "إلغاء تصفية الشركة" }));
+    expect(recent.getByText("MPA-2026-1001")).toBeVisible();
   });
 
   it("renders grounded Dashboard metrics, status distribution, and recent orders without raw field names or fabricated KPIs", async () => {

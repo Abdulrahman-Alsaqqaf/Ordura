@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Wassily logo">
+  <rect width="64" height="64" rx="18" fill="#ea580c"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2"/>
+  <path d="M16 36h18l8-11h6v17h-4" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 24h18M16 30h12" stroke="#ffedd5" stroke-width="3.8" stroke-linecap="round"/>
+  <circle cx="24" cy="45" r="5" fill="#c2410c" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="43" cy="45" r="5" fill="#c2410c" stroke="#ffffff" stroke-width="3"/>
+</svg>

@@ -306,13 +306,18 @@ class CatalogService:
         payload: MenuItemCreateRequest,
         *,
         verify_role: bool = False,
+        permission_verified: bool = False,
+        commit: bool = True,
     ) -> MenuItemDTO:
         """
         Creates a new tenant-owned menu item using SQLAlchemy Core `INSERT` strictly over
         the 6 columns granted to `ordura_app` in Migration 005 (`tenant_id` derived exclusively
         from `principal.tenant_id`).
         """
-        _validate_write_principal(principal)
+        if not permission_verified:
+            _validate_write_principal(principal)
+        else:
+            _validate_read_principal(principal)
         await _ensure_tenant_catalog_context(db, principal.tenant_id, verify_role=verify_role)
 
         insert_values: dict[str, Any] = {
@@ -333,7 +338,8 @@ class CatalogService:
         try:
             res = await db.execute(stmt)
             row = res.mappings().one()
-            await db.commit()
+            if commit:
+                await db.commit()
         except IntegrityError as exc:
             await db.rollback()
             if _is_sku_unique_violation(exc):
@@ -352,13 +358,18 @@ class CatalogService:
         payload: MenuItemUpdateRequest,
         *,
         verify_role: bool = False,
+        permission_verified: bool = False,
+        commit: bool = True,
     ) -> MenuItemDTO:
         """
         Partially updates a tenant menu item (including activation/deactivation via `is_active`)
         using SQLAlchemy Core `UPDATE` strictly over the 5 columns granted to `ordura_app` in
         Migration 005. NEVER emits `id`, `tenant_id`, `created_at`, or `updated_at` in `SET`.
         """
-        _validate_write_principal(principal)
+        if not permission_verified:
+            _validate_write_principal(principal)
+        else:
+            _validate_read_principal(principal)
         await _ensure_tenant_catalog_context(db, principal.tenant_id, verify_role=verify_role)
 
         requested_fields = set(payload.model_fields_set)
@@ -391,7 +402,8 @@ class CatalogService:
             if row is None:
                 await db.rollback()
                 raise CatalogItemNotFoundError("Catalog menu item not found.")
-            await db.commit()
+            if commit:
+                await db.commit()
         except IntegrityError as exc:
             await db.rollback()
             if _is_sku_unique_violation(exc):

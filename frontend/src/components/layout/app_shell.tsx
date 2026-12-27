@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  Activity,
   BarChart3,
   BookOpen,
   Building2,
@@ -12,9 +13,12 @@ import {
   Menu,
   PanelRightClose,
   PanelRightOpen,
+  Percent,
   Radio,
   ReceiptText,
+  Tag,
   TrendingUp,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -54,9 +58,19 @@ const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/dashboard", labelAr: "نظرة عامة", icon: LayoutDashboard },
   { to: "/orders", labelAr: "الطلبات", icon: ClipboardList },
   { to: "/catalog/items", labelAr: "الكتالوج الموحد", icon: BookOpen },
+  { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
+  { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
+  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
   { to: "/catalog/mappings", labelAr: "روابط الشركاء", icon: Link2 },
   { to: "/branches", labelAr: "الفروع", icon: Building2 },
   { to: "/integrations", labelAr: "القنوات النشطة", icon: Radio },
+  { to: "/settings/users", labelAr: "المستخدمون والصلاحيات", icon: Users },
+];
+
+const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
+  { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
+  { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
+  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
 ];
 
 const UPCOMING_NAV_ITEMS: readonly ShellNavItem[] = [
@@ -110,8 +124,20 @@ function resolve_route_breadcrumbs(pathname: string): readonly BreadcrumbEntry[]
       { labelAr: "تفاصيل الصنف" },
     ];
   }
+  if (pathname === "/catalog/pricing") {
+    return [{ labelAr: "الكتالوج" }, { labelAr: "الأسعار والتوفر" }];
+  }
+  if (pathname === "/catalog/promotions") {
+    return [{ labelAr: "الكتالوج" }, { labelAr: "العروض" }];
+  }
+  if (pathname === "/catalog/sync") {
+    return [{ labelAr: "الكتالوج" }, { labelAr: "مزامنة الشركاء" }];
+  }
   if (pathname === "/catalog/mappings") {
     return [{ labelAr: "الكتالوج" }, { labelAr: "روابط الشركاء" }];
+  }
+  if (pathname === "/settings/users") {
+    return [{ labelAr: "الإدارة" }, { labelAr: "المستخدمون والصلاحيات" }];
   }
   if (pathname === "/branches") {
     return [{ labelAr: "المطعم" }, { labelAr: "الفروع" }];
@@ -330,8 +356,15 @@ export function AppShell() {
             isCompactRail ? "space-y-2 overflow-visible px-2" : "space-y-5 overflow-y-auto px-3",
           )}
         >
-          {renderNavSection("operations", "العمليات والكتالوج", PRIMARY_NAV_ITEMS, isCompactRail)}
-          {renderNavSection("upcoming", "مراحل قادمة", UPCOMING_NAV_ITEMS, isCompactRail)}
+          {renderNavSection(
+            "operations",
+            "العمليات والكتالوج",
+            user?.role === "CASHIER" ? CASHIER_ACCESSIBLE_NAV_ITEMS : PRIMARY_NAV_ITEMS,
+            isCompactRail,
+          )}
+          {user?.role === "CASHIER"
+            ? null
+            : renderNavSection("upcoming", "مراحل قادمة", UPCOMING_NAV_ITEMS, isCompactRail)}
         </nav>
 
         {/* Product Switcher to Independent Cashier Workspace + Collapse Toggle */}

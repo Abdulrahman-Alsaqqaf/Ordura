@@ -148,9 +148,9 @@ export function RestaurantDashboardPage() {
       {/* Open Hairline Metric Strip (Zero floating shadow cards) */}
       <section
         aria-label="ملخص المؤشرات التشغيلية"
-        className="grid grid-cols-1 divide-y divide-[var(--color-border-subtle)] border-y border-[var(--color-border-default)] bg-[var(--color-bg-surface)] sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4"
+        className="grid grid-cols-2 overflow-hidden rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] xl:grid-cols-4"
       >
-        <div className="space-y-1 px-5 py-4 sm:border-e sm:border-b sm:border-[var(--color-border-subtle)] xl:border-b-0">
+        <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-e border-b border-[var(--color-border-subtle)] xl:border-b-0">
           <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">إجمالي الطلبات</p>
           {isLoading ? (
             <Skeleton className="h-7 w-16" />
@@ -170,7 +170,7 @@ export function RestaurantDashboardPage() {
           </p>
         </div>
 
-        <div className="space-y-1 px-5 py-4 sm:border-b sm:border-[var(--color-border-subtle)] xl:border-e xl:border-b-0">
+        <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-brand-subtle)] xl:border-e xl:border-b-0">
           <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">طلبات نشطة حالياً</p>
           {isLoading ? (
             <Skeleton className="h-7 w-16" />
@@ -186,7 +186,7 @@ export function RestaurantDashboardPage() {
           </p>
         </div>
 
-        <div className="space-y-1 px-5 py-4 sm:border-e sm:border-[var(--color-border-subtle)]">
+        <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5 border-e border-[var(--color-border-subtle)]">
           <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">
             تنبيهات جودة أو تعارض
           </p>
@@ -204,7 +204,7 @@ export function RestaurantDashboardPage() {
           </p>
         </div>
 
-        <div className="space-y-1 px-5 py-4">
+        <div className="min-w-0 space-y-1 px-3 py-4 sm:px-5">
           <p className="m-0 text-xs font-medium text-[var(--color-text-muted)]">الفروع والقنوات</p>
           {branchesQuery.isPending ? (
             <Skeleton className="h-7 w-24" />
@@ -330,7 +330,7 @@ export function RestaurantDashboardPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-start text-sm">
+                <table className="recent-orders w-full border-collapse text-start text-sm">
                   <thead>
                     <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] text-xs font-semibold text-[var(--color-text-secondary)]">
                       <th scope="col" className="px-4 py-2.5 text-start whitespace-nowrap">

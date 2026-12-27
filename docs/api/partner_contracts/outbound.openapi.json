@@ -1,0 +1,719 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ORDURA Partner Simulator Receivers",
+    "version": "0.1.0-draft",
+    "description": "S2 external contract. See partner_simulator_contract.md for capability and legacy compatibility details."
+  },
+  "security": [
+    {
+      "PartnerSyncToken": []
+    }
+  ],
+  "paths": {
+    "/api/sim/{brand}/sync/order-status": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/brand"
+        },
+        {
+          "$ref": "#/components/parameters/Idempotency-Key"
+        },
+        {
+          "$ref": "#/components/parameters/X-Correlation-ID"
+        }
+      ],
+      "post": {
+        "operationId": "receiveOrderStatusUpdate",
+        "summary": "Update order status",
+        "description": "Requires a persistent partner store.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sync200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Sync400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Sync401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Sync404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Sync413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Sync415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Sync422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Sync503"
+          }
+        }
+      }
+    },
+    "/api/sim/{brand}/sync/catalog": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/brand"
+        },
+        {
+          "$ref": "#/components/parameters/Idempotency-Key"
+        },
+        {
+          "$ref": "#/components/parameters/X-Correlation-ID"
+        }
+      ],
+      "post": {
+        "operationId": "receiveCatalogUpdate",
+        "summary": "Sync catalog, price or availability",
+        "description": "Partner A accepts item deltas up to 100. Partner B accepts catalog payloads of up to 50 items.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sync200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Sync400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Sync401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Sync404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Sync413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Sync415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Sync422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Sync503"
+          }
+        }
+      }
+    },
+    "/api/sim/{brand}/sync/promotions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/brand"
+        },
+        {
+          "$ref": "#/components/parameters/Idempotency-Key"
+        },
+        {
+          "$ref": "#/components/parameters/X-Correlation-ID"
+        }
+      ],
+      "post": {
+        "operationId": "receivePromotionUpdate",
+        "summary": "Sync a native promotion",
+        "description": "Partner B returns CAPABILITY_UNSUPPORTED and relies on catalog price overrides for supported workflows.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sync200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Sync400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Sync401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Sync404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Sync413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Sync415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Sync422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Sync503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "PartnerSyncToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Partner-Sync-Token"
+      }
+    },
+    "schemas": {
+      "OrderStatusUpdate": {
+        "type": "object",
+        "required": [
+          "external_store_id",
+          "externalOrderId",
+          "orduraOrderId",
+          "operationalStatus",
+          "version",
+          "occurredAtIso"
+        ],
+        "properties": {
+          "external_store_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "externalOrderId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "orduraOrderId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operationalStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_RESTAURANT",
+              "ACCEPTED",
+              "PREPARING",
+              "READY_FOR_PICKUP",
+              "HANDED_TO_COURIER",
+              "REJECTED",
+              "CANCELLED_EXCEPTION"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "occurredAtIso": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "CatalogUpdate": {
+        "type": "object",
+        "required": [
+          "external_store_id",
+          "syncVersion",
+          "items"
+        ],
+        "properties": {
+          "external_store_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            },
+            "maxItems": 100
+          }
+        }
+      },
+      "CatalogItem": {
+        "type": "object",
+        "required": [
+          "canonicalMenuItemId",
+          "internalSku",
+          "externalItemId",
+          "nameAr",
+          "descriptionAr",
+          "categoryAr",
+          "basePriceMinor",
+          "channelPriceMinor",
+          "isPublished",
+          "isAvailable",
+          "branchIds",
+          "modifiers",
+          "syncVersion"
+        ],
+        "properties": {
+          "canonicalMenuItemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "internalSku": {
+            "type": "string",
+            "minLength": 1
+          },
+          "externalItemId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nameAr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptionAr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "categoryAr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isPopular": {
+            "type": "boolean"
+          },
+          "basePriceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelPriceMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isPublished": {
+            "type": "boolean"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "branchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Modifier"
+            }
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Modifier": {
+        "type": "object",
+        "required": [
+          "id",
+          "nameAr",
+          "priceDeltaMinor"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nameAr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priceDeltaMinor": {
+            "type": "integer"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "size",
+              "extra"
+            ]
+          }
+        }
+      },
+      "PromotionUpdate": {
+        "type": "object",
+        "required": [
+          "external_store_id",
+          "syncVersion",
+          "action",
+          "promotion"
+        ],
+        "properties": {
+          "external_store_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "UPSERT",
+              "EXPIRE"
+            ]
+          },
+          "promotion": {
+            "$ref": "#/components/schemas/Promotion"
+          }
+        }
+      },
+      "Promotion": {
+        "type": "object",
+        "required": [
+          "promotionId",
+          "nameAr",
+          "badgeAr",
+          "discountType",
+          "discountValue",
+          "targetItemIds",
+          "targetBranchIds",
+          "startsAtIso",
+          "endsAtIso",
+          "isActive",
+          "syncVersion"
+        ],
+        "properties": {
+          "promotionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nameAr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "badgeAr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED_AMOUNT",
+              "FIXED_PRICE"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "targetBranchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "startsAtIso": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAtIso": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Ack": {
+        "type": "object",
+        "required": [
+          "outcome",
+          "correlation_id"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "DUPLICATE_IGNORED",
+              "STALE_VERSION_IGNORED"
+            ]
+          },
+          "correlation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "appliedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "orderRef": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error",
+          "retryable",
+          "correlation_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "parameters": {
+      "brand": {
+        "name": "brand",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "partner_a",
+            "partner_b"
+          ]
+        }
+      },
+      "Idempotency-Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "X-Correlation-ID": {
+        "name": "X-Correlation-ID",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "responses": {
+      "Sync200": {
+        "description": "Applied, duplicate or stale update.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Ack"
+            }
+          }
+        }
+      },
+      "Sync400": {
+        "description": "Invalid request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync401": {
+        "description": "Invalid service token.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync404": {
+        "description": "Store or order outside the route scope.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync413": {
+        "description": "Payload exceeds the receiver limit.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync415": {
+        "description": "Unsupported media type.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync422": {
+        "description": "Unsupported capability.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Sync503": {
+        "description": "Transient failure. A client timeout can occur before any HTTP response.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional delay before retrying, in seconds."
+          }
+        }
+      }
+    }
+  }
+}

@@ -141,3 +141,54 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+/* Keep order identity, state and totals together on narrow screens. */
+@media (width < 40rem) {
+  :is(.recent-orders, .cashier-orders) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :is(.recent-orders, .cashier-orders) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem;
+  }
+
+  :is(.recent-orders, .cashier-orders) td {
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .recent-orders td:nth-child(5) {
+    grid-area: 1 / 2;
+  }
+
+  .recent-orders td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .cashier-orders td:nth-child(2) {
+    text-align: end;
+  }
+
+  .cashier-orders td:nth-child(4) {
+    grid-area: 2 / 2;
+  }
+
+  .cashier-orders td:nth-child(5) {
+    grid-area: 2 / 1;
+    text-align: start;
+  }
+
+  .cashier-orders td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+}

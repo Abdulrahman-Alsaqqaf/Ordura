@@ -547,6 +547,18 @@ class Settings(BaseSettings):
     INTAKE_MAX_JSON_DEPTH: int = 64
     INTAKE_TIMESTAMP_SKEW_WINDOW_SECONDS: int = 300
 
+    # Restaurant Order Operations (`ADR-008` — SLA delay alert only, ZERO auto-rejection)
+    ORDER_OPS_ACCEPT_SLA_SECONDS: int = 300
+
+    # Outbound Catalog Synchronization (`ADR-007`, Slice S6 — Outbox / Retry / Circuit Breaker)
+    OUTBOUND_SYNC_TIMEOUT_SECONDS: float = 5.0
+    OUTBOUND_SYNC_MAX_ATTEMPTS: int = 5
+    OUTBOUND_SYNC_BASE_BACKOFF_SECONDS: float = 2.0
+    OUTBOUND_SYNC_MAX_BACKOFF_SECONDS: float = 120.0
+    OUTBOUND_SYNC_CB_FAILURE_THRESHOLD: int = 3
+    OUTBOUND_SYNC_CB_RECOVERY_SECONDS: int = 30
+    OUTBOUND_SYNC_LEASE_SECONDS: int = 60
+
     # Security, JWT, Refresh Cookies, CSRF & Auth Rate Limiting (`DEF-01 / MR-03 / DEF-03`)
     SECRET_KEY: str = "insecure-dev-key-change-in-production"
     JWT_SECRET_KEY: str = "insecure-dev-jwt-secret-key-change-in-production"
@@ -626,6 +638,15 @@ class Settings(BaseSettings):
                 reason_code="INVALID_COOKIE_CONFIG",
             )
         return value.strip()
+
+    @field_validator("ORDER_OPS_ACCEPT_SLA_SECONDS")
+    @classmethod
+    def _validate_order_ops_sla(cls, value: int) -> int:
+        if isinstance(value, bool) or value < 30:
+            raise ValueError(
+                f"'ORDER_OPS_ACCEPT_SLA_SECONDS' must be >= 30 seconds, got {value}."
+            )
+        return value
 
     @field_validator(
         "ACCESS_TOKEN_EXPIRE_MINUTES",

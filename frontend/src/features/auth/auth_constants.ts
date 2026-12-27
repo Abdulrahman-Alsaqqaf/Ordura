@@ -1,6 +1,7 @@
 export const OFFICIAL_ROLES = [
   "RESTAURANT_ADMIN",
   "BRANCH_SUPERVISOR",
+  "CASHIER",
   "PLATFORM_SUPER_ADMIN",
 ] as const;
 

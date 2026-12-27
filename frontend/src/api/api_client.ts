@@ -23,6 +23,56 @@ import type {
   TokenResponse,
   TrustedStoreDTO,
 } from "./api_types";
+import type {
+  EffectivePermissionsResponse,
+  OrderOperationsDetailDTO,
+  OrderOpsQueueQuery,
+  OrderTransitionRequest,
+  OrderTransitionResponse,
+  PaginatedOrderOpsResponse,
+} from "./order_ops_types";
+import type {
+  OutboundEntityType,
+  OutboundSyncEventDTO,
+  OutboundSyncStatus,
+  PartnerCircuitBreakerDTO,
+  PartnerSyncStateDTO,
+  ReconciliationRunDTO,
+  ResyncItemResponse,
+  RetryEventResponse,
+} from "@/api/outbound_sync_types";
+import type {
+  ApproveSettlementRequest,
+  CancelSettlementRequest,
+  CreateSettlementRequest,
+  EligibleOrdersPreviewQuery,
+  EligibleOrdersPreviewResponse,
+  PaginatedSettlementsResponse,
+  RecordSettlementPaymentRequest,
+  SettlementDetailDTO,
+  SettlementMutationResponse,
+  SettlementsListQuery,
+} from "./settlement_types";
+import type {
+  BulkApplyPriceRequest,
+  BulkApplyPriceResponse,
+  CatalogAuditEventDTO,
+  CreateMenuCategoryRequest,
+  CreatePromotionRequest,
+  CreateUserRequest,
+  MenuCategoryDTO,
+  MenuItemPricingDetailDTO,
+  PermissionDefinitionDTO,
+  PromotionDTO,
+  ToggleItemAvailabilityRequest,
+  UpdateMenuCategoryRequest,
+  UpdateMenuItemPricingRequest,
+  UpdatePromotionRequest,
+  UpdateUserRequest,
+  UpsertPartnerPriceRequest,
+  UpsertUserPermissionRequest,
+  UserSummaryDTO,
+} from "./catalog_s5_types";
 import type { LoginResult } from "./http_client";
 import type { DataMode } from "@/lib/env_config";
 
@@ -98,4 +148,123 @@ export interface OrduraApiClient {
     mappingId: string,
     payload: PartnerMappingUpdateRequest,
   ): Promise<PartnerMappingDTO>;
+
+  /* Dynamic Permissions (S1 — ADR-008) */
+  get_my_permissions(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<EffectivePermissionsResponse>;
+
+  /* Cashier Order Operations Lifecycle (S2 — ADR-008) */
+  list_order_ops_queue(
+    query?: OrderOpsQueueQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrderOpsResponse>;
+  get_order_ops_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderOperationsDetailDTO>;
+  transition_order_ops(
+    orderId: string,
+    payload: OrderTransitionRequest,
+  ): Promise<OrderTransitionResponse>;
+
+  /* Periodic Partner Settlements (Slice S4 — Migration 009) */
+  preview_eligible_settlement_orders(
+    query: EligibleOrdersPreviewQuery,
+    options?: RequestControlOptions,
+  ): Promise<EligibleOrdersPreviewResponse>;
+  list_settlements(
+    query?: SettlementsListQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedSettlementsResponse>;
+  create_settlement(payload: CreateSettlementRequest): Promise<SettlementMutationResponse>;
+  get_settlement_detail(
+    settlementId: string,
+    options?: RequestControlOptions,
+  ): Promise<SettlementDetailDTO>;
+  approve_settlement(
+    settlementId: string,
+    payload: ApproveSettlementRequest,
+  ): Promise<SettlementMutationResponse>;
+  record_settlement_payment(
+    settlementId: string,
+    payload: RecordSettlementPaymentRequest,
+  ): Promise<SettlementMutationResponse>;
+  cancel_settlement(
+    settlementId: string,
+    payload: CancelSettlementRequest,
+  ): Promise<SettlementMutationResponse>;
+
+  /* Slice S5 — Categories, Base Price, Partner Overrides, Apply to All, Availability, Promotions & Audit */
+  list_categories(options?: RequestControlOptions): Promise<readonly MenuCategoryDTO[]>;
+  create_category(payload: CreateMenuCategoryRequest): Promise<MenuCategoryDTO>;
+  update_category(categoryId: string, payload: UpdateMenuCategoryRequest): Promise<MenuCategoryDTO>;
+  list_items_pricing(options?: RequestControlOptions): Promise<readonly MenuItemPricingDetailDTO[]>;
+  get_item_pricing(menuItemId: string, options?: RequestControlOptions): Promise<MenuItemPricingDetailDTO>;
+  update_item_pricing(menuItemId: string, payload: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO>;
+  upsert_partner_price(
+    menuItemId: string,
+    integrationId: string,
+    payload: UpsertPartnerPriceRequest,
+  ): Promise<MenuItemPricingDetailDTO>;
+  toggle_item_availability(
+    menuItemId: string,
+    payload: ToggleItemAvailabilityRequest,
+  ): Promise<MenuItemPricingDetailDTO>;
+  preview_apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse>;
+  apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse>;
+  list_catalog_audit_events(
+    entityId?: string,
+    options?: RequestControlOptions,
+  ): Promise<readonly CatalogAuditEventDTO[]>;
+  list_promotions(options?: RequestControlOptions): Promise<readonly PromotionDTO[]>;
+  create_promotion(payload: CreatePromotionRequest): Promise<PromotionDTO>;
+  update_promotion(promotionId: string, payload: UpdatePromotionRequest): Promise<PromotionDTO>;
+
+  /* Parallel Track — Users, CASHIER role & Toggle Permissions */
+  list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]>;
+  create_user(payload: CreateUserRequest): Promise<UserSummaryDTO>;
+  update_user(userId: string, payload: UpdateUserRequest): Promise<UserSummaryDTO>;
+  assign_user_branches(userId: string, branchIds: readonly string[]): Promise<UserSummaryDTO>;
+  list_permission_definitions(options?: RequestControlOptions): Promise<readonly PermissionDefinitionDTO[]>;
+  get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse>;
+  upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown>;
+  delete_user_permission(userId: string, permissionId: string): Promise<void>;
+
+  /* Slice S6 — Outbound Catalog Synchronization */
+  list_sync_events(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_id?: string;
+      readonly sync_status?: OutboundSyncStatus;
+      readonly entity_type?: OutboundEntityType;
+      readonly limit?: number;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly OutboundSyncEventDTO[]>;
+  list_sync_states(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_type?: OutboundEntityType;
+      readonly entity_id?: string;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly PartnerSyncStateDTO[]>;
+  list_circuit_breakers(options?: RequestControlOptions): Promise<readonly PartnerCircuitBreakerDTO[]>;
+  retry_sync_event(eventId: string): Promise<RetryEventResponse>;
+  resync_menu_item(
+    menuItemId: string,
+    payload: { readonly integration_ids?: readonly string[] },
+  ): Promise<ResyncItemResponse>;
+  run_sync_reconciliation(payload: {
+    readonly integration_id?: string;
+  }): Promise<readonly ReconciliationRunDTO[]>;
+  list_reconciliation_runs(options?: RequestControlOptions): Promise<readonly ReconciliationRunDTO[]>;
 }

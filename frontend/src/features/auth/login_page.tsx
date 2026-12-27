@@ -5,7 +5,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  Loader2,
   Lock,
   Mail,
 } from "lucide-react";
@@ -166,7 +165,7 @@ export function LoginPage() {
           <ThemeToggle />
         </header>
 
-        <main className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
+        <main className="mx-auto flex w-full max-w-[28rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
           <div className="space-y-2">
             <h1 className="m-0 text-[1.75rem] font-bold leading-tight tracking-tight text-[var(--color-text-primary)]">
               تسجيل الدخول
@@ -196,7 +195,7 @@ export function LoginPage() {
             </div>
           ) : null}
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {submitError ? (
               <div
                 role="alert"
@@ -221,7 +220,7 @@ export function LoginPage() {
                   autoComplete="email"
                   dir="ltr"
                   placeholder="name@restaurant.ye"
-                  className="pr-9 pl-3 text-left"
+                  className="h-12 rounded-xl text-base pr-9 pl-3 text-left"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
                   disabled={isSubmitting}
@@ -253,7 +252,7 @@ export function LoginPage() {
                   autoComplete="current-password"
                   dir="ltr"
                   placeholder="••••••••••••"
-                  className="pr-9 pl-11 text-left"
+                  className="h-12 rounded-xl text-base pr-9 pl-11 text-left"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
                   disabled={isSubmitting}
@@ -264,7 +263,7 @@ export function LoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   aria-pressed={showPassword}
-                  className="absolute top-1/2 left-2 -translate-y-1/2 rounded-[var(--primitive-radius-sm)] p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] cursor-pointer"
+                  className="absolute top-1/2 left-0.5 grid size-11 place-items-center -translate-y-1/2 rounded-[var(--primitive-radius-sm)] p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] cursor-pointer"
                   disabled={isSubmitting}
                 >
                   {showPassword ? (
@@ -285,15 +284,8 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  جارٍ التحقق من البيانات...
-                </>
-              ) : (
-                "تسجيل الدخول"
-              )}
+            <Button type="submit" className="min-h-12 w-full rounded-xl" size="lg" isLoading={isSubmitting}>
+              {isSubmitting ? "جارٍ التحقق من البيانات..." : "تسجيل الدخول"}
             </Button>
           </form>
         </main>
@@ -432,7 +424,7 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="m-0 text-2xl font-bold leading-snug text-[var(--color-rail-fg)] sm:text-[1.75rem] lg:text-[2.125rem] lg:leading-[1.28]">
+            <h2 className="m-0 text-2xl font-bold leading-snug text-[var(--color-rail-fg)] sm:text-[1.75rem] lg:text-[2.125rem] lg:leading-[1.45] text-balance">
               {spotlight.headlineAr}
             </h2>
             <p className="m-0 max-w-md text-sm leading-relaxed text-[var(--color-rail-muted)] sm:text-[0.9375rem]">

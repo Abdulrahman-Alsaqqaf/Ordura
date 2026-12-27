@@ -37,12 +37,21 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.models.menu_models import MenuItem
+from backend.app.services.outbound_sync_service import default_outbound_sync_service
 
 from backend.app.api.deps import (
     get_db,
-    require_restaurant_admin_user,
     require_tenant_dashboard_user,
+)
+from backend.app.core.rls import clear_rls_context
+from backend.app.services.permission_service import (
+    PermissionDeniedError,
+    PermissionService,
+    default_permission_service,
 )
 from backend.app.schemas.catalog import (
     MAX_CATALOG_SEARCH_LENGTH,
@@ -105,6 +114,34 @@ def get_catalog_service() -> CatalogService:
 def get_partner_mapping_service() -> PartnerMappingService:
     """FastAPI dependency returning the active PartnerMappingService (overridable in tests)."""
     return default_partner_mapping_service
+
+
+def get_permission_service() -> PermissionService:
+    """FastAPI dependency returning the active PermissionService (overridable in tests)."""
+    return default_permission_service
+
+
+async def _enforce_catalog_permission(
+    db: AsyncSession,
+    perm_service: PermissionService,
+    principal: TenantDashboardPrincipal,
+    permission_key: str,
+) -> None:
+    try:
+        await perm_service.assert_has_permission(
+            db,
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            role=principal.role,
+            assigned_branch_ids=principal.assigned_branch_ids,
+            permission_key=permission_key,
+        )
+    except PermissionDeniedError as exc:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from None
 
 
 def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
@@ -254,12 +291,41 @@ async def get_menu_item(
 )
 async def create_menu_item(
     payload: MenuItemCreateRequest,
-    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: CatalogService = Depends(get_catalog_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> MenuItemDTO:
+    await _enforce_catalog_permission(db, perm_service, principal, "catalog.manage_prices")
+    real_db = isinstance(db, AsyncSession)
     try:
-        return await service.create_menu_item(db, principal, payload)
+        dto = await service.create_menu_item(
+            db,
+            principal,
+            payload,
+            permission_verified=True,
+            commit=not real_db,
+        )
+        if real_db:
+            item_obj = (
+                await db.execute(
+                    select(MenuItem).where(
+                        MenuItem.tenant_id == principal.tenant_id, MenuItem.id == dto.id
+                    )
+                )
+            ).scalar_one_or_none()
+            if item_obj is not None:
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=principal.tenant_id,
+                    actor_user_id=principal.user_id,
+                    item=item_obj,
+                    operation="ITEM_UPSERT",
+                    entity_type="MENU_ITEM",
+                    skip_integrations_without_mapping=True,
+                )
+            await db.commit()
+        return dto
     except CatalogSkuConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -304,12 +370,51 @@ async def create_menu_item(
 async def update_menu_item(
     menu_item_id: uuid.UUID,
     payload: MenuItemUpdateRequest,
-    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: CatalogService = Depends(get_catalog_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> MenuItemDTO:
+    req_perm = (
+        "catalog.manage_inventory"
+        if set(payload.model_fields_set) == {"is_active"}
+        else "catalog.manage_prices"
+    )
+    await _enforce_catalog_permission(db, perm_service, principal, req_perm)
+    real_db = isinstance(db, AsyncSession)
     try:
-        return await service.update_menu_item(db, principal, menu_item_id, payload)
+        dto = await service.update_menu_item(
+            db,
+            principal,
+            menu_item_id,
+            payload,
+            permission_verified=True,
+            commit=not real_db,
+        )
+        if real_db:
+            item_obj = (
+                await db.execute(
+                    select(MenuItem)
+                    .where(
+                        MenuItem.tenant_id == principal.tenant_id, MenuItem.id == menu_item_id
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if item_obj is not None:
+                item_obj.catalog_version += 1
+                await db.flush()
+                await default_outbound_sync_service.enqueue_item_sync(
+                    db,
+                    tenant_id=principal.tenant_id,
+                    actor_user_id=principal.user_id,
+                    item=item_obj,
+                    operation="ITEM_UPSERT",
+                    entity_type="MENU_ITEM",
+                    skip_integrations_without_mapping=True,
+                )
+            await db.commit()
+        return dto
     except CatalogItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -524,12 +629,16 @@ async def list_partner_mappings(
 )
 async def create_partner_mapping(
     payload: PartnerMappingCreateRequest,
-    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: PartnerMappingService = Depends(get_partner_mapping_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> PartnerMappingDTO:
+    await _enforce_catalog_permission(db, perm_service, principal, "catalog.manage_prices")
     try:
-        return await service.create_partner_mapping(db, principal, payload)
+        return await service.create_partner_mapping(
+            db, principal, payload, permission_verified=True
+        )
     except PartnerMappingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -593,12 +702,16 @@ async def create_partner_mapping(
 async def update_partner_mapping(
     mapping_id: uuid.UUID,
     payload: PartnerMappingUpdateRequest,
-    principal: TenantDashboardPrincipal = Depends(require_restaurant_admin_user),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: PartnerMappingService = Depends(get_partner_mapping_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> PartnerMappingDTO:
+    await _enforce_catalog_permission(db, perm_service, principal, "catalog.manage_prices")
     try:
-        return await service.update_partner_mapping(db, principal, mapping_id, payload)
+        return await service.update_partner_mapping(
+            db, principal, mapping_id, payload, permission_verified=True
+        )
     except PartnerMappingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

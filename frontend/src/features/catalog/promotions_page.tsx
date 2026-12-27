@@ -1,0 +1,327 @@
+import { AlertCircle, CheckCircle2, Percent, Plus, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { PromotionDiscountType } from "@/api/catalog_s5_types";
+import { EmptyState } from "@/components/feedback/empty_state";
+import { ErrorState } from "@/components/feedback/feedback_states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal_dialog";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
+import {
+  use_items_pricing_query,
+  use_promotion_mutations,
+  use_promotions_query,
+} from "@/features/catalog/use_catalog_s5_queries";
+import { SYNC_STATUS_META } from "@/features/catalog/use_outbound_sync_queries";
+import { use_active_integrations_query } from "@/features/orders/use_orders_queries";
+import { cn } from "@/lib/cn";
+import { format_datetime_ar } from "@/lib/format_datetime";
+
+function default_iso_utc(daysOffset: number): string {
+  const d = new Date(Date.now() + daysOffset * 86400_000);
+  return d.toISOString().slice(0, 16);
+}
+
+/**
+ * **ORDURA S5 — Targeted Promotions (`/catalog/promotions`)**
+ * - Targets specific canonical items and delivery partner integrations inside a UTC window.
+ * - Deliberately makes ZERO assumption about who bears the discount cost (deferred decision).
+ * - External sync (`Outbox/Retry`) belongs strictly to `S6`.
+ */
+export function PromotionsPage() {
+  const promosQuery = use_promotions_query();
+  const itemsQuery = use_items_pricing_query();
+  const intsQuery = use_active_integrations_query();
+  const permsQuery = use_my_permissions_query(undefined);
+
+  const canManage = useMemo(
+    () => permsQuery.data?.effective_permissions.includes("catalog.manage_promotions") ?? false,
+    [permsQuery.data],
+  );
+
+  const [open, setOpen] = useState(false);
+  const [titleAr, setTitleAr] = useState("");
+  const [descAr, setDescAr] = useState("");
+  const [discountType, setDiscountType] = useState<PromotionDiscountType>("PERCENTAGE");
+  const [discountValue, setDiscountValue] = useState("10.000");
+  const [currency, setCurrency] = useState("YER");
+  const [startsAt, setStartsAt] = useState(default_iso_utc(0));
+  const [endsAt, setEndsAt] = useState(default_iso_utc(7));
+  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [selectedInts, setSelectedInts] = useState<string[]>([]);
+  const [banner, setBanner] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  const { createPromotion, updatePromotion } = use_promotion_mutations();
+  const items = itemsQuery.data ?? [];
+  const integrations = intsQuery.data ?? [];
+  const promos = promosQuery.data ?? [];
+
+  const handleCreate = async () => {
+    if (!titleAr.trim()) {
+      setBanner({ tone: "error", text: "أدخل عنوان العرض أولاً." });
+      return;
+    }
+    setBanner(null);
+    try {
+      await createPromotion.mutateAsync({
+        title_ar: titleAr.trim(),
+        ...(descAr.trim() ? { description_ar: descAr.trim() } : {}),
+        discount_type: discountType,
+        discount_value: discountValue.trim(),
+        ...(discountType === "FIXED_AMOUNT" ? { currency: currency.trim().toUpperCase() } : {}),
+        starts_at: new Date(`${startsAt}Z`).toISOString(),
+        ends_at: new Date(`${endsAt}Z`).toISOString(),
+        item_ids: selectedItems,
+        integration_ids: selectedInts,
+      });
+      setOpen(false);
+      setTitleAr("");
+      setDescAr("");
+      setSelectedItems([]);
+      setSelectedInts([]);
+      setBanner({
+        tone: "success",
+        text: "تم حفظ العرض وإدراجه في طابور المزامنة الصادرة للشركاء المستهدفين (Outbox).",
+      });
+    } catch {
+      setBanner({ tone: "error", text: "تحقق من قيمة الخصم وصلاحية الفترة الزمنية (UTC)." });
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
+            <Percent className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
+            العروض والخصومات الموجّهة
+          </h1>
+          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
+            لا يفترض النظام الجهة التي تتحمل قيمة الخصم (قرار تجاري مؤجّل) — تُرسل العروض تلقائياً
+            للشركاء المستهدفين عبر Outbox دائم.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {canManage ? (
+            <Button type="button" variant="primary" size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              إنشاء عرض جديد
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            isLoading={promosQuery.isFetching}
+            onClick={() => void promosQuery.refetch()}
+          >
+            {!promosQuery.isFetching ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
+          </Button>
+        </div>
+      </header>
+
+      {banner ? (
+        <div
+          role={banner.tone === "error" ? "alert" : "status"}
+          className={cn(
+            "flex items-center gap-2 rounded-[var(--primitive-radius-sm)] border px-3 py-2 text-xs font-medium",
+            banner.tone === "success"
+              ? "border-[var(--color-status-success-border)] bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]"
+              : "border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]",
+          )}
+        >
+          {banner.tone === "success" ? (
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{banner.text}</span>
+        </div>
+      ) : null}
+
+      <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
+        {promosQuery.isPending ? (
+          <div className="space-y-2 p-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : promosQuery.isError ? (
+          <div className="p-6">
+            <ErrorState
+              title="تعذّر تحميل العروض"
+              description="أعد المحاولة لجلب البيانات."
+              onRetry={() => void promosQuery.refetch()}
+            />
+          </div>
+        ) : promos.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              icon={<Percent className="h-6 w-6" aria-hidden="true" />}
+              title="لا توجد عروض مسجّلة حالياً"
+              description="أنشئ عرضاً موجّهاً لأصناف وشركاء محددين بفترة زمنية واضحة."
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-start text-xs">
+              <thead>
+                <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]">
+                  <th className="px-3 py-2.5 text-start">العرض</th>
+                  <th className="px-3 py-2.5 text-start">الخصم</th>
+                  <th className="px-3 py-2.5 text-start">الفترة (UTC)</th>
+                  <th className="px-3 py-2.5 text-start">النطاق</th>
+                  <th className="px-3 py-2.5 text-start">الحالة</th>
+                  <th className="px-3 py-2.5 text-end">إجراء</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border-subtle)]">
+                {promos.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-3 py-2.5">
+                      <p className="m-0 font-semibold">{p.title_ar}</p>
+                      <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+                        {SYNC_STATUS_META[p.sync_status]?.labelAr ?? p.sync_status} · v{p.version}
+                      </p>
+                    </td>
+                    <td className="px-3 py-2.5 font-bold tabular-nums">
+                      {p.discount_type === "PERCENTAGE"
+                        ? `${p.discount_value}%`
+                        : `${p.discount_value} ${p.currency ?? ""}`}
+                    </td>
+                    <td className="px-3 py-2.5 text-[11px] tabular-nums">
+                      {format_datetime_ar(p.starts_at)} ← {format_datetime_ar(p.ends_at)}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {p.item_ids.length} صنف · {p.integration_ids.length} شريك
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <Badge variant={p.is_active ? "success" : "neutral"} dot>
+                        {p.is_active ? "مفعّل محلياً" : "متوقف"}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2.5 text-end">
+                      {canManage ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void updatePromotion.mutateAsync({
+                              id: p.id,
+                              payload: { is_active: !p.is_active },
+                            })
+                          }
+                        >
+                          {p.is_active ? "إيقاف" : "تفعيل"}
+                        </Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ModalDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="إنشاء عرض موجّه جديد"
+        description="حدّد نسبة أو مبلغ الخصم والأصناف والشركاء المستهدفين بدون افتراض الجهة المتحملة للخصم."
+        maxWidthClassName="max-w-xl"
+        footer={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>إلغاء</Button>
+            <Button type="button" variant="primary" size="sm" isLoading={createPromotion.isPending} onClick={() => void handleCreate()}>حفظ العرض</Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div className="space-y-1">
+            <Label htmlFor="promo-title">عنوان العرض</Label>
+            <Input id="promo-title" value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="space-y-1">
+              <Label htmlFor="promo-type">نوع الخصم</Label>
+              <Select id="promo-type" value={discountType} onChange={(e) => setDiscountType(e.target.value as PromotionDiscountType)}>
+                <option value="PERCENTAGE">نسبة مئوية (%)</option>
+                <option value="FIXED_AMOUNT">مبلغ ثابت</option>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="promo-val">القيمة</Label>
+              <Input id="promo-val" dir="ltr" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} className="font-mono text-left" />
+            </div>
+            {discountType === "FIXED_AMOUNT" ? (
+              <div className="space-y-1">
+                <Label htmlFor="promo-curr">العملة</Label>
+                <Input id="promo-curr" dir="ltr" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} className="font-mono text-left" />
+              </div>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="promo-start">يبدأ في (UTC)</Label>
+              <Input id="promo-start" dir="ltr" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="promo-end">ينتهي في (UTC)</Label>
+              <Input id="promo-end" dir="ltr" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <p className="m-0 font-semibold">الشركاء المستهدفون:</p>
+            <div className="flex flex-wrap gap-3">
+              {integrations.map((i) => (
+                <label key={i.integration_id} className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedInts.includes(i.integration_id)}
+                    onChange={(e) =>
+                      setSelectedInts((prev) =>
+                        e.target.checked
+                          ? [...prev, i.integration_id]
+                          : prev.filter((id) => id !== i.integration_id),
+                      )
+                    }
+                  />
+                  <span>{i.source_name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <p className="m-0 font-semibold">الأصناف المستهدفة:</p>
+            <div className="max-h-32 space-y-1 overflow-y-auto rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] p-2">
+              {items.map((it) => (
+                <label key={it.id} className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedItems.includes(it.id)}
+                    onChange={(e) =>
+                      setSelectedItems((prev) =>
+                        e.target.checked ? [...prev, it.id] : prev.filter((id) => id !== it.id),
+                      )
+                    }
+                  />
+                  <span>{it.canonical_name_ar}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="promo-desc">وصف إضافي</Label>
+            <Textarea id="promo-desc" rows={2} value={descAr} onChange={(e) => setDescAr(e.target.value)} />
+          </div>
+        </div>
+      </ModalDialog>
+    </div>
+  );
+}

@@ -38,17 +38,22 @@ Implements the tenant-owned canonical menu identity foundation approved in
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional
 import uuid
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
+    CHAR,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -109,6 +114,38 @@ class MenuItem(Base):
         String(100),
         nullable=True,
     )
+    description_ar: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
+    )
+    description_en: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
+    )
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=True,
+    )
+    base_price: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+        server_default=text("0.000"),
+    )
+    currency: Mapped[str] = mapped_column(
+        CHAR(3),
+        nullable=False,
+        server_default=text("'YER'"),
+    )
+    is_available: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("true"),
+    )
+    catalog_version: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        server_default=text("1"),
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
@@ -144,8 +181,18 @@ class MenuItem(Base):
             "category IS NULL OR btrim(category) <> ''",
             name="ck_menu_items_category_nonempty",
         ),
-        # Catalog listing & active-item filtering per tenant
+        ForeignKeyConstraint(
+            ["tenant_id", "category_id"],
+            ["menu_categories.tenant_id", "menu_categories.id"],
+            name="fk_menu_items_category",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("base_price >= 0", name="ck_menu_items_base_price_nonneg"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_menu_items_currency_iso"),
+        CheckConstraint("catalog_version >= 1", name="ck_menu_items_version_pos"),
+        # Catalog listing & active/available filtering per tenant
         Index("idx_menu_items_tenant_active", "tenant_id", "is_active"),
+        Index("idx_menu_items_tenant_available", "tenant_id", "is_available"),
     )
 
     tenant: Mapped["Tenant"] = relationship("Tenant")

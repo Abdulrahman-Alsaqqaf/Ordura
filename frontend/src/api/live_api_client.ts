@@ -25,6 +25,56 @@ import type {
   TokenResponse,
   TrustedStoreDTO,
 } from "./api_types";
+import type {
+  EffectivePermissionsResponse,
+  OrderOperationsDetailDTO,
+  OrderOpsQueueQuery,
+  OrderTransitionRequest,
+  OrderTransitionResponse,
+  PaginatedOrderOpsResponse,
+} from "./order_ops_types";
+import type {
+  OutboundEntityType,
+  OutboundSyncEventDTO,
+  OutboundSyncStatus,
+  PartnerCircuitBreakerDTO,
+  PartnerSyncStateDTO,
+  ReconciliationRunDTO,
+  ResyncItemResponse,
+  RetryEventResponse,
+} from "@/api/outbound_sync_types";
+import type {
+  ApproveSettlementRequest,
+  CancelSettlementRequest,
+  CreateSettlementRequest,
+  EligibleOrdersPreviewQuery,
+  EligibleOrdersPreviewResponse,
+  PaginatedSettlementsResponse,
+  RecordSettlementPaymentRequest,
+  SettlementDetailDTO,
+  SettlementMutationResponse,
+  SettlementsListQuery,
+} from "./settlement_types";
+import type {
+  BulkApplyPriceRequest,
+  BulkApplyPriceResponse,
+  CatalogAuditEventDTO,
+  CreateMenuCategoryRequest,
+  CreatePromotionRequest,
+  CreateUserRequest,
+  MenuCategoryDTO,
+  MenuItemPricingDetailDTO,
+  PermissionDefinitionDTO,
+  PromotionDTO,
+  ToggleItemAvailabilityRequest,
+  UpdateMenuCategoryRequest,
+  UpdateMenuItemPricingRequest,
+  UpdatePromotionRequest,
+  UpdateUserRequest,
+  UpsertPartnerPriceRequest,
+  UpsertUserPermissionRequest,
+  UserSummaryDTO,
+} from "./catalog_s5_types";
 import { AUTH_ME_PATH, HttpClient, type HttpClientConfig, type LoginResult } from "./http_client";
 
 function is_health_response(value: unknown): value is HealthResponse {
@@ -227,6 +277,299 @@ export class LiveApiClient implements OrduraApiClient {
         method: "PATCH",
         body: payload,
       },
+    );
+  }
+
+  get_my_permissions(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<EffectivePermissionsResponse> {
+    return this.http.request<EffectivePermissionsResponse>("/api/v1/permissions/me", {
+      method: "GET",
+      query: branchId ? { branch_id: branchId } : undefined,
+      signal: options?.signal,
+    });
+  }
+
+  list_order_ops_queue(
+    query?: OrderOpsQueueQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedOrderOpsResponse> {
+    return this.http.request<PaginatedOrderOpsResponse>("/api/v1/order-ops/queue", {
+      method: "GET",
+      query,
+      signal: options?.signal,
+    });
+  }
+
+  get_order_ops_detail(
+    orderId: string,
+    options?: RequestControlOptions,
+  ): Promise<OrderOperationsDetailDTO> {
+    return this.http.request<OrderOperationsDetailDTO>(
+      `/api/v1/order-ops/${encodeURIComponent(orderId)}`,
+      {
+        method: "GET",
+        signal: options?.signal,
+      },
+    );
+  }
+
+  transition_order_ops(
+    orderId: string,
+    payload: OrderTransitionRequest,
+  ): Promise<OrderTransitionResponse> {
+    return this.http.request<OrderTransitionResponse>(
+      `/api/v1/order-ops/${encodeURIComponent(orderId)}/transitions`,
+      {
+        method: "POST",
+        body: payload,
+      },
+    );
+  }
+
+  preview_eligible_settlement_orders(
+    query: EligibleOrdersPreviewQuery,
+    options?: RequestControlOptions,
+  ): Promise<EligibleOrdersPreviewResponse> {
+    return this.http.request<EligibleOrdersPreviewResponse>(
+      "/api/v1/settlements/eligible-orders",
+      { method: "GET", query, signal: options?.signal },
+    );
+  }
+
+  list_settlements(
+    query?: SettlementsListQuery,
+    options?: RequestControlOptions,
+  ): Promise<PaginatedSettlementsResponse> {
+    return this.http.request<PaginatedSettlementsResponse>("/api/v1/settlements", {
+      method: "GET",
+      query,
+      signal: options?.signal,
+    });
+  }
+
+  create_settlement(payload: CreateSettlementRequest): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>("/api/v1/settlements", {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  get_settlement_detail(
+    settlementId: string,
+    options?: RequestControlOptions,
+  ): Promise<SettlementDetailDTO> {
+    return this.http.request<SettlementDetailDTO>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}`,
+      { method: "GET", signal: options?.signal },
+    );
+  }
+
+  approve_settlement(
+    settlementId: string,
+    payload: ApproveSettlementRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/approve`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  record_settlement_payment(
+    settlementId: string,
+    payload: RecordSettlementPaymentRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/payments`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  cancel_settlement(
+    settlementId: string,
+    payload: CancelSettlementRequest,
+  ): Promise<SettlementMutationResponse> {
+    return this.http.request<SettlementMutationResponse>(
+      `/api/v1/settlements/${encodeURIComponent(settlementId)}/cancel`,
+      { method: "POST", body: payload },
+    );
+  }
+
+  /* Slice S5 — Categories, Base Price, Partner Overrides, Apply to All, Availability, Promotions & Audit */
+  list_categories(options?: RequestControlOptions): Promise<readonly MenuCategoryDTO[]> {
+    return this.http.request<readonly MenuCategoryDTO[]>("/api/v1/catalog/categories", { signal: options?.signal });
+  }
+  create_category(payload: CreateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    return this.http.request<MenuCategoryDTO>("/api/v1/catalog/categories", { method: "POST", body: payload });
+  }
+  update_category(categoryId: string, payload: UpdateMenuCategoryRequest): Promise<MenuCategoryDTO> {
+    return this.http.request<MenuCategoryDTO>(`/api/v1/catalog/categories/${encodeURIComponent(categoryId)}`, { method: "PATCH", body: payload });
+  }
+  list_items_pricing(options?: RequestControlOptions): Promise<readonly MenuItemPricingDetailDTO[]> {
+    return this.http.request<readonly MenuItemPricingDetailDTO[]>("/api/v1/catalog/pricing", { signal: options?.signal });
+  }
+  get_item_pricing(menuItemId: string, options?: RequestControlOptions): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(`/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/pricing`, { signal: options?.signal });
+  }
+  update_item_pricing(menuItemId: string, payload: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(`/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/pricing`, { method: "PATCH", body: payload });
+  }
+  upsert_partner_price(
+    menuItemId: string,
+    integrationId: string,
+    payload: UpsertPartnerPriceRequest,
+  ): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/partner-prices/${encodeURIComponent(integrationId)}`,
+      { method: "PUT", body: payload },
+    );
+  }
+  toggle_item_availability(
+    menuItemId: string,
+    payload: ToggleItemAvailabilityRequest,
+  ): Promise<MenuItemPricingDetailDTO> {
+    return this.http.request<MenuItemPricingDetailDTO>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/availability`,
+      { method: "PATCH", body: payload },
+    );
+  }
+  preview_apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse> {
+    return this.http.request<BulkApplyPriceResponse>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/apply-price/preview`,
+      { method: "POST", body: payload },
+    );
+  }
+  apply_price_to_all(
+    menuItemId: string,
+    payload: BulkApplyPriceRequest,
+  ): Promise<BulkApplyPriceResponse> {
+    return this.http.request<BulkApplyPriceResponse>(
+      `/api/v1/catalog/items/${encodeURIComponent(menuItemId)}/apply-price`,
+      { method: "POST", body: payload },
+    );
+  }
+  list_catalog_audit_events(
+    entityId?: string,
+    options?: RequestControlOptions,
+  ): Promise<readonly CatalogAuditEventDTO[]> {
+    const qs = entityId ? `?entity_id=${encodeURIComponent(entityId)}` : "";
+    return this.http.request<readonly CatalogAuditEventDTO[]>(`/api/v1/catalog/audit-events${qs}`, { signal: options?.signal });
+  }
+  list_promotions(options?: RequestControlOptions): Promise<readonly PromotionDTO[]> {
+    return this.http.request<readonly PromotionDTO[]>("/api/v1/promotions", { signal: options?.signal });
+  }
+  create_promotion(payload: CreatePromotionRequest): Promise<PromotionDTO> {
+    return this.http.request<PromotionDTO>("/api/v1/promotions", { method: "POST", body: payload });
+  }
+  update_promotion(promotionId: string, payload: UpdatePromotionRequest): Promise<PromotionDTO> {
+    return this.http.request<PromotionDTO>(`/api/v1/promotions/${encodeURIComponent(promotionId)}`, { method: "PATCH", body: payload });
+  }
+
+  /* Parallel Track — Users, CASHIER role & Toggle Permissions */
+  list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]> {
+    return this.http.request<readonly UserSummaryDTO[]>("/api/v1/users", { signal: options?.signal });
+  }
+  create_user(payload: CreateUserRequest): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>("/api/v1/users", { method: "POST", body: payload });
+  }
+  update_user(userId: string, payload: UpdateUserRequest): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>(`/api/v1/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: payload });
+  }
+  assign_user_branches(userId: string, branchIds: readonly string[]): Promise<UserSummaryDTO> {
+    return this.http.request<UserSummaryDTO>(`/api/v1/users/${encodeURIComponent(userId)}/branches`, { method: "PUT", body: { branch_ids: branchIds } });
+  }
+  list_permission_definitions(options?: RequestControlOptions): Promise<readonly PermissionDefinitionDTO[]> {
+    return this.http.request<readonly PermissionDefinitionDTO[]>("/api/v1/permissions", { signal: options?.signal });
+  }
+  get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse> {
+    const qs = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
+    return this.http.request<EffectivePermissionsResponse>(`/api/v1/permissions/users/${encodeURIComponent(userId)}${qs}`, { signal: options?.signal });
+  }
+  upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown> {
+    return this.http.request(`/api/v1/permissions/users/${encodeURIComponent(userId)}`, { method: "PUT", body: payload });
+  }
+  delete_user_permission(userId: string, permissionId: string): Promise<void> {
+    return this.http.request<void>(`/api/v1/permissions/users/${encodeURIComponent(userId)}/${encodeURIComponent(permissionId)}`, { method: "DELETE" });
+  }
+
+  /* Slice S6 — Outbound Catalog Synchronization */
+  list_sync_events(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_id?: string;
+      readonly sync_status?: OutboundSyncStatus;
+      readonly entity_type?: OutboundEntityType;
+      readonly limit?: number;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly OutboundSyncEventDTO[]> {
+    const params = new URLSearchParams();
+    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
+    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
+    if (filters?.sync_status) params.set("sync_status", filters.sync_status);
+    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
+    if (filters?.limit) params.set("limit", String(filters.limit));
+    const qs = params.toString();
+    return this.http.request<readonly OutboundSyncEventDTO[]>(
+      `/api/v1/catalog/sync/events${qs ? `?${qs}` : ""}`,
+      { signal: options?.signal },
+    );
+  }
+  list_sync_states(
+    filters?: {
+      readonly integration_id?: string;
+      readonly entity_type?: OutboundEntityType;
+      readonly entity_id?: string;
+    },
+    options?: RequestControlOptions,
+  ): Promise<readonly PartnerSyncStateDTO[]> {
+    const params = new URLSearchParams();
+    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
+    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
+    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
+    const qs = params.toString();
+    return this.http.request<readonly PartnerSyncStateDTO[]>(
+      `/api/v1/catalog/sync/states${qs ? `?${qs}` : ""}`,
+      { signal: options?.signal },
+    );
+  }
+  list_circuit_breakers(options?: RequestControlOptions): Promise<readonly PartnerCircuitBreakerDTO[]> {
+    return this.http.request<readonly PartnerCircuitBreakerDTO[]>(
+      "/api/v1/catalog/sync/circuit-breakers",
+      { signal: options?.signal },
+    );
+  }
+  retry_sync_event(eventId: string): Promise<RetryEventResponse> {
+    return this.http.request<RetryEventResponse>(
+      `/api/v1/catalog/sync/events/${encodeURIComponent(eventId)}/retry`,
+      { method: "POST" },
+    );
+  }
+  resync_menu_item(
+    menuItemId: string,
+    payload: { readonly integration_ids?: readonly string[] },
+  ): Promise<ResyncItemResponse> {
+    return this.http.request<ResyncItemResponse>(
+      `/api/v1/catalog/sync/resync-item/${encodeURIComponent(menuItemId)}`,
+      { method: "POST", body: payload },
+    );
+  }
+  run_sync_reconciliation(payload: {
+    readonly integration_id?: string;
+  }): Promise<readonly ReconciliationRunDTO[]> {
+    return this.http.request<readonly ReconciliationRunDTO[]>(
+      "/api/v1/catalog/sync/reconcile",
+      { method: "POST", body: payload },
+    );
+  }
+  list_reconciliation_runs(options?: RequestControlOptions): Promise<readonly ReconciliationRunDTO[]> {
+    return this.http.request<readonly ReconciliationRunDTO[]>(
+      "/api/v1/catalog/sync/reconcile/runs",
+      { signal: options?.signal },
     );
   }
 }

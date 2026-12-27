@@ -2,15 +2,16 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import type { OrderSummaryDTO } from "@/api/api_types";
 import { ApiError } from "@/api/api_error";
+import type { OrderOperationsStateDTO } from "@/api/order_ops_types";
 import { AppProviders } from "@/app/app_providers";
 import { create_app_routes } from "@/app/router";
+import { build_receipt_html } from "@/features/cashier/cashier_print_receipt";
 import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
 import { MOCK_IDS } from "@/mocks/seed_fixtures";
 
-function make_alpha_client() {
+function make_alpha_admin_client() {
   return new MockApiClient({
     initialUser: {
       id: MOCK_IDS.userAlphaAdmin,
@@ -25,15 +26,30 @@ function make_alpha_client() {
   });
 }
 
-function render_cashier(initialPath = "/cashier", mockClient = make_alpha_client()) {
+function make_supervisor_client() {
+  return new MockApiClient({
+    initialUser: {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      tenant_id: MOCK_IDS.tenantAlpha,
+      tenant_name: "مطعم ريدان للتراث والمندي",
+      email: "sup@ordura.example",
+      full_name: "مشرف فرع",
+      role: "BRANCH_SUPERVISOR",
+      is_active: true,
+      assigned_branch_ids: [MOCK_IDS.branchAlpha01],
+    },
+  });
+}
+
+function render_cashier(initialPath = "/cashier", mockClient = make_alpha_admin_client()) {
   const queryClient = create_query_client();
   const router = createMemoryRouter(create_app_routes(), {
     initialEntries: [initialPath],
   });
-
   return {
     mockClient,
     router,
+    queryClient,
     ...render(
       <AppProviders
         env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
@@ -46,71 +62,57 @@ function render_cashier(initialPath = "/cashier", mockClient = make_alpha_client
   };
 }
 
-function make_synthetic_order(index: number, overrides: Partial<OrderSummaryDTO> = {}): OrderSummaryDTO {
+function make_ops_item(overrides: Partial<OrderOperationsStateDTO> = {}): OrderOperationsStateDTO {
   return {
-    id: `99999999-9999-4999-8999-${String(index).padStart(12, "0")}`,
-    external_order_id: `MPA-2026-${String(2000 + index)}`,
-    source_id: MOCK_IDS.partnerA,
-    source_code: "mock_partner_a",
-    source_name: "تطبيق وصّلي",
+    order_id: MOCK_IDS.orderAlphaDelivered,
+    external_order_id: "MPA-2026-9001",
     branch_id: MOCK_IDS.branchAlpha01,
-    branch_code: "SAN-HDA-01",
-    branch_name: "فرع حدة — صنعاء",
-    status: index % 2 === 0 ? "DELIVERED" : "READY",
-    placed_at: "2026-12-19T12:00:00Z",
-    status_event_time: "2026-12-19T12:05:00Z",
-    updated_at: "2026-12-19T12:05:00Z",
-    currency: "YER",
-    total_amount: "1000.000",
-    items_count: 1,
-    has_quality_warning: false,
-    status_conflict: false,
+    operational_status: "PENDING_RESTAURANT",
+    version: 1,
+    accept_deadline_at: new Date(Date.now() + 240_000).toISOString(),
+    is_acceptance_overdue: false,
+    overdue_seconds: 0,
+    accepted_at: null,
+    preparing_started_at: null,
+    ready_at: null,
+    handed_to_courier_at: null,
+    rejected_at: null,
+    cancelled_exception_at: null,
+    reason: null,
+    last_actor_user_id: null,
+    updated_at: new Date().toISOString(),
     ...overrides,
   };
 }
 
-describe("ORDURA Cashier — Independent Delivery-Only Workspace", () => {
-  it("renders rail ThemeToggle, POS separation strip, receipt options, grid keyboard focus movement, and precision toggle", async () => {
+describe("ORDURA Cashier — S3 Operational Console", () => {
+  it("renders operational queue without DELIVERED, supports keyboard nav, receipt items, and precision toggle", async () => {
     const user = userEvent.setup();
     render_cashier("/cashier");
 
     expect(
       await screen.findByText(/طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع/i),
     ).toBeInTheDocument();
-
-    // Must NOT reuse Restaurant sidebar navigation
     expect(screen.queryByRole("button", { name: /طي القائمة الجانبية/i })).not.toBeInTheDocument();
 
-    // Rail-calibrated ThemeToggle ensures contrast >= 4.5:1 in Light & Dark modes (M-1)
-    const themeGroup = screen.getByRole("group", { name: /اختيار مظهر الواجهة/i });
-    const darkThemeBtn = within(themeGroup).getByRole("button", { name: /المظهر الداكن/i });
-    expect(darkThemeBtn.className).toContain("text-[var(--color-rail-muted)]");
-
-    const ledgerGrid = await screen.findByRole(
-      "grid",
-      { name: /جدول فواتير طلبات التوصيل/i },
+    // Status filter must strictly exclude DELIVERED
+    const statusSelect = await screen.findByRole(
+      "combobox",
+      { name: /تصفية حسب الحالة التشغيلية/i },
       { timeout: 5000 },
     );
-    const rows = within(ledgerGrid).getAllByRole("row").slice(1);
-    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(within(statusSelect).queryByRole("option", { name: /تم التوصيل/i })).not.toBeInTheDocument();
+    expect(within(statusSelect).getByRole("option", { name: /تم التسليم للمندوب/i })).toBeInTheDocument();
 
-    // Receipt initially displays MPA-2026-1001 with option delta included (6,900 ر.ي) and option label
-    const receiptPane = screen.getByRole("complementary", { name: /تفاصيل فاتورة طلب التوصيل/i });
-    expect(await within(receiptPane).findByText(/6,900 ر\.ي/i)).toBeInTheDocument();
-    expect(within(receiptPane).getByText(/خبز ملوج إضافي/i)).toBeInTheDocument();
-    expect(within(receiptPane).getByText(/مصدر الحالة/i)).toBeInTheDocument();
+    const grid = await screen.findByRole("grid", { name: /جدول طلبات الكاشير التشغيلية/i });
+    const rows = within(grid).getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
 
-    // ArrowDown twice moves both selection AND DOM focus from row 0 -> 1 -> 2 (m-2)
     rows[0]!.focus();
     await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       expect(rows[1]).toHaveAttribute("aria-selected", "true");
       expect(rows[1]).toHaveFocus();
-    });
-    await user.keyboard("{ArrowDown}");
-    await waitFor(() => {
-      expect(rows[2]).toHaveAttribute("aria-selected", "true");
-      expect(rows[2]).toHaveFocus();
     });
     await user.keyboard("{Home}");
     await waitFor(() => {
@@ -118,139 +120,295 @@ describe("ORDURA Cashier — Independent Delivery-Only Workspace", () => {
       expect(rows[0]).toHaveFocus();
     });
 
-    // Toggle 3-decimal audit precision (`NUMERIC(14,3)`)
-    const precisionBtn = screen.getByRole("button", { name: /3 خانات عشرية/i });
+    const precisionBtn = screen.getByRole("button", { name: /3 خانات/i });
     await user.click(precisionBtn);
     expect(precisionBtn).toHaveAttribute("aria-pressed", "true");
-    await waitFor(() => {
-      expect(within(receiptPane).getAllByText(/\.000 ر\.ي/i).length).toBeGreaterThanOrEqual(1);
-    });
   });
 
-  it("handles zero orders without showing 'عملات متعددة' and flags truly mixed currencies (M-3)", async () => {
-    const emptyClient = make_alpha_client();
-    vi.spyOn(emptyClient, "list_orders").mockResolvedValue({
-      items: [],
-      total: 0,
+  it("executes full operational lifecycle PENDING -> ACCEPTED -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-FULL-01" });
+
+    let currentState: OrderOperationsStateDTO = { ...opsItem };
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => ({
+      items: [currentState],
+      total: 1,
       page: 1,
       page_size: 20,
-      total_pages: 0,
-    });
-    const emptyView = render_cashier("/cashier", emptyClient);
-    expect(await screen.findByText(/لا توجد طلبات توصيل مطابقة/i)).toBeInTheDocument();
-    expect(screen.queryByText(/عملات متعددة/i)).not.toBeInTheDocument();
-    emptyView.unmount();
-
-    const mixedClient = make_alpha_client();
-    vi.spyOn(mixedClient, "list_orders").mockResolvedValue({
-      items: [
-        make_synthetic_order(1, { currency: "YER" }),
-        make_synthetic_order(2, { currency: "SAR" }),
+      total_pages: 1,
+    }));
+    vi.spyOn(client, "get_order_ops_detail").mockImplementation(async () => ({
+      ...currentState,
+      events: [
+        {
+          id: "ev-1",
+          order_id: currentState.order_id,
+          branch_id: currentState.branch_id,
+          from_status: null,
+          to_status: "PENDING_RESTAURANT",
+          actor_user_id: null,
+          reason: null,
+          version_after: 1,
+          occurred_at: currentState.updated_at,
+        },
       ],
-      total: 2,
+    }));
+    const txSpy = vi.spyOn(client, "transition_order_ops").mockImplementation(async (_id, payload) => {
+      currentState = {
+        ...currentState,
+        operational_status: payload.target_status,
+        version: currentState.version + 1,
+      };
+      return {
+        state: currentState,
+        event: {
+          id: `ev-${currentState.version}`,
+          order_id: currentState.order_id,
+          branch_id: currentState.branch_id,
+          from_status: null,
+          to_status: payload.target_status,
+          actor_user_id: MOCK_IDS.userAlphaAdmin,
+          reason: payload.reason ?? null,
+          version_after: currentState.version,
+          occurred_at: new Date().toISOString(),
+        },
+        idempotent_replay: false,
+        metadata: {},
+      };
+    });
+
+    render_cashier("/cashier", client);
+    const panel = await screen.findByRole(
+      "complementary",
+      { name: /تفاصيل وعمليات طلب الكاشير/i },
+      { timeout: 5000 },
+    );
+
+    for (const [btnLabel, expectedStatus] of [
+      [/قبول الطلب/i, "ACCEPTED"],
+      [/بدء التجهيز/i, "PREPARING"],
+      [/جاهز للاستلام/i, "READY_FOR_PICKUP"],
+      [/تسليم للمندوب/i, "HANDED_TO_COURIER"],
+    ] as const) {
+      await user.click(await within(panel).findByRole("button", { name: btnLabel }));
+      await waitFor(() => {
+        expect(txSpy).toHaveBeenCalledWith(
+          opsItem.order_id,
+          expect.objectContaining({
+            target_status: expectedStatus,
+            idempotency_key: expect.stringMatching(/^cashier-/),
+          }),
+        );
+      });
+    }
+
+    expect(
+      await within(panel).findByText(/هذا الطلب في حالة نهائية \(تم التسليم للمندوب\)/i),
+    ).toBeInTheDocument();
+  });
+
+  it("enforces Backend dynamic permissions strictly (read-only supervisor sees no action buttons)", async () => {
+    const supClient = make_supervisor_client();
+    const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-PERM-01" });
+    vi.spyOn(supClient, "list_order_ops_queue").mockResolvedValue({
+      items: [opsItem],
+      total: 1,
       page: 1,
       page_size: 20,
       total_pages: 1,
     });
-    vi.spyOn(mixedClient, "get_order_detail").mockRejectedValue(
-      new ApiError({ status: 404, code: "NOT_FOUND", endpoint: "/api/v1/orders/1" }),
-    );
-    render_cashier("/cashier", mixedClient);
-    expect((await screen.findAllByText("عملات متعددة")).length).toBe(2);
+    vi.spyOn(supClient, "get_order_ops_detail").mockResolvedValue({
+      ...opsItem,
+      events: [],
+    });
+
+    render_cashier("/cashier", supClient);
+    expect(await screen.findByText(/صلاحياتك الحالية: عرض فقط/i)).toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
+    expect(await within(panel).findByText(/لا تملك صلاحية تنفيذ الإجراءات التالية/i)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /قبول الطلب/i })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /رفض الطلب/i })).not.toBeInTheDocument();
   });
 
-  it("paginates beyond 20 orders with explicit partial-page notice and debounces search (M-2, m-3, m-4)", async () => {
+  it("requires non-empty rejection reason client-side and surfaces 422 errors from server", async () => {
     const user = userEvent.setup();
-    const pagedClient = make_alpha_client();
-    const page1Items = Array.from({ length: 20 }, (_, i) => make_synthetic_order(i + 1));
-    const page2Items = Array.from({ length: 5 }, (_, i) => make_synthetic_order(i + 21));
-
-    const listSpy = vi.spyOn(pagedClient, "list_orders").mockImplementation(async (query) => {
-      const currentPage = query?.page ?? 1;
-      return {
-        items: currentPage === 2 ? page2Items : page1Items,
-        total: 25,
-        page: currentPage,
-        page_size: 20,
-        total_pages: 2,
-      };
+    const client = make_alpha_admin_client();
+    const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-REJ-01" });
+    vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items: [opsItem],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
     });
-    vi.spyOn(pagedClient, "list_branches").mockRejectedValue(
-      new ApiError({ status: 500, code: "HTTP_ERROR", endpoint: "/api/v1/branches" }),
+    vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...opsItem, events: [] });
+    const txSpy = vi.spyOn(client, "transition_order_ops").mockRejectedValueOnce(
+      new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint: "/api/v1/order-ops/transitions",
+        detail: "Reason is required",
+      }),
     );
 
-    render_cashier("/cashier", pagedClient);
-    expect(
-      await screen.findByText(/عرض 20 من إجمالي 25 طلب — الإجماليات أعلاه للصفحة الحالية فقط/i),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/تعذّر تحميل بعض قوائم التصفية/i),
-    ).toBeInTheDocument();
+    render_cashier("/cashier", client);
+    const panel = await screen.findByRole(
+      "complementary",
+      { name: /تفاصيل وعمليات طلب الكاشير/i },
+      { timeout: 5000 },
+    );
+    await user.click(await within(panel).findByRole("button", { name: /رفض الطلب/i }));
 
-    // Navigate to page 2
-    await user.click(screen.getByRole("button", { name: /التالي/i }));
-    await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 2, page_size: 20 }),
-        expect.anything(),
+    const dialog = await screen.findByRole("dialog");
+    // Empty submit blocked client-side
+    await user.click(within(dialog).getByRole("button", { name: /تأكيد رفض الطلب/i }));
+    expect(await within(dialog).findByText(/يجب إدخال سبب واضح/i)).toBeInTheDocument();
+    expect(txSpy).not.toHaveBeenCalled();
+
+    // Valid text hits API -> server 422 surfaced cleanly
+    await user.type(within(dialog).getByLabelText(/السبب/i), "نفاد الصنف");
+    await user.click(within(dialog).getByRole("button", { name: /تأكيد رفض الطلب/i }));
+    expect(
+      (await within(dialog).findAllByText(/البيانات غير مكتملة/i)).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(txSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles 403 and 409 version conflict clearly and prevents duplicate submission while in flight", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-ERR-01" });
+    vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items: [opsItem],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
+    });
+    vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...opsItem, events: [] });
+
+    let rejectInFlight!: (err: Error) => void;
+    const txSpy = vi.spyOn(client, "transition_order_ops").mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectInFlight = reject;
+        }),
+    );
+
+    render_cashier("/cashier", client);
+    const panel = await screen.findByRole(
+      "complementary",
+      { name: /تفاصيل وعمليات طلب الكاشير/i },
+      { timeout: 5000 },
+    );
+    const acceptBtn = await within(panel).findByRole("button", { name: /قبول الطلب/i });
+
+    // Rapid double-click sends EXACTLY ONE request
+    await user.click(acceptBtn);
+    await user.click(acceptBtn);
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(acceptBtn).toBeDisabled();
+
+    // Resolve with 409 version conflict
+    act(() => {
+      rejectInFlight(
+        new ApiError({
+          status: 409,
+          code: "CONFLICT",
+          endpoint: "/api/v1/order-ops/transitions",
+          detail: "Order operational version conflict: expected 1, actual 2.",
+        }),
       );
     });
-    expect(await screen.findByText("MPA-2026-2021")).toBeInTheDocument();
+    expect(
+      await within(panel).findByText(/تم تحديث هذا الطلب من موظف أو شاشة أخرى/i),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /تحديث الحالة الحالية/i })).toBeInTheDocument();
 
-    // Rapid typing triggers only ONE debounced API call
-    const callsBeforeSearch = listSpy.mock.calls.length;
-    const searchInput = screen.getByRole("searchbox", { name: /بحث برقم طلب التوصيل/i });
-    await user.type(searchInput, "MPA");
-    expect(listSpy.mock.calls.length).toBe(callsBeforeSearch);
-    await waitFor(
-      () => {
-        expect(listSpy).toHaveBeenCalledWith(
-          expect.objectContaining({ search: "MPA", page: 1 }),
-          expect.anything(),
-        );
-      },
-      { timeout: 1500 },
+    // Next attempt fails with 403
+    txSpy.mockRejectedValueOnce(
+      new ApiError({ status: 403, code: "FORBIDDEN", endpoint: "/api/v1/order-ops/transitions" }),
     );
-    expect(listSpy.mock.calls.length).toBe(callsBeforeSearch + 1);
+    await user.click(await within(panel).findByRole("button", { name: /قبول الطلب/i }));
+    expect(
+      await within(panel).findByText(/ليس لديك صلاحية لتنفيذ هذا الإجراء/i),
+    ).toBeInTheDocument();
   });
 
-  it("shows cancellation timestamp in receipt and navigates to Exceptions (with order link & pagination) and Settlements", async () => {
+  it("alerts on new PENDING_RESTAURANT order arrivals and highlights SLA overdue orders without auto-reject", async () => {
+    const client = make_alpha_admin_client();
+    const initialOrder = make_ops_item({
+      order_id: MOCK_IDS.orderAlphaNew,
+      external_order_id: "OPS-OLD-01",
+      is_acceptance_overdue: true,
+      overdue_seconds: 125,
+    });
+    const newlyArrivedOrder = make_ops_item({
+      order_id: "88888888-8888-4888-8888-888888888802",
+      external_order_id: "OPS-NEW-02",
+      is_acceptance_overdue: false,
+      overdue_seconds: 0,
+    });
+
+    let call = 0;
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => {
+      call += 1;
+      return {
+        items: call === 1 ? [initialOrder] : [initialOrder, newlyArrivedOrder],
+        total: call === 1 ? 1 : 2,
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+      };
+    });
+    vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...initialOrder, events: [] });
+
+    const { queryClient } = render_cashier("/cashier", client);
+    expect(await screen.findByText(/متأخر 2 د 5 ث/i)).toBeInTheDocument();
+    expect(screen.getByText(/الطلب لا يُرفض تلقائياً/i)).toBeInTheDocument();
+
+    // Trigger next poll cycle -> new order visual alert banner appears
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["order-ops"] });
+    });
+    expect(await screen.findByTestId("new-order-alert-banner")).toHaveTextContent(/طلب جديد/i);
+  });
+
+  it("escapes XSS cleanly inside printable receipt HTML and keeps Exceptions/Settlements routes intact", async () => {
     const user = userEvent.setup();
-    render_cashier("/cashier");
+    const client = make_alpha_admin_client();
+    const detail = await client.get_order_detail(MOCK_IDS.orderAlphaDelivered);
+    const html = build_receipt_html(
+      {
+        ...make_ops_item({
+          order_id: detail.id,
+          external_order_id: "<script>alert(1)</script>",
+          reason: "<img src=x onerror=alert(2)>",
+        }),
+        events: [],
+      },
+      detail,
+    );
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&lt;img src=x onerror=alert(2)&gt;");
 
-    // Select cancelled order (`MPA-2026-1007`)
-    const cancelledRow = await screen.findByText("MPA-2026-1007");
-    await user.click(cancelledRow);
-    const receiptPane = screen.getByRole("complementary", { name: /تفاصيل فاتورة طلب التوصيل/i });
-    expect(await within(receiptPane).findByText(/بيانات الإلغاء/i)).toBeInTheDocument();
-    expect(within(receiptPane).getByText(/وقت الإلغاء/i)).toBeInTheDocument();
-    expect(within(receiptPane).getByText(/CUSTOMER_REQUESTED_CANCEL/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("link", { name: /الملغاة والتنبيهات/i }));
+    render_cashier("/cashier", client);
+    await user.click(
+      await screen.findByRole("link", { name: /الملغاة والتنبيهات/i }, { timeout: 5000 }),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: /الملغاة والتنبيهات/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /التسويات المالية/i }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: /الملغاة والتنبيهات/i }),
+      await screen.findByRole("heading", { level: 1, name: /التسويات المالية لشركات التوصيل/i }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("link", { name: /عرض تفاصيل الطلب MPA-2026-1007/i }),
-    ).toHaveAttribute("href", `/orders/${MOCK_IDS.orderAlphaCancelledInactiveBranch}`);
-
-    await user.click(screen.getByRole("link", { name: /التسويات والورديات/i }));
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: /التسويات والمدفوعات وإغلاق الوردية/i,
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/غير مفعّل حالياً/i)).toBeInTheDocument();
-    expect(screen.getByText(/دور CASHIER مستقل/i)).toBeInTheDocument();
-    expect(screen.getByTestId("cashier-live-clock")).toBeInTheDocument();
-    expect(screen.queryByText(/Demo|بيانات عرض|UTC\+3|توقيت عدن/i)).not.toBeInTheDocument();
   });
 
   it("renders a dynamic Asia/Aden live clock without printing timezone labels", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
-      vi.setSystemTime(new Date("2026-12-23T15:10:00.000Z")); // 18:10 in Asia/Aden (UTC+3)
+      vi.setSystemTime(new Date("2026-12-23T15:10:00.000Z"));
       render_cashier("/cashier");
 
       const clockEl = await screen.findByTestId("cashier-live-clock");

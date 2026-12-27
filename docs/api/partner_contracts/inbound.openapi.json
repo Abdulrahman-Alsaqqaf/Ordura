@@ -1,0 +1,774 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ORDURA Partner Simulator Inbound Events",
+    "version": "0.1.0-draft",
+    "description": "Simulator payloads. The ORDURA gateway enforces ORDURA-DEV-AUTH-v1 and deduplicates by signed delivery identity. Idempotency-Key and X-Correlation-ID are sender obligations. The ORDURA API contract defines receipt lookup and gateway behavior."
+  },
+  "paths": {
+    "/api/v1/ingest/mock_partner_a": {
+      "post": {
+        "operationId": "sendPartnerOrderEvent",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/X-Correlation-ID"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Delivery-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Timestamp"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Signature"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Dev-Sender"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OrderUpsert"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/Intake202"
+          },
+          "400": {
+            "$ref": "#/components/responses/Intake400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Intake401"
+          },
+          "413": {
+            "$ref": "#/components/responses/Intake413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Intake415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Intake429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Intake503"
+          }
+        }
+      }
+    },
+    "/api/v1/ingest/mock_partner_b": {
+      "post": {
+        "operationId": "sendPartnerTicketEvent",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "$ref": "#/components/parameters/X-Correlation-ID"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Delivery-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Timestamp"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Signature"
+          },
+          {
+            "$ref": "#/components/parameters/X-Ordura-Dev-Sender"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TicketUpsert"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TicketStatus"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/Intake202"
+          },
+          "400": {
+            "$ref": "#/components/responses/Intake400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Intake401"
+          },
+          "413": {
+            "$ref": "#/components/responses/Intake413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Intake415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Intake429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Intake503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Idempotency-Key": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "X-Correlation-ID": {
+        "name": "X-Correlation-ID",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "X-Ordura-Delivery-Id": {
+        "name": "X-Ordura-Delivery-Id",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "X-Ordura-Timestamp": {
+        "name": "X-Ordura-Timestamp",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "X-Ordura-Signature": {
+        "name": "X-Ordura-Signature",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "X-Ordura-Dev-Sender": {
+        "name": "X-Ordura-Dev-Sender",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "responses": {
+      "Intake202": {
+        "description": "Accepted or replayed prior delivery.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Accepted"
+            }
+          }
+        }
+      },
+      "Intake400": {
+        "description": "Malformed JSON.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      },
+      "Intake401": {
+        "description": "Intake authentication failed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      },
+      "Intake413": {
+        "description": "Payload too large.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      },
+      "Intake415": {
+        "description": "Unsupported media type.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      },
+      "Intake429": {
+        "description": "Rate limited.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      },
+      "Intake503": {
+        "description": "Temporary failure.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IntakeError"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "OrderUpsert": {
+        "type": "object",
+        "properties": {
+          "envelope": {
+            "type": "object",
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "enum": [
+                  "ORDER_CREATED",
+                  "ORDER_UPDATED"
+                ]
+              },
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "event_type",
+              "event_id",
+              "occurred_at"
+            ]
+          },
+          "merchant": {
+            "type": "object",
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "store_id"
+            ]
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "order_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision_seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "placed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "totals": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{3}$"
+                  },
+                  "subtotal": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{3}$"
+                  },
+                  "discount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{3}$"
+                  },
+                  "delivery_fee": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{3}$"
+                  },
+                  "tax": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{3}$"
+                  }
+                },
+                "required": [
+                  "total",
+                  "subtotal",
+                  "discount",
+                  "delivery_fee",
+                  "tax"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OrderLine"
+                }
+              }
+            },
+            "required": [
+              "order_ref",
+              "revision_seq",
+              "status",
+              "placed_at",
+              "currency",
+              "totals",
+              "lines"
+            ]
+          }
+        },
+        "required": [
+          "envelope",
+          "merchant",
+          "order"
+        ]
+      },
+      "OrderStatus": {
+        "type": "object",
+        "properties": {
+          "envelope": {
+            "type": "object",
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "enum": [
+                  "ORDER_STATUS_CHANGED",
+                  "ORDER_CANCELLED"
+                ]
+              },
+              "event_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "event_type",
+              "event_id",
+              "occurred_at"
+            ]
+          },
+          "merchant": {
+            "type": "object",
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "store_id"
+            ]
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "order_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision_seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cancelled_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "cancel_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "order_ref",
+              "revision_seq",
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "envelope",
+          "merchant",
+          "order"
+        ]
+      },
+      "OrderLine": {
+        "type": "object",
+        "properties": {
+          "line_no": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "external_item_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "item_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "item_description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit_price": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "line_total": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Modifier"
+            }
+          }
+        },
+        "required": [
+          "line_no",
+          "item_name",
+          "unit_price",
+          "quantity",
+          "line_total"
+        ]
+      },
+      "Modifier": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price_delta": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name",
+          "price_delta",
+          "quantity"
+        ]
+      },
+      "TicketUpsert": {
+        "type": "object",
+        "properties": {
+          "ticket_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vendor_outlet_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notice_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notice_kind": {
+            "type": "string",
+            "enum": [
+              "TICKET_CREATE",
+              "TICKET_UPDATE"
+            ]
+          },
+          "created_local_time": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+          },
+          "last_modified_local_time": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+          },
+          "currency_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grand_total": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "items_subtotal": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "promo_discount": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "shipping_fee": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "vat_amount": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "basket": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketLine"
+            }
+          }
+        },
+        "required": [
+          "ticket_no",
+          "vendor_outlet_code",
+          "state_code",
+          "notice_kind",
+          "created_local_time",
+          "last_modified_local_time",
+          "currency_code",
+          "grand_total",
+          "items_subtotal",
+          "promo_discount",
+          "shipping_fee",
+          "vat_amount",
+          "basket"
+        ]
+      },
+      "TicketStatus": {
+        "type": "object",
+        "properties": {
+          "ticket_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vendor_outlet_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notice_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notice_kind": {
+            "type": "string",
+            "enum": [
+              "TICKET_STATE",
+              "TICKET_VOID"
+            ]
+          },
+          "event_local_time": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+          },
+          "voided_local_time": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+          },
+          "void_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ticket_no",
+          "vendor_outlet_code",
+          "state_code",
+          "notice_kind",
+          "event_local_time"
+        ]
+      },
+      "TicketLine": {
+        "type": "object",
+        "properties": {
+          "pos": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "desc": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit_cost": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "line_total": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Addon"
+            }
+          }
+        },
+        "required": [
+          "pos",
+          "title",
+          "unit_cost",
+          "qty",
+          "line_total"
+        ]
+      },
+      "Addon": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extra_cost": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{3}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "label",
+          "extra_cost",
+          "count"
+        ]
+      },
+      "Accepted": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "ACCEPTED"
+          },
+          "raw_event_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "status",
+          "raw_event_id"
+        ]
+      },
+      "IntakeError": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REJECTED",
+              "UNAUTHORIZED",
+              "RATE_LIMITED",
+              "UNAVAILABLE"
+            ]
+          },
+          "reason_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "raw_event_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "status",
+          "reason_code"
+        ]
+      }
+    }
+  }
+}

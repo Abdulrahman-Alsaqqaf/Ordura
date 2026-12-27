@@ -93,6 +93,55 @@ REV_006_ADDED_FUNCTIONS: frozenset[str] = frozenset(
 REV_006_CURRENT_TABLES: frozenset[str] = REV_005_CURRENT_TABLES | REV_006_ADDED_TABLES
 REV_006_EXPECTED_FUNCTION_COUNT: int = 23
 
+# Forward product slices (`ADR-008` Migration 007 + Migration 008)
+REV_007_ID = "c3d4e5f60707"
+REV_007_ADDED_TABLES: frozenset[str] = frozenset({"permissions", "user_permissions"})
+REV_007_CURRENT_TABLES: frozenset[str] = REV_006_CURRENT_TABLES | REV_007_ADDED_TABLES
+REV_008_ID = "d4e5f6070808"
+REV_008_ADDED_TABLES: frozenset[str] = frozenset({"order_operations_states", "order_operation_events"})
+REV_008_CURRENT_TABLES: frozenset[str] = REV_007_CURRENT_TABLES | REV_008_ADDED_TABLES
+REV_008_EXPECTED_FUNCTION_COUNT: int = 24
+# Forward product slice S4 (Migration 009)
+REV_009_ID = "e5f607080909"
+REV_009_ADDED_TABLES: frozenset[str] = frozenset(
+    {"settlements", "settlement_orders", "settlement_payments", "settlement_audit_events"}
+)
+REV_009_CURRENT_TABLES: frozenset[str] = REV_008_CURRENT_TABLES | REV_009_ADDED_TABLES
+REV_009_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward product slice S5 + parallel CASHIER track (`ADR-007`, Migrations 010 & 011)
+REV_010_ID = "f6a708091010"
+REV_010_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "menu_categories",
+        "menu_item_partner_prices",
+        "promotions",
+        "promotion_items",
+        "promotion_integrations",
+        "catalog_audit_events",
+    }
+)
+REV_010_CURRENT_TABLES: frozenset[str] = REV_009_CURRENT_TABLES | REV_010_ADDED_TABLES
+REV_011_ID = "a7b809101111"
+REV_011_CURRENT_TABLES: frozenset[str] = REV_010_CURRENT_TABLES
+REV_011_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward product slice S6 (`ADR-007`, Migration 012)
+REV_012_ID = "b8c90a111212"
+REV_012_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "outbound_sync_events",
+        "partner_sync_states",
+        "partner_circuit_breakers",
+        "partner_sync_reconciliation_runs",
+    }
+)
+REV_012_CURRENT_TABLES: frozenset[str] = REV_011_CURRENT_TABLES | REV_012_ADDED_TABLES
+REV_012_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward S7.1 Remediation (Migration 013: durable ORDER_STATUS outbox + catalog display metadata)
+REV_013_ID = "c9d01b221313"
+REV_013_ADDED_TABLES: frozenset[str] = frozenset({"menu_item_display_metadata"})
+REV_013_CURRENT_TABLES: frozenset[str] = REV_012_CURRENT_TABLES | REV_013_ADDED_TABLES
+REV_013_EXPECTED_FUNCTION_COUNT: int = 26
+
 
 def test_mapper_configuration_integrity():
     """Verify that all relationships and mappers configure cleanly without errors."""
@@ -143,14 +192,40 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert MenuItem.__tablename__ == "menu_items"
     assert PartnerMenuItemMapping.__tablename__ == "partner_menu_item_mappings"
 
-    # 4. Current Pre-Phase 3 Gate REV_006 ORM metadata baseline (24 tables / 23 functions)
-    assert registered_tables - REV_005_CURRENT_TABLES == REV_006_ADDED_TABLES
-    assert registered_tables == REV_006_CURRENT_TABLES
-    assert len(registered_tables) == 24
+    # 4. Historical Pre-Phase 3 Gate REV_006 baseline (24 tables / 23 functions)
+    assert REV_006_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_006_CURRENT_TABLES) == 24
     assert REV_005_EXPECTED_FUNCTION_COUNT + len(REV_006_ADDED_FUNCTIONS) == REV_006_EXPECTED_FUNCTION_COUNT
     assert REV_006_EXPECTED_FUNCTION_COUNT == 23
     assert AuthSession.__tablename__ == "auth_sessions"
     assert AuthRefreshToken.__tablename__ == "auth_refresh_tokens"
+
+    # 5. Historical S1/S2 REV_008 baseline (28 tables / 24 functions)
+    assert REV_007_CURRENT_TABLES.issubset(registered_tables)
+    assert REV_008_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_008_CURRENT_TABLES) == 28
+    assert REV_008_EXPECTED_FUNCTION_COUNT == 24
+
+    # 6. Historical Product Slice S4 REV_009 baseline (32 tables / 26 functions)
+    assert REV_009_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_009_CURRENT_TABLES) == 32
+    assert REV_009_EXPECTED_FUNCTION_COUNT == 26
+
+    # 7. Historical Product Slice S5 / CASHIER REV_010/011 baseline (38 tables / 26 functions)
+    assert REV_011_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_011_CURRENT_TABLES) == 38
+    assert REV_011_EXPECTED_FUNCTION_COUNT == 26
+
+    # 8. Historical Product Slice S6 REV_012 baseline (42 tables / 26 functions)
+    assert REV_012_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_012_CURRENT_TABLES) == 42
+    assert REV_012_EXPECTED_FUNCTION_COUNT == 26
+
+    # 9. Current S7.1 Remediation REV_013 ORM metadata baseline (43 tables / 26 functions)
+    assert registered_tables - REV_012_CURRENT_TABLES == REV_013_ADDED_TABLES
+    assert registered_tables == REV_013_CURRENT_TABLES
+    assert len(registered_tables) == 43
+    assert REV_013_EXPECTED_FUNCTION_COUNT == 26
 
 
 def test_tenants_table_structure():

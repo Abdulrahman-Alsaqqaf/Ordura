@@ -242,7 +242,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(listCatalogSpy).not.toHaveBeenCalled();
 
     // Logout from /platform-unavailable returns to /login cleanly
-    const logoutButtons = screen.getAllByRole("button", { name: /تسجيل الخروج/i });
+    const logoutButtons = await screen.findAllByRole("button", { name: /تسجيل الخروج/i });
     await user.click(logoutButtons[0]!);
 
     await waitFor(() => {

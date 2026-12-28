@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "build:demo": "vite build --base=/demo/ --outDir=dist/demo",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",

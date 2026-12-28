@@ -1,0 +1,50 @@
+[
+  {
+    "slug": "sanaa-shaibani-golden",
+    "name": "الشيباني جولدن",
+    "branch": "سعوان",
+    "source_url": "https://alshaibanigolden.com/menu/albrost",
+    "items": [
+      { "sku": "CHICKEN-BROAST", "name": "بروست دجاج", "category": "البروست", "price_yer": 1200 },
+      { "sku": "FISH-BROAST", "name": "أصابع سمك بروست", "category": "البروست", "price_yer": 1500 },
+      { "sku": "BREAST-BROAST", "name": "ربع بروست صدر", "category": "البروست", "price_yer": 1300 },
+      { "sku": "FRIES", "name": "نفر شبس", "category": "المقبلات", "price_yer": 500 }
+    ]
+  },
+  {
+    "slug": "sanaa-shawaya-altazaj",
+    "name": "شواية الطازج",
+    "branch": "حدة جولة ريماس",
+    "source_url": "https://shawayaaltazaj.sahalnahaa.com/",
+    "items": [
+      { "sku": "ROTISSERIE-WHOLE", "name": "حبة دجاج شواية", "category": "الدجاج المشوي", "price_yer": 2200 },
+      { "sku": "CHARCOAL-WHOLE", "name": "حبة دجاج فحم", "category": "الدجاج على الفحم", "price_yer": 2400 },
+      { "sku": "CHARCOAL-QUARTER", "name": "ربع دجاج فحم", "category": "الدجاج على الفحم", "price_yer": 600 },
+      { "sku": "RICE", "name": "نفر الرز", "category": "الأطباق الجانبية", "price_yer": 500 }
+    ]
+  },
+  {
+    "slug": "sanaa-pastry-pioneer",
+    "name": "باستري بايونير",
+    "branch": "حدة المدينة",
+    "source_url": "https://pastrypioneer.com/",
+    "items": [
+      { "sku": "BURGER-PIZZA", "name": "برجريتزا", "category": "البيتزا", "price_yer": 2500 },
+      { "sku": "RANCH-PIZZA", "name": "بيتزا رانش", "category": "البيتزا", "price_yer": 2700 },
+      { "sku": "ZINGER", "name": "زنجر", "category": "الساندويش", "price_yer": 1800 },
+      { "sku": "BROAST-TWO", "name": "بروست قطعتين", "category": "الوجبات السريعة", "price_yer": 1300 }
+    ]
+  },
+  {
+    "slug": "sanaa-almathaq-alraqi",
+    "name": "المذاق الراقي",
+    "branch": "شارع الزبيري",
+    "source_url": "https://www.thecaffeland.com/almthakalraki",
+    "items": [
+      { "sku": "BROAST", "name": "بروست", "category": "الوجبات الرئيسية", "price_yer": 1100 },
+      { "sku": "MADGHOOT", "name": "مضغوط", "category": "الوجبات الرئيسية", "price_yer": 1500 },
+      { "sku": "GRILLED-CHICKEN", "name": "دجاج مشوي", "category": "الوجبات الرئيسية", "price_yer": 2200 },
+      { "sku": "MIXED-JUICE", "name": "عصير مشكل", "category": "العصائر", "price_yer": 400 }
+    ]
+  }
+]

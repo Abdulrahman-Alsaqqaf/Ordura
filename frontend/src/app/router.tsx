@@ -372,6 +372,6 @@ export function create_app_routes(): RouteObject[] {
 }
 
 export function AppRouter() {
-  const router = useMemo(() => createBrowserRouter(create_app_routes()), []);
+  const router = useMemo(() => createBrowserRouter(create_app_routes(), { basename: import.meta.env.BASE_URL }), []);
   return <RouterProvider router={router} />;
 }

@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import {
   AlertCircle,
   ArrowRight,
@@ -260,7 +261,7 @@ export function OrderDetailPage() {
             الإجمالي النهائي
           </p>
           <p className="m-0 mt-0.5 text-2xl font-bold leading-tight tabular-nums text-[var(--color-text-primary)]">
-            {format_money(order.total_amount, { currency: order.currency })}
+            {format_money(restaurant_amount(order), { currency: order.currency })}
           </p>
         </div>
       </header>
@@ -435,12 +436,6 @@ export function OrderDetailPage() {
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2 rounded-[var(--primitive-radius-sm)] px-2 py-1.5 hover:bg-[var(--color-bg-canvas)]">
-                <dt className="text-[var(--color-text-secondary)]">رسوم التوصيل</dt>
-                <dd className="m-0 text-end tabular-nums whitespace-nowrap font-medium text-[var(--color-text-primary)]">
-                  {format_optional_money_ar(order.delivery_fee, order.currency)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2 rounded-[var(--primitive-radius-sm)] px-2 py-1.5 hover:bg-[var(--color-bg-canvas)]">
                 <dt className="text-[var(--color-text-secondary)]">الضريبة</dt>
                 <dd className="m-0 text-end tabular-nums whitespace-nowrap font-medium text-[var(--color-text-primary)]">
                   {format_optional_money_ar(order.tax_total, order.currency)}
@@ -449,7 +444,7 @@ export function OrderDetailPage() {
               <div className="flex items-center justify-between gap-2 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)]/50 px-3 py-2.5 font-bold">
                 <dt className="text-[var(--color-text-primary)]">الإجمالي النهائي</dt>
                 <dd className="m-0 text-end text-base tabular-nums whitespace-nowrap text-[var(--color-text-brand)]">
-                  {format_money(order.total_amount, { currency: order.currency })}
+                  {format_money(restaurant_amount(order), { currency: order.currency })}
                 </dd>
               </div>
             </dl>

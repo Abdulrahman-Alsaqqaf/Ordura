@@ -197,7 +197,8 @@ describe("F2 — Orders Management (Read-Only List, Filters, Detail & Timeline)"
     expect(
       await screen.findByRole("heading", { level: 1, name: /MPA-2026-1002/i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("غير متاح من المصدر").length).toBeGreaterThanOrEqual(4);
+    expect(screen.queryByText("رسوم التوصيل")).not.toBeInTheDocument();
+    expect(screen.getAllByText("غير متاح من المصدر")).toHaveLength(3);
     pendingView.unmount();
 
     // 3. Cancelled order with cancellation banner + CROSS_ORIGIN_FINAL_CONFLICT (STAFF)

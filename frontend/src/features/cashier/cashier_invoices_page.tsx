@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import { ViewSwitch } from "@/components/ui/view_switch";
 import {
   AlertCircle,
@@ -1037,15 +1038,6 @@ export function CashierInvoicesPage() {
                         </dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--color-text-secondary)]">رسوم التوصيل</dt>
-                        <dd className="m-0 tabular-nums">
-                          {format_money(
-                            orderDetail.delivery_fee,
-                            moneyOptions(orderDetail.currency),
-                          )}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
                         <dt className="text-[var(--color-text-secondary)]">الضريبة</dt>
                         <dd className="m-0 tabular-nums text-[var(--color-text-muted)]">
                           {format_money(
@@ -1058,7 +1050,7 @@ export function CashierInvoicesPage() {
                         <dt>الإجمالي</dt>
                         <dd className="m-0 tabular-nums whitespace-nowrap">
                           {format_money(
-                            orderDetail.total_amount,
+                            restaurant_amount(orderDetail),
                             moneyOptions(orderDetail.currency),
                           )}
                         </dd>

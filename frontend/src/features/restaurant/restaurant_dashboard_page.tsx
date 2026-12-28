@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import { useState } from "react";
 import { ChannelBreakdown } from "./channel_breakdown";
 import { Activity, Store, AlertCircle, AlertTriangle, ArrowLeft, ClipboardList, RefreshCw } from "lucide-react";
@@ -420,7 +421,7 @@ export function RestaurantDashboardPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-end text-xs font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
-                          {format_money(order.total_amount, { currency: order.currency })}
+                          {format_money(restaurant_amount(order), { currency: order.currency })}
                         </td>
                       </tr>
                     ))}

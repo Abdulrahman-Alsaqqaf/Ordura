@@ -902,6 +902,7 @@ export interface components {
              * @example 95.500
              */
             total_amount: string;
+            delivery_fee?: string | null;
             /** Items Count */
             items_count: number;
             /** Has Quality Warning */

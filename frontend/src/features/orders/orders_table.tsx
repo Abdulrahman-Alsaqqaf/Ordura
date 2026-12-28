@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import {
   Building2,
   ChevronLeft,
@@ -198,7 +199,7 @@ export function OrdersTable({
                   <td className="px-2.5 py-3 align-middle whitespace-nowrap xl:px-3.5">
                     <div className="space-y-0.5 tabular-nums">
                       <span className="block text-xs font-bold text-[var(--color-text-primary)] xl:text-sm">
-                        {format_money(order.total_amount, { currency: order.currency })}
+                        {format_money(restaurant_amount(order), { currency: order.currency })}
                       </span>
                       <span className="block text-xs text-[var(--color-text-muted)]">
                         {order.items_count} {order.items_count === 1 ? "صنف" : "أصناف"}
@@ -308,7 +309,7 @@ export function OrdersTable({
                   <div className="space-y-0.5">
                     <dt className="text-[var(--color-text-muted)]">الإجمالي</dt>
                     <dd className="m-0 text-sm font-bold tabular-nums text-[var(--color-text-primary)] whitespace-nowrap">
-                      {format_money(order.total_amount, { currency: order.currency })}
+                      {format_money(restaurant_amount(order), { currency: order.currency })}
                     </dd>
                   </div>
                   <div className="space-y-0.5">

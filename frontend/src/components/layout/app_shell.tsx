@@ -624,6 +624,12 @@ export function AppShell() {
           className="mx-auto w-full max-w-[var(--comp-layout-max-width)] flex-1 px-4 py-6 outline-none sm:px-6"
         >
           {/* Central identity-scope remount boundary for all tenant pages */}
+          {import.meta.env.BASE_URL === "/demo/" && (
+            <div className="mb-3 flex flex-wrap justify-between gap-2 rounded-lg bg-[var(--color-bg-brand-subtle)] p-3 text-sm">
+              <span>نسخة العرض · بيانات تجريبية لمدة ١٨٠ يومًا، والتعديلات مؤقتة</span>
+              <a href="/" className="underline">العودة إلى المنصة المتصلة</a>
+            </div>
+          )}
           <Outlet key={identityScopeKey} />
         </main>
       </div>

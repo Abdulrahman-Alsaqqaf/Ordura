@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import { AlertTriangle, Eye, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -183,7 +184,7 @@ export function CashierExceptionsPage() {
                         </div>
                       </td>
                       <td className="px-3.5 py-2.5 text-end font-bold tabular-nums whitespace-nowrap">
-                        {format_money(order.total_amount, { currency: order.currency })}
+                        {format_money(restaurant_amount(order), { currency: order.currency })}
                       </td>
                       <td className="px-3.5 py-2.5 text-end tabular-nums whitespace-nowrap text-[var(--color-text-muted)]">
                         {format_datetime_ar(order.placed_at)}

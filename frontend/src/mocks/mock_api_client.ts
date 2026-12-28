@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import type { OrduraApiClient, RequestControlOptions } from "@/api/api_client";
 import { ApiError } from "@/api/api_error";
 import type {
@@ -539,6 +540,7 @@ function to_order_summary(detail: OrderDetailDTO): OrderSummaryDTO {
     updated_at: detail.updated_at,
     currency: detail.currency,
     total_amount: detail.total_amount,
+    delivery_fee: detail.delivery_fee ?? null,
     items_count: detail.items_count,
     has_quality_warning: detail.has_quality_warning,
     status_conflict: detail.status_conflict,
@@ -882,7 +884,7 @@ export class MockApiClient implements OrduraApiClient {
     filtered.sort((a, b) => {
       let comparison = 0;
       if (sortBy === "total_amount") {
-        comparison = compare_money_strings(a.total_amount, b.total_amount);
+        comparison = compare_money_strings(restaurant_amount(a) ?? "0.000", restaurant_amount(b) ?? "0.000");
       } else if (sortBy === "updated_at") {
         comparison = Date.parse(a.updated_at) - Date.parse(b.updated_at);
       } else {

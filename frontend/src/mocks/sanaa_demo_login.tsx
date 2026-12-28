@@ -10,7 +10,7 @@ export function SanaaDemoLogin({ onSelect }: {
 }) {
   return (
     <label className="grid gap-1.5 text-sm">
-      حساب العرض
+      حساب العرض · البيانات تجريبية ولا تؤثر على الطلبات الفعلية
       <select
         className="min-h-11 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3"
         defaultValue=""

@@ -42,7 +42,11 @@ export async function load_mock_api_client(
   }
 
   const { MockApiClient } = await import("@/mocks/mock_api_client");
+  const dataset = import.meta.env.PROD
+    ? (await import("@/mocks/sanaa_seed")).create_sanaa_demo_dataset()
+    : undefined;
   return new MockApiClient({
+    dataset,
     onSessionInvalidated: options.onSessionInvalidated,
   });
 }

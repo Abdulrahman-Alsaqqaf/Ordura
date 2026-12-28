@@ -10,6 +10,7 @@ import type {
 } from "@/api/api_types";
 
 import { MOCK_DEV_PASSWORD } from "./mock_credentials";
+import type { MenuItemPricingDetailDTO } from "@/api/catalog_s5_types";
 
 /**
  * Strictly synthetic T53 development & test fixtures aligned 1:1 with
@@ -118,6 +119,7 @@ export interface MockSeedDataset {
   readonly menuItems: TenantScopedMenuItem[];
   readonly stores: TenantScopedStore[];
   readonly mappings: TenantScopedMapping[];
+  readonly pricing?: { tenantId: string; item: MenuItemPricingDetailDTO }[];
 }
 
 export function create_seed_dataset(): MockSeedDataset {

@@ -96,6 +96,7 @@ import {
 import { create_seed_dataset, type MockSeedDataset } from "./seed_fixtures";
 
 export interface MockApiClientOptions {
+  readonly dataset?: MockSeedDataset;
   readonly onSessionInvalidated?: () => void;
   readonly initialUser?: CurrentUserResponse | null;
 }
@@ -574,7 +575,7 @@ export class MockApiClient implements OrduraApiClient {
   private idCounter = 1;
 
   constructor(options: MockApiClientOptions = {}) {
-    this.dataset = create_seed_dataset();
+    this.dataset = options.dataset ?? create_seed_dataset();
     this.onSessionInvalidated = options.onSessionInvalidated;
     this.currentUser = options.initialUser ? clone_value(options.initialUser) : null;
     if (this.currentUser) {
@@ -2485,8 +2486,14 @@ export class MockApiClient implements OrduraApiClient {
     const now = new Date().toISOString();
     return { id, name_ar: p.name_ar ?? "قسم", name_en: p.name_en ?? null, sort_order: p.sort_order ?? 0, is_active: p.is_active ?? true, created_at: now, updated_at: now };
   }
-  async list_items_pricing(): Promise<readonly MenuItemPricingDetailDTO[]> { return []; }
+  async list_items_pricing(): Promise<readonly MenuItemPricingDetailDTO[]> {
+    if (!this.dataset.pricing) return [];
+    const user = this.require_restaurant_user("/api/v1/catalog/pricing");
+    return this.dataset.pricing.filter((record) => record.tenantId === user.tenant_id).map(({ item }) => clone_value(item));
+  }
   async get_item_pricing(menuItemId: string): Promise<MenuItemPricingDetailDTO> {
+    const item = (await this.list_items_pricing()).find((item) => item.id === menuItemId);
+    if (item) return item;
     throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/catalog/items/${menuItemId}/pricing`, detail: "Not found" });
   }
   async update_item_pricing(menuItemId: string, _p: UpdateMenuItemPricingRequest): Promise<MenuItemPricingDetailDTO> {

@@ -12,7 +12,7 @@ import {
   Lock,
   Mail,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation } from "react-router-dom";
 import { z } from "zod";
@@ -27,6 +27,10 @@ import { use_auth } from "@/features/auth/auth_context";
 import type { LoginRedirectState } from "@/features/auth/route_guards";
 import { DeliveryScene } from "./delivery_scene";
 import "./login.css";
+
+const SanaaDemoLogin = __ORDURA_ENABLE_MOCK__
+  ? lazy(() => import("@/mocks/sanaa_demo_login").then(({ SanaaDemoLogin }) => ({ default: SanaaDemoLogin })))
+  : null;
 
 const login_form_schema = z.object({
   email: z
@@ -110,6 +114,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(login_form_schema),
@@ -180,6 +185,14 @@ export function LoginPage() {
           ) : null}
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+            {SanaaDemoLogin && import.meta.env.PROD && env.dataMode === "mock" ? (
+              <Suspense fallback={null}>
+                <SanaaDemoLogin onSelect={(email, password) => {
+                  setValue("email", email);
+                  setValue("password", password);
+                }} />
+              </Suspense>
+            ) : null}
             {submitError ? (
               <div
                 role="alert"

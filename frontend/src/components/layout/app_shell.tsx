@@ -57,6 +57,7 @@ interface BreadcrumbEntry {
 const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/dashboard", labelAr: "نظرة عامة", icon: LayoutDashboard },
   { to: "/orders", labelAr: "الطلبات", icon: ClipboardList },
+  { to: "/forecasting", labelAr: "التنبؤ بالطلب", icon: TrendingUp },
   { to: "/catalog/items", labelAr: "الكتالوج الموحد", icon: BookOpen },
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
@@ -75,7 +76,6 @@ const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
 
 const UPCOMING_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/analytics", labelAr: "التحليلات", icon: BarChart3, isComingSoon: true },
-  { to: "/forecasting", labelAr: "التنبؤ بالطلب", icon: TrendingUp, isComingSoon: true },
 ];
 
 function read_sidebar_collapsed(): boolean {
@@ -149,7 +149,7 @@ function resolve_route_breadcrumbs(pathname: string): readonly BreadcrumbEntry[]
     return [{ labelAr: "وحدات مستقبلية" }, { labelAr: "التحليلات" }];
   }
   if (pathname === "/forecasting") {
-    return [{ labelAr: "وحدات مستقبلية" }, { labelAr: "التنبؤ بالطلب" }];
+    return [{ labelAr: "المطعم" }, { labelAr: "التنبؤ بالطلب" }];
   }
   return [{ labelAr: "إدارة المطعم" }];
 }

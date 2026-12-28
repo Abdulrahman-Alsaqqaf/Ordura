@@ -158,6 +158,10 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
       await screen.findByRole("heading", { name: /الطلبات الموحدة/i }, { timeout: 4000 }),
     ).toBeInTheDocument();
 
+    await user.click(screen.getByRole("link", { name: /التنبؤ بالطلب/i }));
+    expect(await screen.findByText("بيانات اصطناعية للعرض")).toBeInTheDocument();
+    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(7);
+
     await user.click(screen.getByRole("link", { name: /التحليلات/i }));
     expect(await screen.findByText(/وحدة مستقبلية مخططة/i)).toBeInTheDocument();
 

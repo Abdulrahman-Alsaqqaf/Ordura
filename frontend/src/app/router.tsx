@@ -90,6 +90,9 @@ const ModulePlaceholderPage = lazy(() =>
     default: mod.ModulePlaceholderPage,
   })),
 );
+const ForecastPage = lazy(() =>
+  import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage })),
+);
 
 const CashierShell = lazy(() =>
   import("@/features/cashier/cashier_shell").then((mod) => ({
@@ -359,14 +362,7 @@ export function create_app_routes(): RouteObject[] {
                 },
                 {
                   path: "/forecasting",
-                  element: with_route_suspense(
-                    <ModulePlaceholderPage
-                      titleAr="التنبؤ بالطلب والتوصيات الترويجية"
-                      descriptionAr="نماذج التنبؤ بالطلب وتوصيات العروض المعتمدة على البيانات."
-                      phaseBadgeAr="قريباً"
-                      isFutureOutsideContract
-                    />,
-                  ),
+                  element: with_route_suspense(<ForecastPage />),
                 },
               ],
             },

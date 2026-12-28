@@ -10,7 +10,7 @@ export function SanaaDemoLogin({ onSelect }: {
 }) {
   return (
     <label className="grid gap-1.5 text-sm">
-      مطعم للاطلاع على بيانات العرض
+      حساب العرض
       <select
         className="min-h-11 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3"
         defaultValue=""
@@ -18,9 +18,9 @@ export function SanaaDemoLogin({ onSelect }: {
           if (event.target.value) onSelect(event.target.value, MOCK_DEV_PASSWORD);
         }}
       >
-        <option value="">اختر مطعمًا تجريبيًا</option>
+        <option value="">اختر مطعمًا لتعبئة بيانات الدخول</option>
         {sanaa_demo_catalog.map((restaurant, index) => (
-          <option key={restaurant.slug} value={sanaa_demo_email(restaurant.slug, index === 0)}>{restaurant.name}</option>
+          <option key={restaurant.slug} value={sanaa_demo_email(restaurant.slug, index === 0)}>{restaurant.name} · {restaurant.branch}</option>
         ))}
       </select>
     </label>

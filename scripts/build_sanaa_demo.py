@@ -65,11 +65,26 @@ def build(end: date) -> None:
 
         rng = Random(f"ordura-sanaa-v2:{slug}")
         points = []
+        baskets = Random(f"ordura-sanaa-baskets:{slug}")
+        daily_baskets = []
         for offset in range(WINDOW_DAYS):
             day = start + timedelta(days=offset)
             count = 4 + index + rng.randint(0, 6) + (3 if day.weekday() in (3, 4) else 0)
-            sold = [entry["items"][(offset + slot) % len(entry["items"])] for slot in range(count)]
-            points.append(DailySeriesPoint(day, count, count, count, sum(item["price_yer"] for item in sold)))
+            # A compact pair of digits per order: menu index, then quantity.
+            # Store the same draws consumed by the UI, including cancelled orders.
+            if len(entry["items"]) > 10:
+                raise ValueError("Basket encoding supports at most ten menu items")
+            cancelled = int(baskets.random() < 0.09)
+            orders = [
+                (baskets.randrange(len(entry["items"])), baskets.choices([1, 2, 3], [75, 20, 5])[0])
+                for _ in range(count + cancelled)
+            ]
+            daily_baskets.append("".join(f"{item}{qty}" for item, qty in orders))
+            sold = orders[:count]
+            points.append(DailySeriesPoint(
+                day, count, count, sum(qty for _, qty in sold),
+                sum(entry["items"][item]["price_yer"] * qty for item, qty in sold), cancelled,
+            ))
 
         series = DailyDemandSeries(
             series_key=slug,
@@ -90,6 +105,8 @@ def build(end: date) -> None:
             "tenantId": series.tenant_id,
             "label": f"{entry['name']} · {entry['branch']}",
             "history": [point.value for point in points],
+            "baskets": daily_baskets,
+            "salesYER": sum(point.sales_value_yer for point in points),
             "forecast": [int(point.predicted_value) for point in forecast.points],
         })
 

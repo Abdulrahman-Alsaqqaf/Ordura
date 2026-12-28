@@ -289,7 +289,7 @@ def main() -> None:
         assert httpx.get(f"{API_URL}/api/v1/settlements", headers=_hdr(sup_tok)).status_code == 403
 
         _step('# 2. Eligible preview')
-        # 2. Eligible preview excludes PENDING_RESTAURANT & Branch B -> exact Decimal sum 102.300
+        # 2. Eligible preview excludes PENDING_RESTAURANT & Branch B -> exact Decimal sum 86.300
         prev = httpx.get(
             f"{API_URL}/api/v1/settlements/eligible-orders",
             headers=_hdr(adm_tok),
@@ -297,7 +297,7 @@ def main() -> None:
         )
         assert prev.status_code == 200, prev.text
         prev_json = prev.json()
-        assert prev_json["orders_count"] == 2 and prev_json["gross_sales_amount"] == "102.300", prev_json
+        assert prev_json["orders_count"] == 2 and prev_json["gross_sales_amount"] == "86.300", prev_json
 
         _step('# 3. Concurrent creation race:')
         # 3. Concurrent creation race: EXACTLY one 201 and one 409 (no double-inclusion!)
@@ -324,7 +324,7 @@ def main() -> None:
         lst = httpx.get(f"{API_URL}/api/v1/settlements", headers=_hdr(adm_tok)).json()
         assert lst["total"] == 1
         s_id = lst["items"][0]["id"]
-        assert lst["items"][0]["due_amount"] == "90.000"
+        assert lst["items"][0]["due_amount"] == "74.000"
         assert lst["items"][0]["difference_amount"] == "-12.300"
 
         _step('# 4. Cancel unpaid DRAFT')
@@ -346,10 +346,10 @@ def main() -> None:
         assert c1.status_code == 201 and c1.json()["idempotent_replay"] is False
         assert c2.status_code == 201 and c2.json()["idempotent_replay"] is True
         s2_id = c1.json()["settlement"]["id"]
-        assert c1.json()["settlement"]["due_amount"] == "92.000"
+        assert c1.json()["settlement"]["due_amount"] == "76.000"
 
         _step('# 5. Approve -> pay partial')
-        # 5. Approve -> pay partial (40.000) -> overpayment rejected (409) -> idempotent pay replay -> final pay (52.000) -> SETTLED
+        # 5. Approve -> pay partial (40.000) -> overpayment rejected (409) -> idempotent pay replay -> final pay (36.000) -> SETTLED
         a1 = httpx.post(f"{API_URL}/api/v1/settlements/{s2_id}/approve", headers=_hdr(adm_tok), json={"expected_version": 1, "idempotency_key": "app-1"})
         assert a1.status_code == 200 and a1.json()["settlement"]["status"] == "APPROVED"
 
@@ -357,7 +357,7 @@ def main() -> None:
         p1 = httpx.post(f"{API_URL}/api/v1/settlements/{s2_id}/payments", headers=_hdr(adm_tok), json=p1_body)
         p1_rep = httpx.post(f"{API_URL}/api/v1/settlements/{s2_id}/payments", headers=_hdr(adm_tok), json=p1_body)
         assert p1.status_code == 200 and p1.json()["settlement"]["status"] == "PARTIALLY_PAID"
-        assert p1.json()["settlement"]["remaining_amount"] == "52.000"
+        assert p1.json()["settlement"]["remaining_amount"] == "36.000"
         assert p1_rep.status_code == 200 and p1_rep.json()["idempotent_replay"] is True
 
         # Overpayment blocked (409)
@@ -370,7 +370,7 @@ def main() -> None:
             return httpx.post(
                 f"{API_URL}/api/v1/settlements/{s2_id}/payments",
                 headers=_hdr(adm_tok),
-                json={"expected_version": 3, "amount": "52.000", "payment_reference": "RCPT-002", "idempotency_key": idem},
+                json={"expected_version": 3, "amount": "36.000", "payment_reference": "RCPT-002", "idempotency_key": idem},
                 timeout=10.0,
             ).status_code
 
@@ -381,7 +381,7 @@ def main() -> None:
         assert pay_race == [200, 409], pay_race
 
         det_final = httpx.get(f"{API_URL}/api/v1/settlements/{s2_id}", headers=_hdr(adm_tok)).json()
-        assert det_final["status"] == "SETTLED" and det_final["paid_amount"] == "92.000" and det_final["remaining_amount"] == "0.000"
+        assert det_final["status"] == "SETTLED" and det_final["paid_amount"] == "76.000" and det_final["remaining_amount"] == "0.000"
         assert len(det_final["payments"]) == 2 and len(det_final["audit_events"]) == 4
 
         _step('# 6. Branch & Tenant isolation')

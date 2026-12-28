@@ -991,7 +991,7 @@ export function CashierSettlementsPage() {
           {eligibleQuery.data ? (
             <div className="space-y-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] p-2.5">
               <p className="m-0 font-bold tabular-nums">
-                الطلبات المؤهلة: {eligibleQuery.data.orders_count} · إجمالي المبيعات الأولي:{" "}
+                الطلبات المؤهلة: {eligibleQuery.data.orders_count} · مبيعات المطعم دون رسوم التوصيل:{" "}
                 {eligibleQuery.data.currency
                   ? format_money(eligibleQuery.data.gross_sales_amount, {
                       currency: eligibleQuery.data.currency,

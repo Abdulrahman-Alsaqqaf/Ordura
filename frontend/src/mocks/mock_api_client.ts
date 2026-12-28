@@ -2233,7 +2233,15 @@ export class MockApiClient implements OrduraApiClient {
       .filter(({ entry }) => !query.currency || entry.detail.currency === query.currency.toUpperCase());
 
     let gross = 0n;
-    for (const { entry } of matching) gross += parse_decimal_micro(entry.detail.total_amount) ?? 0n;
+    const sales = (detail: OrderDetailDTO) => {
+      const total = parse_decimal_micro(detail.total_amount);
+      const fee = parse_decimal_micro(detail.delivery_fee ?? "0.000");
+      if (total == null || fee == null || fee < 0n || fee > total) {
+        throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint: ep, detail: "رسوم التوصيل غير صالحة" });
+      }
+      return total - fee;
+    };
+    for (const { entry } of matching) gross += sales(entry.detail);
     return clone_value({
       branch_id: query.branch_id,
       integration_id: query.integration_id,
@@ -2248,7 +2256,7 @@ export class MockApiClient implements OrduraApiClient {
         branch_id: entry.detail.branch_id,
         integration_id: resolveOrderIntegrationId(entry.tenantId, entry.detail.source_id),
         currency: entry.detail.currency,
-        total_amount: entry.detail.total_amount,
+        total_amount: format_micro_decimal(sales(entry.detail)),
         handed_to_courier_at: st.handed_to_courier_at ?? st.updated_at,
       })),
     });

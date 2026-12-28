@@ -20,6 +20,7 @@ from backend.app.services.settlement_service import (
     SettlementValidationError,
     compute_payment_outcome,
     compute_settlement_totals,
+    restaurant_sales,
 )
 
 pytestmark = pytest.mark.structural
@@ -35,6 +36,16 @@ def test_s4_permission_keys_extend_s1_without_breaking_initial_eleven():
 
 
 def test_s4_decimal_totals_exact_no_float_drift():
+    from backend.app.models.order_models import Order
+
+    order = Order(total_amount=Decimal("2050.000"), delivery_fee=Decimal("550.000"))
+    assert restaurant_sales(order) == Decimal("1500.000")
+    order.delivery_fee = None
+    assert restaurant_sales(order) == Decimal("2050.000")
+    order.delivery_fee = Decimal("2051.000")
+    with pytest.raises(SettlementValidationError):
+        restaurant_sales(order)
+
     # Classic IEEE-754 float trap: 0.1 + 0.2 != 0.3 in binary float
     totals = compute_settlement_totals(
         order_totals=[Decimal("10.100"), Decimal("20.200"), Decimal("0.005")],

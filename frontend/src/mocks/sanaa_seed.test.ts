@@ -5,6 +5,33 @@ import { MockApiClient } from "./mock_api_client";
 import { create_sanaa_demo_dataset } from "./sanaa_seed";
 
 describe("published Sanaa demo data", () => {
+  it("peaks at lunch in Aden time and reconciles each restaurant's sales and channel assortment", () => {
+    const { orders } = create_sanaa_demo_dataset();
+    for (const branch of demo_forecast.branches) {
+      const menu = sanaa_demo_catalog.find(r => r.tenantId === branch.tenantId)!;
+      const channels = new Set<string>();
+      let sales = 0;
+      const periods = [0, 0, 0, 0];
+      for (const { tenantId, detail } of orders) {
+        if (tenantId !== branch.tenantId || detail.status === "CANCELLED") continue;
+        const hour = new Date(detail.placed_at).getUTCHours() + 3;
+        const period = hour < 12 ? 0 : hour < 16 ? 1 : hour < 19 ? 2 : 3;
+        periods[period] = periods[period]! + 1;
+        const line = detail.items?.[0];
+        if (!line) throw Error(detail.id);
+        const item = menu.items.find(i => i.name === line.item_name)!;
+        const subtotal = item.price_yer * line.quantity;
+        if (Number(detail.total_amount) - Number(detail.delivery_fee) !== subtotal) throw Error(detail.id);
+        sales += subtotal;
+        channels.add(detail.source_code + "/" + item.sku);
+      }
+      expect(channels.size).toBe(menu.items.length * 2);
+      expect(sales).toBe(branch.salesYER);
+      expect(periods[1]).toBeGreaterThan(Math.max(periods[0]!, periods[2]!, periods[3]!));
+      expect(Math.min(...periods)).toBeGreaterThan(0);
+    }
+  });
+
   it("uses the same restaurant, daily order counts, and menu prices in checkout fixtures and forecasting", async () => {
     const dataset = create_sanaa_demo_dataset();
     const counted = new Map<string, number>();

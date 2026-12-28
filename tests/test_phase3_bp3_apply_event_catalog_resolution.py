@@ -1353,12 +1353,12 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
     }
     assert "menu_item_id" not in OrderItemDTO.model_fields
 
-    # 4. API inventory strictly matches contract (`operational=2, functional=59, openapi_total=61`)
+    # 4. API inventory strictly matches contract (`operational=2, functional=60, openapi_total=62`)
     assert validate_inventory_parity(app, doc_path=DEFAULT_API_CONTRACT_PATH) == []
     snap = extract_registered_routes(app)
     assert len(snap.operational_routes) == 2
-    assert len(snap.functional_routes) == 59
-    assert snap.openapi_total == 61
+    assert len(snap.functional_routes) == 60
+    assert snap.openapi_total == 62
     assert len(snap.docs_utility_routes) == 4
 
     # 5. All 20 permanently frozen baselines + plan v1.0.3 + 6 frozen + authorized 007..012

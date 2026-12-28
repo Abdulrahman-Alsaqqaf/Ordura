@@ -27,6 +27,12 @@ describe("published Sanaa demo data", () => {
       }
       expect(channels.size).toBe(menu.items.length * 2);
       expect(sales).toBe(branch.salesYER);
+      expect(branch.insights.map(i => i.sku).sort()).toEqual(menu.items.map(i => i.sku).sort());
+      for (const insight of branch.insights) {
+        expect(insight.daily).toHaveLength(7);
+        expect(insight.advice).toBeTruthy();
+        expect(insight.category).toBeTruthy();
+      }
       expect(periods[1]).toBeGreaterThan(Math.max(periods[0]!, periods[2]!, periods[3]!));
       expect(Math.min(...periods)).toBeGreaterThan(0);
     }

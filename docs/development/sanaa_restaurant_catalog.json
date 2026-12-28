@@ -8,7 +8,9 @@
       { "sku": "CHICKEN-BROAST", "name": "بروست دجاج", "category": "البروست", "price_yer": 1200 },
       { "sku": "FISH-BROAST", "name": "أصابع سمك بروست", "category": "البروست", "price_yer": 1500 },
       { "sku": "BREAST-BROAST", "name": "ربع بروست صدر", "category": "البروست", "price_yer": 1300 },
-      { "sku": "FRIES", "name": "نفر شبس", "category": "المقبلات", "price_yer": 500 }
+      { "sku": "FRIES", "name": "نفر شبس", "category": "المقبلات", "price_yer": 500 },
+      { "sku": "GARLIC", "name": "نفر ثومة", "category": "المقبلات", "price_yer": 200 },
+      { "sku": "SAUCE", "name": "صوص", "category": "المقبلات", "price_yer": 200 }
     ]
   },
   {
@@ -20,7 +22,9 @@
       { "sku": "ROTISSERIE-WHOLE", "name": "حبة دجاج شواية", "category": "الدجاج المشوي", "price_yer": 2200 },
       { "sku": "CHARCOAL-WHOLE", "name": "حبة دجاج فحم", "category": "الدجاج على الفحم", "price_yer": 2400 },
       { "sku": "CHARCOAL-QUARTER", "name": "ربع دجاج فحم", "category": "الدجاج على الفحم", "price_yer": 600 },
-      { "sku": "RICE", "name": "نفر الرز", "category": "الأطباق الجانبية", "price_yer": 500 }
+      { "sku": "RICE", "name": "نفر الرز", "category": "الأطباق الجانبية", "price_yer": 500 },
+      { "sku": "HALF-GRILL", "name": "نص دجاج شواية", "category": "الدجاج المشوي", "price_yer": 1100 },
+      { "sku": "HALF-COAL", "name": "نص دجاج فحم", "category": "الدجاج على الفحم", "price_yer": 1200 }
     ]
   },
   {
@@ -32,7 +36,9 @@
       { "sku": "BURGER-PIZZA", "name": "برجريتزا", "category": "البيتزا", "price_yer": 2500 },
       { "sku": "RANCH-PIZZA", "name": "بيتزا رانش", "category": "البيتزا", "price_yer": 2700 },
       { "sku": "ZINGER", "name": "زنجر", "category": "الساندويش", "price_yer": 1800 },
-      { "sku": "BROAST-TWO", "name": "بروست قطعتين", "category": "الوجبات السريعة", "price_yer": 1300 }
+      { "sku": "BROAST-TWO", "name": "بروست قطعتين", "category": "الوجبات السريعة", "price_yer": 1300 },
+      { "sku": "DEMO-PAIR-0", "name": "برجريتزا + زنجر", "category": "باقات تجريبية", "price_yer": 4300 },
+      { "sku": "DEMO-PAIR-1", "name": "بيتزا رانش + بروست قطعتين", "category": "باقات تجريبية", "price_yer": 4000 }
     ]
   },
   {
@@ -44,7 +50,8 @@
       { "sku": "BROAST", "name": "بروست", "category": "الوجبات الرئيسية", "price_yer": 1100 },
       { "sku": "MADGHOOT", "name": "مضغوط", "category": "الوجبات الرئيسية", "price_yer": 1500 },
       { "sku": "GRILLED-CHICKEN", "name": "دجاج مشوي", "category": "الوجبات الرئيسية", "price_yer": 2200 },
-      { "sku": "MIXED-JUICE", "name": "عصير مشكل", "category": "العصائر", "price_yer": 400 }
+      { "sku": "MIXED-JUICE", "name": "عصير مشكل", "category": "العصائر", "price_yer": 400 },
+      { "sku": "COAL", "name": "دجاج فحم", "category": "الوجبات الرئيسية", "price_yer": 2200 }
     ]
   },
   {
@@ -56,7 +63,9 @@
       { "sku": "CHICKEN-ZURBIAN", "name": "نصف زربيان دجاج", "category": "الأرز", "price_yer": 2200 },
       { "sku": "LAMB-ZURBIAN", "name": "زربيان لحم", "category": "الأرز", "price_yer": 4400 },
       { "sku": "TANDOORI-HALF", "name": "نصف دجاج محمر تندوري", "category": "الدجاج", "price_yer": 1200 },
-      { "sku": "WHEAT-FATTA", "name": "فتة بر", "category": "الأطباق الشعبية", "price_yer": 500 }
+      { "sku": "WHEAT-FATTA", "name": "فتة بر", "category": "الأطباق الشعبية", "price_yer": 500 },
+      { "sku": "DEMO-PAIR-0", "name": "نصف زربيان دجاج + نصف دجاج محمر تندوري", "category": "باقات تجريبية", "price_yer": 3400 },
+      { "sku": "DEMO-PAIR-1", "name": "زربيان لحم + فتة بر", "category": "باقات تجريبية", "price_yer": 4900 }
     ]
   },
   {
@@ -68,7 +77,9 @@
       { "sku": "SHAWARMA-LARGE", "name": "شاورما عربي كبير", "category": "الشاورما", "price_yer": 1000 },
       { "sku": "SHAWARMA-CHEESE", "name": "شاورما عربي كبير بالجبن", "category": "الشاورما", "price_yer": 1300 },
       { "sku": "SHAWARMA-MEDIUM", "name": "شاورما عربي وسط", "category": "الشاورما", "price_yer": 500 },
-      { "sku": "FAJITA-TORTILLA", "name": "تورتيلا فاهيتا", "category": "الساندويش", "price_yer": 1500 }
+      { "sku": "FAJITA-TORTILLA", "name": "تورتيلا فاهيتا", "category": "الساندويش", "price_yer": 1500 },
+      { "sku": "DEMO-PAIR-0", "name": "شاورما عربي كبير + شاورما عربي وسط", "category": "باقات تجريبية", "price_yer": 1500 },
+      { "sku": "DEMO-PAIR-1", "name": "شاورما عربي كبير بالجبن + تورتيلا فاهيتا", "category": "باقات تجريبية", "price_yer": 2800 }
     ]
   },
   {
@@ -80,7 +91,11 @@
       { "sku": "BLUEBERRY-MOJITO", "name": "موهيتو بلو بيري", "category": "المشروبات", "price_yer": 1000 },
       { "sku": "ROSEBERRY-MOJITO", "name": "موهيتو روز بيري", "category": "المشروبات", "price_yer": 1000 },
       { "sku": "POMEGRANATE-MOJITO", "name": "موهيتو رمان", "category": "المشروبات", "price_yer": 1000 },
-      { "sku": "CHEDDAR-FRIES", "name": "شبس بجبن الشيدر والهالبينو", "category": "المقبلات", "price_yer": 1500 }
+      { "sku": "CHEDDAR-FRIES", "name": "شبس بجبن الشيدر والهالبينو", "category": "المقبلات", "price_yer": 1500 },
+      { "sku": "PEACH-TEA", "name": "آيس تي خوخ", "category": "المشروبات", "price_yer": 800 },
+      { "sku": "SODA", "name": "مشروب غازي", "category": "المشروبات", "price_yer": 250 },
+      { "sku": "WATER", "name": "ماء", "category": "المشروبات", "price_yer": 100 },
+      { "sku": "LIFT-UP", "name": "ليفت أب", "category": "المشروبات", "price_yer": 350 }
     ]
   }
 ]

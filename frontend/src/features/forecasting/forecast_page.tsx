@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { demo_forecast } from "./demo_forecast";
+import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
 import { orderSample } from "./demand_profile";
 import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
@@ -36,15 +37,27 @@ function downloadHistory(label: string, start: number, history: number[]): void 
 
 export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const { user } = use_auth();
-  const current = demo_forecast.branches.find(b => b.tenantId === user?.tenant_id);
-  const [branchLabel, setBranchLabel] = useState(current?.label ?? demo_forecast.branches[0]?.label ?? "");
+  const env = use_runtime_env();
   const [days, setDays] = useState(180);
-  const branch = demo_forecast.branches.find((entry) => entry.label === branchLabel);
-  if (!branch) return null;
-
+  const [sku, setSku] = useState("");
+  const branchIndex = sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
+    (user.role === "RESTAURANT_ADMIN" ||
+      (user.role === "BRANCH_SUPERVISOR" && user.assigned_branch_ids?.includes(r.branchId))));
+  const restaurant = sanaa_demo_catalog[branchIndex];
+  const branch = demo_forecast.branches.find(b => b.tenantId === restaurant?.tenantId);
+  if (env.dataMode !== "mock" || !restaurant || !branch) return <p role="status">لا يوجد سجل تحليلي متاح لهذا الحساب.</p>;
+  const insight = branch.insights.find(i => i.sku === sku) ?? branch.insights[0];
+  const classifications: Record<string, string> = {
+    STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
+    UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
+  };
+  const actions: Record<string, string> = {
+    NO_PROMO_NEEDED: "حافظ على السعر", PROMOTION_REVIEW: "راجع عرضًا مؤقتًا",
+    VISIBILITY_CAMPAIGN: "أبرز الصنف في القائمة", INSUFFICIENT_DATA: "انتظر بيانات إضافية",
+  };
   const history = branch.history.slice(-days);
   const startOffset = branch.history.length - history.length;
-  const branchIndex = sanaa_demo_catalog.findIndex(entry => entry.tenantId === branch.tenantId);
+
   const isCafe = sanaa_demo_catalog[branchIndex]?.cuisine === "كافيه وعصائر";
   const menu = sanaa_demo_catalog[branchIndex]!.items;
   const units = menu.map(() => 0);
@@ -79,7 +92,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
             <Badge variant="info">بيانات اصطناعية للعرض</Badge>
           </div>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            اختر الفرع والفترة لمعرفة ساعات الازدحام. {!analytics && "التوقع للأسبوع التالي يعتمد على آخر سبعة أيام من السجل."}
+            اختر الفترة لمعرفة ساعات الازدحام. {!analytics && "التوقع للأسبوع التالي يعتمد على آخر سبعة أيام من السجل."}
           </p>
         </div>
         <Button variant="outline" onClick={() => downloadHistory(branch.label, startOffset, history)}>
@@ -87,18 +100,38 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         </Button>
       </header>
 
+      {insight && <Card>
+        <CardHeader>
+          <CardTitle>أداء الصنف وتوقع الكمية</CardTitle>
+          <CardDescription>تحليل آخر 180 يومًا وتوقع الوحدات المطلوبة للأسبوع التالي</CardDescription>
+          <label className="grid gap-1 text-sm sm:max-w-sm">الصنف
+            <select className={selectClass + " w-full min-w-0"} value={insight.sku ?? ""} onChange={event => setSku(event.target.value)}>
+              {menu.map(item => <option key={item.id} value={item.sku}>{item.name}</option>)}
+            </select>
+          </label>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm" aria-live="polite">
+          <p>{classifications[insight.category]} · {insight.sold} وحدة خلال الفترة الكاملة. آخر 30 يومًا {insight.recent} وحدة مقابل {insight.prior} في الثلاثين السابقة.</p>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {insight.daily.map((qty, index) => <div key={index} className="border-s border-[var(--color-border-subtle)] ps-2">
+              <span className="text-xs">{dateFormat.format(dayAt(branch.history.length + index))}</span>
+              <strong className="block text-lg tabular-nums">{numberFormat.format(qty)}</strong>
+            </div>)}
+          </div>
+          <p>نموذج الصنف <bdi>{insight.model}</bdi></p>
+          <div className="space-y-1 border-t border-[var(--color-border-subtle)] pt-3">
+            <h2 className="font-bold">توصية العرض · {actions[insight.action] ?? "للمراجعة"}</h2>
+            <p className="leading-7">{insight.advice || "لا تتوفر توصية لهذا الصنف."}</p>
+          </div>
+        </CardContent>
+      </Card>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <Card>
           <CardHeader>
             <CardTitle>الطلبات اليومية</CardTitle>
             <CardDescription>{!analytics && "السجل باللون الأخضر والتوقع بالبرتقالي."} لا تشمل الأعداد الطلبات الملغاة.</CardDescription>
             <div className="flex flex-wrap gap-3 pt-2 text-sm">
-              <label className="grid flex-1 gap-1">
-                الفرع
-                <select className={selectClass} value={branchLabel} onChange={(event) => setBranchLabel(event.target.value)}>
-                  {demo_forecast.branches.map((entry) => <option key={entry.label}>{entry.label}</option>)}
-                </select>
-              </label>
+              <p className="my-auto font-semibold">{branch.label}</p>
               <label className="grid flex-1 gap-1">
                 فترة السجل
                 <select className={selectClass} value={days} onChange={(event) => setDays(Number(event.target.value))}>

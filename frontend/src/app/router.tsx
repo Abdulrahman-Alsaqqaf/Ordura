@@ -85,13 +85,9 @@ const UsersPermissionsPage = lazy(() =>
     default: mod.UsersPermissionsPage,
   })),
 );
-const ModulePlaceholderPage = lazy(() =>
-  import("@/features/placeholders/module_placeholder_page").then((mod) => ({
-    default: mod.ModulePlaceholderPage,
-  })),
-);
-const ForecastPage = lazy(() =>
-  import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage })),
+const ForecastPage = lazy(() => __ORDURA_ENABLE_MOCK__
+  ? import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage }))
+  : import("@/features/forecasting/live_insights").then((mod) => ({ default: mod.LiveInsights })),
 );
 
 const CashierShell = lazy(() =>
@@ -351,14 +347,7 @@ export function create_app_routes(): RouteObject[] {
                 },
                 {
                   path: "/analytics",
-                  element: with_route_suspense(
-                    import.meta.env.VITE_DATA_MODE !== "live" ? <ForecastPage analytics /> : <ModulePlaceholderPage
-                      titleAr="التحليلات وذكاء الأعمال"
-                      descriptionAr="مؤشرات الأداء ومدة التحضير وتحليل الإلغاءات."
-                      phaseBadgeAr="قريباً"
-                      isFutureOutsideContract
-                    />,
-                  ),
+                  element: with_route_suspense(<ForecastPage analytics />),
                 },
                 {
                   path: "/forecasting",

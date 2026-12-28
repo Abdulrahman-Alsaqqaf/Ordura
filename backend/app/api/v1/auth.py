@@ -742,8 +742,9 @@ async def refresh_token(
 
     if token_data.get("cv") is not None or active_settings.ENVIRONMENT == "production":
         await set_auth_email_context(db, rotation.email, enforce_role=False)
-        stored = await db.scalar(select(User.hashed_password).where(User.id == rotation.user_id))
-        if not stored or not stamp_matches(token_data.get("cv"), stored):
+        result = await db.execute(select(User).where(User.id == rotation.user_id))
+        stored = result.scalar_one_or_none()
+        if stored is None or not stamp_matches(token_data.get("cv"), stored.hashed_password):
             await db.rollback()
             raise HTTPException(401, detail=_GENERIC_AUTH_ERROR)
 

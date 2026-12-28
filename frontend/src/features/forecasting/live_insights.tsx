@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { trainingSlug } from "./connected_history";
 import { useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -9,7 +11,31 @@ const labels: Record<string, string> = {
   UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
 };
 
+const TrainingHistory = lazy(() => import("./forecast_page").then(m => ({ default: m.ForecastPage })));
+
 export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
+  const { user } = use_auth();
+  const [params, setParams] = useSearchParams();
+  const slug = trainingSlug(user);
+  if (!slug) return <OperationalInsights analytics={analytics} />;
+  const connected = params.get("source") === "connected";
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
+      {(["training", "connected"] as const).map(source =>
+        <button key={source} type="button" aria-pressed={connected === (source === "connected")}
+          className="min-h-11 rounded-md border px-4 text-sm aria-pressed:bg-teal-800 aria-pressed:text-white"
+          onClick={() => setParams({ source })}>
+          {source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
+        </button>)}
+    </div>
+    {connected ? <OperationalInsights analytics={analytics} /> :
+      <Suspense fallback={<p role="status">جارٍ تحميل السجل…</p>}>
+        <TrainingHistory key={slug} analytics={analytics} />
+      </Suspense>}
+  </div>;
+}
+
+function OperationalInsights({ analytics }: { analytics: boolean }) {
   const { user } = use_auth();
   const client = use_api_client();
   const [selected, setSelected] = useState("");

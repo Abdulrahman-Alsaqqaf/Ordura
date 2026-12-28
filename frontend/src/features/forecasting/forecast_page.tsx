@@ -8,6 +8,7 @@ import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
 import { orderSample } from "./demand_profile";
 import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
+import { trainingSlug } from "./connected_history";
 
 const dateFormat = new Intl.DateTimeFormat("ar-YE", {
   day: "numeric",
@@ -40,12 +41,14 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const env = use_runtime_env();
   const [days, setDays] = useState(180);
   const [sku, setSku] = useState("");
-  const branchIndex = sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
+  const branchIndex = env.dataMode === "live"
+    ? sanaa_demo_catalog.findIndex(r => r.slug === trainingSlug(user))
+    : sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
     (user.role === "RESTAURANT_ADMIN" ||
       (user.role === "BRANCH_SUPERVISOR" && user.assigned_branch_ids?.includes(r.branchId))));
   const restaurant = sanaa_demo_catalog[branchIndex];
   const branch = demo_forecast.branches.find(b => b.tenantId === restaurant?.tenantId);
-  if (env.dataMode !== "mock" || !restaurant || !branch) return <p role="status">لا يوجد سجل تحليلي متاح لهذا الحساب.</p>;
+  if (!restaurant || !branch) return <p role="status">لا يوجد سجل تحليلي متاح لهذا الحساب.</p>;
   const insight = branch.insights.find(i => i.sku === sku) ?? branch.insights[0];
   const classifications: Record<string, string> = {
     STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
@@ -99,6 +102,38 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           <Download className="size-4" aria-hidden="true" /> تنزيل سجل الفرع CSV
         </Button>
       </header>
+
+      {analytics && env.dataMode === "live" && <Card>
+        <CardHeader>
+          <CardTitle>سجل المحاكاة · {restaurant.name}</CardTitle>
+          <CardDescription>الطلبات التاريخية منفصلة عن طلبات الكاشير والتسويات. المبالغ بالريال اليمني دون التوصيل.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-start text-sm tabular-nums">
+              <thead className="sticky top-0 bg-[var(--color-bg-surface)]">
+                <tr>{["اليوم", "وصّلي", "لقمة", "ملغي", "المبيعات"].map(label =>
+                  <th key={label} className="py-2 text-start">{label}</th>)}</tr>
+              </thead>
+              <tbody>{history.map((count, offset) => {
+                const day = startOffset + offset;
+                const baskets = branch.baskets[day]!;
+                let sales = 0;
+                let wassali = 0;
+                for (let slot = 0; slot < count; slot++) {
+                  if (orderSample(branchIndex, day, slot, isCafe).channel === 0) wassali++;
+                  sales += menu[Number(baskets[slot * 2])]!.price_yer * Number(baskets[slot * 2 + 1]);
+                }
+                return <tr key={day} className="border-t border-[var(--color-border-subtle)]">
+                  <td className="py-2">{dateFormat.format(dayAt(day))}</td>
+                  <td>{wassali}</td><td>{count - wassali}</td><td>{baskets.length / 2 - count}</td>
+                  <td>{numberFormat.format(sales)}</td>
+                </tr>;
+              }).reverse()}</tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>}
 
       {insight && <Card>
         <CardHeader>

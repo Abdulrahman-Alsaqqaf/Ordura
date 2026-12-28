@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChannelBreakdown } from "./channel_breakdown";
 import { Activity, Store, AlertCircle, AlertTriangle, ArrowLeft, ClipboardList, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
+import { trainingSlug } from "@/features/forecasting/connected_history";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -109,6 +110,12 @@ export function RestaurantDashboardPage() {
           </Button>
         </div>
       </header>
+      {trainingSlug(user) && (
+        <Link to="/analytics" className="block rounded-lg border border-[var(--color-border-subtle)] p-4 text-sm">
+          <strong className="underline">عرض سجل المطعم ومحاكاة مبيعات ١٨٠ يومًا</strong>
+          <span className="mt-1 block">تعرض لوحة التشغيل الطلبات المتصلة فقط. لا تدخل المحاكاة في رصيد المطعم.</span>
+        </Link>
+      )}
 
       {isZeroBranchSupervisor ? (
         <div

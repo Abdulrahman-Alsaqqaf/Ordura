@@ -352,7 +352,7 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "/analytics",
                   element: with_route_suspense(
-                    <ModulePlaceholderPage
+                    import.meta.env.VITE_DATA_MODE !== "live" ? <ForecastPage analytics /> : <ModulePlaceholderPage
                       titleAr="التحليلات وذكاء الأعمال"
                       descriptionAr="مؤشرات الأداء ومدة التحضير وتحليل الإلغاءات."
                       phaseBadgeAr="قريباً"

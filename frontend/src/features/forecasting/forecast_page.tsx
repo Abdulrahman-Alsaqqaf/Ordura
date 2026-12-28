@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { demo_forecast } from "./demo_forecast";
+import { use_auth } from "@/features/auth/auth_context";
+import { orderSample } from "./demand_profile";
+import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
 
 const dateFormat = new Intl.DateTimeFormat("ar-YE", {
   day: "numeric",
@@ -18,31 +21,53 @@ function dayAt(offset: number): Date {
   return day;
 }
 
-function downloadHistory(): void {
-  const rows = demo_forecast.branches.flatMap((branch) =>
-    branch.history.map((count, index) => `${branch.label},${dayAt(index).toISOString().slice(0, 10)},${count}`),
-  );
+function downloadHistory(label: string, start: number, history: number[]): void {
+  const rows = history.map((count, index) => `${label},${dayAt(start + index).toISOString().slice(0, 10)},${count}`);
   const content = new Blob(["\uFEFF", ["branch,date,synthetic_orders", ...rows].join("\r\n")], {
     type: "text/csv;charset=utf-8",
   });
   const url = URL.createObjectURL(content);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "ordura_synthetic_demand_180_days.csv";
+  link.download = `ordura_synthetic_demand_${history.length}_days.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ForecastPage() {
-  const [branchLabel, setBranchLabel] = useState(demo_forecast.branches[0]?.label ?? "");
+export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
+  const { user } = use_auth();
+  const current = demo_forecast.branches.find(b => b.tenantId === user?.tenant_id);
+  const [branchLabel, setBranchLabel] = useState(current?.label ?? demo_forecast.branches[0]?.label ?? "");
   const [days, setDays] = useState(180);
   const branch = demo_forecast.branches.find((entry) => entry.label === branchLabel);
   if (!branch) return null;
 
   const history = branch.history.slice(-days);
   const startOffset = branch.history.length - history.length;
+  const branchIndex = sanaa_demo_catalog.findIndex(entry => entry.tenantId === branch.tenantId);
+  const isCafe = sanaa_demo_catalog[branchIndex]?.cuisine === "كافيه وعصائر";
+  const menu = sanaa_demo_catalog[branchIndex]!.items;
+  const units = menu.map(() => 0);
+  const sources = [0, 0];
+  let cancelled = 0;
+  const hours = Array<number>(24).fill(0);
+  history.forEach((count, day) => {
+    const baskets = branch.baskets[startOffset + day]!;
+    cancelled += baskets.length / 2 - count;
+    for (let slot = 0; slot < count; slot++) {
+      const { hour, channel } = orderSample(branchIndex, startOffset + day, slot, isCafe);
+      const item = Number(baskets[slot * 2]);
+      units[item] = units[item]! + Number(baskets[slot * 2 + 1]);
+      sources[channel] = sources[channel]! + 1;
+      hours[hour] = (hours[hour] ?? 0) + 1;
+    }
+  });
+  const peak = hours.indexOf(Math.max(...hours));
+  const demand = history.reduce((sum, count) => sum + count, 0);
   const total = branch.forecast.reduce((sum, count) => sum + count, 0);
-  const scale = Math.max(1, ...history, ...branch.forecast);
+  const projection = analytics ? [] : branch.forecast;
+  const scale = Math.max(1, ...history, ...projection);
+  const sales = menu.reduce((sum, item, i) => sum + units[i]! * item.price_yer, 0);
   const selectClass = "min-h-10 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 text-[var(--color-text-primary)]";
 
   return (
@@ -50,15 +75,15 @@ export function ForecastPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">التنبؤ بالطلب</h1>
+            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{analytics ? "تحليل الطلبات" : "التنبؤ بالطلب"}</h1>
             <Badge variant="info">بيانات اصطناعية للعرض</Badge>
           </div>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            سجلّ طلبات تجريبي لـ180 يومًا وتوقّع لسبعة أيام. بيانات الطلبات الحقيقية تحتاج ربطًا منفصلًا.
+            اختر الفرع والفترة لمعرفة ساعات الازدحام. {!analytics && "التوقع للأسبوع التالي يعتمد على آخر سبعة أيام من السجل."}
           </p>
         </div>
-        <Button variant="outline" onClick={downloadHistory}>
-          <Download className="size-4" aria-hidden="true" /> تنزيل بيانات العرض CSV
+        <Button variant="outline" onClick={() => downloadHistory(branch.label, startOffset, history)}>
+          <Download className="size-4" aria-hidden="true" /> تنزيل سجل الفرع CSV
         </Button>
       </header>
 
@@ -66,7 +91,7 @@ export function ForecastPage() {
         <Card>
           <CardHeader>
             <CardTitle>الطلبات اليومية</CardTitle>
-            <CardDescription>الأعمدة الخضراء للسجل التجريبي، والبرتقالية للتوقع.</CardDescription>
+            <CardDescription>{!analytics && "السجل باللون الأخضر والتوقع بالبرتقالي."} لا تشمل الأعداد الطلبات الملغاة.</CardDescription>
             <div className="flex flex-wrap gap-3 pt-2 text-sm">
               <label className="grid flex-1 gap-1">
                 الفرع
@@ -84,23 +109,61 @@ export function ForecastPage() {
           </CardHeader>
           <CardContent>
             <figure>
-              <div className="flex h-44 items-end gap-px border-b border-[var(--color-border-subtle)]" dir="ltr" aria-hidden="true">
+              <div className="flex h-44 items-end sm:gap-px border-b border-[var(--color-border-subtle)]" dir="ltr" aria-hidden="true">
                 {history.map((count, index) => (
                   <span key={index} className="min-w-0 flex-1 bg-[var(--color-action-primary)]" style={{ height: `${100 * count / scale}%` }} />
                 ))}
-                {branch.forecast.map((count, index) => (
+                {projection.map((count, index) => (
                   <span key={index} className="min-w-0 flex-1 bg-[var(--color-action-accent)]" style={{ height: `${100 * count / scale}%` }} />
                 ))}
               </div>
               <figcaption dir="ltr" className="mt-2 flex justify-between text-xs text-[var(--color-text-secondary)]">
                 <span>{dateFormat.format(dayAt(startOffset))}</span>
-                <span>{dateFormat.format(dayAt(branch.history.length + branch.forecast.length - 1))}</span>
+                <span>{dateFormat.format(dayAt(branch.history.length + projection.length - 1))}</span>
               </figcaption>
             </figure>
+            <section className="mt-5 border-t border-[var(--color-border-subtle)] pt-4 text-sm">
+              <h2 className="font-bold" aria-live="polite">ساعة الذروة بتوقيت صنعاء · <bdi dir="ltr">{peak}:00 – {peak + 1}:00</bdi></h2>
+              <p className="mt-1 text-[var(--color-text-secondary)]">{numberFormat.format(demand)} طلبًا خلال الفترة المختارة</p>
+              {["الصباح ٧–١٢", "الغداء ١٢–٤", "العصر ٤–٧", "العشاء ٧–١١"].map((label, i) => {
+                const count = hours.slice([7, 12, 16, 19][i], [12, 16, 19, 23][i]).reduce((sum, n) => sum + n, 0);
+                const percent = Math.round(100 * count / Math.max(1, demand));
+                return <div key={label} className="mt-2 flex items-center gap-3 tabular-nums">
+                  <span className="w-24">{label}</span>
+                  <div className="h-2 flex-1 overflow-hidden rounded bg-[var(--color-border-subtle)]">
+                    <div className="h-full bg-[var(--color-action-primary)]" style={{ width: percent + "%" }} />
+                  </div>
+                  <span className="w-12 text-end">{numberFormat.format(percent)}٪</span>
+                </div>;
+              })}
+            </section>
           </CardContent>
         </Card>
 
-        <Card>
+        {analytics ? <Card>
+          <CardHeader>
+            <CardTitle>قيمة الأصناف المطلوبة</CardTitle>
+            <CardDescription>دون الإلغاءات ورسوم التوصيل، وقبل خصم العمولة.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xl font-bold tabular-nums">{numberFormat.format(sales)} ر.ي</p>
+            <table className="w-full text-sm">
+              <thead><tr><th className="text-start">الصنف</th><th className="text-end">الكمية</th></tr></thead>
+              <tbody>{menu.map((item, i) => (
+                <tr key={item.sku} className="border-b border-[var(--color-border-subtle)]">
+                  <th scope="row" className="py-2 text-start font-normal">{item.name}</th>
+                  <td className="text-end tabular-nums">{numberFormat.format(units[i]!)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            <h2 className="font-bold">طلبات شركات التوصيل</h2>
+            {["وصّلي", "لقمة", "الطلبات الملغاة من الشركتين"].map((name, i) => (
+              <div key={name} className="flex justify-between text-sm"><span>{name}</span>
+                <span>{numberFormat.format(sources[i] ?? cancelled)}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card> : <Card>
           <CardHeader>
             <CardTitle>توقع الأيام السبعة التالية</CardTitle>
             <CardDescription>نموذج الأسبوع السابق <bdi>{demo_forecast.model}</bdi></CardDescription>
@@ -121,7 +184,7 @@ export function ForecastPage() {
               </tbody>
             </table>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

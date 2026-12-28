@@ -46,5 +46,41 @@
       { "sku": "GRILLED-CHICKEN", "name": "دجاج مشوي", "category": "الوجبات الرئيسية", "price_yer": 2200 },
       { "sku": "MIXED-JUICE", "name": "عصير مشكل", "category": "العصائر", "price_yer": 400 }
     ]
+  },
+  {
+    "slug": "sanaa-castle",
+    "name": "مطعم القلعة",
+    "branch": "شارع الخمسين",
+    "source_url": "https://castrestye.com/showMenu#page=11",
+    "items": [
+      { "sku": "CHICKEN-ZURBIAN", "name": "نصف زربيان دجاج", "category": "الأرز", "price_yer": 2200 },
+      { "sku": "LAMB-ZURBIAN", "name": "زربيان لحم", "category": "الأرز", "price_yer": 4400 },
+      { "sku": "TANDOORI-HALF", "name": "نصف دجاج محمر تندوري", "category": "الدجاج", "price_yer": 1200 },
+      { "sku": "WHEAT-FATTA", "name": "فتة بر", "category": "الأطباق الشعبية", "price_yer": 500 }
+    ]
+  },
+  {
+    "slug": "sanaa-hazem",
+    "name": "مطعم حازم",
+    "branch": "جولة الرويشان",
+    "source_url": "https://sahtaen.com/ar/ye/sanaa/hazem",
+    "items": [
+      { "sku": "SHAWARMA-LARGE", "name": "شاورما عربي كبير", "category": "الشاورما", "price_yer": 1000 },
+      { "sku": "SHAWARMA-CHEESE", "name": "شاورما عربي كبير بالجبن", "category": "الشاورما", "price_yer": 1300 },
+      { "sku": "SHAWARMA-MEDIUM", "name": "شاورما عربي وسط", "category": "الشاورما", "price_yer": 500 },
+      { "sku": "FAJITA-TORTILLA", "name": "تورتيلا فاهيتا", "category": "الساندويش", "price_yer": 1500 }
+    ]
+  },
+  {
+    "slug": "sanaa-downtown",
+    "name": "داونتاون",
+    "branch": "صنعاء",
+    "source_url": "https://www.downtownye.com/%D8%A7%D9%84%D9%82%D8%A7%D8%A6%D9%85%D8%A9",
+    "items": [
+      { "sku": "BLUEBERRY-MOJITO", "name": "موهيتو بلو بيري", "category": "المشروبات", "price_yer": 1000 },
+      { "sku": "ROSEBERRY-MOJITO", "name": "موهيتو روز بيري", "category": "المشروبات", "price_yer": 1000 },
+      { "sku": "POMEGRANATE-MOJITO", "name": "موهيتو رمان", "category": "المشروبات", "price_yer": 1000 },
+      { "sku": "CHEDDAR-FRIES", "name": "شبس بجبن الشيدر والهالبينو", "category": "المقبلات", "price_yer": 1500 }
+    ]
   }
 ]

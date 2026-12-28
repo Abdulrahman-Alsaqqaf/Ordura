@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { demo_forecast } from "@/features/forecasting/demo_forecast";
+import { sanaa_demo_catalog } from "@/features/forecasting/sanaa_demo_catalog";
+import { MockApiClient } from "./mock_api_client";
+import { create_sanaa_demo_dataset } from "./sanaa_seed";
+
+describe("published Sanaa demo data", () => {
+  it("peaks at lunch in Aden time and reconciles each restaurant's sales and channel assortment", () => {
+    const { orders } = create_sanaa_demo_dataset();
+    for (const branch of demo_forecast.branches) {
+      const menu = sanaa_demo_catalog.find(r => r.tenantId === branch.tenantId)!;
+      const channels = new Set<string>();
+      let sales = 0;
+      const periods = [0, 0, 0, 0];
+      for (const { tenantId, detail } of orders) {
+        if (tenantId !== branch.tenantId || detail.status === "CANCELLED") continue;
+        const hour = new Date(detail.placed_at).getUTCHours() + 3;
+        const period = hour < 12 ? 0 : hour < 16 ? 1 : hour < 19 ? 2 : 3;
+        periods[period] = periods[period]! + 1;
+        const line = detail.items?.[0];
+        if (!line) throw Error(detail.id);
+        const item = menu.items.find(i => i.name === line.item_name)!;
+        const subtotal = item.price_yer * line.quantity;
+        if (Number(detail.total_amount) - Number(detail.delivery_fee) !== subtotal) throw Error(detail.id);
+        sales += subtotal;
+        channels.add(detail.source_code + "/" + item.sku);
+      }
+      expect(channels.size).toBe(menu.items.length * 2);
+      expect(sales).toBe(branch.salesYER);
+      expect(periods[1]).toBeGreaterThan(Math.max(periods[0]!, periods[2]!, periods[3]!));
+      expect(Math.min(...periods)).toBeGreaterThan(0);
+    }
+  });
+
+  it("uses the same restaurant, daily order counts, and menu prices in checkout fixtures and forecasting", async () => {
+    const dataset = create_sanaa_demo_dataset();
+    const counted = new Map<string, number>();
+    for (const order of dataset.orders) {
+      if (order.detail.status === "CANCELLED") continue;
+      const key = `${order.tenantId}/${order.detail.placed_at.slice(0, 10)}`;
+      counted.set(key, (counted.get(key) ?? 0) + 1);
+    }
+    expect(dataset.branches.map((entry) => entry.branch.id)).toEqual(sanaa_demo_catalog.map((entry) => entry.branchId));
+    expect(dataset.menuItems).toHaveLength(sanaa_demo_catalog.reduce((total, restaurant) => total + restaurant.items.length, 0));
+    const start = Date.parse(demo_forecast.startDate);
+    for (const branch of demo_forecast.branches) {
+      expect(branch.history).toHaveLength(180);
+      expect(branch.forecast).toEqual(branch.history.slice(-7));
+      expect(branch.history).toEqual(branch.history.map((_, day) => {
+        const date = new Date(start + 86400000 * day).toISOString().slice(0, 10);
+        return counted.get(`${branch.tenantId}/${date}`);
+      }));
+    }
+    const account = dataset.accounts.find((entry) => entry.user.tenant_id === sanaa_demo_catalog[0]!.tenantId)!;
+    const client = new MockApiClient({ dataset, initialUser: account.user });
+    const prices = await client.list_items_pricing();
+    expect(prices.map((entry) => [entry.id, entry.base_price])).toEqual(
+      sanaa_demo_catalog[0]!.items.map((entry) => [entry.id, entry.price_yer.toFixed(3)]),
+    );
+  });
+});

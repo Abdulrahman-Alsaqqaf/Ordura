@@ -92,6 +92,14 @@ class SettlementTotals:
     difference_amount: Decimal
 
 
+def restaurant_sales(order: Order) -> Decimal:
+    """Both partner totals include delivery, which belongs to the courier company."""
+    fee = order.delivery_fee if order.delivery_fee is not None else ZERO_MONEY
+    if fee < ZERO_MONEY or fee > order.total_amount:
+        raise SettlementValidationError("Invalid delivery fee for settlement.")
+    return normalize_money(order.total_amount - fee, "restaurant_sales")
+
+
 def compute_settlement_totals(
     *,
     order_totals: Iterable[Decimal],
@@ -327,7 +335,7 @@ class SettlementService:
         resolved_currency = (
             currency.strip().upper() if currency else (next(iter(currencies)) if currencies else None)
         )
-        totals = compute_settlement_totals(order_totals=[o.total_amount for o, _ in rows])
+        totals = compute_settlement_totals(order_totals=[restaurant_sales(o) for o, _ in rows])
         items = [
             EligibleOrderDTO(
                 order_id=o.id,
@@ -335,7 +343,7 @@ class SettlementService:
                 branch_id=o.branch_id,
                 integration_id=o.integration_id,
                 currency=o.currency.strip().upper(),
-                total_amount=o.total_amount,
+                total_amount=restaurant_sales(o),
                 handed_to_courier_at=st.handed_to_courier_at,  # type: ignore[arg-type]
             )
             for o, st in rows
@@ -476,7 +484,7 @@ class SettlementService:
         resolved_currency = next(iter(currencies))
 
         totals = compute_settlement_totals(
-            order_totals=[o.total_amount for o, _ in eligible_rows],
+            order_totals=[restaurant_sales(o) for o, _ in eligible_rows],
             partner_deductions_amount=partner_deductions_amount,
             manual_adjustment_amount=adj_norm,
         )
@@ -543,7 +551,7 @@ class SettlementService:
                     branch_id=branch_id,
                     currency=resolved_currency,
                     order_external_id=o.external_order_id,
-                    order_total_amount=o.total_amount,
+                    order_total_amount=restaurant_sales(o),
                     handed_to_courier_at=st.handed_to_courier_at,  # type: ignore[arg-type]
                     is_active=True,
                 )

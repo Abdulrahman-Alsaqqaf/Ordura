@@ -163,7 +163,8 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(7);
 
     await user.click(screen.getByRole("link", { name: /التحليلات/i }));
-    expect(await screen.findByText(/وحدة مستقبلية مخططة/i)).toBeInTheDocument();
+    expect(await screen.findByText("قيمة الأصناف المطلوبة")).toBeInTheDocument();
+    expect(screen.getByText(/ساعة الذروة بتوقيت صنعاء/)).toBeInTheDocument();
 
     // Restaurant Admin visiting /platform-unavailable sees ForbiddenScreen (403)
     await router.navigate("/platform-unavailable");

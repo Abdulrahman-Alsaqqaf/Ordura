@@ -307,6 +307,7 @@ class OrderSummaryDTO(BaseModel):
     updated_at: datetime
     currency: str
     total_amount: MoneyDecimal
+    delivery_fee: OptionalMoneyDecimal = None
     items_count: int = Field(..., ge=0)
     has_quality_warning: bool
     status_conflict: bool
@@ -346,6 +347,11 @@ class OrderSummaryDTO(BaseModel):
     def _val_currency(cls, v: Any) -> str:
         return validate_iso_currency(v, field_name="currency")
 
+    @field_validator("delivery_fee", mode="before")
+    @classmethod
+    def _val_delivery_fee(cls, v: Any) -> Optional[Decimal]:
+        return None if v is None else validate_numeric_14_3(v, field_name="delivery_fee", allow_negative=False)
+
     @field_validator("total_amount", mode="before")
     @classmethod
     def _val_total_amount(cls, v: Any) -> Decimal:
@@ -374,7 +380,6 @@ class OrderDetailDTO(OrderSummaryDTO):
     status_origin: StatusOrigin
     subtotal_amount: OptionalMoneyDecimal = None
     discount_total: OptionalMoneyDecimal = None
-    delivery_fee: OptionalMoneyDecimal = None
     tax_total: OptionalMoneyDecimal = None
     source_version: Optional[int] = None
     source_updated_at: Optional[datetime] = None
@@ -397,7 +402,6 @@ class OrderDetailDTO(OrderSummaryDTO):
     @field_validator(
         "subtotal_amount",
         "discount_total",
-        "delivery_fee",
         "tax_total",
         mode="before",
     )

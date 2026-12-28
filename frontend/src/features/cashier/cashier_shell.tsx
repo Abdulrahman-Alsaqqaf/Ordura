@@ -196,6 +196,9 @@ export function CashierShell() {
       </div>
 
       <main id="cashier-main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+        {import.meta.env.BASE_URL === "/demo/" && (
+          <a href="/" className="mb-3 block text-sm underline">كاشير تجريبي · العودة إلى المنصة المتصلة</a>
+        )}
         <Outlet key={identityScopeKey} />
       </main>
     </div>

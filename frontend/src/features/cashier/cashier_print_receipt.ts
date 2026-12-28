@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 /**
  * Manual on-demand browser printing & PDF export for ORDURA Cashier (`window.open` + `print()`).
  * Strictly honors Approved Decision #1: ZERO automatic printing, ZERO thermal printer setup.
@@ -82,9 +83,8 @@ export function build_receipt_html(
     ? `<div class="totals">
         <div><span>المجموع الفرعي</span><span>${escape_html(format_money(detail.subtotal_amount, { currency: detail.currency }))}</span></div>
         <div><span>الخصم</span><span>${escape_html(format_money(detail.discount_total, { currency: detail.currency }))}</span></div>
-        <div><span>رسوم التوصيل</span><span>${escape_html(format_money(detail.delivery_fee, { currency: detail.currency }))}</span></div>
         <div><span>الضريبة</span><span>${escape_html(format_money(detail.tax_total, { currency: detail.currency }))}</span></div>
-        <div class="grand"><span>الإجمالي</span><span>${escape_html(format_money(detail.total_amount, { currency: detail.currency }))}</span></div>
+        <div class="grand"><span>الإجمالي</span><span>${escape_html(format_money(restaurant_amount(detail), { currency: detail.currency }))}</span></div>
       </div>`
     : "";
 

@@ -1,3 +1,4 @@
+import { restaurant_amount } from "@/lib/format_money";
 import { Building2, Clock, Eye, Package } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { OrderSummaryDTO } from "@/api/api_types";
@@ -101,7 +102,7 @@ export function OrdersCardGrid({
                 <div className="space-y-0.5">
                   <dt className="text-[var(--color-text-muted)]">الإجمالي</dt>
                   <dd className="m-0 text-sm font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
-                    {format_money(order.total_amount, { currency: order.currency })}
+                    {format_money(restaurant_amount(order), { currency: order.currency })}
                   </dd>
                 </div>
                 <div className="space-y-0.5">

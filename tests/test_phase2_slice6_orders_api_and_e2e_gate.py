@@ -410,7 +410,7 @@ def test_slice6_dto_schemas_exact_fields_3dp_money_and_exclusions_offline():
     expected_summary_fields = {
         "id", "external_order_id", "source_id", "source_code", "source_name",
         "branch_id", "branch_code", "branch_name", "status", "placed_at",
-        "status_event_time", "updated_at", "currency", "total_amount",
+        "status_event_time", "updated_at", "currency", "total_amount", "delivery_fee",
         "items_count", "has_quality_warning", "status_conflict",
     }
     assert set(OrderSummaryDTO.model_fields.keys()) == expected_summary_fields
@@ -431,7 +431,7 @@ def test_slice6_dto_schemas_exact_fields_3dp_money_and_exclusions_offline():
 
     expected_detail_only_fields = {
         "received_at", "source_status_raw", "status_received_at", "status_origin",
-        "subtotal_amount", "discount_total", "delivery_fee", "tax_total",
+        "subtotal_amount", "discount_total", "tax_total",
         "source_version", "source_updated_at", "cancelled_at", "cancel_reason_raw",
         "items",
     }
@@ -852,7 +852,11 @@ async def test_slice6_order_query_service_branch_scope_filters_sorting_and_rls_o
             assert page_res.total == 1 and len(page_res.items) == 1
             page_sql = sess_sort.executed_sql[-1][0]
             dir_upper = sort_order.upper()
-            assert f"ORDER BY orders.{sort_by} {dir_upper}, orders.id {dir_upper}" in page_sql
+            if sort_by == "total_amount":
+                assert "ORDER BY orders.total_amount - coalesce(orders.delivery_fee," in page_sql
+                assert f") {dir_upper}, orders.id {dir_upper}" in page_sql
+            else:
+                assert f"ORDER BY orders.{sort_by} {dir_upper}, orders.id {dir_upper}" in page_sql
             assert "ILIKE" in page_sql.upper()
             assert "ESCAPE" in page_sql.upper()
             assert "orders.placed_at >=" in page_sql

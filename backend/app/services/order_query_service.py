@@ -87,7 +87,7 @@ class OrderNotFoundError(OrduraDomainError):
 _SORT_COLUMN_MAP = {
     "placed_at": Order.placed_at,
     "updated_at": Order.updated_at,
-    "total_amount": Order.total_amount,
+    "total_amount": Order.total_amount - func.coalesce(Order.delivery_fee, 0),
 }
 
 
@@ -155,6 +155,7 @@ def _row_to_order_summary_dto(row: Mapping[str, Any]) -> OrderSummaryDTO:
         updated_at=row["updated_at"],
         currency=str(row["currency"]).strip(),
         total_amount=row["total_amount"],
+        delivery_fee=row.get("delivery_fee"),
         items_count=int(row["items_count"]),
         has_quality_warning=bool(row["has_quality_warning"]),
         status_conflict=bool(row["status_conflict"]),
@@ -421,6 +422,7 @@ class OrderQueryService:
                 Order.updated_at.label("updated_at"),
                 Order.currency.label("currency"),
                 Order.total_amount.label("total_amount"),
+                Order.delivery_fee.label("delivery_fee"),
                 items_count_subq,
                 Order.has_quality_warning.label("has_quality_warning"),
                 Order.status_conflict.label("status_conflict"),

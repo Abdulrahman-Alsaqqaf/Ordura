@@ -1,5 +1,14 @@
 const NUMERIC_14_3_PATTERN = /^(-?)(\d{1,11})\.(\d{3})$/;
 
+/** Restaurant sales before commission. The customer total includes the courier fee. */
+export function restaurant_amount(order: { total_amount: string; delivery_fee?: string | null }): string | null {
+  const fee = order.delivery_fee ?? "0.000";
+  if (![order.total_amount, fee].every(v => NUMERIC_14_3_PATTERN.test(v) && !v.startsWith("-"))) return null;
+  const minor = BigInt(order.total_amount.replace(".", "")) - BigInt(fee.replace(".", ""));
+  if (minor < 0n) return null;
+  return (minor / 1000n).toString() + "." + (minor % 1000n).toString().padStart(3, "0");
+}
+
 const CURRENCY_LABELS_AR: Readonly<Record<string, string>> = {
   YER: "ر.ي",
   SAR: "ر.س",

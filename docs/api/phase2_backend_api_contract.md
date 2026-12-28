@@ -398,7 +398,7 @@ Returns a paginated list of canonical orders (`PaginatedResponse[OrderSummaryDTO
 | `placed_to` | `datetime` (`TIMESTAMPTZ`) | `None` | Inclusive upper bound (`orders.placed_at <= placed_to`). **Must be timezone-aware (`422` if naive).** `placed_from > placed_to` rejected with **`422`**. |
 | `has_quality_warning` | `bool` | `None` | Filters on `orders.has_quality_warning`. |
 | `status_conflict` | `bool` | `None` | Filters on `orders.status_conflict`. |
-| `sort_by` | `enum` | `"placed_at"` | Strict whitelist: **`placed_at` \| `updated_at` \| `total_amount`**. Any other value -> **`422`**. |
+| `sort_by` | `enum` | `"placed_at"` | Sorting by `total_amount` uses restaurant sales (customer total minus delivery, missing fee treated as zero). Summary and detail retain the original customer total. Strict whitelist: **`placed_at` \| `updated_at` \| `total_amount`**. Any other value -> **`422`**. |
 | `sort_order` | `enum` | `"desc"` | Strict whitelist: **`desc` \| `asc`**. Any other value -> **`422`**. |
 
 #### Deterministic Tie-Breaker (`§13.2`)
@@ -424,6 +424,7 @@ Returns a paginated list of canonical orders (`PaginatedResponse[OrderSummaryDTO
       "updated_at": "2026-12-07T11:35:02Z",
       "currency": "SAR",
       "total_amount": "95.500",
+      "delivery_fee": "10.000",
       "items_count": 1,
       "has_quality_warning": false,
       "status_conflict": false

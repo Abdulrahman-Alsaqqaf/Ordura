@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `60` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 60`) | `62` | Yes |
+| `functional_business_routes` | Functional Business APIs | `61` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 61`) | `63` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -68,6 +68,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/auth/login` | Authentication & Session | Email + Argon2id password (optional `Origin` check; rate-limited) | User-resolved via `ordura.auth_email` RLS | All active ORDURA users | Authenticate user, persist hashed session, set host-only `HttpOnly` refresh & CSRF cookies, return short-lived access JWT |
 | `POST` | `/api/v1/auth/refresh` | Authentication & Session | `ordura_refresh_token` HttpOnly cookie + strict `Origin` + Double-Submit CSRF (`ordura_csrf_token` + `X-CSRF-Token`) | Pre-tenant-context atomic rotation (`tenant_id` or `NULL` for Super Admin) | Active session owners (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) | Atomically rotate refresh cookie with token reuse detection and mint a fresh short-lived access JWT |
 | `POST` | `/api/v1/auth/logout` | Authentication & Session | Strict `Origin` + Double-Submit CSRF when refresh cookie present (idempotent when absent) | Session-family scoped revocation | Active or already-revoked session owners | Revoke current refresh session family and clear both auth cookies |
+| `POST` | `/api/v1/auth/password` | Authentication & Session | Bearer JWT and current_password | Self or scoped target_email | Self, restaurant admin for own cashiers, platform admin for restaurant admins | Set new_password and invalidate prior tokens |
 | `GET` | `/api/v1/auth/me` | Authentication & Session | Bearer Access JWT | Tenant-scoped RLS for restaurant roles (`tenant_name` resolved); Platform-scoped (`tenant_id=null`, `tenant_name=null`) for Super Admin | All active ORDURA users | Return authenticated user profile (`CurrentUserResponse`), `tenant_name`, and assigned branch IDs |
 | `POST` | `/api/v1/ingest/{source_code}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Server-bound `(tenant_id, integration_id)` under tenant RLS | Configured mock partner sender | Unified durable webhook intake (`ORDER_UPSERT` & `STATUS_CHANGE`) |
 | `GET` | `/api/v1/ingest/events/{raw_event_id}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Owning `(tenant_id, integration_id)` under tenant RLS | Owning partner sender | Scoped raw event receipt & derived state lookup (`ReceiptResponse`) |
@@ -116,7 +117,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `PATCH` | `/api/v1/promotions/{promotion_id}` | Promotions S5 (`ADR-007`) | Bearer Access JWT (`catalog.manage_promotions`) | Tenant-scoped RLS | Authorized promotion managers | Update or toggle targeted promotion with audit trail |
 | `GET` | `/api/v1/users` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | List tenant users including `CASHIER` role and assigned branches |
 | `POST` | `/api/v1/users` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Create tenant user (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER`) with Argon2id hash |
-| `PATCH` | `/api/v1/users/{user_id}` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Update user profile, role, active state, or password with anti-lockout |
+| `PATCH` | `/api/v1/users/{user_id}` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Update user profile, role, or active state with anti-lockout |
 | `PUT` | `/api/v1/users/{user_id}/branches` | Users & Roles (`v1.1 §5.3`) | Bearer Access JWT (`users.manage`) | Tenant-scoped RLS | Authorized managers | Replace user branch assignments within tenant |
 | `GET` | `/api/v1/catalog/sync/events` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users (`403` for `PLATFORM_SUPER_ADMIN`) | List outbound catalog/price/promo sync outbox events with status and sanitized errors |
 | `GET` | `/api/v1/catalog/sync/states` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List authoritative per-partner sync state, confirmed version, last success, and last error |

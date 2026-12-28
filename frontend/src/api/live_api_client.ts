@@ -476,6 +476,9 @@ export class LiveApiClient implements OrduraApiClient {
   }
 
   /* Parallel Track — Users, CASHIER role & Toggle Permissions */
+  async change_password(body: { current_password: string; new_password: string; target_email?: string }) {
+    await this.http.request("/api/v1/auth/password", { method: "POST", body });
+  }
   list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]> {
     return this.http.request<readonly UserSummaryDTO[]>("/api/v1/users", { signal: options?.signal });
   }

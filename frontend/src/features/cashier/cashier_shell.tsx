@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
+import { PasswordDialog } from "@/features/auth/password_dialog";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
 import { cn } from "@/lib/cn";
@@ -165,6 +166,7 @@ export function CashierShell() {
               </Link>
             )}
 
+            <PasswordDialog />
             <ThemeToggle surface="rail" />
 
             <button

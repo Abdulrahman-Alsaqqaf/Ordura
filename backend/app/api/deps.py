@@ -32,7 +32,7 @@ from backend.app.core.rls import (
     set_tenant_context,
     switch_to_app_role,
 )
-from backend.app.core.security import decode_token
+from backend.app.core.security import decode_token, stamp_matches
 from backend.app.models.security_audit_log import SecurityAuditLog
 from backend.app.models.user import User
 from backend.app.models.user_branch_assignment import UserBranchAssignment
@@ -187,7 +187,7 @@ async def get_current_user(
         await clear_rls_context(db)
         raise credentials_exception
 
-    if user.role != role or user.tenant_id != tenant_id:
+    if user.role != role or user.tenant_id != tenant_id or not stamp_matches(payload.get("cv"), getattr(user, "hashed_password", "")):
         await clear_rls_context(db)
         raise credentials_exception
 
@@ -263,6 +263,7 @@ class _ValidatedDashboardTokenClaims:
     user_id: uuid.UUID
     jwt_role: str
     jwt_tenant_id: Optional[uuid.UUID]
+    credential_version: Optional[str] = None
 
 
 def _extract_dashboard_token_claims(
@@ -326,6 +327,7 @@ def _extract_dashboard_token_claims(
         user_id=user_id,
         jwt_role=jwt_role,
         jwt_tenant_id=jwt_tenant_id,
+        credential_version=payload.get('cv'),
     )
 
 
@@ -400,7 +402,8 @@ async def require_tenant_dashboard_user(
         raise credentials_exception
 
     # Enforce strict tenant_id consistency between JWT claim and DB user row (`S6-D5`)
-    if user.tenant_id is None or user.tenant_id != token_claims.jwt_tenant_id:
+    if (user.tenant_id is None or user.tenant_id != token_claims.jwt_tenant_id
+            or not stamp_matches(token_claims.credential_version, getattr(user, "hashed_password", ""))):
         await clear_rls_context(db)
         raise credentials_exception
 

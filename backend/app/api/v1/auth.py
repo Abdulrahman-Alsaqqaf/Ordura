@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 import uuid
+from pydantic import BaseModel, ConfigDict, SecretStr
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
@@ -58,6 +59,9 @@ from backend.app.core.rls import (
 )
 from backend.app.core.security import (
     constant_time_equals,
+    hash_password_async,
+    password_stamp,
+    stamp_matches,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -296,6 +300,79 @@ def _raise_rate_limited(exc: RateLimitExceededError) -> None:
     ) from exc
 
 
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: SecretStr
+    new_password: SecretStr
+    target_email: str | None = None
+
+
+def can_reset_password(actor: User, target: User) -> bool:
+    if not target.is_active or target.tenant_id is None:
+        return False
+    if actor.role == "PLATFORM_SUPER_ADMIN" and actor.tenant_id is None:
+        return target.role == "RESTAURANT_ADMIN"
+    return (actor.role == "RESTAURANT_ADMIN" and target.role == "CASHIER"
+            and actor.tenant_id == target.tenant_id)
+
+
+@router.post("/password")
+async def change_password(
+    body: PasswordChange,
+    request: Request,
+    actor: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+    limiter: BoundedProcessLocalRateLimiter = Depends(get_auth_rate_limiter),
+) -> dict[str, bool]:
+    cfg = _get_active_settings(request)
+    _enforce_origin(request, cfg, required=False)
+    ip, ua = _extract_request_metadata(request, cfg)
+    current = body.current_password.get_secret_value()
+    new = body.new_password.get_secret_value()
+    if not 12 <= len(new.strip()) <= 128 or len(new) > 128 or len(current) > 1024:
+        raise HTTPException(400, detail="Invalid password length.")
+    try:
+        limiter.check_and_record(
+            f"password-change:{actor.id}", enabled=cfg.AUTH_RATE_LIMIT_ENABLED,
+            max_requests=cfg.AUTH_LOGIN_RATE_LIMIT_MAX_REQUESTS,
+            window_seconds=cfg.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+            max_buckets_override=cfg.AUTH_RATE_LIMIT_MAX_BUCKETS,
+        )
+    except RateLimitExceededError as exc:
+        _raise_rate_limited(exc)
+    if not await verify_password_async(current, actor.hashed_password):
+        raise HTTPException(403, detail="Password change denied.")
+    if current == new:
+        raise HTTPException(400, detail="Choose a different password.")
+    target = actor
+    if body.target_email is not None:
+        if actor.role not in ("PLATFORM_SUPER_ADMIN", "RESTAURANT_ADMIN"):
+            raise HTTPException(403, detail="Password change denied.")
+        query = select(User).where(func.lower(User.email) == body.target_email.strip().lower())
+        if actor.tenant_id is not None:
+            query = query.where(User.tenant_id == actor.tenant_id)
+        target = await db.scalar(query.with_for_update())
+        if target is None or not can_reset_password(actor, target):
+            raise HTTPException(403, detail="Password change denied.")
+        if actor.tenant_id is None:
+            await set_config_param(db, SETTING_PLATFORM_ADMIN, "false")
+            await set_tenant_context(db, target.tenant_id, enforce_role=False)
+    else:
+        locked_hash = await db.scalar(select(User.hashed_password).where(User.id == actor.id).with_for_update())
+        if locked_hash != actor.hashed_password:
+            raise HTTPException(409, detail="Sign in again.")
+    target.hashed_password = await hash_password_async(new)
+    await db.flush()
+    await log_security_event(
+        db, tenant_id=target.tenant_id, actor_type="USER", actor_id=str(actor.id),
+        action="PASSWORD_CHANGE" if target is actor else "PASSWORD_RESET",
+        resource_type="user", resource_id=str(target.id), status="SUCCESS",
+        ip_address=ip, user_agent=ua,
+    )
+    await db.commit()
+    return {"changed": True}
+
+
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -407,6 +484,7 @@ async def login(
 
     access_token = create_access_token(
         subject=user.id,
+        credential_version=password_stamp(user.hashed_password),
         tenant_id=user.tenant_id,
         role=user.role,
         email=user.email,
@@ -414,6 +492,7 @@ async def login(
     )
     refresh_token = create_refresh_token(
         subject=user.id,
+        credential_version=password_stamp(user.hashed_password),
         tenant_id=user.tenant_id,
         role=user.role,
         email=user.email,
@@ -573,6 +652,7 @@ async def refresh_token(
         tenant_id=jwt_tenant_id,
         role=jwt_role,
         email=jwt_email,
+        credential_version=token_data.get('cv'),
         expires_delta=timedelta(days=active_settings.REFRESH_TOKEN_EXPIRE_DAYS),
         family_id=family_id,
         jti=new_jti,
@@ -660,8 +740,16 @@ async def refresh_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if token_data.get("cv") is not None or active_settings.ENVIRONMENT == "production":
+        await set_auth_email_context(db, rotation.email, enforce_role=False)
+        stored = await db.scalar(select(User.hashed_password).where(User.id == rotation.user_id))
+        if not stored or not stamp_matches(token_data.get("cv"), stored):
+            await db.rollback()
+            raise HTTPException(401, detail=_GENERIC_AUTH_ERROR)
+
     new_access_token = create_access_token(
         subject=rotation.user_id,
+        credential_version=token_data.get('cv'),
         tenant_id=rotation.tenant_id,
         role=rotation.role,
         email=rotation.email,

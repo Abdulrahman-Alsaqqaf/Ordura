@@ -1693,8 +1693,8 @@ def test_bp1_f_openapi_inventory_parity_ast_purity_and_frozen_assets_unchanged_o
 
     snapshot = extract_registered_routes(app)
     assert len(snapshot.operational_routes) == 2
-    assert len(snapshot.functional_routes) == 60
-    assert snapshot.openapi_total == 62
+    assert len(snapshot.functional_routes) == 61
+    assert snapshot.openapi_total == 63
     assert len(snapshot.docs_utility_routes) == 4
 
     # 2. Exact OpenAPI surface under /api/v1/catalog

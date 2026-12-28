@@ -87,6 +87,17 @@ def get_dummy_password_hash() -> str:
 # 2. PyJWT Token Management (Explicit Algorithm Allowlist Enforced)
 # =============================================================================
 
+def password_stamp(password_hash: str) -> str:
+    """Opaque credential version, invalidated by any password rehash."""
+    return _domain_hmac_sha256(b"ordura-password-v1:", password_hash)
+
+
+def stamp_matches(stamp: object, password_hash: str) -> bool:
+    if stamp is None:
+        return settings.ENVIRONMENT != "production"
+    return isinstance(stamp, str) and constant_time_equals(stamp, password_stamp(password_hash))
+
+
 def create_access_token(
     subject: Union[str, uuid.UUID],
     tenant_id: Optional[Union[str, uuid.UUID]],
@@ -94,6 +105,7 @@ def create_access_token(
     email: str,
     expires_delta: Optional[timedelta] = None,
     *,
+    credential_version: Optional[str] = None,
     settings_obj: Optional[Settings] = None,
 ) -> str:
     """Generates a signed short-lived JWT access token for authenticated API sessions."""
@@ -114,6 +126,8 @@ def create_access_token(
         "exp": int(expire.timestamp()),
     }
 
+    if credential_version is not None:
+        payload["cv"] = credential_version
     return jwt.encode(payload, cfg.JWT_SECRET_KEY, algorithm=algorithm)
 
 
@@ -124,6 +138,7 @@ def create_refresh_token(
     email: str,
     expires_delta: Optional[timedelta] = None,
     *,
+    credential_version: Optional[str] = None,
     family_id: Optional[Union[str, uuid.UUID]] = None,
     jti: Optional[Union[str, uuid.UUID]] = None,
     settings_obj: Optional[Settings] = None,
@@ -152,6 +167,8 @@ def create_refresh_token(
         "exp": int(expire.timestamp()),
     }
 
+    if credential_version is not None:
+        payload["cv"] = credential_version
     return jwt.encode(payload, cfg.JWT_SECRET_KEY, algorithm=algorithm)
 
 

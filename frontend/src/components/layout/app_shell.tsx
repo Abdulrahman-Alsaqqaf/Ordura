@@ -26,6 +26,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { use_runtime_env } from "@/app/api_client_context";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
+import { PasswordDialog } from "@/features/auth/password_dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -557,6 +558,7 @@ export function AppShell() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <PasswordDialog />
               <ThemeToggle />
 
               <DropdownMenu>

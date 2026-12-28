@@ -134,6 +134,8 @@ async def update_user(
 ) -> UserSummaryDTO:
     await _assert_users_perm(db, perm_service, principal)
     ip, ua = _meta(request)
+    if body.password is not None:
+        raise HTTPException(403, detail="Use the authenticated password change endpoint.")
     try:
         dto = await service.update_user(
             db,

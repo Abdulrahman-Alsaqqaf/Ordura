@@ -129,6 +129,26 @@ def test_argon2id_password_hashing():
     assert verify_password(plain, hashed) is True
     assert verify_password("WrongPassword123!", hashed) is False
     assert verify_password(plain, "malformed_hash") is False
+    from backend.app.core.security import password_stamp, stamp_matches
+    from backend.app.api.v1.auth import can_reset_password
+    from backend.app.models.user import User
+
+    stamp = password_stamp(hashed)
+    assert stamp_matches(stamp, hashed)
+    assert not stamp_matches(stamp, hash_password(plain))
+    restaurant = uuid.uuid4()
+    manager = User(role="RESTAURANT_ADMIN", tenant_id=restaurant, is_active=True)
+    cashier = User(role="CASHIER", tenant_id=restaurant, is_active=True)
+    platform = User(role="PLATFORM_SUPER_ADMIN", tenant_id=None, is_active=True)
+    assert can_reset_password(manager, cashier)
+    assert can_reset_password(platform, manager)
+    assert not can_reset_password(cashier, manager)
+    assert not can_reset_password(manager, manager)
+    assert not can_reset_password(platform, cashier)
+    cashier.tenant_id = uuid.uuid4()
+    assert not can_reset_password(manager, cashier)
+    manager.is_active = False
+    assert not can_reset_password(platform, manager)
 
 
 def test_jwt_access_and_refresh_token_lifecycle():

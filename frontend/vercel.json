@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then VITE_DATA_MODE=live VITE_API_BASE_URL='' VITE_ALLOW_DEMO_BUILD=false npm run build; else npm run build; fi",
   "rewrites": [
     {
       "source": "/api/:path*",

@@ -75,7 +75,7 @@ const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
 ];
 
 const UPCOMING_NAV_ITEMS: readonly ShellNavItem[] = [
-  { to: "/analytics", labelAr: "التحليلات", icon: BarChart3, isComingSoon: import.meta.env.VITE_DATA_MODE === "live" },
+  { to: "/analytics", labelAr: "التحليلات", icon: BarChart3 },
 ];
 
 function read_sidebar_collapsed(): boolean {

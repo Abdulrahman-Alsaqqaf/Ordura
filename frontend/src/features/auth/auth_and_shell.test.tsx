@@ -13,6 +13,32 @@ import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
 import { MOCK_DEV_PASSWORD } from "@/mocks/mock_credentials";
 import { MOCK_IDS } from "@/mocks/seed_fixtures";
+import { sanaa_demo_catalog } from "@/features/forecasting/sanaa_demo_catalog";
+
+it("keeps the Castle admin on its own menu in forecasts and analytics", async () => {
+  const castle = sanaa_demo_catalog.find(r => r.slug === "sanaa-castle")!;
+  const client = new MockApiClient();
+  const admin = {
+    id: "99999999-1111-4111-8111-111111111101", role: "RESTAURANT_ADMIN" as const,
+    tenant_id: castle.tenantId, tenant_name: castle.name, assigned_branch_ids: [],
+    email: "castle@ordura.example", full_name: "مدير القلعة", is_active: true,
+  };
+  vi.spyOn(client, "bootstrap_session").mockResolvedValue(admin);
+  const { router } = render_f1_app({ apiClient: client, initialEntries: ["/forecasting"] });
+  for (const path of ["/forecasting", "/analytics"]) {
+    if (path === "/analytics") await act(async () => { await router.navigate(path); });
+    const selector = await screen.findByRole("combobox", { name: "الصنف" });
+    expect(Array.from((selector as HTMLSelectElement).options, option => option.value))
+      .toEqual(castle.items.map(item => item.sku));
+    expect(screen.queryByRole("combobox", { name: "الفرع" })).not.toBeInTheDocument();
+    for (const other of sanaa_demo_catalog.filter(r => r !== castle)) {
+      expect(document.body.textContent).not.toContain(other.name);
+    }
+    await userEvent.selectOptions(selector, castle.items[1]!.sku);
+    expect(screen.getByText(/توصية العرض/)).toBeInTheDocument();
+    expect(screen.getByText(/نموذج الصنف/)).toBeInTheDocument();
+  }
+});
 
 function json_response(body: unknown, status = 200, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -159,12 +185,12 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التنبؤ بالطلب/i }));
-    expect(await screen.findByText("بيانات اصطناعية للعرض")).toBeInTheDocument();
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(7);
+    expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
+    expect(screen.queryByText(/الشيباني جولدن/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التحليلات/i }));
-    expect(await screen.findByText("قيمة الأصناف المطلوبة")).toBeInTheDocument();
-    expect(screen.getByText(/ساعة الذروة بتوقيت صنعاء/)).toBeInTheDocument();
+    expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
+    expect(screen.queryByText(/قيمة الأصناف المطلوبة/)).not.toBeInTheDocument();
 
     // Restaurant Admin visiting /platform-unavailable sees ForbiddenScreen (403)
     await router.navigate("/platform-unavailable");

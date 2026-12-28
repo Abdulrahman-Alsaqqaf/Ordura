@@ -3,13 +3,17 @@
 import argparse
 import json
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from random import Random
 from uuid import NAMESPACE_URL, uuid5
 
 from backend.app.ml.contracts import DailyDemandSeries, DailySeriesPoint
 from backend.app.ml.forecasting import forecast_series_baseline
+from backend.app.ml.contracts import (
+    BranchRecord, MenuItemRecord, OrderItemRecord, OrderRecord, TenantAnalyticsDataset, PartnerRecord,
+)
+from backend.app.ml.item_insights import summarize_items
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOW_DAYS = 180
@@ -22,6 +26,41 @@ CUISINES = {
     "sanaa-hazem": "برجر ووجبات",
     "sanaa-downtown": "كافيه وعصائر",
 }
+
+
+# Scenario assumptions, not a ranking based on measured restaurant sales.
+POPULARITY = {
+    "sanaa-shaibani-golden": 22, "sanaa-shawaya-altazaj": 16,
+    "sanaa-pastry-pioneer": 10, "sanaa-almathaq-alraqi": 7,
+    "sanaa-castle": 26, "sanaa-hazem": 19, "sanaa-downtown": 12,
+}
+
+
+def item_insights(entry, start, end, points, baskets):
+    tenant, branch = entry["tenantId"], entry["branchId"]
+    menu = {it["id"]: MenuItemRecord(it["id"], tenant, it["sku"], it["name"], None, it["category"], True)
+            for it in entry["items"]}
+    orders = []
+    for point, encoded in zip(points, baskets, strict=True):
+        for slot in range(len(encoded) // 2):
+            item = entry["items"][int(encoded[2 * slot])]
+            qty = int(encoded[2 * slot + 1])
+            amount = qty * item["price_yer"]
+            oid = f"{branch}-{point.local_date}-{slot}"
+            line = OrderItemRecord(oid, tenant, oid, 1, item["sku"], item["name"],
+                                   item["price_yer"], qty, amount, item["id"])
+            orders.append(OrderRecord(
+                oid, tenant, branch, "aggregate", "aggregate", oid,
+                datetime.combine(point.local_date, datetime.min.time(), timezone.utc),
+                point.local_date, "CANCELLED" if slot >= point.order_count else "DELIVERED",
+                "YER", amount + 550, amount, 0, 550, 0, False, (line,),
+            ))
+    dataset = TenantAnalyticsDataset(
+        tenant, entry["name"], entry["slug"], (branch,), start, end,
+        {branch: BranchRecord(branch, tenant, entry["branch"], entry["branchCode"], "صنعاء", True)},
+        {"aggregate": PartnerRecord("aggregate", "Both channels", "aggregate")}, menu, tuple(orders),
+    )
+    return summarize_items(dataset)
 
 
 def demo_id(key: str) -> str:
@@ -69,14 +108,18 @@ def build(end: date) -> None:
         daily_baskets = []
         for offset in range(WINDOW_DAYS):
             day = start + timedelta(days=offset)
-            count = 4 + index + rng.randint(0, 6) + (3 if day.weekday() in (3, 4) else 0)
+            base = POPULARITY[slug] * (1.25 if day.weekday() in (3, 4) else 1)
+            count = max(3, round(rng.gauss(base, base * 0.19)))
+            weights = [max(1, 10 - 2 * i) for i in range(len(entry["items"]))]
+            weights[0] *= 1.6 - offset / WINDOW_DAYS
+            weights[1] *= 0.6 + offset / WINDOW_DAYS
             # A compact pair of digits per order: menu index, then quantity.
             # Store the same draws consumed by the UI, including cancelled orders.
             if len(entry["items"]) > 10:
                 raise ValueError("Basket encoding supports at most ten menu items")
             cancelled = int(baskets.random() < 0.09)
             orders = [
-                (baskets.randrange(len(entry["items"])), baskets.choices([1, 2, 3], [75, 20, 5])[0])
+                (baskets.choices(range(len(weights)), weights)[0], baskets.choices([1, 2, 3], [75, 20, 5])[0])
                 for _ in range(count + cancelled)
             ]
             daily_baskets.append("".join(f"{item}{qty}" for item, qty in orders))
@@ -106,6 +149,7 @@ def build(end: date) -> None:
             "label": f"{entry['name']} · {entry['branch']}",
             "history": [point.value for point in points],
             "baskets": daily_baskets,
+            "insights": item_insights(entry, start, end, points, daily_baskets),
             "salesYER": sum(point.sales_value_yer for point in points),
             "forecast": [int(point.predicted_value) for point in forecast.points],
         })

@@ -33,6 +33,20 @@ export const sanaa_demo_catalog = [
         "category": "المقبلات",
         "price_yer": 500,
         "id": "1a4679af-db68-52c3-bf18-ca2c68395e1e"
+      },
+      {
+        "sku": "GARLIC",
+        "name": "نفر ثومة",
+        "category": "المقبلات",
+        "price_yer": 200,
+        "id": "9292862b-441f-57be-8803-e1a0488627bb"
+      },
+      {
+        "sku": "SAUCE",
+        "name": "صوص",
+        "category": "المقبلات",
+        "price_yer": 200,
+        "id": "90258a25-0589-5faf-8c83-01a0f65c03ca"
       }
     ],
     "tenantId": "ad54b973-6d2a-5df3-b211-8d523c5cce1e",
@@ -73,6 +87,20 @@ export const sanaa_demo_catalog = [
         "category": "الأطباق الجانبية",
         "price_yer": 500,
         "id": "fabacfb4-2d18-5d68-91e7-484e9c9336cc"
+      },
+      {
+        "sku": "HALF-GRILL",
+        "name": "نص دجاج شواية",
+        "category": "الدجاج المشوي",
+        "price_yer": 1100,
+        "id": "83892eac-4488-5257-bf9b-14487b5fe16f"
+      },
+      {
+        "sku": "HALF-COAL",
+        "name": "نص دجاج فحم",
+        "category": "الدجاج على الفحم",
+        "price_yer": 1200,
+        "id": "a172ea72-bcf7-59a6-9398-33e4e85251db"
       }
     ],
     "tenantId": "8efe568f-4cb3-582d-bf02-513a33c9da92",
@@ -113,6 +141,20 @@ export const sanaa_demo_catalog = [
         "category": "الوجبات السريعة",
         "price_yer": 1300,
         "id": "81d17f4b-8039-571d-ad53-072fc33675da"
+      },
+      {
+        "sku": "DEMO-PAIR-0",
+        "name": "برجريتزا + زنجر",
+        "category": "باقات تجريبية",
+        "price_yer": 4300,
+        "id": "54f99f98-d5ac-55b4-aa39-4f226c1d9b29"
+      },
+      {
+        "sku": "DEMO-PAIR-1",
+        "name": "بيتزا رانش + بروست قطعتين",
+        "category": "باقات تجريبية",
+        "price_yer": 4000,
+        "id": "e302a0b8-ff9f-57dc-bf54-dd5834283410"
       }
     ],
     "tenantId": "ade160ff-cfb5-53b1-8159-4eff65a886ad",
@@ -153,6 +195,13 @@ export const sanaa_demo_catalog = [
         "category": "العصائر",
         "price_yer": 400,
         "id": "13d27999-e6ef-59ac-9d46-e51de5afd64a"
+      },
+      {
+        "sku": "COAL",
+        "name": "دجاج فحم",
+        "category": "الوجبات الرئيسية",
+        "price_yer": 2200,
+        "id": "34b9180f-1514-5bc0-88d0-003766b79168"
       }
     ],
     "tenantId": "f2c0795c-fe62-5062-9b3f-c7af4b4bc52d",
@@ -193,6 +242,20 @@ export const sanaa_demo_catalog = [
         "category": "الأطباق الشعبية",
         "price_yer": 500,
         "id": "089a1bd9-744f-5384-a79d-9f75765ba77e"
+      },
+      {
+        "sku": "DEMO-PAIR-0",
+        "name": "نصف زربيان دجاج + نصف دجاج محمر تندوري",
+        "category": "باقات تجريبية",
+        "price_yer": 3400,
+        "id": "35f5f160-320e-5396-abfc-e74db8dc5c36"
+      },
+      {
+        "sku": "DEMO-PAIR-1",
+        "name": "زربيان لحم + فتة بر",
+        "category": "باقات تجريبية",
+        "price_yer": 4900,
+        "id": "c3fafdf4-3b53-527c-b1c2-139602c39805"
       }
     ],
     "tenantId": "6b13fd87-f688-5ddf-85b4-b28c53de4c43",
@@ -233,6 +296,20 @@ export const sanaa_demo_catalog = [
         "category": "الساندويش",
         "price_yer": 1500,
         "id": "4bc699a6-fe71-5d69-a6e9-acbe5f2f973f"
+      },
+      {
+        "sku": "DEMO-PAIR-0",
+        "name": "شاورما عربي كبير + شاورما عربي وسط",
+        "category": "باقات تجريبية",
+        "price_yer": 1500,
+        "id": "6db70e33-7b91-5c67-b066-11a6b968ae50"
+      },
+      {
+        "sku": "DEMO-PAIR-1",
+        "name": "شاورما عربي كبير بالجبن + تورتيلا فاهيتا",
+        "category": "باقات تجريبية",
+        "price_yer": 2800,
+        "id": "6bdf05c6-69c1-5ba7-94b9-60696058fd10"
       }
     ],
     "tenantId": "ee9b4337-1bfb-5079-9c8a-005478e005fb",
@@ -273,6 +350,34 @@ export const sanaa_demo_catalog = [
         "category": "المقبلات",
         "price_yer": 1500,
         "id": "54c939fd-5786-5556-84bd-9874f928c7ae"
+      },
+      {
+        "sku": "PEACH-TEA",
+        "name": "آيس تي خوخ",
+        "category": "المشروبات",
+        "price_yer": 800,
+        "id": "54079e38-f8cf-54f3-ad0d-037b2a34df01"
+      },
+      {
+        "sku": "SODA",
+        "name": "مشروب غازي",
+        "category": "المشروبات",
+        "price_yer": 250,
+        "id": "b8185455-89f1-519a-a722-37557d29e009"
+      },
+      {
+        "sku": "WATER",
+        "name": "ماء",
+        "category": "المشروبات",
+        "price_yer": 100,
+        "id": "f9803372-54a5-5dcb-98c6-b9b9758754cf"
+      },
+      {
+        "sku": "LIFT-UP",
+        "name": "ليفت أب",
+        "category": "المشروبات",
+        "price_yer": 350,
+        "id": "47f5ce0c-41e0-57e0-8606-f40624143b07"
       }
     ],
     "tenantId": "b2881978-8e2f-53c9-b59f-978885f241f7",

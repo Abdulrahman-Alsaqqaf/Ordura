@@ -91,7 +91,15 @@ export interface RequestControlOptions {
  * Strictly scoped to the 17 browser-allowed SPA endpoints + health in API v2.3.0.
  * Partner ingestion endpoints (`/api/v1/ingest/*`) are explicitly excluded.
  */
+export interface ItemInsights {
+  through: string;
+  orders: number;
+  items: Array<{ name: string; sku: string; category: string; sold: number; recent: number;
+    prior: number; daily: number[]; advice: string }>;
+}
+
 export interface OrduraApiClient {
+  get_item_insights?(branch: string, options?: RequestControlOptions): Promise<ItemInsights>;
   readonly mode: DataMode;
 
   /* Health */

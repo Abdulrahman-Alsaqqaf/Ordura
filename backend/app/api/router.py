@@ -15,7 +15,10 @@ from backend.app.api.v1.promotions import router as promotions_router
 from backend.app.api.v1.settlements import router as settlements_router
 from backend.app.api.v1.users import router as users_router
 
+from backend.app.api.v1.item_insights import router as insights_router
+
 api_router = APIRouter()
+api_router.include_router(insights_router, prefix="/insights", tags=["Analytics"])
 
 # Include version 1 routers
 api_router.include_router(health_router, prefix="", tags=["Health"])

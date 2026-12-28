@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { use_api_client } from "@/app/api_client_context";
+import { use_auth } from "@/features/auth/auth_context";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+const labels: Record<string, string> = {
+  STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
+  UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
+};
+
+export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
+  const { user } = use_auth();
+  const client = use_api_client();
+  const [selected, setSelected] = useState("");
+  const scope = [user?.tenant_id, user?.id, user?.role, user?.assigned_branch_ids];
+  const enabled = !!user?.tenant_id && ["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"].includes(user.role);
+  const branches = useQuery({
+    queryKey: ["insight-branches", ...scope],
+    queryFn: ({ signal }) => client.list_branches({ signal }), enabled,
+  });
+  const active = branches.data?.filter(b => b.is_active && (user?.role === "RESTAURANT_ADMIN" ||
+    user?.assigned_branch_ids?.includes(b.id))) ?? [];
+  const branch = active.find(b => b.id === selected) ?? active[0];
+  const report = useQuery({
+    queryKey: ["item-insights", ...scope, branch?.id],
+    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }),
+    enabled: enabled && !!branch && !!client.get_item_insights, retry: 1,
+  });
+  if (!enabled) return <p role="status">لا تتوفر صلاحية التحليل لهذا الحساب.</p>;
+  if (branches.isError || report.isError) return <p role="alert">تعذّر تحميل سجل الفرع. تحقق من صلاحية عرض الطلبات وأعد المحاولة.</p>;
+  if (branches.isPending) return <p role="status">جارٍ تحميل الفروع…</p>;
+  if (!branch) return <p role="status">لا يوجد فرع نشط متاح لحسابك.</p>;
+  const data = report.data;
+  return <div className="space-y-4">
+    <h1 className="text-xl font-bold">{analytics ? "تحليل الأصناف" : "التنبؤ بالطلب"}</h1>
+    <label className="grid max-w-sm gap-1">الفرع
+      <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
+        {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+    </label>
+    {!data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
+      <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
+      {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
+      {data.items.map(item => <Card key={item.sku}>
+        <CardHeader><CardTitle>{item.name}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p>{labels[item.category]} · {item.sold} وحدة. آخر 30 يومًا {item.recent} مقابل {item.prior} في الشهر السابق.</p>
+          {item.daily.length ? <div className="grid grid-cols-4 gap-3 sm:grid-cols-7">
+            {item.daily.map((qty, i) => <div key={i} className="border-s ps-2">
+              {new Date(Date.parse(data.through) + 86400000 * (i + 1)).toLocaleDateString("ar-YE", { day:"numeric", month:"short", timeZone:"Asia/Aden" })}
+              <strong className="block text-lg">{qty}</strong>
+            </div>)}
+          </div> : <p>سجل البيع غير كافٍ لتوقع الأسبوع القادم.</p>}
+          <h2 className="font-bold">توصية العرض</h2>
+          <p>{item.advice || "لا توجد توصية حاليًا."}</p>
+        </CardContent>
+      </Card>)}
+    </>}
+  </div>;
+}

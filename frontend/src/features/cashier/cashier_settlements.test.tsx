@@ -268,3 +268,22 @@ it("keeps approved balances separate and ages them at midnight in Yemen", () => 
   expect(due_label(period_end, Date.parse(period_end)-1)).toContain("2026-12-31 · اليوم");
   expect(due_label(period_end, Date.parse(period_end))).toContain("متأخر منذ 1 يوم");
 });
+
+it("saves commission and billing day for only the selected integration", async () => {
+  const user = userEvent.setup();
+  const client = make_admin_client();
+  const [channel] = await client.list_active_integrations();
+  const save = vi.fn(async (input: import("@/api/settlement_types").AgreementInput) =>
+    ({ ...input, version: 1, period_start: "2026-11-01T00:00:00Z", period_end: "2026-11-16T00:00:00+03:00" }));
+  Object.assign(client, { list_agreements: async () => [], save_agreement: save });
+  render_settlements(client);
+  await user.click(await screen.findByText("إعداد العمولة ومواعيد السداد"));
+  const form = within(await screen.findByRole("form", { name: channel!.source_name }));
+  await user.type(form.getByRole("textbox"), "12.50");
+  await user.selectOptions(form.getByRole("combobox"), "0");
+  await user.click(form.getByRole("checkbox"));
+  await user.click(form.getByRole("button", {name: /حفظ اتفاق/}));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({
+    integration_id: channel!.integration_id, rate: "12.50", day: 0, enabled: true, version: 0,
+  }));
+});

@@ -1,7 +1,7 @@
 """
 ORDURA Periodic Partner Settlements Endpoints (`/api/v1/settlements` — Slice S4).
 
-Exposes 7 tenant/branch-scoped financial endpoints enforcing:
+Exposes 9 tenant/branch-scoped financial endpoints enforcing:
 - Dynamic permissions (`settlements.read`, `settlements.create`, `settlements.approve`,
   `settlements.record_payment`) under direct `ordura_app` `FORCE RLS`.
 - Optimistic `version` locking, `idempotency_key`, overpayment rejection, and zero double-claim.
@@ -10,7 +10,13 @@ Exposes 7 tenant/branch-scoped financial endpoints enforcing:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+from decimal import Decimal
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from sqlalchemy.exc import IntegrityError
+from backend.app.models.partner_integration import Integration
+from backend.app.models.settlement_agreement import SettlementAgreement as Agreement
+from backend.app.services.settlement_automation import next_close
 import math
 from typing import Optional
 import uuid
@@ -80,6 +86,81 @@ async def _resolve_settlement_branch(
     if bid is None:
         raise SettlementNotFoundError("Settlement not found.")
     return bid
+
+
+class AgreementInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    integration_id: uuid.UUID
+    rate: Decimal = Field(ge=0, lt=100, decimal_places=2)
+    day: int = Field(ge=0, le=31, strict=True)
+    enabled: StrictBool
+    version: int = Field(ge=0, strict=True)
+
+
+class AgreementView(AgreementInput):
+    period_start: datetime
+    period_end: datetime
+
+
+async def _authorize_agreements(db, principal):
+    if principal.role != "RESTAURANT_ADMIN":
+        raise HTTPException(403, "Restaurant administrator required")
+    try:
+        await default_permission_service.assert_has_permission(
+            db, tenant_id=principal.tenant_id, user_id=principal.user_id,
+            role=principal.role, assigned_branch_ids=principal.assigned_branch_ids,
+            permission_key="settlements.create")
+    except PermissionDeniedError as exc:
+        raise HTTPException(403, "Missing settlement permission") from exc
+
+
+@router.get("/agreements", response_model=list[AgreementView])
+async def get_agreements(principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+                         db: AsyncSession = Depends(get_db)):
+    await _authorize_agreements(db, principal)
+    return (await db.scalars(select(Agreement).where(Agreement.tenant_id == principal.tenant_id))).all()
+
+
+@router.put("/agreements", response_model=AgreementView)
+async def save_agreement(body: AgreementInput, request: Request,
+                         principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+                         db: AsyncSession = Depends(get_db)):
+    await _authorize_agreements(db, principal)
+    tid = principal.tenant_id
+    if not await db.scalar(select(Integration.id).where(
+            Integration.id == body.integration_id, Integration.tenant_id == tid, Integration.is_active)):
+        raise HTTPException(404, "Integration unavailable")
+    rule = await db.scalar(select(Agreement).where(
+        Agreement.tenant_id == tid, Agreement.integration_id == body.integration_id
+    ).with_for_update())
+    now = datetime.now(timezone.utc)
+    if (rule.version if rule else 0) != body.version:
+        raise HTTPException(409, "Agreement changed")
+    if rule and rule.enabled and rule.period_end <= now and body.enabled:
+        raise HTTPException(409, "Previous period pending")
+    if not rule:
+        rule = Agreement(tenant_id=tid, integration_id=body.integration_id)
+        db.add(rule)
+    if not rule.enabled:
+        rule.period_start = now
+    rule.version = body.version + 1
+    rule.editor_id = principal.user_id
+    rule.enabled, rule.day, rule.rate = body.enabled, body.day, body.rate
+    rule.period_end = next_close(now, body.day)
+    ip, ua = _meta(request)
+    try:
+        await db.flush()
+        result = AgreementView.model_validate(rule, from_attributes=True)
+        await log_security_event(
+            db, tenant_id=tid, actor_type="USER", actor_id=str(principal.user_id),
+            action="SETTLEMENT_AGREEMENT_CHANGED", resource_type="settlement_agreement",
+            resource_id=str(body.integration_id), status="SUCCESS", ip_address=ip,
+            user_agent=ua, details=result.model_dump(mode="json"))
+        await db.commit()
+        return result
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "Agreement conflict") from exc
 
 
 @router.get(
@@ -264,6 +345,8 @@ async def create_settlement(
             permission_key="settlements.create",
             branch_id=body.branch_id,
         )
+        if (body.idempotency_key or "").strip().startswith("auto:"):
+            raise HTTPException(422, "Reserved idempotency key")
         detail, is_replay = await service.create_settlement(
             db,
             tenant_id=principal.tenant_id,

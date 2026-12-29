@@ -5,6 +5,19 @@
  * All monetary fields are exact `NUMERIC(14, 3)` decimal strings (ZERO JS floating point).
  */
 
+export interface AgreementInput {
+  integration_id: string;
+  version: number;
+  rate: string;
+  day: number;
+  enabled: boolean;
+}
+
+export interface Agreement extends AgreementInput {
+  period_start: string;
+  period_end: string;
+}
+
 export type SettlementPeriodType = "MONTHLY" | "BIWEEKLY_15D" | "CUSTOM";
 
 export type SettlementStatus =

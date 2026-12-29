@@ -422,6 +422,7 @@ class SettlementService:
         manual_adjustment_amount: Decimal,
         notes: Optional[str],
         idempotency_key: Optional[str],
+        automatic_rate: Optional[Decimal] = None,
     ) -> tuple[SettlementDetailDTO, bool]:
         cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
         if cleaned_idem:
@@ -483,6 +484,10 @@ class SettlementService:
             )
         resolved_currency = next(iter(currencies))
 
+        if automatic_rate is not None:
+            from backend.app.services.settlement_automation import commission
+            partner_deductions_amount = commission(
+                (restaurant_sales(o) for o, _ in eligible_rows), automatic_rate)
         totals = compute_settlement_totals(
             order_totals=[restaurant_sales(o) for o, _ in eligible_rows],
             partner_deductions_amount=partner_deductions_amount,

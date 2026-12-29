@@ -334,6 +334,14 @@ export class LiveApiClient implements OrduraApiClient {
     );
   }
 
+  list_agreements() {
+    return this.http.request<import("./settlement_types").Agreement[]>("/api/v1/settlements/agreements", { method: "GET" });
+  }
+
+  save_agreement(payload: import("./settlement_types").AgreementInput) {
+    return this.http.request<import("./settlement_types").Agreement>("/api/v1/settlements/agreements", { method: "PUT", body: payload });
+  }
+
   preview_eligible_settlement_orders(
     query: EligibleOrdersPreviewQuery,
     options?: RequestControlOptions,

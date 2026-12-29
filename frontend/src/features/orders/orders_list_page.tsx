@@ -68,6 +68,7 @@ export function OrdersListPage() {
     () => parse_orders_search_params(searchParams),
     [searchParams],
   );
+  const connectedOnly = searchParams.get("source") === "connected";
 
   const [searchInput, setSearchInput] = useState(filters.search);
 
@@ -90,11 +91,13 @@ export function OrdersListPage() {
         search: trimmedInput,
         page: 1,
       };
-      setSearchParams(serialize_orders_filter_state(nextState), { replace: true });
+      const params = serialize_orders_filter_state(nextState);
+      if (connectedOnly) params.set("source", "connected");
+      setSearchParams(params, { replace: true });
     }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, filters, setSearchParams]);
+  }, [searchInput, filters, connectedOnly, setSearchParams]);
 
   const dateRangeError = useMemo(
     () => get_date_range_error_ar(filters.placed_from, filters.placed_to),
@@ -106,7 +109,6 @@ export function OrdersListPage() {
   const branchesQuery = use_branches_query();
   const integrationsQuery = use_active_integrations_query();
   const training = !!trainingSlug(user);
-  const connectedOnly = searchParams.get("source") === "connected";
   const ordersQuery = use_orders_list_query(training && !connectedOnly
     ? { ...apiQuery, include_training: true } : apiQuery, dateRangeError === null);
 
@@ -122,7 +124,9 @@ export function OrdersListPage() {
 
   const resetFilters = () => {
     setSearchInput("");
-    setSearchParams(serialize_orders_filter_state(DEFAULT_ORDERS_FILTER_STATE));
+    const params = serialize_orders_filter_state(DEFAULT_ORDERS_FILTER_STATE);
+    if (connectedOnly) params.set("source", "connected");
+    setSearchParams(params);
   };
 
   const isZeroBranchSupervisor =

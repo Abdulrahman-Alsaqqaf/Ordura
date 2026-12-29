@@ -452,9 +452,17 @@ class OrderQueryService:
         rows = (await db.execute(page_stmt)).mappings().all()
         items = tuple(_row_to_order_summary_dto(row) for row in rows)
         if archive:
+            def _merge_sort_key(row: OrderSummaryDTO | training.Sample) -> tuple[Any, uuid.UUID]:
+                if effective_filters.sort_by == "total_amount":
+                    if isinstance(row, training.Sample):
+                        val: Any = row.total_amount - 550
+                    else:
+                        val = row.total_amount - (row.delivery_fee or 0)
+                    return (val, row.id)
+                return (getattr(row, effective_filters.sort_by), row.id)
+
             merged = [*items, *archive]
-            merged.sort(key=lambda r: (getattr(r, effective_filters.sort_by), r.id),
-                        reverse=effective_filters.sort_order == "desc")
+            merged.sort(key=_merge_sort_key, reverse=effective_filters.sort_order == "desc")
             first = offset - live_start
             items = tuple(training.summary(r, scope) if isinstance(r, training.Sample) else r
                           for r in merged[first:first + effective_filters.page_size])

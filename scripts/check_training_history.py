@@ -1,6 +1,7 @@
 """Run with python -m scripts.check_training_history. No DB or external requests."""
 import asyncio
 from datetime import date
+from decimal import Decimal
 import os
 import secrets
 from types import SimpleNamespace
@@ -71,6 +72,20 @@ async def check():
             query = OrderListFilterParams(search=first.external_order_id)
             found = await service.list_orders(db, principal, query, include_training=True)
             assert found.total == 1 and found.items[0].id == first.id
+            # Verify sort_by=total_amount compares restaurant subtotal (excluding delivery_fee)
+            max_sim = max(rows.values(), key=lambda r: r.total_amount)
+            live_higher = training.summary(max_sim, scope).model_copy(update={
+                "id": uuid4(), "external_order_id": "LIVE-SUBTOTAL-TOP",
+                "total_amount": Decimal(max_sim.total_amount - 550 + 100), "delivery_fee": Decimal("0.000"),
+            })
+            result.scalar_one.return_value = 1
+            result.mappings.return_value.all.return_value = [live_higher.model_dump()]
+            by_amount = await service.list_orders(
+                db, principal,
+                OrderListFilterParams(sort_by="total_amount", sort_order="desc", page=1, page_size=5),
+                include_training=True,
+            )
+            assert by_amount.items[0].external_order_id == "LIVE-SUBTOTAL-TOP"
         print(slug, len(rows), len(report["items"]))
     assert len(seen) == 21555
 

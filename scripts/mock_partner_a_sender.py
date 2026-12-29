@@ -41,13 +41,14 @@ def build_partner_a_order_upsert_payload(
     placed_at: str = "2026-12-07T11:29:45Z",
     status: Optional[str] = "ORDER_CREATED",
     event_type: str = "ORDER_CREATED",
+    currency: str = "YER",
 ) -> dict[str, Any]:
     """Builds a 100% synthetic Mock Partner A nested `ORDER_UPSERT` payload."""
     order_block: dict[str, Any] = {
         "order_ref": order_ref,
         "revision_seq": revision_seq,
         "placed_at": placed_at,
-        "currency": "SAR",
+        "currency": currency,
         "totals": {
             "total": "95.500",
             "subtotal": "80.000",

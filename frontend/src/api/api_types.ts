@@ -1,5 +1,5 @@
 /**
- * Derived API contract types sourced exclusively from the OpenAPI v2.3.0
+ * Derived API contract types sourced exclusively from the OpenAPI v2.4.0
  * generated schema (`./api_schema.generated.ts`).
  *
  * Do NOT manually redefine Backend DTO shapes here. Regenerate types via:

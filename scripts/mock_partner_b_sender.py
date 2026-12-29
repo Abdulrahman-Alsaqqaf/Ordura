@@ -40,6 +40,7 @@ def build_partner_b_ticket_upsert_payload(
     created_local_time: str = "2026-12-07T14:30:00",
     last_modified_local_time: Optional[str] = "2026-12-07T14:31:00",
     notice_kind: str = "TICKET_CREATE",
+    currency_code: str = "YER",
 ) -> dict[str, Any]:
     """Builds a 100% synthetic Mock Partner B flat `ORDER_UPSERT` payload."""
     payload: dict[str, Any] = {
@@ -48,7 +49,7 @@ def build_partner_b_ticket_upsert_payload(
         "ticket_no": ticket_no,
         "state_code": state_code,
         "created_local_time": created_local_time,
-        "currency_code": "SAR",
+        "currency_code": currency_code,
         "grand_total": "65.000",
         "items_subtotal": "50.000",
         "promo_discount": "0.000",

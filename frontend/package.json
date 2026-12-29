@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "generate:types": "openapi-typescript ./openapi/ordura_api_v2.3.0.json -o ./src/api/api_schema.generated.ts"
+    "generate:types": "openapi-typescript ./openapi/ordura_api_v2.4.0.json -o ./src/api/api_schema.generated.ts",
+    "check:types": "node ./scripts/check_generated_types.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",

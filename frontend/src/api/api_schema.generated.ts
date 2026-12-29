@@ -4,46 +4,6 @@
  */
 
 export interface paths {
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Application & Database Health Check
-         * @description Returns current server status, environment, and PostgreSQL connection health.
-         */
-        get: operations["get_health_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Application & Database Health Check
-         * @description Returns current server status, environment, and PostgreSQL connection health.
-         */
-        get: operations["get_health_api_v1_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -67,37 +27,6 @@ export interface paths {
          *       delivers the refresh token strictly inside an `HttpOnly` host-only cookie (never JSON).
          */
         post: operations["login_api_v1_auth_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rotate HttpOnly refresh cookie atomically and issue a new access token
-         * @description Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived access token.
-         *
-         *     Security controls (`DEF-02`, `DEF-03`, `§4.4`, `§6`):
-         *     - Rejects missing/disallowed `Origin`, missing/mismatched `ordura_csrf_token` cookie or
-         *       `X-CSRF-Token` header, or missing `ordura_refresh_token` cookie with HTTP `403`.
-         *     - Handles malformed UUIDs and missing/invalid JWT claims safely as `401` (ZERO `500`s).
-         *     - Executes pre-tenant-context atomic rotation and Token Reuse Detection via
-         *       `fn_auth_rotate_refresh_session` (`FOR UPDATE` family lock), supporting both
-         *       `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`) and tenant users without `BYPASSRLS`.
-         *     - Explicitly commits revocation transactions (e.g. `TOKEN_REUSE_DETECTED`) strictly BEFORE
-         *       raising generic `HTTPException(401)` so revocation is durable across independent connections.
-         *     - Rotates ONLY `ordura_refresh_token`; keeps `ordura_csrf_token` unchanged for the session.
-         */
-        post: operations["refresh_token_api_v1_auth_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,7 +92,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ingest/{source_code}": {
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Password */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -173,30 +119,21 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unified partner webhook ingestion endpoint
-         * @description Single durable intake endpoint for all partner webhook events (`ORDER_UPSERT` and `STATUS_CHANGE`). Applies Pre-Auth + SourceConfig readiness gate (`UD-P2-05`), single-process MVP rate limiting (`A9`), syntactic JSON/depth checks, and atomic `T1`/`T1r` persistence under `ordura_app` RLS.
+         * Rotate HttpOnly refresh cookie atomically and issue a new access token
+         * @description Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived access token.
+         *
+         *     Security controls (`DEF-02`, `DEF-03`, `§4.4`, `§6`):
+         *     - Rejects missing/disallowed `Origin`, missing/mismatched `ordura_csrf_token` cookie or
+         *       `X-CSRF-Token` header, or missing `ordura_refresh_token` cookie with HTTP `403`.
+         *     - Handles malformed UUIDs and missing/invalid JWT claims safely as `401` (ZERO `500`s).
+         *     - Executes pre-tenant-context atomic rotation and Token Reuse Detection via
+         *       `fn_auth_rotate_refresh_session` (`FOR UPDATE` family lock), supporting both
+         *       `PLATFORM_SUPER_ADMIN` (`tenant_id IS NULL`) and tenant users without `BYPASSRLS`.
+         *     - Explicitly commits revocation transactions (e.g. `TOKEN_REUSE_DETECTED`) strictly BEFORE
+         *       raising generic `HTTPException(401)` so revocation is durable across independent connections.
+         *     - Rotates ONLY `ordura_refresh_token`; keeps `ordura_csrf_token` unchanged for the session.
          */
-        post: operations["ingest_partner_webhook_api_v1_ingest__source_code__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ingest/events/{raw_event_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Authenticated integration-scoped raw event receipt lookup
-         * @description Returns the 8 approved metadata/counter fields for an ingested `raw_event_id` strictly scoped to the authenticated sender's `(tenant_id, integration_id)`. Returns 404 for unknown, Cross-Tenant, or Cross-Integration IDs.
-         */
-        get: operations["get_ingested_event_receipt_api_v1_ingest_events__raw_event_id__get"];
-        put?: never;
-        post?: never;
+        post: operations["refresh_token_api_v1_auth_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -223,6 +160,469 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Catalog Audit Events */
+        get: operations["list_catalog_audit_events_api_v1_catalog_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Categories */
+        get: operations["list_categories_api_v1_catalog_categories_get"];
+        put?: never;
+        /** Create Category */
+        post: operations["create_category_api_v1_catalog_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Category */
+        patch: operations["update_category_api_v1_catalog_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List paginated tenant canonical menu items
+         * @description Returns paginated tenant-owned canonical menu items strictly scoped to the authenticated restaurant tenant under direct `ordura_app` PostgreSQL RLS. Supports optional filtering by `is_active`, exact `category`, and escaped substring `search` across `internal_sku`, `canonical_name_ar`, and `canonical_name_en`. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
+         */
+        get: operations["list_menu_items_api_v1_catalog_items_get"];
+        put?: never;
+        /**
+         * Create a tenant canonical menu item
+         * @description Creates a new tenant-owned canonical menu item (`RESTAURANT_ADMIN` only). Derives `tenant_id` exclusively from the authenticated principal and persists strictly the 6 columns granted to `ordura_app` in Migration 005. Returns `409 Conflict` if `internal_sku` already exists for the tenant.
+         */
+        post: operations["create_menu_item_api_v1_catalog_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a single tenant canonical menu item
+         * @description Returns a single tenant-owned canonical menu item by UUID under direct `ordura_app` PostgreSQL RLS. Returns `404 Not Found` for non-existent or foreign-tenant items. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
+         */
+        get: operations["get_menu_item_api_v1_catalog_items__menu_item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Partially update or activate/deactivate a tenant canonical menu item
+         * @description Partially updates a tenant-owned canonical menu item (`RESTAURANT_ADMIN` only), including activation/deactivation via `is_active`. Emits SQL `UPDATE` strictly on the 5 columns granted to `ordura_app` in Migration 005. Rejects empty bodies or forbidden extra fields with `422`, duplicate `internal_sku` with `409`, and missing/foreign items with `404`.
+         */
+        patch: operations["update_menu_item_api_v1_catalog_items__menu_item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}/apply-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Price To All */
+        post: operations["apply_price_to_all_api_v1_catalog_items__menu_item_id__apply_price_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}/apply-price/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Apply Price To All */
+        post: operations["preview_apply_price_to_all_api_v1_catalog_items__menu_item_id__apply_price_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle Item Availability */
+        patch: operations["toggle_item_availability_api_v1_catalog_items__menu_item_id__availability_patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}/partner-prices/{integration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Partner Price */
+        put: operations["upsert_partner_price_api_v1_catalog_items__menu_item_id__partner_prices__integration_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/items/{menu_item_id}/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Item Pricing */
+        get: operations["get_item_pricing_api_v1_catalog_items__menu_item_id__pricing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Item Pricing */
+        patch: operations["update_item_pricing_api_v1_catalog_items__menu_item_id__pricing_patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List paginated partner menu item mappings
+         * @description Returns paginated partner menu item mappings strictly scoped to the authenticated tenant under direct `ordura_app` RLS. `BRANCH_SUPERVISOR` is restricted to mappings belonging to assigned branches (`403` on unauthorized/foreign/non-existent `branch_id`). Existing mappings remain readable for audit and deactivation even if their store or parent branch later became inactive.
+         */
+        get: operations["list_partner_mappings_api_v1_catalog_mappings_get"];
+        put?: never;
+        /**
+         * Create a store-scoped partner menu item mapping (Option A)
+         * @description Creates a new partner menu item mapping (`RESTAURANT_ADMIN` only) using strictly the 8 columns granted to `ordura_app` in Migration 005. Requires both the referenced store mapping (`branch_partner_mappings.is_active = true`) and its parent branch (`branches.is_active = true`) to be active. Under Option A, attempting to create a duplicate scope key (even when an existing row is inactive) returns `409 Conflict` directing the caller to update/reactivate in place via `PATCH`.
+         */
+        post: operations["create_partner_mapping_api_v1_catalog_mappings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/mappings/{mapping_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update menu_item_id and/or activate/deactivate a partner mapping in place (Option A)
+         * @description Updates a partner menu item mapping in place (`RESTAURANT_ADMIN` only) strictly over the 2 columns granted to `ordura_app` in Migration 005 (`menu_item_id`, `is_active`). Deactivation alone (`{"is_active": false}` without changing `menu_item_id`) is always permitted regardless of store/branch activity. Reactivating (`is_active = true`) or changing `menu_item_id` requires both the store mapping and parent branch to be active.
+         */
+        patch: operations["update_partner_mapping_api_v1_catalog_mappings__mapping_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items Pricing */
+        get: operations["list_items_pricing_api_v1_catalog_pricing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List trusted delivery partner stores for catalog mapping
+         * @description Returns trusted tenant store mappings (`branch_partner_mappings`) using a safe, secret-free allowlist DTO (`TrustedStoreDTO`). `BRANCH_SUPERVISOR` is strictly restricted to assigned branches; unauthorized, foreign-tenant, or non-existent `branch_id` filters receive a unified `403 Forbidden` (zero branch oracle). `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
+         */
+        get: operations["list_trusted_stores_api_v1_catalog_stores_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/circuit-breakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Circuit Breakers */
+        get: operations["list_circuit_breakers_api_v1_catalog_sync_circuit_breakers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sync Events */
+        get: operations["list_sync_events_api_v1_catalog_sync_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/events/{event_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Sync Event */
+        post: operations["retry_sync_event_api_v1_catalog_sync_events__event_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Reconciliation */
+        post: operations["run_reconciliation_api_v1_catalog_sync_reconcile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/reconcile/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reconciliation Runs */
+        get: operations["list_reconciliation_runs_api_v1_catalog_sync_reconcile_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/resync-item/{menu_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resync Menu Item */
+        post: operations["resync_menu_item_api_v1_catalog_sync_resync_item__menu_item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/sync/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sync States */
+        get: operations["list_sync_states_api_v1_catalog_sync_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Application & Database Health Check
+         * @description Returns current server status, environment, and PostgreSQL connection health.
+         */
+        get: operations["get_health_api_v1_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/events/{raw_event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Authenticated integration-scoped raw event receipt lookup
+         * @description Returns the 8 approved metadata/counter fields for an ingested `raw_event_id` strictly scoped to the authenticated sender's `(tenant_id, integration_id)`. Returns 404 for unknown, Cross-Tenant, or Cross-Integration IDs.
+         */
+        get: operations["get_ingested_event_receipt_api_v1_ingest_events__raw_event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/{source_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unified partner webhook ingestion endpoint
+         * @description Single durable intake endpoint for all partner webhook events (`ORDER_UPSERT` and `STATUS_CHANGE`). Applies Pre-Auth + SourceConfig readiness gate (`UD-P2-05`), single-process MVP rate limiting (`A9`), syntactic JSON/depth checks, and atomic `T1`/`T1r` persistence under `ordura_app` RLS.
+         */
+        post: operations["ingest_partner_webhook_api_v1_ingest__source_code__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item Insights */
+        get: operations["item_insights_api_v1_insights_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/active": {
         parameters: {
             query?: never;
@@ -237,6 +637,57 @@ export interface paths {
         get: operations["list_active_integrations_api_v1_integrations_active_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/order-ops/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cashier operational order queue with SLA delay alerts */
+        get: operations["list_order_ops_queue_api_v1_order_ops_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/order-ops/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get order operational state, SLA alert, and full transition timeline */
+        get: operations["get_order_ops_detail_api_v1_order_ops__order_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/order-ops/{order_id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a validated Cashier operational transition with optimistic locking and idempotency */
+        post: operations["transition_order_ops_status_api_v1_order_ops__order_id__transitions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -303,66 +754,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog/items": {
+    "/api/v1/permissions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List paginated tenant canonical menu items
-         * @description Returns paginated tenant-owned canonical menu items strictly scoped to the authenticated restaurant tenant under direct `ordura_app` PostgreSQL RLS. Supports optional filtering by `is_active`, exact `category`, and escaped substring `search` across `internal_sku`, `canonical_name_ar`, and `canonical_name_en`. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
-         */
-        get: operations["list_menu_items_api_v1_catalog_items_get"];
-        put?: never;
-        /**
-         * Create a tenant canonical menu item
-         * @description Creates a new tenant-owned canonical menu item (`RESTAURANT_ADMIN` only). Derives `tenant_id` exclusively from the authenticated principal and persists strictly the 6 columns granted to `ordura_app` in Migration 005. Returns `409 Conflict` if `internal_sku` already exists for the tenant.
-         */
-        post: operations["create_menu_item_api_v1_catalog_items_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/catalog/items/{menu_item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get a single tenant canonical menu item
-         * @description Returns a single tenant-owned canonical menu item by UUID under direct `ordura_app` PostgreSQL RLS. Returns `404 Not Found` for non-existent or foreign-tenant items. Accessible to `RESTAURANT_ADMIN` and `BRANCH_SUPERVISOR` (read-only); `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
-         */
-        get: operations["get_menu_item_api_v1_catalog_items__menu_item_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Partially update or activate/deactivate a tenant canonical menu item
-         * @description Partially updates a tenant-owned canonical menu item (`RESTAURANT_ADMIN` only), including activation/deactivation via `is_active`. Emits SQL `UPDATE` strictly on the 5 columns granted to `ordura_app` in Migration 005. Rejects empty bodies or forbidden extra fields with `422`, duplicate `internal_sku` with `409`, and missing/foreign items with `404`.
-         */
-        patch: operations["update_menu_item_api_v1_catalog_items__menu_item_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/catalog/stores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List trusted delivery partner stores for catalog mapping
-         * @description Returns trusted tenant store mappings (`branch_partner_mappings`) using a safe, secret-free allowlist DTO (`TrustedStoreDTO`). `BRANCH_SUPERVISOR` is strictly restricted to assigned branches; unauthorized, foreign-tenant, or non-existent `branch_id` filters receive a unified `403 Forbidden` (zero branch oracle). `PLATFORM_SUPER_ADMIN` receives `403 Forbidden`.
-         */
-        get: operations["list_trusted_stores_api_v1_catalog_stores_get"];
+        /** List canonical dynamic permission keys */
+        get: operations["list_permissions_api_v1_permissions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -371,31 +771,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog/mappings": {
+    "/api/v1/permissions/me": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List paginated partner menu item mappings
-         * @description Returns paginated partner menu item mappings strictly scoped to the authenticated tenant under direct `ordura_app` RLS. `BRANCH_SUPERVISOR` is restricted to mappings belonging to assigned branches (`403` on unauthorized/foreign/non-existent `branch_id`). Existing mappings remain readable for audit and deactivation even if their store or parent branch later became inactive.
-         */
-        get: operations["list_partner_mappings_api_v1_catalog_mappings_get"];
+        /** Resolve current user's effective dynamic permissions */
+        get: operations["get_my_permissions_api_v1_permissions_me_get"];
         put?: never;
-        /**
-         * Create a store-scoped partner menu item mapping (Option A)
-         * @description Creates a new partner menu item mapping (`RESTAURANT_ADMIN` only) using strictly the 8 columns granted to `ordura_app` in Migration 005. Requires both the referenced store mapping (`branch_partner_mappings.is_active = true`) and its parent branch (`branches.is_active = true`) to be active. Under Option A, attempting to create a duplicate scope key (even when an existing row is inactive) returns `409 Conflict` directing the caller to update/reactivate in place via `PATCH`.
-         */
-        post: operations["create_partner_mapping_api_v1_catalog_mappings_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog/mappings/{mapping_id}": {
+    "/api/v1/permissions/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect a tenant user's explicit permission overrides and effective set */
+        get: operations["get_user_permissions_api_v1_permissions_users__user_id__get"];
+        /** Grant or deny a dynamic permission for a tenant user (tenant-wide or branch-scoped) */
+        put: operations["upsert_user_permission_api_v1_permissions_users__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions/users/{user_id}/{permission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an explicit dynamic permission override */
+        delete: operations["delete_user_permission_api_v1_permissions_users__user_id___permission_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Promotions */
+        get: operations["list_promotions_api_v1_promotions_get"];
+        put?: never;
+        /** Create Promotion */
+        post: operations["create_promotion_api_v1_promotions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promotions/{promotion_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -408,11 +854,201 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Update Promotion */
+        patch: operations["update_promotion_api_v1_promotions__promotion_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List partner settlements scoped by tenant and branch permissions */
+        get: operations["list_settlements_api_v1_settlements_get"];
+        put?: never;
+        /** Create a DRAFT periodic settlement claiming eligible HANDED_TO_COURIER orders */
+        post: operations["create_settlement_api_v1_settlements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agreements */
+        get: operations["get_agreements_api_v1_settlements_agreements_get"];
+        /** Save Agreement */
+        put: operations["save_agreement_api_v1_settlements_agreements_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/eligible-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview eligible HANDED_TO_COURIER orders for a settlement period */
+        get: operations["preview_eligible_orders_api_v1_settlements_eligible_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{settlement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get settlement header, claimed orders, payments, and audit timeline */
+        get: operations["get_settlement_detail_api_v1_settlements__settlement_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{settlement_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a DRAFT settlement for payment recording */
+        post: operations["approve_settlement_api_v1_settlements__settlement_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{settlement_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an unpaid DRAFT or APPROVED settlement and release claimed orders */
+        post: operations["cancel_settlement_api_v1_settlements__settlement_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{settlement_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a partial or full payment against an APPROVED/PARTIALLY_PAID settlement */
+        post: operations["record_settlement_payment_api_v1_settlements__settlement_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_api_v1_users_get"];
+        put?: never;
+        /** Create User */
+        post: operations["create_user_api_v1_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update User */
+        patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign User Branches */
+        put: operations["assign_user_branches_api_v1_users__user_id__branches_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Update menu_item_id and/or activate/deactivate a partner mapping in place (Option A)
-         * @description Updates a partner menu item mapping in place (`RESTAURANT_ADMIN` only) strictly over the 2 columns granted to `ordura_app` in Migration 005 (`menu_item_id`, `is_active`). Deactivation alone (`{"is_active": false}` without changing `menu_item_id`) is always permitted regardless of store/branch activity. Reactivating (`is_active = true`) or changing `menu_item_id` requires both the store mapping and parent branch to be active.
+         * Application & Database Health Check
+         * @description Returns current server status, environment, and PostgreSQL connection health.
          */
-        patch: operations["update_partner_mapping_api_v1_catalog_mappings__mapping_id__patch"];
+        get: operations["get_health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -440,17 +1076,73 @@ export interface components {
              * Format: uuid
              */
             integration_id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Source Code */
+            source_code: string;
             /**
              * Source Id
              * Format: uuid
              */
             source_id: string;
-            /** Source Code */
-            source_code: string;
             /** Source Name */
             source_name: string;
-            /** Is Active */
-            is_active: boolean;
+        };
+        /** AgreementInput */
+        AgreementInput: {
+            /** Day */
+            day: number;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Rate */
+            rate: number | string;
+            /** Version */
+            version: number;
+        };
+        /** AgreementView */
+        AgreementView: {
+            /** Day */
+            day: number;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Rate */
+            rate: string;
+            /** Version */
+            version: number;
+        };
+        /** ApproveSettlementRequest */
+        ApproveSettlementRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** AssignUserBranchesRequest */
+        AssignUserBranchesRequest: {
+            /** Branch Ids */
+            branch_ids?: string[];
         };
         /**
          * BranchSummaryDTO
@@ -461,21 +1153,270 @@ export interface components {
          *     orders remain attributable.
          */
         BranchSummaryDTO: {
+            /** City */
+            city: string;
+            /** Code */
+            code: string;
+            /** District */
+            district?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /** City */
-            city: string;
-            /** District */
-            district?: string | null;
             /** Is Active */
             is_active: boolean;
+            /** Name */
+            name: string;
+        };
+        /** BulkApplyPriceRequest */
+        BulkApplyPriceRequest: {
+            /**
+             * Force Override
+             * @default false
+             */
+            force_override: boolean;
+            /** Integration Ids */
+            integration_ids: string[];
+            /** Reason */
+            reason?: string | null;
+        };
+        /** BulkApplyPriceResponse */
+        BulkApplyPriceResponse: {
+            /**
+             * Applied Count
+             * @default 0
+             */
+            applied_count: number;
+            /** Base Price */
+            base_price: string;
+            /** Currency */
+            currency: string;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Force Override */
+            force_override: boolean;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /**
+             * Skipped Locked Count
+             * @default 0
+             */
+            skipped_locked_count: number;
+            /**
+             * Skipped Unmapped Count
+             * @default 0
+             */
+            skipped_unmapped_count: number;
+            /** Targets */
+            targets?: components["schemas"]["BulkApplyPriceTargetPreview"][];
+        };
+        /** BulkApplyPriceTargetPreview */
+        BulkApplyPriceTargetPreview: {
+            /** Currency */
+            currency: string;
+            /** Current Price */
+            current_price?: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "APPLY_UPDATE" | "APPLY_CREATE" | "SKIP_LOCKED_OVERRIDE" | "SKIP_UNMAPPED";
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Is Mapped */
+            is_mapped: boolean;
+            /** Is Override Locked */
+            is_override_locked: boolean;
+            /** Message Ar */
+            message_ar: string;
+            /** Proposed Price */
+            proposed_price?: string | null;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** CancelSettlementRequest */
+        CancelSettlementRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** CatalogAuditEventDTO */
+        CatalogAuditEventDTO: {
+            /** Action */
+            action: string;
+            /**
+             * Actor User Id
+             * Format: uuid
+             */
+            actor_user_id: string;
+            /** After Snapshot */
+            after_snapshot?: {
+                [key: string]: unknown;
+            };
+            /** Before Snapshot */
+            before_snapshot?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "CATEGORY" | "MENU_ITEM" | "PARTNER_PRICE" | "BULK_PRICE_APPLY" | "AVAILABILITY" | "PROMOTION";
+            /** Force Override */
+            force_override: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** CreateMenuCategoryRequest */
+        CreateMenuCategoryRequest: {
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en?: string | null;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /** CreatePromotionRequest */
+        CreatePromotionRequest: {
+            /** Currency */
+            currency?: string | null;
+            /** Description Ar */
+            description_ar?: string | null;
+            /**
+             * Discount Type
+             * @enum {string}
+             */
+            discount_type: "PERCENTAGE" | "FIXED_AMOUNT";
+            /** Discount Value */
+            discount_value: number | string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Integration Ids */
+            integration_ids?: string[];
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Item Ids */
+            item_ids?: string[];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title Ar */
+            title_ar: string;
+            /** Title En */
+            title_en?: string | null;
+        };
+        /** CreateSettlementRequest */
+        CreateSettlementRequest: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Currency */
+            currency?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /**
+             * Manual Adjustment Amount
+             * @default 0.000
+             */
+            manual_adjustment_amount: number | string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Partner Deductions Amount
+             * @default 0.000
+             */
+            partner_deductions_amount: number | string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /**
+             * Period Type
+             * @enum {string}
+             */
+            period_type: "MONTHLY" | "BIWEEKLY_15D" | "CUSTOM";
+        };
+        /** CreateUserRequest */
+        CreateUserRequest: {
+            /** Branch Ids */
+            branch_ids?: string[];
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Password */
+            password: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR" | "CASHIER";
         };
         /**
          * CurrentUserResponse
@@ -483,14 +1424,21 @@ export interface components {
          */
         CurrentUserResponse: {
             /**
-             * Id
-             * Format: uuid
+             * Assigned Branch Ids
+             * @description List of branch IDs this user is authorized to supervise
              */
-            id: string;
+            assigned_branch_ids?: string[];
             /** Email */
             email: string;
             /** Full Name */
             full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
             /** Role */
             role: string;
             /** Tenant Id */
@@ -500,13 +1448,6 @@ export interface components {
              * @description Display name of the authenticated user's restaurant tenant, or null for platform-level users
              */
             tenant_name?: string | null;
-            /** Is Active */
-            is_active: boolean;
-            /**
-             * Assigned Branch Ids
-             * @description List of branch IDs this user is authorized to supervise
-             */
-            assigned_branch_ids?: string[];
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -515,6 +1456,87 @@ export interface components {
             /** Details */
             details: string;
         };
+        /** EffectivePermissionsResponse */
+        EffectivePermissionsResponse: {
+            /** Branch Id */
+            branch_id?: string | null;
+            /** Effective Permissions */
+            effective_permissions: string[];
+            /** Overrides */
+            overrides?: components["schemas"]["UserPermissionOverrideDTO"][];
+            /** Role */
+            role: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** EligibleOrderDTO */
+        EligibleOrderDTO: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Currency */
+            currency: string;
+            /** External Order Id */
+            external_order_id: string;
+            /**
+             * Handed To Courier At
+             * Format: date-time
+             */
+            handed_to_courier_at: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Total Amount */
+            total_amount: string;
+        };
+        /** EligibleOrdersPreviewResponse */
+        EligibleOrdersPreviewResponse: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Excluded Cancelled Count
+             * @default 0
+             */
+            excluded_cancelled_count: number;
+            /** Gross Sales Amount */
+            gross_sales_amount: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Items */
+            items?: components["schemas"]["EligibleOrderDTO"][];
+            /** Orders Count */
+            orders_count: number;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -522,15 +1544,15 @@ export interface components {
         };
         /** HealthResponse */
         HealthResponse: {
-            /** Status */
-            status: string;
-            /** Service */
-            service: string;
+            database: components["schemas"]["DatabaseHealth"];
             /** Environment */
             environment: string;
+            /** Service */
+            service: string;
+            /** Status */
+            status: string;
             /** Version */
             version: string;
-            database: components["schemas"]["DatabaseHealth"];
         };
         /**
          * LoginRequest
@@ -559,6 +1581,32 @@ export interface components {
              */
             status: string;
         };
+        /** MenuCategoryDTO */
+        MenuCategoryDTO: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name Ar */
+            name_ar: string;
+            /** Name En */
+            name_en?: string | null;
+            /** Sort Order */
+            sort_order: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * MenuItemCreateRequest
          * @description Request contract for `POST /api/v1/catalog/items`.
@@ -566,14 +1614,14 @@ export interface components {
          *     Forbids extra fields (including `id`, `tenant_id`, `created_at`, `updated_at`).
          */
         MenuItemCreateRequest: {
-            /** Internal Sku */
-            internal_sku: string;
             /** Canonical Name Ar */
             canonical_name_ar: string;
             /** Canonical Name En */
             canonical_name_en?: string | null;
             /** Category */
             category?: string | null;
+            /** Internal Sku */
+            internal_sku: string;
             /**
              * Is Active
              * @default true
@@ -587,6 +1635,17 @@ export interface components {
          *     Exposes strictly 8 allowlisted fields and excludes internal `tenant_id`.
          */
         MenuItemDTO: {
+            /** Canonical Name Ar */
+            canonical_name_ar: string;
+            /** Canonical Name En */
+            canonical_name_en?: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Id
              * Format: uuid
@@ -594,19 +1653,104 @@ export interface components {
             id: string;
             /** Internal Sku */
             internal_sku: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** MenuItemPartnerPriceDTO */
+        MenuItemPartnerPriceDTO: {
+            /** Currency */
+            currency: string;
+            /** Effective Price */
+            effective_price: string | null;
+            /** Id */
+            id?: string | null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Is Available */
+            is_available: boolean;
+            /** Is Mapped */
+            is_mapped: boolean;
+            /** Is Override Locked */
+            is_override_locked: boolean;
+            /** Last Applied Base Version */
+            last_applied_base_version?: number | null;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Last Error Message */
+            last_error_message?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Override Price */
+            override_price?: string | null;
+            /** Partner Confirmed Version */
+            partner_confirmed_version?: number | null;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Sync Status
+             * @enum {string}
+             */
+            sync_status: "LOCAL_SAVED" | "PENDING" | "PROCESSING" | "SYNCED" | "RETRYING" | "FAILED" | "UNMAPPED" | "SUPERSEDED";
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** MenuItemPricingDetailDTO */
+        MenuItemPricingDetailDTO: {
+            /** Base Price */
+            base_price: string;
             /** Canonical Name Ar */
             canonical_name_ar: string;
             /** Canonical Name En */
             canonical_name_en?: string | null;
+            /** Catalog Version */
+            catalog_version: number;
             /** Category */
             category?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Currency */
+            currency: string;
+            /** Description Ar */
+            description_ar?: string | null;
+            /** Description En */
+            description_en?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Internal Sku */
+            internal_sku: string;
             /** Is Active */
             is_active: boolean;
+            /** Is Available */
+            is_available: boolean;
             /**
-             * Created At
-             * Format: date-time
+             * Is Popular
+             * @default false
              */
-            created_at: string;
+            is_popular: boolean;
+            /** Modifiers */
+            modifiers?: components["schemas"]["MenuModifierOptionDTO"][];
+            /** Partner Prices */
+            partner_prices?: components["schemas"]["MenuItemPartnerPriceDTO"][];
             /**
              * Updated At
              * Format: date-time
@@ -625,16 +1769,27 @@ export interface components {
          *     - Rejects empty update payloads (`{}`) and any forbidden/unknown extra fields (`422`).
          */
         MenuItemUpdateRequest: {
-            /** Internal Sku */
-            internal_sku?: string;
             /** Canonical Name Ar */
             canonical_name_ar?: string;
             /** Canonical Name En */
             canonical_name_en?: string | null;
             /** Category */
             category?: string | null;
+            /** Internal Sku */
+            internal_sku?: string;
             /** Is Active */
             is_active?: boolean;
+        };
+        /** MenuModifierOptionDTO */
+        MenuModifierOptionDTO: {
+            /** Group */
+            group?: ("size" | "extra") | null;
+            /** Id */
+            id: string;
+            /** Namear */
+            nameAr: string;
+            /** Pricedeltaminor */
+            priceDeltaMinor: number;
         };
         /**
          * OrderDetailDTO
@@ -645,112 +1800,112 @@ export interface components {
          *     `content_hash`, `content_hash_version`, `tenant_id`, and `integration_id`.
          */
         OrderDetailDTO: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** External Order Id */
-            external_order_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
-            /** Source Code */
-            source_code: string;
-            /** Source Name */
-            source_name: string;
+            /** Branch Code */
+            branch_code: string;
             /**
              * Branch Id
              * Format: uuid
              */
             branch_id: string;
-            /** Branch Code */
-            branch_code: string;
             /** Branch Name */
             branch_name: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
-            /**
-             * Placed At
-             * Format: date-time
-             */
-            placed_at: string;
-            /**
-             * Status Event Time
-             * Format: date-time
-             */
-            status_event_time: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
+            /** Cancel Reason Raw */
+            cancel_reason_raw?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
             /** Currency */
             currency: string;
-            /**
-             * Total Amount
-             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
-             * @example 95.500
-             */
-            total_amount: string;
-            /** Items Count */
-            items_count: number;
-            /** Has Quality Warning */
-            has_quality_warning: boolean;
-            /** Status Conflict */
-            status_conflict: boolean;
-            /**
-             * Received At
-             * Format: date-time
-             */
-            received_at: string;
-            /** Source Status Raw */
-            source_status_raw?: string | null;
-            /**
-             * Status Received At
-             * Format: date-time
-             */
-            status_received_at: string;
-            /**
-             * Status Origin
-             * @enum {string}
-             */
-            status_origin: "SOURCE" | "STAFF";
-            /**
-             * Subtotal Amount
-             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
-             */
-            subtotal_amount?: string | null;
-            /**
-             * Discount Total
-             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
-             */
-            discount_total?: string | null;
             /**
              * Delivery Fee
              * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
              */
             delivery_fee?: string | null;
             /**
+             * Discount Total
+             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
+             */
+            discount_total?: string | null;
+            /** External Order Id */
+            external_order_id: string;
+            /** Has Quality Warning */
+            has_quality_warning: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items?: components["schemas"]["OrderItemDTO"][];
+            /** Items Count */
+            items_count: number;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Source Status Raw */
+            source_status_raw?: string | null;
+            /** Source Updated At */
+            source_updated_at?: string | null;
+            /** Source Version */
+            source_version?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+            /** Status Conflict */
+            status_conflict: boolean;
+            /**
+             * Status Event Time
+             * Format: date-time
+             */
+            status_event_time: string;
+            /**
+             * Status Origin
+             * @enum {string}
+             */
+            status_origin: "SOURCE" | "STAFF";
+            /**
+             * Status Received At
+             * Format: date-time
+             */
+            status_received_at: string;
+            /**
+             * Subtotal Amount
+             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
+             */
+            subtotal_amount?: string | null;
+            /**
              * Tax Total
              * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
              */
             tax_total?: string | null;
-            /** Source Version */
-            source_version?: number | null;
-            /** Source Updated At */
-            source_updated_at?: string | null;
-            /** Cancelled At */
-            cancelled_at?: string | null;
-            /** Cancel Reason Raw */
-            cancel_reason_raw?: string | null;
-            /** Items */
-            items?: components["schemas"]["OrderItemDTO"][];
+            /**
+             * Total Amount
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            total_amount: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * OrderItemDTO
@@ -760,27 +1915,19 @@ export interface components {
          *     `order_id`, and deferred `menu_item_id` (`B-3` / `OD-01`).
          */
         OrderItemDTO: {
+            /** External Item Id */
+            external_item_id?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Line No */
-            line_no: number;
-            /** External Item Id */
-            external_item_id?: string | null;
-            /** Item Name */
-            item_name: string;
             /** Item Description */
             item_description?: string | null;
-            /**
-             * Unit Price
-             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
-             * @example 95.500
-             */
-            unit_price: string;
-            /** Quantity */
-            quantity: number;
+            /** Item Name */
+            item_name: string;
+            /** Line No */
+            line_no: number;
             /**
              * Line Total
              * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
@@ -789,6 +1936,156 @@ export interface components {
             line_total: string;
             /** Options */
             options?: unknown[] | null;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit Price
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            unit_price: string;
+        };
+        /** OrderOperationEventDTO */
+        OrderOperationEventDTO: {
+            /** Actor User Id */
+            actor_user_id?: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** From Status */
+            from_status?: ("PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION";
+            /** Version After */
+            version_after: number;
+        };
+        /** OrderOperationsDetailDTO */
+        OrderOperationsDetailDTO: {
+            /**
+             * Accept Deadline At
+             * Format: date-time
+             */
+            accept_deadline_at: string;
+            /** Accepted At */
+            accepted_at?: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Cancelled Exception At */
+            cancelled_exception_at?: string | null;
+            /** Events */
+            events?: components["schemas"]["OrderOperationEventDTO"][];
+            /** External Order Id */
+            external_order_id: string;
+            /** Handed To Courier At */
+            handed_to_courier_at?: string | null;
+            /** Is Acceptance Overdue */
+            is_acceptance_overdue: boolean;
+            /** Last Actor User Id */
+            last_actor_user_id?: string | null;
+            /**
+             * Operational Status
+             * @enum {string}
+             */
+            operational_status: "PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION";
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Overdue Seconds */
+            overdue_seconds: number;
+            /** Preparing Started At */
+            preparing_started_at?: string | null;
+            /** Ready At */
+            ready_at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Rejected At */
+            rejected_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** OrderOperationsStateDTO */
+        OrderOperationsStateDTO: {
+            /**
+             * Accept Deadline At
+             * Format: date-time
+             */
+            accept_deadline_at: string;
+            /** Accepted At */
+            accepted_at?: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Cancelled Exception At */
+            cancelled_exception_at?: string | null;
+            /** External Order Id */
+            external_order_id: string;
+            /** Handed To Courier At */
+            handed_to_courier_at?: string | null;
+            /** Is Acceptance Overdue */
+            is_acceptance_overdue: boolean;
+            /** Last Actor User Id */
+            last_actor_user_id?: string | null;
+            /**
+             * Operational Status
+             * @enum {string}
+             */
+            operational_status: "PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION";
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Overdue Seconds */
+            overdue_seconds: number;
+            /** Preparing Started At */
+            preparing_started_at?: string | null;
+            /** Ready At */
+            ready_at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Rejected At */
+            rejected_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
         };
         /**
          * OrderStatusHistoryEntryDTO
@@ -799,45 +2096,45 @@ export interface components {
          *     `(event_time ASC, received_at ASC, id ASC)`.
          */
         OrderStatusHistoryEntryDTO: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
-            /** Previous Status */
-            previous_status?: ("NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED") | null;
-            /**
-             * Origin
-             * @enum {string}
-             */
-            origin: "SOURCE" | "STAFF";
-            /** Source Status Raw */
-            source_status_raw?: string | null;
-            /** Mapping Version */
-            mapping_version?: number | null;
+            /** Applied */
+            applied: boolean;
+            /** Clock Skew Ms */
+            clock_skew_ms: number;
             /**
              * Event Time
              * Format: date-time
              */
             event_time: string;
             /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ignored Reason */
+            ignored_reason?: ("TIME_ANOMALY" | "SAME_STATUS" | "ALREADY_FINAL" | "CROSS_ORIGIN_FINAL_CONFLICT" | "BACKWARD_TRANSITION" | "OUT_OF_ORDER_EVENT") | null;
+            /** Mapping Version */
+            mapping_version?: number | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "SOURCE" | "STAFF";
+            /** Previous Status */
+            previous_status?: ("NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED") | null;
+            /**
              * Received At
              * Format: date-time
              */
             received_at: string;
-            /** Clock Skew Ms */
-            clock_skew_ms: number;
-            /** Applied */
-            applied: boolean;
+            /** Source Status Raw */
+            source_status_raw?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
             /** Transition Kind */
             transition_kind?: ("NORMAL" | "SKIPPED_STATES") | null;
-            /** Ignored Reason */
-            ignored_reason?: ("TIME_ANOMALY" | "SAME_STATUS" | "ALREADY_FINAL" | "CROSS_ORIGIN_FINAL_CONFLICT" | "BACKWARD_TRANSITION" | "OUT_OF_ORDER_EVENT") | null;
         };
         /**
          * OrderSummaryDTO
@@ -849,77 +2146,196 @@ export interface components {
          *     and `integration_id`.
          */
         OrderSummaryDTO: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** External Order Id */
-            external_order_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
-            /** Source Code */
-            source_code: string;
-            /** Source Name */
-            source_name: string;
+            /** Branch Code */
+            branch_code: string;
             /**
              * Branch Id
              * Format: uuid
              */
             branch_id: string;
-            /** Branch Code */
-            branch_code: string;
             /** Branch Name */
             branch_name: string;
+            /** Currency */
+            currency: string;
             /**
-             * Status
-             * @enum {string}
+             * Delivery Fee
+             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
              */
-            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+            delivery_fee?: string | null;
+            /** External Order Id */
+            external_order_id: string;
+            /** Has Quality Warning */
+            has_quality_warning: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items Count */
+            items_count: number;
             /**
              * Placed At
              * Format: date-time
              */
             placed_at: string;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+            /** Status Conflict */
+            status_conflict: boolean;
             /**
              * Status Event Time
              * Format: date-time
              */
             status_event_time: string;
             /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Currency */
-            currency: string;
-            /**
              * Total Amount
              * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
              * @example 95.500
              */
             total_amount: string;
-            delivery_fee?: string | null;
-            /** Items Count */
-            items_count: number;
-            /** Has Quality Warning */
-            has_quality_warning: boolean;
-            /** Status Conflict */
-            status_conflict: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OrderTransitionRequest */
+        OrderTransitionRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Target Status
+             * @enum {string}
+             */
+            target_status: "PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION";
+        };
+        /** OrderTransitionResponse */
+        OrderTransitionResponse: {
+            event?: components["schemas"]["OrderOperationEventDTO"] | null;
+            /**
+             * Idempotent Replay
+             * @default false
+             */
+            idempotent_replay: boolean;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            state: components["schemas"]["OrderOperationsStateDTO"];
+        };
+        /** OutboundSyncEventDTO */
+        OutboundSyncEventDTO: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Branch Id */
+            branch_id?: string | null;
+            /** Catalog Version */
+            catalog_version: number;
+            /** Correlation Id */
+            correlation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "MENU_ITEM" | "PARTNER_PRICE" | "AVAILABILITY" | "PROMOTION" | "ORDER_STATUS";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Last Error Message */
+            last_error_message?: string | null;
+            /** Last Http Status */
+            last_http_status?: number | null;
+            /** Max Attempts */
+            max_attempts: number;
+            /**
+             * Next Attempt At
+             * Format: date-time
+             */
+            next_attempt_at: string;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "ITEM_UPSERT" | "PRICE_UPDATE" | "AVAILABILITY_UPDATE" | "PROMOTION_UPSERT" | "PROMOTION_EXPIRE" | "ORDER_STATUS_UPDATE";
+            /** Partner Ack Outcome */
+            partner_ack_outcome?: string | null;
+            /** Source Code */
+            source_code: string;
+            /** Superseded By Event Id */
+            superseded_by_event_id?: string | null;
+            /**
+             * Sync Status
+             * @enum {string}
+             */
+            sync_status: "PENDING" | "PROCESSING" | "SYNCED" | "RETRYING" | "FAILED" | "UNMAPPED" | "SUPERSEDED";
+            /** Synced At */
+            synced_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** PaginatedResponse[MenuItemDTO] */
         PaginatedResponse_MenuItemDTO_: {
             /** Items */
             items: components["schemas"]["MenuItemDTO"][];
-            /** Total */
-            total: number;
             /** Page */
             page: number;
             /** Page Size */
             page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** PaginatedResponse[OrderOperationsStateDTO] */
+        PaginatedResponse_OrderOperationsStateDTO_: {
+            /** Items */
+            items: components["schemas"]["OrderOperationsStateDTO"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
             /** Total Pages */
             total_pages: number;
         };
@@ -927,12 +2343,12 @@ export interface components {
         PaginatedResponse_OrderSummaryDTO_: {
             /** Items */
             items: components["schemas"]["OrderSummaryDTO"][];
-            /** Total */
-            total: number;
             /** Page */
             page: number;
             /** Page Size */
             page_size: number;
+            /** Total */
+            total: number;
             /** Total Pages */
             total_pages: number;
         };
@@ -940,14 +2356,72 @@ export interface components {
         PaginatedResponse_PartnerMappingDTO_: {
             /** Items */
             items: components["schemas"]["PartnerMappingDTO"][];
-            /** Total */
-            total: number;
             /** Page */
             page: number;
             /** Page Size */
             page_size: number;
+            /** Total */
+            total: number;
             /** Total Pages */
             total_pages: number;
+        };
+        /** PaginatedResponse[SettlementSummaryDTO] */
+        PaginatedResponse_SettlementSummaryDTO_: {
+            /** Items */
+            items: components["schemas"]["SettlementSummaryDTO"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** PartnerCircuitBreakerDTO */
+        PartnerCircuitBreakerDTO: {
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Failure Threshold */
+            failure_threshold: number;
+            /** Half Open Probe In Flight */
+            half_open_probe_in_flight: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Open Until */
+            open_until?: string | null;
+            /** Opened At */
+            opened_at?: string | null;
+            /** Recovery Timeout Seconds */
+            recovery_timeout_seconds: number;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "CLOSED" | "OPEN" | "HALF_OPEN";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * PartnerMappingCreateRequest
@@ -961,32 +2435,32 @@ export interface components {
          *     - Forbids `tenant_id`, `id`, `normalized_name_key`, `created_at`, `updated_at`, or any extra field.
          */
         PartnerMappingCreateRequest: {
+            /** External Item Id */
+            external_item_id?: string | null;
+            /** External Store Id */
+            external_store_id: string;
             /**
              * Integration Id
              * Format: uuid
              */
             integration_id: string;
-            /** External Store Id */
-            external_store_id: string;
-            /**
-             * Menu Item Id
-             * Format: uuid
-             */
-            menu_item_id: string;
-            /**
-             * Match Method
-             * @enum {string}
-             */
-            match_method: "EXTERNAL_ID" | "NORMALIZED_NAME";
-            /** External Item Id */
-            external_item_id?: string | null;
-            /** Raw Item Name */
-            raw_item_name?: string | null;
             /**
              * Is Active
              * @default true
              */
             is_active: boolean;
+            /**
+             * Match Method
+             * @enum {string}
+             */
+            match_method: "EXTERNAL_ID" | "NORMALIZED_NAME";
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Raw Item Name */
+            raw_item_name?: string | null;
         };
         /**
          * PartnerMappingDTO
@@ -996,6 +2470,24 @@ export interface components {
          *     `tenant_id`, `source_configs`, `adapter_name`, and all credentials/secrets.
          */
         PartnerMappingDTO: {
+            /** Branch Code */
+            branch_code: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** External Item Id */
+            external_item_id?: string | null;
+            /** External Store Id */
+            external_store_id: string;
             /**
              * Id
              * Format: uuid
@@ -1006,53 +2498,35 @@ export interface components {
              * Format: uuid
              */
             integration_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
-            /** Source Code */
-            source_code: string;
-            /** Source Name */
-            source_name: string;
-            /**
-             * Branch Id
-             * Format: uuid
-             */
-            branch_id: string;
-            /** Branch Code */
-            branch_code: string;
-            /** Branch Name */
-            branch_name: string;
-            /** External Store Id */
-            external_store_id: string;
+            /** Is Active */
+            is_active: boolean;
             /**
              * Match Method
              * @enum {string}
              */
             match_method: "EXTERNAL_ID" | "NORMALIZED_NAME";
-            /** External Item Id */
-            external_item_id?: string | null;
-            /** Normalized Name Key */
-            normalized_name_key?: string | null;
             /**
              * Menu Item Id
              * Format: uuid
              */
             menu_item_id: string;
-            /** Menu Item Sku */
-            menu_item_sku: string;
-            /** Menu Item Name Ar */
-            menu_item_name_ar: string;
             /** Menu Item Is Active */
             menu_item_is_active: boolean;
-            /** Is Active */
-            is_active: boolean;
+            /** Menu Item Name Ar */
+            menu_item_name_ar: string;
+            /** Menu Item Sku */
+            menu_item_sku: string;
+            /** Normalized Name Key */
+            normalized_name_key?: string | null;
+            /** Source Code */
+            source_code: string;
             /**
-             * Created At
-             * Format: date-time
+             * Source Id
+             * Format: uuid
              */
-            created_at: string;
+            source_id: string;
+            /** Source Name */
+            source_name: string;
             /**
              * Updated At
              * Format: date-time
@@ -1070,90 +2544,26 @@ export interface components {
          *     - Rejects empty body (`{}`) and any identity/scope or extra field (`422` via `extra="forbid"`).
          */
         PartnerMappingUpdateRequest: {
+            /** Is Active */
+            is_active?: boolean;
             /**
              * Menu Item Id
              * Format: uuid
              */
             menu_item_id?: string;
-            /** Is Active */
-            is_active?: boolean;
         };
-        /**
-         * ReceiptResponse
-         * @description Strictly scoped receipt response for `GET /api/v1/ingest/events/{raw_event_id}`.
-         *
-         *     Contains ONLY the 8 approved metadata & counter fields (`§13.1`).
-         *     NEVER exposes `raw_payload`, `filtered_headers`, signatures, credentials, or DB metadata.
-         */
-        ReceiptResponse: {
+        /** PartnerSyncStateDTO */
+        PartnerSyncStateDTO: {
             /**
-             * Raw Event Id
+             * Entity Id
              * Format: uuid
              */
-            raw_event_id: string;
-            /** Derived State */
-            derived_state: string;
-            /** Final Reason */
-            final_reason: string | null;
-            /** Succeeded Jobs Count */
-            succeeded_jobs_count: number;
-            /** Rejected Jobs Count */
-            rejected_jobs_count: number;
-            /** Cancelled Jobs Count */
-            cancelled_jobs_count: number;
+            entity_id: string;
             /**
-             * Received At
-             * Format: date-time
+             * Entity Type
+             * @enum {string}
              */
-            received_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * TokenResponse
-         * @description Token response returned upon successful login or refresh.
-         *
-         *     NEVER includes `refresh_token` or `csrf_token` (transported exclusively via cookies).
-         */
-        TokenResponse: {
-            /** Access Token */
-            access_token: string;
-            /**
-             * Token Type
-             * @default bearer
-             */
-            token_type: string;
-            /**
-             * Expires In
-             * @description Access token expiration in seconds
-             */
-            expires_in: number;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /** Email */
-            email: string;
-            /** Full Name */
-            full_name: string;
-            /** Role */
-            role: string;
-            /** Tenant Id */
-            tenant_id?: string | null;
-        };
-        /**
-         * TrustedStoreDTO
-         * @description Safe, secret-free trusted store discovery DTO returned by `GET /api/v1/catalog/stores`.
-         *
-         *     Exposes strictly display/filtering fields derived from `branch_partner_mappings` joined
-         *     with `integrations`, `delivery_partners`, and `branches`. Explicitly excludes `tenant_id`,
-         *     `source_configs`, `adapter_name`, `clock_skew_suspected`, and all credentials/secrets.
-         */
-        TrustedStoreDTO: {
+            entity_type: "MENU_ITEM" | "PARTNER_PRICE" | "AVAILABILITY" | "PROMOTION" | "ORDER_STATUS";
             /**
              * Id
              * Format: uuid
@@ -1164,45 +2574,791 @@ export interface components {
              * Format: uuid
              */
             integration_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
+            /** Last Error At */
+            last_error_at?: string | null;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Last Error Message */
+            last_error_message?: string | null;
+            /** Last Event Id */
+            last_event_id?: string | null;
+            /** Last Http Status */
+            last_http_status?: number | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /** Local Version */
+            local_version: number;
+            /** Partner Confirmed Version */
+            partner_confirmed_version?: number | null;
             /** Source Code */
             source_code: string;
             /** Source Name */
             source_name: string;
             /**
+             * Sync Status
+             * @enum {string}
+             */
+            sync_status: "PENDING" | "PROCESSING" | "SYNCED" | "RETRYING" | "FAILED" | "UNMAPPED" | "SUPERSEDED";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PasswordChange */
+        PasswordChange: {
+            /**
+             * Current Password
+             * Format: password
+             */
+            current_password: string;
+            /**
+             * New Password
+             * Format: password
+             */
+            new_password: string;
+            /** Target Email */
+            target_email?: string | null;
+        };
+        /** PermissionDefinitionDTO */
+        PermissionDefinitionDTO: {
+            /** Category */
+            category: string;
+            /** Description Ar */
+            description_ar: string;
+            /** Key */
+            key: string;
+        };
+        /** PromotionDTO */
+        PromotionDTO: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency?: string | null;
+            /** Description Ar */
+            description_ar?: string | null;
+            /**
+             * Discount Type
+             * @enum {string}
+             */
+            discount_type: "PERCENTAGE" | "FIXED_AMOUNT";
+            /** Discount Value */
+            discount_value: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Integration Ids */
+            integration_ids?: string[];
+            /** Is Active */
+            is_active: boolean;
+            /** Item Ids */
+            item_ids?: string[];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Sync Status
+             * @default LOCAL_SAVED
+             * @enum {string}
+             */
+            sync_status: "LOCAL_SAVED" | "PENDING" | "PROCESSING" | "SYNCED" | "RETRYING" | "FAILED" | "UNMAPPED" | "SUPERSEDED";
+            /** Title Ar */
+            title_ar: string;
+            /** Title En */
+            title_en?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ReceiptResponse
+         * @description Strictly scoped receipt response for `GET /api/v1/ingest/events/{raw_event_id}`.
+         *
+         *     Contains ONLY the 8 approved metadata & counter fields (`§13.1`).
+         *     NEVER exposes `raw_payload`, `filtered_headers`, signatures, credentials, or DB metadata.
+         */
+        ReceiptResponse: {
+            /** Cancelled Jobs Count */
+            cancelled_jobs_count: number;
+            /** Derived State */
+            derived_state: string;
+            /** Final Reason */
+            final_reason: string | null;
+            /**
+             * Raw Event Id
+             * Format: uuid
+             */
+            raw_event_id: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Rejected Jobs Count */
+            rejected_jobs_count: number;
+            /** Succeeded Jobs Count */
+            succeeded_jobs_count: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ReconcileRequest */
+        ReconcileRequest: {
+            /** Integration Id */
+            integration_id?: string | null;
+        };
+        /** ReconciliationRunDTO */
+        ReconciliationRunDTO: {
+            /** Checked Items Count */
+            checked_items_count: number;
+            /** Checked Promotions Count */
+            checked_promotions_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Drifted Items Count */
+            drifted_items_count: number;
+            /** Drifted Promotions Count */
+            drifted_promotions_count: number;
+            /** Drifts */
+            drifts?: {
+                [key: string]: unknown;
+            }[];
+            /** Error Message */
+            error_message?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "COMPLETED" | "PARTIAL" | "FAILED";
+        };
+        /** RecordSettlementPaymentRequest */
+        RecordSettlementPaymentRequest: {
+            /** Amount */
+            amount: number | string;
+            /** Expected Version */
+            expected_version: number;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Paid At */
+            paid_at?: string | null;
+            /** Payment Reference */
+            payment_reference?: string | null;
+        };
+        /** ResyncItemRequest */
+        ResyncItemRequest: {
+            /** Integration Ids */
+            integration_ids?: string[] | null;
+        };
+        /** ResyncItemResponse */
+        ResyncItemResponse: {
+            /** Enqueued Count */
+            enqueued_count: number;
+            /** Events */
+            events?: components["schemas"]["OutboundSyncEventDTO"][];
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Unmapped Count */
+            unmapped_count: number;
+        };
+        /** RetryEventResponse */
+        RetryEventResponse: {
+            event: components["schemas"]["OutboundSyncEventDTO"];
+        };
+        /** SettlementAuditEventDTO */
+        SettlementAuditEventDTO: {
+            /**
+             * Actor User Id
+             * Format: uuid
+             */
+            actor_user_id: string;
+            /** Amount */
+            amount?: string | null;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "SETTLEMENT_CREATED" | "SETTLEMENT_APPROVED" | "PAYMENT_RECORDED" | "SETTLEMENT_CANCELLED";
+            /** From Status */
+            from_status?: ("DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED";
+            /** Version After */
+            version_after: number;
+        };
+        /** SettlementDetailDTO */
+        SettlementDetailDTO: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Approved By User Id */
+            approved_by_user_id?: string | null;
+            /** Audit Events */
+            audit_events?: components["schemas"]["SettlementAuditEventDTO"][];
+            /**
              * Branch Id
              * Format: uuid
              */
             branch_id: string;
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By User Id
+             * Format: uuid
+             */
+            created_by_user_id: string;
+            /** Currency */
+            currency: string;
+            /** Difference Amount */
+            difference_amount: string;
+            /** Due Amount */
+            due_amount: string;
+            /** Gross Sales Amount */
+            gross_sales_amount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Manual Adjustment Amount */
+            manual_adjustment_amount: string;
+            /** Notes */
+            notes?: string | null;
+            /** Orders */
+            orders?: components["schemas"]["SettlementOrderDTO"][];
+            /** Orders Count */
+            orders_count: number;
+            /** Paid Amount */
+            paid_amount: string;
+            /** Partner Deductions Amount */
+            partner_deductions_amount: string;
+            /** Payments */
+            payments?: components["schemas"]["SettlementPaymentDTO"][];
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /**
+             * Period Type
+             * @enum {string}
+             */
+            period_type: "MONTHLY" | "BIWEEKLY_15D" | "CUSTOM";
+            /** Remaining Amount */
+            remaining_amount: string;
+            /** Settled At */
+            settled_at?: string | null;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** SettlementMutationResponse */
+        SettlementMutationResponse: {
+            /**
+             * Idempotent Replay
+             * @default false
+             */
+            idempotent_replay: boolean;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            settlement: components["schemas"]["SettlementDetailDTO"];
+        };
+        /** SettlementOrderDTO */
+        SettlementOrderDTO: {
+            /** Currency */
+            currency: string;
+            /**
+             * Handed To Courier At
+             * Format: date-time
+             */
+            handed_to_courier_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Order External Id */
+            order_external_id: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Total Amount */
+            order_total_amount: string;
+        };
+        /** SettlementPaymentDTO */
+        SettlementPaymentDTO: {
+            /** Amount */
+            amount: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Paid At
+             * Format: date-time
+             */
+            paid_at: string;
+            /** Payment Reference */
+            payment_reference?: string | null;
+            /**
+             * Recorded By User Id
+             * Format: uuid
+             */
+            recorded_by_user_id: string;
+        };
+        /** SettlementSummaryDTO */
+        SettlementSummaryDTO: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Approved By User Id */
+            approved_by_user_id?: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By User Id
+             * Format: uuid
+             */
+            created_by_user_id: string;
+            /** Currency */
+            currency: string;
+            /** Difference Amount */
+            difference_amount: string;
+            /** Due Amount */
+            due_amount: string;
+            /** Gross Sales Amount */
+            gross_sales_amount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Manual Adjustment Amount */
+            manual_adjustment_amount: string;
+            /** Notes */
+            notes?: string | null;
+            /** Orders Count */
+            orders_count: number;
+            /** Paid Amount */
+            paid_amount: string;
+            /** Partner Deductions Amount */
+            partner_deductions_amount: string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /**
+             * Period Type
+             * @enum {string}
+             */
+            period_type: "MONTHLY" | "BIWEEKLY_15D" | "CUSTOM";
+            /** Remaining Amount */
+            remaining_amount: string;
+            /** Settled At */
+            settled_at?: string | null;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** ToggleItemAvailabilityRequest */
+        ToggleItemAvailabilityRequest: {
+            /** Is Available */
+            is_available: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * TokenResponse
+         * @description Token response returned upon successful login or refresh.
+         *
+         *     NEVER includes `refresh_token` or `csrf_token` (transported exclusively via cookies).
+         */
+        TokenResponse: {
+            /** Access Token */
+            access_token: string;
+            /** Email */
+            email: string;
+            /**
+             * Expires In
+             * @description Access token expiration in seconds
+             */
+            expires_in: number;
+            /** Full Name */
+            full_name: string;
+            /** Role */
+            role: string;
+            /** Tenant Id */
+            tenant_id?: string | null;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * TrustedStoreDTO
+         * @description Safe, secret-free trusted store discovery DTO returned by `GET /api/v1/catalog/stores`.
+         *
+         *     Exposes strictly display/filtering fields derived from `branch_partner_mappings` joined
+         *     with `integrations`, `delivery_partners`, and `branches`. Explicitly excludes `tenant_id`,
+         *     `source_configs`, `adapter_name`, `clock_skew_suspected`, and all credentials/secrets.
+         */
+        TrustedStoreDTO: {
             /** Branch Code */
             branch_code: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Is Active */
+            branch_is_active: boolean;
             /** Branch Name */
             branch_name: string;
             /** External Store Id */
             external_store_id: string;
-            /** Is Active */
-            is_active: boolean;
-            /** Branch Is Active */
-            branch_is_active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
             /** Integration Is Active */
             integration_is_active: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** UpdateMenuCategoryRequest */
+        UpdateMenuCategoryRequest: {
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name Ar */
+            name_ar?: string | null;
+            /** Name En */
+            name_en?: string | null;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
+        /** UpdateMenuItemPricingRequest */
+        UpdateMenuItemPricingRequest: {
+            /** Base Price */
+            base_price?: number | string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Description Ar */
+            description_ar?: string | null;
+            /** Description En */
+            description_en?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Popular */
+            is_popular?: boolean | null;
+            /** Modifiers */
+            modifiers?: components["schemas"]["MenuModifierOptionDTO"][] | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** UpdatePromotionRequest */
+        UpdatePromotionRequest: {
+            /** Currency */
+            currency?: string | null;
+            /** Description Ar */
+            description_ar?: string | null;
+            /** Discount Type */
+            discount_type?: ("PERCENTAGE" | "FIXED_AMOUNT") | null;
+            /** Discount Value */
+            discount_value?: number | string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Integration Ids */
+            integration_ids?: string[] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Item Ids */
+            item_ids?: string[] | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Title Ar */
+            title_ar?: string | null;
+            /** Title En */
+            title_en?: string | null;
+        };
+        /** UpdateUserRequest */
+        UpdateUserRequest: {
+            /** Full Name */
+            full_name?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Password */
+            password?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Role */
+            role?: ("RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR" | "CASHIER") | null;
+        };
+        /** UpsertPartnerPriceRequest */
+        UpsertPartnerPriceRequest: {
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Is Available
+             * @default true
+             */
+            is_available: boolean;
+            /**
+             * Is Override Locked
+             * @default true
+             */
+            is_override_locked: boolean;
+            /** Override Price */
+            override_price?: number | string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** UpsertUserPermissionRequest */
+        UpsertUserPermissionRequest: {
+            /** Branch Id */
+            branch_id?: string | null;
+            /**
+             * Is Granted
+             * @default true
+             */
+            is_granted: boolean;
+            /** Permission Key */
+            permission_key: string;
+        };
+        /** UserPermissionOverrideDTO */
+        UserPermissionOverrideDTO: {
+            /** Branch Id */
+            branch_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Granted By User Id */
+            granted_by_user_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Granted */
+            is_granted: boolean;
+            /** Permission Key */
+            permission_key: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** UserSummaryDTO */
+        UserSummaryDTO: {
+            /** Assigned Branch Ids */
+            assigned_branch_ids?: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR" | "CASHIER";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** ValidationError */
         ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
             /** Location */
             loc: (string | number)[];
             /** Message */
             msg: string;
             /** Error Type */
             type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -1213,46 +3369,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_health_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    get_health_api_v1_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -1282,26 +3398,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    refresh_token_api_v1_auth_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -1346,16 +3442,18 @@ export interface operations {
             };
         };
     };
-    ingest_partner_webhook_api_v1_ingest__source_code__post: {
+    change_password_api_v1_auth_password_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                source_code: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1363,7 +3461,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -1377,13 +3477,11 @@ export interface operations {
             };
         };
     };
-    get_ingested_event_receipt_api_v1_ingest_events__raw_event_id__get: {
+    refresh_token_api_v1_auth_refresh_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                raw_event_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -1394,16 +3492,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReceiptResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -1442,69 +3531,11 @@ export interface operations {
             };
         };
     };
-    list_active_integrations_api_v1_integrations_active_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActiveIntegrationSummaryDTO"][];
-                };
-            };
-            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Role not permitted (`PLATFORM_SUPER_ADMIN`) or inactive user. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    list_orders_api_v1_orders_get: {
+    list_catalog_audit_events_api_v1_catalog_audit_events_get: {
         parameters: {
             query?: {
-                /** @description 1-based page number. */
-                page?: number;
-                /** @description Page size (1..100). */
-                page_size?: number;
-                /** @description Optional canonical order status filter. Repeat query parameter for multiple values (`?status=PREPARING&status=READY`); comma-separated CSV is not supported. */
-                status?: ("NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED")[] | null;
-                /** @description Optional branch UUID filter. Must belong to the authenticated tenant and be assigned for `BRANCH_SUPERVISOR`; unauthorized, foreign, or non-existent UUIDs receive a unified 403 Forbidden. */
-                branch_id?: string | null;
-                /** @description Optional delivery partner source code (mutually exclusive with `source_id`). */
-                source_code?: string | null;
-                /** @description Optional delivery partner UUID (mutually exclusive with `source_code`). */
-                source_id?: string | null;
-                /** @description Optional case-insensitive substring search against `external_order_id`. */
-                search?: string | null;
-                /** @description Optional inclusive lower bound on `placed_at` (timezone-aware TIMESTAMPTZ required). */
-                placed_from?: string | null;
-                /** @description Optional inclusive upper bound on `placed_at` (timezone-aware TIMESTAMPTZ required). */
-                placed_to?: string | null;
-                /** @description Optional filter on `orders.has_quality_warning`. */
-                has_quality_warning?: boolean | null;
-                /** @description Optional filter on `orders.status_conflict`. */
-                status_conflict?: boolean | null;
-                /** @description Whitelisted sort field: `placed_at` | `updated_at` | `total_amount`. */
-                sort_by?: "placed_at" | "updated_at" | "total_amount";
-                /** @description Sort direction: `desc` | `asc` (always paired with deterministic `orders.id` tie-breaker). */
-                sort_order?: "desc" | "asc";
+                entity_id?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -1518,72 +3549,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponse_OrderSummaryDTO_"];
+                    "application/json": components["schemas"]["CatalogAuditEventDTO"][];
                 };
-            };
-            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid query parameter (unsupported `sort_by`/`sort_order`, invalid or CSV `status`, both `source_code` and `source_id`, naive or reversed `placed_from`/`placed_to`). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_order_detail_api_v1_orders__order_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                order_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDetailDTO"];
-                };
-            };
-            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Order not found or belongs to another tenant (hidden by RLS). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1596,13 +3563,11 @@ export interface operations {
             };
         };
     };
-    get_order_status_history_api_v1_orders__order_id__history_get: {
+    list_categories_api_v1_catalog_categories_get: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                order_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -1613,29 +3578,67 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderStatusHistoryEntryDTO"][];
+                    "application/json": components["schemas"]["MenuCategoryDTO"][];
                 };
             };
-            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
-            401: {
+        };
+    };
+    create_category_api_v1_catalog_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMenuCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MenuCategoryDTO"];
+                };
             };
-            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch. */
-            403: {
+            /** @description Validation Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
-            /** @description Order not found or belongs to another tenant (hidden by RLS). */
-            404: {
+        };
+    };
+    update_category_api_v1_catalog_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMenuCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MenuCategoryDTO"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1863,18 +3866,154 @@ export interface operations {
             };
         };
     };
-    list_trusted_stores_api_v1_catalog_stores_get: {
+    apply_price_to_all_api_v1_catalog_items__menu_item_id__apply_price_post: {
         parameters: {
-            query?: {
-                /** @description Optional filter by tenant integration UUID. */
-                integration_id?: string | null;
-                /** @description Optional filter by branch UUID. Must belong to the tenant and be assigned for `BRANCH_SUPERVISOR` (unified `403` otherwise). */
-                branch_id?: string | null;
-                /** @description Optional filter on `branch_partner_mappings.is_active`. */
-                is_active?: boolean | null;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkApplyPriceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkApplyPriceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_apply_price_to_all_api_v1_catalog_items__menu_item_id__apply_price_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkApplyPriceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkApplyPriceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_item_availability_api_v1_catalog_items__menu_item_id__availability_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToggleItemAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_partner_price_api_v1_catalog_items__menu_item_id__partner_prices__integration_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertPartnerPriceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_pricing_api_v1_catalog_items__menu_item_id__pricing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1885,29 +4024,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrustedStoreDTO"][];
+                    "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
                 };
             };
-            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid query parameter. */
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_pricing_api_v1_catalog_items__menu_item_id__pricing_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMenuItemPricingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -2086,6 +4248,1389 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_items_pricing_api_v1_catalog_pricing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemPricingDetailDTO"][];
+                };
+            };
+        };
+    };
+    list_trusted_stores_api_v1_catalog_stores_get: {
+        parameters: {
+            query?: {
+                /** @description Optional filter by tenant integration UUID. */
+                integration_id?: string | null;
+                /** @description Optional filter by branch UUID. Must belong to the tenant and be assigned for `BRANCH_SUPERVISOR` (unified `403` otherwise). */
+                branch_id?: string | null;
+                /** @description Optional filter on `branch_partner_mappings.is_active`. */
+                is_active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedStoreDTO"][];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid query parameter. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_circuit_breakers_api_v1_catalog_sync_circuit_breakers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCircuitBreakerDTO"][];
+                };
+            };
+        };
+    };
+    list_sync_events_api_v1_catalog_sync_events_get: {
+        parameters: {
+            query?: {
+                integration_id?: string | null;
+                entity_id?: string | null;
+                sync_status?: ("PENDING" | "PROCESSING" | "SYNCED" | "RETRYING" | "FAILED" | "UNMAPPED" | "SUPERSEDED") | null;
+                entity_type?: ("MENU_ITEM" | "PARTNER_PRICE" | "AVAILABILITY" | "PROMOTION" | "ORDER_STATUS") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundSyncEventDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_sync_event_api_v1_catalog_sync_events__event_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_reconciliation_api_v1_catalog_sync_reconcile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationRunDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reconciliation_runs_api_v1_catalog_sync_reconcile_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationRunDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resync_menu_item_api_v1_catalog_sync_resync_item__menu_item_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResyncItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResyncItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sync_states_api_v1_catalog_sync_states_get: {
+        parameters: {
+            query?: {
+                integration_id?: string | null;
+                entity_type?: ("MENU_ITEM" | "PARTNER_PRICE" | "AVAILABILITY" | "PROMOTION" | "ORDER_STATUS") | null;
+                entity_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSyncStateDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_health_api_v1_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    get_ingested_event_receipt_api_v1_ingest_events__raw_event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                raw_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_partner_webhook_api_v1_ingest__source_code__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_insights_api_v1_insights_items_get: {
+        parameters: {
+            query: {
+                branch_id: string;
+                include_training?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_active_integrations_api_v1_integrations_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveIntegrationSummaryDTO"][];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted (`PLATFORM_SUPER_ADMIN`) or inactive user. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_order_ops_queue_api_v1_order_ops_queue_get: {
+        parameters: {
+            query?: {
+                operational_status?: ("PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION") | null;
+                branch_id?: string | null;
+                overdue_only?: boolean;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_OrderOperationsStateDTO_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_order_ops_detail_api_v1_order_ops__order_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOperationsDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transition_order_ops_status_api_v1_order_ops__order_id__transitions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTransitionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_api_v1_orders_get: {
+        parameters: {
+            query?: {
+                include_training?: boolean;
+                /** @description 1-based page number. */
+                page?: number;
+                /** @description Page size (1..100). */
+                page_size?: number;
+                /** @description Optional canonical order status filter. Repeat query parameter for multiple values (`?status=PREPARING&status=READY`); comma-separated CSV is not supported. */
+                status?: ("NEW" | "PENDING_CONFIRMATION" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED")[] | null;
+                /** @description Optional branch UUID filter. Must belong to the authenticated tenant and be assigned for `BRANCH_SUPERVISOR`; unauthorized, foreign, or non-existent UUIDs receive a unified 403 Forbidden. */
+                branch_id?: string | null;
+                /** @description Optional delivery partner source code (mutually exclusive with `source_id`). */
+                source_code?: string | null;
+                /** @description Optional delivery partner UUID (mutually exclusive with `source_code`). */
+                source_id?: string | null;
+                /** @description Optional case-insensitive substring search against `external_order_id`. */
+                search?: string | null;
+                /** @description Optional inclusive lower bound on `placed_at` (timezone-aware TIMESTAMPTZ required). */
+                placed_from?: string | null;
+                /** @description Optional inclusive upper bound on `placed_at` (timezone-aware TIMESTAMPTZ required). */
+                placed_to?: string | null;
+                /** @description Optional filter on `orders.has_quality_warning`. */
+                has_quality_warning?: boolean | null;
+                /** @description Optional filter on `orders.status_conflict`. */
+                status_conflict?: boolean | null;
+                /** @description Whitelisted sort field: `placed_at` | `updated_at` | `total_amount`. */
+                sort_by?: "placed_at" | "updated_at" | "total_amount";
+                /** @description Sort direction: `desc` | `asc` (always paired with deterministic `orders.id` tie-breaker). */
+                sort_order?: "desc" | "asc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_OrderSummaryDTO_"];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid query parameter (unsupported `sort_by`/`sort_order`, invalid or CSV `status`, both `source_code` and `source_id`, naive or reversed `placed_from`/`placed_to`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_order_detail_api_v1_orders__order_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetailDTO"];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order not found or belongs to another tenant (hidden by RLS). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_order_status_history_api_v1_orders__order_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderStatusHistoryEntryDTO"][];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unassigned branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order not found or belongs to another tenant (hidden by RLS). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_permissions_api_v1_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionDefinitionDTO"][];
+                };
+            };
+        };
+    };
+    get_my_permissions_api_v1_permissions_me_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectivePermissionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_permissions_api_v1_permissions_users__user_id__get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectivePermissionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_user_permission_api_v1_permissions_users__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertUserPermissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPermissionOverrideDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_permission_api_v1_permissions_users__user_id___permission_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                permission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_promotions_api_v1_promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDTO"][];
+                };
+            };
+        };
+    };
+    create_promotion_api_v1_promotions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePromotionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_promotion_api_v1_promotions__promotion_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePromotionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_settlements_api_v1_settlements_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+                integration_id?: string | null;
+                status?: ("DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED") | null;
+                period_type?: ("MONTHLY" | "BIWEEKLY_15D" | "CUSTOM") | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_SettlementSummaryDTO_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_settlement_api_v1_settlements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agreements_api_v1_settlements_agreements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementView"][];
+                };
+            };
+        };
+    };
+    save_agreement_api_v1_settlements_agreements_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreementInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_eligible_orders_api_v1_settlements_eligible_orders_get: {
+        parameters: {
+            query: {
+                branch_id: string;
+                integration_id: string;
+                period_start: string;
+                period_end: string;
+                currency?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibleOrdersPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settlement_detail_api_v1_settlements__settlement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_settlement_api_v1_settlements__settlement_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveSettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_settlement_api_v1_settlements__settlement_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelSettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_settlement_payment_api_v1_settlements__settlement_id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSettlementPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryDTO"][];
+                };
+            };
+        };
+    };
+    create_user_api_v1_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_v1_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_branches_api_v1_users__user_id__branches_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUserBranchesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
             };
         };
     };

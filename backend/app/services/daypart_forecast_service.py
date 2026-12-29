@@ -17,14 +17,15 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from typing import Optional
 import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ml.daypart_forecasting import (
-    ADEN,
+    YEMEN_TIMEZONE,
     DaypartChannelInfo,
     DaypartOrderLineSample,
     DaypartOrderSample,
@@ -104,9 +105,9 @@ class DaypartForecastService:
             raise DaypartForecastAccessDeniedError("Branch access denied")
 
         now_utc = datetime.now(timezone.utc)
-        end_local = now_utc.astimezone(ADEN).date()
+        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date()
         start_local = end_local - timedelta(days=179)
-        start_utc = datetime.combine(start_local, datetime.min.time(), ADEN).astimezone(timezone.utc)
+        start_utc = datetime.combine(start_local, datetime.min.time(), YEMEN_TIMEZONE).astimezone(timezone.utc)
 
         # Active partner integrations linked to this exact branch via EXISTS (zero DISTINCT ON warning)
         active_branch_link = (
@@ -126,6 +127,7 @@ class DaypartForecastService:
                 .where(
                     Integration.tenant_id == tenant_id,
                     Integration.is_active.is_(True),
+                    DeliveryPartner.is_active.is_(True),
                     active_branch_link,
                 )
                 .order_by(DeliveryPartner.name.asc(), Integration.id.asc())
@@ -140,33 +142,40 @@ class DaypartForecastService:
             )
             for integ, dp in channel_rows
         ]
-        channel_by_code = {ch.source_code: ch for ch in channels}
+        active_integration_ids = tuple(ch.integration_id for ch in channels)
+        active_integration_id_set = frozenset(active_integration_ids)
 
         # Eligible non-cancelled HANDED_TO_COURIER orders strictly within (tenant_id, branch_id)
+        # AND strictly scoped to active branch-mapped partner integrations (multi-currency preserved).
         order_rows = (
-            await db.execute(
-                select(
-                    Order.id,
-                    Order.placed_at,
-                    Order.integration_id,
+            (
+                await db.execute(
+                    select(
+                        Order.id,
+                        Order.placed_at,
+                        Order.integration_id,
+                    )
+                    .join(
+                        OrderOperationsState,
+                        (OrderOperationsState.tenant_id == Order.tenant_id)
+                        & (OrderOperationsState.order_id == Order.id),
+                    )
+                    .where(
+                        Order.tenant_id == tenant_id,
+                        Order.branch_id == branch_id,
+                        Order.integration_id.in_(active_integration_ids),
+                        Order.status != "CANCELLED",
+                        OrderOperationsState.operational_status == "HANDED_TO_COURIER",
+                        Order.placed_at >= start_utc,
+                        Order.placed_at <= now_utc,
+                    )
+                    .order_by(Order.placed_at.asc(), Order.id.asc())
+                    .limit(MAX_INTERACTIVE_ORDERS + 1)
                 )
-                .join(
-                    OrderOperationsState,
-                    (OrderOperationsState.tenant_id == Order.tenant_id)
-                    & (OrderOperationsState.order_id == Order.id),
-                )
-                .where(
-                    Order.tenant_id == tenant_id,
-                    Order.branch_id == branch_id,
-                    Order.status != "CANCELLED",
-                    OrderOperationsState.operational_status == "HANDED_TO_COURIER",
-                    Order.placed_at >= start_utc,
-                    Order.placed_at <= now_utc,
-                )
-                .order_by(Order.placed_at.asc(), Order.id.asc())
-                .limit(MAX_INTERACTIVE_ORDERS + 1)
-            )
-        ).all()
+            ).all()
+            if active_integration_ids
+            else []
+        )
 
         if len(order_rows) > MAX_INTERACTIVE_ORDERS:
             raise DaypartForecastCapacityError("Branch exceeds interactive analysis capacity")
@@ -202,6 +211,7 @@ class DaypartForecastService:
                         OrderItem.tenant_id == tenant_id,
                         Order.tenant_id == tenant_id,
                         Order.branch_id == branch_id,
+                        Order.integration_id.in_(active_integration_ids),
                         Order.status != "CANCELLED",
                         OrderOperationsState.operational_status == "HANDED_TO_COURIER",
                         Order.placed_at >= start_utc,
@@ -228,15 +238,29 @@ class DaypartForecastService:
                     )
                 )
 
-        samples: list[DaypartOrderSample] = [
-            DaypartOrderSample(
-                order_id=str(oid),
-                integration_id=integ_id,
-                placed_at_utc=placed_at,
-                lines=tuple(lines_by_order.get(oid, ())),
+        live_order_ids: set[str] = set()
+        live_local_dates: set[date] = set()
+        latest_live_local_date: Optional[date] = None
+        samples: list[DaypartOrderSample] = []
+        for oid, placed_at, integ_id in order_rows:
+            oid_str = str(oid)
+            live_order_ids.add(oid_str)
+            local_d = (
+                placed_at.astimezone(YEMEN_TIMEZONE).date()
+                if placed_at.tzinfo is not None
+                else placed_at.replace(tzinfo=timezone.utc).astimezone(YEMEN_TIMEZONE).date()
             )
-            for oid, placed_at, integ_id in order_rows
-        ]
+            live_local_dates.add(local_d)
+            if latest_live_local_date is None or local_d > latest_live_local_date:
+                latest_live_local_date = local_d
+            samples.append(
+                DaypartOrderSample(
+                    order_id=oid_str,
+                    integration_id=integ_id,
+                    placed_at_utc=placed_at,
+                    lines=tuple(lines_by_order.get(oid, ())),
+                )
+            )
 
         # Track existing SKU -> menu_item_id so training overlay preserves single series per SKU
         sku_to_id: dict[str, str] = {}
@@ -246,37 +270,51 @@ class DaypartForecastService:
 
         data_mode = "live"
         is_training_overlay = False
-        if include_training and principal.role == "RESTAURANT_ADMIN":
+        training_archive_end: Optional[date] = None
+        if include_training and principal.role == "RESTAURANT_ADMIN" and active_integration_ids:
             from backend.app.services import training_history as training
 
-            if await training.scope(db, principal, branch_id):
-                data_mode = "combined_training"
-                is_training_overlay = True
-                for sim_row in training.samples(tenant_id).values():
-                    local_d = sim_row.placed_at.astimezone(ADEN).date()
-                    if not (start_local <= local_d <= end_local):
-                        continue
-                    ch_match = channel_by_code.get(sim_row.source_code)
-                    if ch_match is None:
-                        continue
-                    sim_lines = tuple(
-                        DaypartOrderLineSample(
-                            menu_item_id=sku_to_id.setdefault(m["sku"], str(m["id"])),
-                            sku=m["sku"],
-                            name_ar=m["name"],
-                            category=m.get("category"),
-                            quantity=int(qty),
+            training_scope = await training.scope(db, principal, branch_id)
+            if training_scope is not None:
+                _, training_sources = training_scope
+                resolved_training_integrations: dict[str, uuid.UUID] = {}
+                for code, partner_row in training_sources.items():
+                    integ_id = getattr(partner_row, "integration_id", None)
+                    if integ_id in active_integration_id_set:
+                        resolved_training_integrations[code] = integ_id
+
+                if len(resolved_training_integrations) == len(training.CODES):
+                    data_mode = "combined_training"
+                    is_training_overlay = True
+                    _, training_archive_end = training.archive_date_bounds()
+                    for sim_row in training.samples(tenant_id).values():
+                        local_d = sim_row.placed_at.astimezone(YEMEN_TIMEZONE).date()
+                        if not (start_local <= local_d <= end_local):
+                            continue
+                        # Temporal non-duplication rule: Live supersedes SIM on overlapping local dates.
+                        if local_d in live_local_dates or str(sim_row.id) in live_order_ids:
+                            continue
+                        target_integ_id = resolved_training_integrations.get(sim_row.source_code)
+                        if target_integ_id is None:
+                            continue
+                        sim_lines = tuple(
+                            DaypartOrderLineSample(
+                                menu_item_id=sku_to_id.setdefault(m["sku"], str(m["id"])),
+                                sku=m["sku"],
+                                name_ar=m["name"],
+                                category=m.get("category"),
+                                quantity=int(qty),
+                            )
+                            for m, qty in sim_row.lines
                         )
-                        for m, qty in sim_row.lines
-                    )
-                    samples.append(
-                        DaypartOrderSample(
-                            order_id=str(sim_row.id),
-                            integration_id=ch_match.integration_id,
-                            placed_at_utc=sim_row.placed_at,
-                            lines=sim_lines,
+                        samples.append(
+                            DaypartOrderSample(
+                                order_id=str(sim_row.id),
+                                integration_id=target_integ_id,
+                                placed_at_utc=sim_row.placed_at,
+                                lines=sim_lines,
+                            )
                         )
-                    )
 
         payload = await asyncio.to_thread(
             compute_daypart_and_channel_insights,
@@ -292,6 +330,8 @@ class DaypartForecastService:
             data_mode=data_mode,
             is_training_overlay=is_training_overlay,
             now_utc=now_utc,
+            training_archive_end=training_archive_end,
+            latest_live_local_date=latest_live_local_date,
         )
         return BranchDaypartInsightsResponse.model_validate(payload)
 

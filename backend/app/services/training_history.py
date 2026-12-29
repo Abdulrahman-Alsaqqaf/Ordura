@@ -1,6 +1,6 @@
 """Read-only training overlay. Never create Order, payment or worker rows."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
@@ -9,6 +9,7 @@ from uuid import UUID, uuid5
 from sqlalchemy import select
 
 from backend.app.models.branch import Branch
+from backend.app.models.branch_partner_mapping import BranchPartnerMapping
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.partner_integration import Integration
 from backend.app.schemas.order import OrderSummaryDTO, OrderDetailDTO, OrderStatusHistoryEntryDTO
@@ -61,6 +62,15 @@ def samples(tenant):
     return rows
 
 
+@lru_cache(maxsize=1)
+def archive_date_bounds() -> tuple[date, date]:
+    """Returns the immutable `(start_date, end_date)` of the static Sanaa synthetic archive."""
+    data = json.loads((ROOT / "demo_forecast.json").read_text("utf8"))
+    start = date.fromisoformat(data["startDate"])
+    span_days = len(data["branches"][0]["history"])
+    return start, start + timedelta(days=span_days - 1)
+
+
 async def scope(db, principal, branch_id=None):
     tid = principal.tenant_id
     entry = SCOPES.get(str(tid))
@@ -70,15 +80,34 @@ async def scope(db, principal, branch_id=None):
     if branch_id and branch_id != bid:
         return None
     branch = await db.scalar(select(Branch).where(
-        Branch.tenant_id == tid, Branch.id == bid, Branch.is_active))
+        Branch.tenant_id == tid, Branch.id == bid, Branch.is_active.is_(True)))
     if not branch:
         return None
-    partners = (await db.execute(select(DeliveryPartner.code, DeliveryPartner.id,
+    active_branch_link = (
+        select(BranchPartnerMapping.id)
+        .where(
+            BranchPartnerMapping.tenant_id == Integration.tenant_id,
+            BranchPartnerMapping.integration_id == Integration.id,
+            BranchPartnerMapping.branch_id == bid,
+            BranchPartnerMapping.is_active.is_(True),
+        )
+        .exists()
+    )
+    partners = (await db.execute(select(
+        DeliveryPartner.code, DeliveryPartner.id,
         DeliveryPartner.name, Integration.id.label("integration_id"))
         .join(Integration, Integration.source_id == DeliveryPartner.id)
-        .where(Integration.tenant_id == tid, DeliveryPartner.code.in_(CODES)))).all()
+        .where(
+            Integration.tenant_id == tid,
+            Integration.is_active.is_(True),
+            DeliveryPartner.code.in_(CODES),
+            DeliveryPartner.is_active.is_(True),
+            active_branch_link,
+        )
+        .order_by(DeliveryPartner.code.asc(), Integration.id.asc()))).all()
     sources = {p.code: p for p in partners}
-    if len(sources) != 2 or len(partners) != 2:
+    # Require an unambiguous active mapped integration for each of the two training partners.
+    if len(sources) != len(CODES) or len(partners) != len(CODES):
         return None
     return branch, sources
 

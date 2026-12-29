@@ -42,7 +42,8 @@ from backend.app.services.partner_scorecard_service import (
 from backend.app.services.permission_service import PermissionDeniedError, default_permission_service
 
 router = APIRouter()
-ADEN = timezone(timedelta(hours=3))
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+ADEN = YEMEN_TIMEZONE
 _capacity = asyncio.Semaphore(1)
 
 
@@ -132,18 +133,28 @@ async def item_insights(
         if len(rows) > 12000 or len({r["menu_id"] for r in rows}) > 150:
             raise HTTPException(422, "Branch exceeds interactive analysis capacity")
         archive = ()
+        training_archive_end = None
         if include_training:
             from backend.app.services import training_history as training
 
             if await training.scope(db, principal, branch_id):
                 archive = training.samples(principal.tenant_id).values()
+                _, training_archive_end = training.archive_date_bounds()
         payload = await asyncio.to_thread(
-            _analyze, rows, str(principal.tenant_id), str(branch_id), branch, start, end, archive
+            _analyze,
+            rows,
+            str(principal.tenant_id),
+            str(branch_id),
+            branch,
+            start,
+            end,
+            archive,
+            training_archive_end,
         )
         return BranchItemInsightsResponse.model_validate(payload)
 
 
-def _analyze(rows, tenant, bid, branch, start, end, archive=()):
+def _analyze(rows, tenant, bid, branch, start, end, archive=(), training_archive_end=None):
     menu, partners, grouped = {}, {}, defaultdict(list)
     for r in rows:
         mid, source = str(r["menu_id"]), str(r["source_id"])
@@ -153,6 +164,9 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         partners[source] = PartnerRecord(source, source, source)
         grouped[str(r["id"])].append(r)
     orders = []
+    live_local_dates = set()
+    live_order_ids = set()
+    latest_live_local_date = None
     for oid, lines in grouped.items():
         first = lines[0]
         items = tuple(
@@ -172,6 +186,11 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         )
         total = sum(i.line_total_yer for i in items)
         placed = first["placed_at"]
+        local_date = placed.astimezone(YEMEN_TIMEZONE).date()
+        live_local_dates.add(local_date)
+        live_order_ids.add(oid)
+        if latest_live_local_date is None or local_date > latest_live_local_date:
+            latest_live_local_date = local_date
         orders.append(
             OrderRecord(
                 oid,
@@ -181,7 +200,7 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
                 str(first["integration_id"]),
                 oid,
                 placed.astimezone(timezone.utc),
-                placed.astimezone(ADEN).date(),
+                local_date,
                 first["status"],
                 "YER",
                 total,
@@ -197,11 +216,17 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         )
     # Keep a single series per SKU even when the connected catalog uses different UUIDs.
     by_sku = {m.internal_sku: mid for mid, m in menu.items()}
+    archive_max_local = None
     for row in archive:
-        local = row.placed_at.astimezone(ADEN).date()
+        local = row.placed_at.astimezone(YEMEN_TIMEZONE).date()
+        if archive_max_local is None or local > archive_max_local:
+            archive_max_local = local
         if not start <= local <= end:
             continue
         oid, source = str(row.id), row.source_code
+        # Temporal non-duplication rule: Live supersedes SIM on overlapping local dates.
+        if local in live_local_dates or oid in live_order_ids:
+            continue
         partners.setdefault(source, PartnerRecord(source, source, source))
         lines = []
         for n, (m, qty) in enumerate(row.lines, 1):
@@ -271,6 +296,7 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
             "items": [],
         }
 
+    effective_archive_end = training_archive_end or archive_max_local
     dataset = TenantAnalyticsDataset(
         tenant,
         branch["name"],
@@ -283,7 +309,11 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         menu,
         tuple(orders),
     )
-    summary = summarize_branch_insights(dataset)
+    summary = summarize_branch_insights(
+        dataset,
+        training_archive_end=effective_archive_end,
+        latest_live_local_date=latest_live_local_date,
+    )
     return {
         "through": end.isoformat(),
         "orders": len(orders),

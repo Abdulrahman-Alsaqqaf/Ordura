@@ -42,10 +42,13 @@ from backend.app.ml.forecasting import (
     forecast_series_baseline,
 )
 
-ADEN = timezone(timedelta(hours=3))
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+# Backward-compatible alias (IANA timezone remains `Asia/Aden`).
+ADEN = YEMEN_TIMEZONE
 
 MIN_DAYPART_HISTORY_DAYS: int = 14
 MIN_DAYPART_ACTIVE_DAYS: int = 14
+MIN_RECENT_WINDOW_DAYS: int = 7
 MIN_CHANNEL_ORDERS_FOR_COMPARISON: int = 10
 MIN_CHANNEL_ACTIVE_DAYS_FOR_COMPARISON: int = 5
 TOP_ITEMS_PER_DAYPART: int = 5
@@ -95,15 +98,15 @@ class DaypartOrderSample:
     lines: tuple[DaypartOrderLineSample, ...] = ()
 
 
-def to_aden_datetime(dt: datetime) -> datetime:
-    """Normalizes aware or naive-UTC timestamps strictly into `Asia/Aden` (`UTC+3`)."""
+def to_yemen_datetime(dt: datetime) -> datetime:
+    """Normalizes aware or naive-UTC timestamps strictly into Yemen time (`Asia/Aden`, `UTC+3`)."""
     utc_dt = dt.astimezone(timezone.utc) if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
-    return utc_dt.astimezone(ADEN)
+    return utc_dt.astimezone(YEMEN_TIMEZONE)
 
 
-def classify_aden_daypart(dt: datetime) -> str:
-    """Classifies a timestamp into one of the 5 standard `Asia/Aden` operational dayparts."""
-    hour = to_aden_datetime(dt).hour
+def classify_yemen_daypart(dt: datetime) -> str:
+    """Classifies a timestamp into one of the 5 standard Yemen (`Asia/Aden`) operational dayparts."""
+    hour = to_yemen_datetime(dt).hour
     if 6 <= hour <= 11:
         return "MORNING"
     if 12 <= hour <= 15:
@@ -113,6 +116,11 @@ def classify_aden_daypart(dt: datetime) -> str:
     if 19 <= hour <= 22:
         return "DINNER"
     return "LATE_NIGHT"
+
+
+# Backward-compatible aliases retained for existing callers/tests.
+to_aden_datetime = to_yemen_datetime
+classify_aden_daypart = classify_yemen_daypart
 
 
 def _format_utc_iso(dt: Optional[datetime]) -> Optional[str]:
@@ -249,6 +257,8 @@ def compute_daypart_and_channel_insights(
     data_mode: str,
     is_training_overlay: bool,
     now_utc: Optional[datetime] = None,
+    training_archive_end: Optional[date] = None,
+    latest_live_local_date: Optional[date] = None,
 ) -> dict[str, Any]:
     """Pure deterministic Daypart Forecasting & Channel Comparison calculator (zero DB I/O)."""
     ts = now_utc or datetime.now(timezone.utc)
@@ -257,7 +267,11 @@ def compute_daypart_and_channel_insights(
     branch_str = str(branch_id)
     eval_horizon = max(horizon_days, 7)
 
-    # 1. Partition eligible orders strictly in `Asia/Aden` into dayparts, items, and channels
+    # Active branch-mapped integration IDs: orders outside active channels are excluded so
+    # total_eligible_orders, daypart totals, and channel comparison totals remain 100% consistent.
+    active_channel_ids: frozenset[uuid.UUID] = frozenset(ch.integration_id for ch in channels)
+
+    # 1. Partition eligible orders strictly in Yemen time (`Asia/Aden`) into dayparts, items, and channels
     daypart_order_counts: dict[str, dict[date, int]] = {s.code: defaultdict(int) for s in DAYPART_SPECS}
     daypart_totals: dict[str, int] = {s.code: 0 for s in DAYPART_SPECS}
     daypart_latest_utc: dict[str, Optional[datetime]] = {s.code: None for s in DAYPART_SPECS}
@@ -275,13 +289,21 @@ def compute_daypart_and_channel_insights(
 
     branch_latest_utc: Optional[datetime] = None
     in_window_orders = 0
+    excluded_unmapped_orders = 0
+    seen_order_ids: set[str] = set()
 
     for ord_sample in orders:
-        aden_dt = to_aden_datetime(ord_sample.placed_at_utc)
-        local_d = aden_dt.date()
+        if ord_sample.order_id in seen_order_ids:
+            continue
+        local_dt = to_yemen_datetime(ord_sample.placed_at_utc)
+        local_d = local_dt.date()
         if not (window_start <= local_d <= window_end):
             continue
+        if ord_sample.integration_id not in active_channel_ids:
+            excluded_unmapped_orders += 1
+            continue
 
+        seen_order_ids.add(ord_sample.order_id)
         in_window_orders += 1
         utc_dt = (
             ord_sample.placed_at_utc.astimezone(timezone.utc)
@@ -291,7 +313,7 @@ def compute_daypart_and_channel_insights(
         if branch_latest_utc is None or utc_dt > branch_latest_utc:
             branch_latest_utc = utc_dt
 
-        dp_code = classify_aden_daypart(aden_dt)
+        dp_code = classify_yemen_daypart(local_dt)
         daypart_order_counts[dp_code][local_d] += 1
         daypart_totals[dp_code] += 1
         prev_dp_ts = daypart_latest_utc[dp_code]
@@ -307,6 +329,21 @@ def compute_daypart_and_channel_insights(
                 continue
             daypart_item_daily[dp_code][line.menu_item_id][local_d] += line.quantity
             item_meta.setdefault(line.menu_item_id, (line.sku, line.name_ar, line.category))
+
+    # Detect expired static synthetic history with zero live operational orders after archive end.
+    stale_training_archive = bool(
+        is_training_overlay
+        and training_archive_end is not None
+        and window_end > training_archive_end
+        and (latest_live_local_date is None or latest_live_local_date <= training_archive_end)
+    )
+    stale_training_reason = (
+        f"انتهت نافذة السجل التاريخي الاصطناعي في {training_archive_end.isoformat()} ولا توجد طلبات "
+        "تشغيلية حية حديثة بعدها؛ يمتنع النموذج عن إصدار توقع غير موثوق أو صفري مضلل حتى تتوفر "
+        "بيانات تشغيلية حديثة."
+        if stale_training_archive and training_archive_end is not None
+        else None
+    )
 
     # 2. Compute per-daypart SeasonalNaive(7) forecasts, MAE/WAPE, and top items
     dayparts_payload: list[dict[str, Any]] = []
@@ -388,7 +425,9 @@ def compute_daypart_and_channel_insights(
                 min_history_days=MIN_DAYPART_HISTORY_DAYS,
                 min_active_days=MIN_DAYPART_ACTIVE_DAYS,
             )
-            if item_fc.status == "OK":
+            item_recent_7 = sum(p.value for p in item_series.points[-MIN_RECENT_WINDOW_DAYS:])
+            item_last_day = max(daily_map.keys()) if daily_map else None
+            if item_fc.status == "OK" and not stale_training_archive and item_recent_7 > 0:
                 item_eval = _evaluate_seasonal_naive_out_of_sample(item_series)
                 pts = item_fc.points
                 item_candidates.append(
@@ -410,6 +449,19 @@ def compute_daypart_and_channel_insights(
                     }
                 )
             else:
+                if stale_training_archive and stale_training_reason is not None:
+                    item_reason = stale_training_reason
+                elif item_fc.status == "OK" and item_recent_7 == 0:
+                    last_str = item_last_day.isoformat() if item_last_day else "غير معروف"
+                    item_reason = (
+                        f"لا توجد مبيعات حديثة للصنف في فترة {spec.label_ar} خلال آخر "
+                        f"{MIN_RECENT_WINDOW_DAYS} أيام (آخر نشاط {last_str})."
+                    )
+                else:
+                    item_reason = (
+                        f"سجل الصنف في فترة {spec.label_ar} يحتوي {item_series.active_demand_days} "
+                        f"أيام نشاط فقط (الحد الأدنى {MIN_DAYPART_ACTIVE_DAYS} يومًا)."
+                    )
                 item_candidates.append(
                     {
                         "sku": sku,
@@ -423,10 +475,7 @@ def compute_daypart_and_channel_insights(
                         "horizon_forecast_total": None,
                         "mae": None,
                         "wape": None,
-                        "insufficient_data_reason": (
-                            f"سجل الصنف في فترة {spec.label_ar} يحتوي {item_series.active_demand_days} "
-                            f"أيام نشاط فقط (الحد الأدنى {MIN_DAYPART_ACTIVE_DAYS} يومًا)."
-                        ),
+                        "insufficient_data_reason": item_reason,
                     }
                 )
 
@@ -440,7 +489,24 @@ def compute_daypart_and_channel_insights(
         )
         top_items = item_candidates[:TOP_ITEMS_PER_DAYPART]
 
-        if dp_fc.status != "OK":
+        dp_recent_7 = sum(p.value for p in dp_series.points[-MIN_RECENT_WINDOW_DAYS:])
+        dp_last_day = max(daypart_order_counts[spec.code].keys())
+
+        if dp_fc.status != "OK" or stale_training_archive or dp_recent_7 == 0:
+            if stale_training_archive and stale_training_reason is not None:
+                dp_reason = stale_training_reason
+            elif dp_fc.status == "OK" and dp_recent_7 == 0:
+                dp_reason = (
+                    f"بيانات فترة {spec.label_ar} غير حديثة بما يكفي للتوقع — لا توجد طلبات مؤهلة "
+                    f"خلال آخر {MIN_RECENT_WINDOW_DAYS} أيام (آخر نشاط بتاريخ {dp_last_day.isoformat()})؛ "
+                    "يمتنع النموذج عن إصدار توقع صفري مضلل."
+                )
+            else:
+                dp_reason = (
+                    f"فترة {spec.label_ar} تحتوي {dp_series.active_demand_days} أيام نشاط فقط "
+                    f"خلال نافذة {dp_series.history_span_days} يومًا (الحد الأدنى المعتمد للتوقع "
+                    f"هو {MIN_DAYPART_ACTIVE_DAYS} يوم نشاط)."
+                )
             dayparts_payload.append(
                 {
                     "daypart_code": spec.code,
@@ -460,11 +526,7 @@ def compute_daypart_and_channel_insights(
                     "wape": None,
                     "evaluated_points": 0,
                     "confidence_level": "INSUFFICIENT_DATA",
-                    "insufficient_data_reason": (
-                        f"فترة {spec.label_ar} تحتوي {dp_series.active_demand_days} أيام نشاط فقط "
-                        f"خلال نافذة {dp_series.history_span_days} يومًا (الحد الأدنى المعتمد للتوقع "
-                        f"هو {MIN_DAYPART_ACTIVE_DAYS} يوم نشاط)."
-                    ),
+                    "insufficient_data_reason": dp_reason,
                     "data_freshness_at": dp_freshness,
                     "daily_forecast": [],
                     "top_items": top_items,
@@ -580,7 +642,12 @@ def compute_daypart_and_channel_insights(
     comparison_reason: Optional[str] = None
     summary_insights: list[str] = []
 
-    if len(channels) < 2:
+    if len(channels) == 0:
+        comparison_reason = (
+            "لا توجد قنوات توصيل نشطة مربوطة بهذا الفرع؛ يتطلب التحليل ومقارنة القنوات "
+            "ربط الفرع بشريكَي توصيل نشطَين على الأقل."
+        )
+    elif len(channels) < 2:
         comparison_reason = (
             "تتطلب مقارنة قنوات التوصيل وجود شريكَي توصيل نشطَين على الأقل مرتبطَين بهذا الفرع."
         )
@@ -602,8 +669,18 @@ def compute_daypart_and_channel_insights(
         if leader["peak_daypart_label_ar"] and runner_up["peak_daypart_label_ar"]:
             summary_insights.append(
                 f"فترة الذروة لدى {leader['partner_name']} هي «{leader['peak_daypart_label_ar']}»، "
-                f"ولدى {runner_up['partner_name']} هي «{runner_up['peak_daypart_label_ar']}» بتوقيت صنعاء."
+                f"ولدى {runner_up['partner_name']} هي «{runner_up['peak_daypart_label_ar']}» بتوقيت اليمن."
             )
+
+    if excluded_unmapped_orders > 0:
+        exclusion_note = (
+            f"تم استبعاد {excluded_unmapped_orders} طلبًا مرتبطًا بقنوات غير نشطة أو غير مربوطة بهذا الفرع "
+            "لضمان تطابق إجمالي التحليل مع القنوات النشطة المعروضة."
+        )
+        if comparison_reason:
+            comparison_reason = f"{comparison_reason} {exclusion_note}"
+        else:
+            summary_insights.append(exclusion_note)
 
     return {
         "branch_id": branch_id,

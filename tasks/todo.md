@@ -9,8 +9,12 @@
 - [x] الطباعة عند الطلب والتصدير بصيغة PDF من المتصفح لتفاصيل الطلب (`/orders/:orderId`) وتقارير التحليلات والتنبؤ (`/analytics`, `/forecasting`) عبر `frontend/src/lib/print_document.ts` (إضافةً لتذاكر الكاشير وكشف التسويات القائمة).
 - [x] فاحص تطابق بصمات عقود الشركاء OpenAPI 3.1 (`scripts/check_partner_contract_parity.py`) بين `docs/api/partner_contracts/` و`contracts/ordura/`.
 - [x] إعداد الترحيل القابل للتراجع `Migration 015` (`e1f23d441515`) لتثبيت `search_path` في دوال `append-only` الأربع (`trg_fn_{ooe,sp,sae,cae}_append_only`).
-- [ ] تطبيق `Migration 015` على `ordura-prod` (Supabase) عبر `python -m alembic -n supabase upgrade e1f23d441515` بدور `ordura_migrator` ثم التحقق من اختفاء تحذيرات `0011_function_search_path_mutable`.
+- [x] تطبيق `Migration 015` (`e1f23d441515`) على `ordura-prod` (Supabase) بدور `ordura_migrator` والتحقق المباشر من `0 ERROR / 0 WARN` في Supabase Security Advisor (`search_path=pg_catalog, public` على الدوال الأربع).
+- [x] شريط تنبيه حي لأعطال المزامنة وقاطع الدائرة المفتوح (`OutboundSyncHealthBanner`) داخل `/dashboard` و`/cashier` متصل مباشرةً بـ `/api/v1/catalog/sync/*`.
+- [x] اختبارات عقد المحولات القابلة لإعادة الاستخدام (`tests/test_partner_adapter_contract.py`) لإثبات تسجيل شريك ثالث (`Adapter`) دون تعديل دورة الكاشير.
+- [x] دليل التشغيل الإنتاجي والاستجابة للحوادث والنسخ الاحتياطي (`docs/development/production_operations_runbook.md`) وتحديث ترويسة عقد الـ API (`v2.4.0`).
+- [ ] تدوير كلمة مرور `ordura_migrator` في Supabase SQL Editor (توصية أمنية بعد ظهورها في جلسة سابقة).
 - [ ] مراقبة أول إغلاق تلقائي فعلي لـ `settlement_automation` بعد `2026-12-31 21:00 UTC` (`2027-01-01 00:00` بتوقيت اليمن) وقياس تأخر العامل والتعافي.
-- [ ] التحقق البصري الفعلي على الجوال (RTL) للواجهات المنشورة حياً في وصّلي ولقمة وORDURA، وإضافة اختبارات العقد الآلية لضم شريك ثالث دون تعديل دورة الكاشير.
-- [ ] تصميم وتنفيذ القيد العكسي/التصحيحي للدفعات المسجلة (`settlement_payments` reversal) وصلاحية الطباعة/التصدير الديناميكية بعد اختبار حي على PostgreSQL المعزول (`15432`).
-- [ ] اختيار استضافة مستمرة لإزالة قيود سكون Render Free، وإعادة اختبار التحمل (`10,000+` طلب/يوم) على دورة `Handed to Courier` وHTTPS، وتوثيق دورة النسخ الاحتياطي والاستعادة.
+- [ ] التحقق البصري الفعلي على الجوال الحقيقي (RTL + تثبيت PWA) للواجهات المنشورة حياً في وصّلي ولقمة وORDURA، وتنفيذ تجربة استعادة نسخة احتياطية فعلية في قاعدة مؤقتة.
+- [ ] تصميم وتنفيذ القيد العكسي/التصحيحي للدفعات المسجلة (`settlement_payments` reversal) وصلاحية الطباعة/التصدير الديناميكية، ولوحة `PLATFORM_SUPER_ADMIN` لإدارة المطاعم والفروع بعد اختبار حي على PostgreSQL المعزول (`15432`).
+- [ ] اختيار استضافة مستمرة لإزالة قيود سكون Render Free، وإعادة اختبار التحمل (`10,000+` طلب/يوم) على دورة `Handed to Courier` وHTTPS.

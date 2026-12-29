@@ -1,11 +1,11 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.3.0` (Phase 3 Backend Prep — `P3-BP-2` OpenAPI `3.1` Parity; extends `P3-BP-1` Contract `2.2.0`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `65` total operations: `2` operational probes + `63` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
-> **Authoritative Baselines:** `ORDURA_Phase_2_Backend_Core_and_Order_Processing_Plan.md (v1.7.0-draft)`, `UD-P2-01..07`, `S6-D1..S6-D6`, `Pre-Phase 3 Decision Freeze v1.0`, `docs/planning/ordura_phase3_backend_prep_plan_v1.0.3.md` (`OAD-01..OAD-07`)\
+> **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–015` (`e1f23d441515`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
 > **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
-> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py`, `tests/test_pre_phase3_slice4_api_and_docs_readiness.py`, `tests/test_phase3_bp1_catalog_normalization_and_items.py`, and `tests/test_phase3_bp2_stores_and_mappings.py`
+> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `scripts/check_partner_contract_parity.py`
 
 ---
 

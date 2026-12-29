@@ -5,6 +5,7 @@
 import { is_api_error } from "@/api/api_error";
 import type {
   SettlementDetailDTO,
+  SettlementSummaryDTO,
   SettlementEventType,
   SettlementPeriodType,
   SettlementStatus,
@@ -281,4 +282,39 @@ export function print_settlement_statement(
   popup.focus();
   popup.print();
   return true;
+}
+
+// Yemen local calendar. Settlement periods have an exclusive upper bound.
+export function aden_day(timestamp: number): string {
+  return new Date(timestamp + 3 * 3600000).toISOString().slice(0, 10);
+}
+
+export function due_label(end: string, now = Date.now()): string {
+  const date = aden_day(Date.parse(end) - 1);
+  const days = (Date.parse(date) - Date.parse(aden_day(now))) / 86400000;
+  const timing = days < 0 ? `متأخر منذ ${-days} يوم` : days === 0 ? "اليوم" : `باقي ${days} يوم`;
+  return `الاستحقاق ${date} · ${timing}`;
+}
+
+export function receivables(rows: SettlementSummaryDTO[]) {
+  const groups = new Map<string, {
+    integration: string; currency: string; paid: bigint; remaining: bigint; next: string | null;
+  }>();
+  for (const row of rows) {
+    if (row.status === "DRAFT" || row.status === "CANCELLED") continue;
+    const key = row.integration_id + ":" + row.currency;
+    const group = groups.get(key) ?? {
+      integration: row.integration_id, currency: row.currency, paid: 0n, remaining: 0n, next: null,
+    };
+    const paid = parse_decimal_micro(row.paid_amount);
+    const remaining = parse_decimal_micro(row.remaining_amount);
+    if (paid === null || remaining === null) throw new Error("Invalid settlement amount");
+    group.paid += paid;
+    group.remaining += remaining;
+    if (remaining > 0n && (!group.next || Date.parse(row.period_end) < Date.parse(group.next))) {
+      group.next = row.period_end;
+    }
+    groups.set(key, group);
+  }
+  return Array.from(groups.values());
 }

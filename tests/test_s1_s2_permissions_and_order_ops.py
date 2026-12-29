@@ -116,6 +116,14 @@ def test_s2_valid_and_invalid_operational_transitions() -> None:
         current_status="READY_FOR_PICKUP", target_status="HANDED_TO_COURIER", reason=None
     ) is None
 
+    for current, target in [
+        ("PENDING_RESTAURANT", "ACCEPTED"), ("ACCEPTED", "PREPARING"),
+        ("PREPARING", "READY_FOR_PICKUP"), ("READY_FOR_PICKUP", "HANDED_TO_COURIER"),
+    ]:
+        with pytest.raises(OrderOpsInvalidTransitionError):
+            validate_transition_rule(current_status=current, target_status=target,
+                                     reason=None, order_status="CANCELLED")
+
     # Rejection & post-accept exceptional cancel require non-empty reason
     assert (
         validate_transition_rule(

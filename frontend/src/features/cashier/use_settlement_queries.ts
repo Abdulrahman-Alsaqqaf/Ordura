@@ -6,6 +6,7 @@ import type {
   EligibleOrdersPreviewQuery,
   RecordSettlementPaymentRequest,
   SettlementsListQuery,
+  SettlementSummaryDTO,
 } from "@/api/settlement_types";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -129,4 +130,32 @@ export function use_settlement_mutations() {
   });
 
   return { createMutation, approveMutation, paymentMutation, cancelMutation };
+}
+
+import { receivables } from "./settlement_constants";
+
+export function use_receivables(branch_id: string, integration_id: string) {
+  const api = use_api_client();
+  const { user } = use_auth();
+  return useQuery({
+    queryKey: ["settlements", get_identity_scope_key(user), "balances", branch_id, integration_id],
+    enabled: user?.role === "RESTAURANT_ADMIN",
+    retry: false,
+    refetchInterval: 60000,
+    queryFn: async ({ signal }) => {
+      const rows = new Map<string, SettlementSummaryDTO>();
+      for (let page = 1; ; page++) {
+        const result = await api.list_settlements({
+          page, page_size: 100,
+          ...(branch_id && { branch_id }),
+          ...(integration_id && { integration_id }),
+        }, { signal });
+        for (const row of result.items) rows.set(row.id, row);
+        if (page >= result.total_pages) {
+          if (rows.size !== result.total) throw new Error("Incomplete settlement list");
+          return receivables([...rows.values()]);
+        }
+      }
+    },
+  });
 }

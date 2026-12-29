@@ -7,6 +7,7 @@ import type { SettlementDetailDTO } from "@/api/settlement_types";
 import { AppProviders } from "@/app/app_providers";
 import { create_app_routes } from "@/app/router";
 import {
+  due_label, receivables,
   build_settlement_statement_html,
   compute_preview_due_and_diff,
 } from "@/features/cashier/settlement_constants";
@@ -213,6 +214,9 @@ describe("ORDURA S4 — Settlements UI", () => {
     // Final remaining payment
     await user.click(within(panel).getByRole("button", { name: /تسجيل دفعة/i }));
     const dialog2 = await screen.findByRole("dialog");
+    const balanceInput = within(dialog2).getByLabelText(/مبلغ الدفعة/i);
+    expect(balanceInput).toHaveValue("");
+    await user.type(balanceInput, "50.000");
     await user.click(within(dialog2).getByRole("button", { name: /تأكيد تسجيل الدفعة/i }));
     expect(await within(panel).findByText(/^مسوّاة بالكامل$/)).toBeInTheDocument();
     expect(within(panel).getByText(/^0\.000\s/)).toBeInTheDocument();
@@ -251,4 +255,16 @@ describe("ORDURA S4 — Settlements UI", () => {
     expect(html).toContain("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;");
     expect(html).toContain("&lt;b&gt;Branch&lt;/b&gt;");
   });
+});
+
+it("keeps approved balances separate and ages them at midnight in Yemen", () => {
+  const period_end = "2027-01-01T00:00:00+03:00";
+  const row = make_sample_settlement({ status: "PARTIALLY_PAID", period_end,
+    paid_amount: "12.001", remaining_amount: "5.009" });
+  const groups = receivables([row, {...row, status: "CANCELLED"}, {...row, status: "DRAFT"},
+    {...row, integration_id: "other"}, {...row, currency: "USD"}]);
+  expect(groups).toHaveLength(3);
+  expect(groups[0]).toMatchObject({paid: 12001n, remaining: 5009n, next: period_end});
+  expect(due_label(period_end, Date.parse(period_end)-1)).toContain("2026-12-31 · اليوم");
+  expect(due_label(period_end, Date.parse(period_end))).toContain("متأخر منذ 1 يوم");
 });

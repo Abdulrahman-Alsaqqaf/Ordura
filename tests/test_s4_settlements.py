@@ -36,6 +36,15 @@ def test_s4_permission_keys_extend_s1_without_breaking_initial_eleven():
 
 
 def test_s4_decimal_totals_exact_no_float_drift():
+    from datetime import datetime
+    from backend.app.services.settlement_automation import ADEN, commission, next_close
+    start = datetime(2028, 2, 1, tzinfo=ADEN)
+    assert next_close(start, 31) == datetime(2028, 3, 1, tzinfo=ADEN)
+    assert next_close(start, 0).day == 16
+    assert next_close(next_close(start, 0), 0) == next_close(start, 31)
+    assert next_close(start.replace(day=25), 10) == datetime(2028, 3, 11, tzinfo=ADEN)
+    assert commission([Decimal("0.005")] * 2, Decimal("10")) == Decimal("0.002")
+
     from backend.app.models.order_models import Order
 
     order = Order(total_amount=Decimal("2050.000"), delivery_fee=Decimal("550.000"))

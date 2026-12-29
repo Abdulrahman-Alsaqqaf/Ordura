@@ -178,6 +178,8 @@ export interface OrduraApiClient {
   ): Promise<OrderTransitionResponse>;
 
   /* Periodic Partner Settlements (Slice S4 — Migration 009) */
+  list_agreements?(): Promise<import("./settlement_types").Agreement[]>;
+  save_agreement?(payload: import("./settlement_types").AgreementInput): Promise<import("./settlement_types").Agreement>;
   preview_eligible_settlement_orders(
     query: EligibleOrdersPreviewQuery,
     options?: RequestControlOptions,

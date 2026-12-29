@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { SettlementAgreements } from "./settlement_agreements";
 import type { SettlementPeriodType, SettlementStatus } from "@/api/settlement_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -360,6 +361,7 @@ export function CashierSettlementsPage() {
           ) : null}
         </div>
 
+        {canCreateAny && <SettlementAgreements channels={integrations} />}
         {balances.isError ? <p role="alert">تعذر التحقق من إجمالي الأرصدة.</p> :
           balances.data && (
             <div className="grid gap-2 p-3 sm:grid-cols-2" aria-label="أرصدة الشركات">
@@ -668,7 +670,10 @@ export function CashierSettlementsPage() {
               </div>
             ) : null}
 
-            {/* 5 Financial KPIs */}
+            {activeSettlement.notes && <p className="text-sm">{activeSettlement.notes}</p>}
+            <p className="text-sm">استقطاعات الشركة {format_money(activeSettlement.partner_deductions_amount, {
+              currency: activeSettlement.currency, fractionDigits: 3,
+            })}</p>
             <div className="grid grid-cols-2 gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3 text-xs">
               <div>
                 <p className="m-0 text-[var(--color-text-muted)]">إجمالي المبيعات</p>

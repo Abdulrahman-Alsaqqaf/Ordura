@@ -222,9 +222,9 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert REV_012_EXPECTED_FUNCTION_COUNT == 26
 
     # 9. Current S7.1 Remediation REV_013 ORM metadata baseline (43 tables / 26 functions)
-    assert registered_tables - REV_012_CURRENT_TABLES == REV_013_ADDED_TABLES
-    assert registered_tables == REV_013_CURRENT_TABLES
-    assert len(registered_tables) == 43
+    assert registered_tables - REV_013_CURRENT_TABLES == {"settlement_agreements"}
+    assert registered_tables == REV_013_CURRENT_TABLES | {"settlement_agreements"}
+    assert len(registered_tables) == 44
     assert REV_013_EXPECTED_FUNCTION_COUNT == 26
 
 

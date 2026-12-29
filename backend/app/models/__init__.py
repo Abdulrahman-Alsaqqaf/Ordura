@@ -62,6 +62,7 @@ from backend.app.models.outbound_sync_models import (
     PartnerSyncReconciliationRun,
     PartnerSyncState,
 )
+from backend.app.models.settlement_agreement import SettlementAgreement
 from backend.app.models.settlement_models import (
     Settlement,
     SettlementAuditEvent,
@@ -117,6 +118,7 @@ __all__ = [
     "OrderOperationsState",
     "OrderOperationEvent",
     # Periodic Partner Settlements Ledger (4 active — Slice S4 / Migration 009)
+    "SettlementAgreement",
     "Settlement",
     "SettlementOrder",
     "SettlementPayment",

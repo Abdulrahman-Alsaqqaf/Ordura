@@ -39,7 +39,12 @@ async def embedded_workers(settings: Settings):
     worker_id = f"embedded-{uuid4().hex[:12]}"
     # Validates LK-8 and all three worker URLs before scheduling either loop.
     runtime = WorkerRuntime.from_settings(worker_id=worker_id, settings_obj=settings)
+    from backend.app.services.settlement_automation import run_forever
     tasks = (
+        asyncio.create_task(
+            _supervise("settlements", lambda: run_forever(stop), stop),
+            name="ordura-settlements",
+        ),
         asyncio.create_task(
             _supervise(
                 "ingestion",

@@ -37,11 +37,12 @@ export function use_categories_query() {
   });
 }
 
-export function use_items_pricing_query() {
+export function use_items_pricing_query(enabled = true) {
   const api = use_api_client();
   return useQuery({
     queryKey: s5_query_keys.pricingList(),
     queryFn: ({ signal }) => api.list_items_pricing({ signal }),
+    enabled,
   });
 }
 

@@ -133,18 +133,31 @@ export function PartnerScorecardPanel({
   }
 
   const showTrainingNotice = isDemoMode || data.data_mode === "combined_training";
+  const scorecardModeBadgeLabel = isDemoMode
+    ? "تاريخ اصطناعي للعرض (SIM)"
+    : data.data_mode === "combined_training"
+      ? "سجل مشترك (تاريخ اصطناعي SIM + حي)"
+      : "بيانات حية متصلة";
 
   return (
     <div className="space-y-4" data-testid="partner-scorecard-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
-            <Scale className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-            أداء الشركاء التجاري وعمر المستحقات — {data.branch_name}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
+              <Scale className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
+              أداء الشركاء التجاري وعمر المستحقات — {data.branch_name}
+            </h2>
+            <Badge
+              variant={showTrainingNotice ? "info" : "success"}
+              data-testid="scorecard-mode-badge"
+            >
+              {scorecardModeBadgeLabel}
+            </Badge>
+          </div>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
             الفترة: <bdi dir="ltr">{data.window_start}</bdi> ← <bdi dir="ltr">{data.window_end}</bdi>{" "}
-            (توقيت صنعاء <code>{data.timezone}</code> · آخر تحديث {format_datetime_ar(data.generated_at)})
+            (توقيت اليمن · آخر تحديث {format_datetime_ar(data.generated_at)})
           </p>
         </div>
 

@@ -79,7 +79,11 @@ export function ForecastQualityCard({
                 خط الأساس المعتمد
               </Badge>
             ) : null}
-            {isTrainingOverlay ? <Badge variant="info">سجل تدريبي/تقديري</Badge> : null}
+            {isTrainingOverlay ? (
+              <Badge variant="info">تاريخ اصطناعي / سجل مشترك (SIM)</Badge>
+            ) : (
+              <Badge variant="success">بيانات حية متصلة</Badge>
+            )}
           </div>
         </div>
         <CardDescription>
@@ -144,7 +148,7 @@ export function ForecastQualityCard({
           <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3">
             <p className="m-0 flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              حداثة البيانات (صنعاء)
+              حداثة البيانات (توقيت اليمن)
             </p>
             <p className="m-0 mt-1 font-bold tabular-nums text-[var(--color-text-primary)]">
               {freshnessLabel}

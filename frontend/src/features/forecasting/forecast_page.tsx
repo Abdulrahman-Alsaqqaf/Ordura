@@ -10,7 +10,7 @@ import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_
 import { demo_forecast } from "./demo_forecast";
 import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
-import { summarizeDay } from "./demand_profile";
+import { summarizeDay, YEMEN_DAYPARTS } from "./demand_profile";
 import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
 import { trainingSlug } from "./connected_history";
 
@@ -81,16 +81,21 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const sales = menu.reduce((sum, item, i) => sum + units[i]! * item.price_yer, 0);
   const selectClass = "min-h-10 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 text-[var(--color-text-primary)]";
 
+  const archiveStartIso = demo_forecast.startDate;
+  const archiveEndIso = dayAt(branch.history.length - 1).toISOString().slice(0, 10);
+
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{analytics ? "تحليل الطلبات" : "التنبؤ بالطلب"}</h1>
-            <Badge variant="info">بيانات اصطناعية للعرض</Badge>
+            <Badge variant="info" data-testid="synthetic-history-badge">
+              {showM1DemoTabs ? "تاريخ اصطناعي للعرض (SIM)" : "تاريخ اصطناعي (SIM)"}
+            </Badge>
           </div>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            اختر الفترة لمعرفة ساعات الازدحام. {!analytics && "التوقع للأسبوع التالي يعتمد على آخر سبعة أيام من السجل."}
+            سجل تاريخي اصطناعي ثابت (<bdi dir="ltr">{archiveStartIso}</bdi> ← <bdi dir="ltr">{archiveEndIso}</bdi>) لمعرفة ساعات الازدحام وتوزيع الفترات. {!analytics && "التوقع المرجعي للأسبوع التالي يعتمد على آخر سبعة أيام من السجل التاريخي ولا يمثل قياسًا ميدانيًا حديثًا."}
           </p>
         </div>
         <Button variant="outline" onClick={() => downloadHistory(branch.label, startOffset, history)}>
@@ -244,18 +249,27 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
                 <span>{dateFormat.format(dayAt(branch.history.length + projection.length - 1))}</span>
               </figcaption>
             </figure>
-            <section className="mt-5 border-t border-[var(--color-border-subtle)] pt-4 text-sm">
-              <h2 className="font-bold" aria-live="polite">ساعة الذروة بتوقيت صنعاء · <bdi dir="ltr">{peak}:00 – {peak + 1}:00</bdi></h2>
+            <section className="mt-5 border-t border-[var(--color-border-subtle)] pt-4 text-sm" data-testid="forecast-page-dayparts">
+              <h2 className="font-bold" aria-live="polite">ساعة الذروة بتوقيت اليمن · <bdi dir="ltr">{peak}:00 – {peak + 1}:00</bdi></h2>
               <p className="mt-1 text-[var(--color-text-secondary)]">{numberFormat.format(demand)} طلبًا خلال الفترة المختارة</p>
-              {["الصباح ٧–١٢", "الغداء ١٢–٤", "العصر ٤–٧", "العشاء ٧–١١"].map((label, i) => {
-                const count = hours.slice([7, 12, 16, 19][i], [12, 16, 19, 23][i]).reduce((sum, n) => sum + n, 0);
+              {YEMEN_DAYPARTS.map((spec) => {
+                const count = spec.hours.reduce((sum, h) => sum + (hours[h] ?? 0), 0);
                 const percent = Math.round(100 * count / Math.max(1, demand));
-                return <div key={label} className="mt-2 flex items-center gap-3 tabular-nums">
-                  <span className="w-24">{label}</span>
+                return <div key={spec.code} className="mt-2 flex items-center gap-3 tabular-nums" data-testid={`forecast-page-daypart-${spec.code}`}>
+                  <span className="w-36 shrink-0">
+                    {spec.label_ar}{" "}
+                    <span className="text-xs text-[var(--color-text-muted)]">
+                      (<bdi dir="ltr">{spec.window_label_local}</bdi>)
+                    </span>
+                  </span>
                   <div className="h-2 flex-1 overflow-hidden rounded bg-[var(--color-border-subtle)]">
                     <div className="h-full bg-[var(--color-action-primary)]" style={{ width: percent + "%" }} />
                   </div>
-                  <span className="w-12 text-end">{numberFormat.format(percent)}٪</span>
+                  {count === 0 ? (
+                    <span className="w-24 text-end text-xs text-[var(--color-text-muted)]">فترة غير نشطة</span>
+                  ) : (
+                    <span className="w-24 text-end">{numberFormat.format(percent)}٪</span>
+                  )}
                 </div>;
               })}
             </section>

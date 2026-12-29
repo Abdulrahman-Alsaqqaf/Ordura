@@ -1,7 +1,11 @@
 import { Printer } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { trainingSlug } from "./connected_history";
+import {
+  resolve_insights_data_source,
+  trainingBranchId,
+  trainingSlug,
+} from "./connected_history";
 import { useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -28,7 +32,9 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
   const [params, setParams] = useSearchParams();
   const slug = trainingSlug(user);
   if (!slug) return <OperationalInsights analytics={analytics} />;
-  const selected = params.get("source") ?? "combined";
+  const { source: selected, invalidSourceRequested } = resolve_insights_data_source(
+    params.get("source"),
+  );
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
       {(["combined", "training", "connected"] as const).map(source =>
@@ -38,7 +44,16 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
           {source === "combined" ? "السجل المشترك" : source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
         </button>)}
     </div>
-    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected !== "connected"} /> :
+    {invalidSourceRequested ? (
+      <p
+        role="status"
+        data-testid="invalid-source-fallback-notice"
+        className="rounded-md border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3 py-2 text-xs text-[var(--color-status-warning-fg)]"
+      >
+        قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج بيانات التدريب.
+      </p>
+    ) : null}
+    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} /> :
       <Suspense fallback={<p role="status">جارٍ تحميل السجل…</p>}>
         <TrainingHistory key={slug} analytics={analytics} />
       </Suspense>}
@@ -59,9 +74,13 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   const active = branches.data?.filter(b => b.is_active && (user?.role === "RESTAURANT_ADMIN" ||
     user?.assigned_branch_ids?.includes(b.id))) ?? [];
   const branch = active.find(b => b.id === selected) ?? active[0];
+  const scopedTrainingBranchId = trainingBranchId(user);
+  const effectiveCombined = Boolean(
+    combined && branch && scopedTrainingBranchId && branch.id === scopedTrainingBranchId,
+  );
   const report = useQuery({
-    queryKey: ["item-insights", ...scope, branch?.id, combined],
-    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combined),
+    queryKey: ["item-insights", ...scope, branch?.id, effectiveCombined],
+    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, effectiveCombined),
     enabled: enabled && !!branch && !!client.get_item_insights && activeTab === "forecast",
     retry: 1,
     refetchInterval: 120000,
@@ -84,7 +103,12 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-bold">{pageTitle}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold">{pageTitle}</h1>
+        <Badge variant={effectiveCombined ? "info" : "success"} data-testid="insights-source-badge">
+          {effectiveCombined ? "سجل مشترك (تاريخ اصطناعي SIM + حي)" : "بيانات حية متصلة"}
+        </Badge>
+      </div>
       {activeTab === "forecast" && data && (
         <Button
           type="button"
@@ -97,7 +121,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 branchName: branch.name,
                 through: data.through,
                 orders: data.orders,
-                sourceLabel: combined ? "السجل المشترك (تدريب + متصل)" : "مبيعات الكاشير المتصلة",
+                sourceLabel: effectiveCombined ? "السجل المشترك (تدريب + متصل)" : "مبيعات الكاشير المتصلة",
                 categoryLabels: labels,
                 items: data.items,
               }),
@@ -146,14 +170,14 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     </div>
 
     {activeTab === "dayparts" ? (
-      <DaypartForecastPanel branchId={branch.id} includeTraining={combined} />
+      <DaypartForecastPanel branchId={branch.id} includeTraining={effectiveCombined} />
     ) : activeTab === "scorecard" ? (
-      <PartnerScorecardPanel branchId={branch.id} includeTraining={combined} />
+      <PartnerScorecardPanel branchId={branch.id} includeTraining={effectiveCombined} />
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />
     ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
-      <ForecastQualityCard evaluation={data.evaluation} isTrainingOverlay={combined} />
-      {combined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة مرة واحدة ضمن نافذة متحركة. سجل المحاكاة الكامل متاح في تبويب المحاكاة.</p>}
+      <ForecastQualityCard evaluation={data.evaluation} isTrainingOverlay={effectiveCombined} />
+      {effectiveCombined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة دون تكرار (تتقدم المبيعات الحية على الأيام المتقاطعة). سجل المحاكاة الثابت متاح منفصلًا في تبويب المحاكاة.</p>}
       <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
       {data.items.map(item => <Card key={item.sku}>

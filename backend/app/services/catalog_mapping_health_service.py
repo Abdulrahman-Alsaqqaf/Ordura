@@ -344,6 +344,13 @@ class CatalogMappingHealthService:
             for pp in price_rows
         ]
 
+        # Map each (integration_id, external_store_id) back to branch_id(s) before querying mappings
+        store_to_branches: dict[tuple[uuid.UUID, str], list[uuid.UUID]] = {}
+        for ch in channels:
+            for ext_store in ch.external_store_ids:
+                store_to_branches.setdefault((ch.integration_id, ext_store), []).append(ch.branch_id)
+        scoped_store_ids = sorted({ext_store for _, ext_store in store_to_branches})
+
         mapping_rows = (
             await db.execute(
                 select(
@@ -353,16 +360,11 @@ class CatalogMappingHealthService:
                 ).where(
                     PartnerMenuItemMapping.tenant_id == tenant_id,
                     PartnerMenuItemMapping.integration_id.in_(integration_ids),
+                    PartnerMenuItemMapping.external_store_id.in_(scoped_store_ids),
                     PartnerMenuItemMapping.is_active.is_(True),
                 )
             )
         ).all()
-
-        # Map each (integration_id, external_store_id) back to branch_id(s)
-        store_to_branches: dict[tuple[uuid.UUID, str], list[uuid.UUID]] = {}
-        for ch in channels:
-            for ext_store in ch.external_store_ids:
-                store_to_branches.setdefault((ch.integration_id, ext_store), []).append(ch.branch_id)
 
         mapped_by_channel_mut: dict[tuple[uuid.UUID, uuid.UUID], set[uuid.UUID]] = {}
         for iid, ext_store, mid in mapping_rows:

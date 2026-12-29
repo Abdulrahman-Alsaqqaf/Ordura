@@ -490,24 +490,27 @@ class PartnerScorecardService:
         start_local = end_local - timedelta(days=days - 1)
         start_utc = datetime.combine(start_local, datetime.min.time(), ADEN).astimezone(timezone.utc)
 
-        # Active partner integrations linked to this branch
+        # Active partner integrations linked to this branch (EXISTS avoids DISTINCT ON deprecation)
+        active_branch_link = (
+            select(BranchPartnerMapping.id)
+            .where(
+                BranchPartnerMapping.tenant_id == Integration.tenant_id,
+                BranchPartnerMapping.integration_id == Integration.id,
+                BranchPartnerMapping.branch_id == branch_id,
+                BranchPartnerMapping.is_active.is_(True),
+            )
+            .exists()
+        )
         channel_rows = (
             await db.execute(
                 select(Integration, DeliveryPartner)
                 .join(DeliveryPartner, DeliveryPartner.id == Integration.source_id)
-                .join(
-                    BranchPartnerMapping,
-                    (BranchPartnerMapping.tenant_id == Integration.tenant_id)
-                    & (BranchPartnerMapping.integration_id == Integration.id),
-                )
                 .where(
                     Integration.tenant_id == tenant_id,
                     Integration.is_active.is_(True),
-                    BranchPartnerMapping.branch_id == branch_id,
-                    BranchPartnerMapping.is_active.is_(True),
+                    active_branch_link,
                 )
-                .distinct(Integration.id)
-                .order_by(Integration.id.asc(), DeliveryPartner.name.asc())
+                .order_by(DeliveryPartner.name.asc(), Integration.id.asc())
             )
         ).all()
 
@@ -605,6 +608,7 @@ class PartnerScorecardService:
             select(SettlementOrder.order_id)
             .where(
                 SettlementOrder.tenant_id == tenant_id,
+                SettlementOrder.branch_id == branch_id,
                 SettlementOrder.is_active.is_(True),
             )
             .scalar_subquery()

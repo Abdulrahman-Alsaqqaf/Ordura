@@ -44,6 +44,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const env = use_runtime_env();
   const [days, setDays] = useState(180);
   const [sku, setSku] = useState("");
+  const showM1DemoTabs = env.dataMode !== "live";
   const [activeTab, setActiveTab] = useState<"forecast" | "scorecard" | "mapping">("forecast");
   const branchIndex = env.dataMode === "live"
     ? sanaa_demo_catalog.findIndex(r => r.slug === trainingSlug(user))
@@ -96,42 +97,44 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         </Button>
       </header>
 
-      <div
-        role="tablist"
-        aria-label="أقسام التنبؤ والأداء"
-        className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1 w-fit"
-      >
-        {(
-          [
-            { id: "forecast", label: "التنبؤ وجودة النماذج" },
-            { id: "scorecard", label: "أداء الشركاء والمستحقات" },
-            { id: "mapping", label: "صحة ربط الكتالوج" },
-          ] as const
-        ).map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={
-                "min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer " +
-                (isActive
-                  ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]")
-              }
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      {showM1DemoTabs ? (
+        <div
+          role="tablist"
+          aria-label="أقسام التنبؤ والأداء"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1 w-fit"
+        >
+          {(
+            [
+              { id: "forecast", label: "التنبؤ وجودة النماذج" },
+              { id: "scorecard", label: "أداء الشركاء والمستحقات" },
+              { id: "mapping", label: "صحة ربط الكتالوج" },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={
+                  "min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer " +
+                  (isActive
+                    ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]")
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
-      {activeTab === "scorecard" ? (
+      {showM1DemoTabs && activeTab === "scorecard" ? (
         <PartnerScorecardPanel branchId={restaurant.branchId} includeTraining isDemoMode />
-      ) : activeTab === "mapping" ? (
+      ) : showM1DemoTabs && activeTab === "mapping" ? (
         <MappingHealthPanel branchId={restaurant.branchId} />
       ) : (
         <>

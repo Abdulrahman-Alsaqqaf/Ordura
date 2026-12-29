@@ -8,6 +8,7 @@ import type {
   PartnerCommercialScorecardResponse,
 } from "@/api/api_types";
 import { AppProviders } from "@/app/app_providers";
+import { ForecastPage } from "@/features/forecasting/forecast_page";
 import { LiveInsights } from "@/features/forecasting/live_insights";
 import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
@@ -291,5 +292,82 @@ describe("M1 Forecast & Performance Tabs (Quality, Partner Scorecard, Mapping He
         "0 أصناف غير مربوطة",
       );
     });
+  });
+
+  it("hides Scorecard and Mapping Health tabs inside ForecastPage in live mode (zero static-UUID calls) while keeping them in mock/demo mode", async () => {
+    const user = userEvent.setup();
+
+    // 1. Live mode (?source=training renders ForecastPage): must NOT expose M1 tabs or call live API with static demo branchId
+    const liveClient = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: "1d52a8c4-babb-4448-9b08-e3809e6d7d3b",
+        tenant_name: "الشيباني جولدن",
+        email: "admin@shaibani.example",
+        full_name: "مدير مطعم",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    const liveScorecardSpy = vi.spyOn(liveClient, "get_partner_scorecard");
+    const liveMappingSpy = vi.spyOn(liveClient, "get_catalog_mapping_health");
+
+    const liveRouter = createMemoryRouter(
+      [{ path: "/forecasting", element: <ForecastPage /> }],
+      { initialEntries: ["/forecasting?source=training"] },
+    );
+    const { unmount } = render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={liveClient}
+      >
+        <RouterProvider router={liveRouter} />
+      </AppProviders>,
+    );
+
+    expect(await screen.findByTestId("forecast-quality-card")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "أداء الشركاء والمستحقات" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "صحة ربط الكتالوج" })).not.toBeInTheDocument();
+    expect(liveScorecardSpy).not.toHaveBeenCalled();
+    expect(liveMappingSpy).not.toHaveBeenCalled();
+    unmount();
+
+    // 2. Mock/demo mode (/demo): all 3 tabs remain available and functional
+    const demoClient = new MockApiClient({
+      initialUser: {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        tenant_id: "ad54b973-6d2a-5df3-b211-8d523c5cce1e",
+        tenant_name: "الشيباني جولدن",
+        email: "demo@shaibani.example",
+        full_name: "مدير تجريبي",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: ["77eb226a-1f54-5dbf-b198-7c1722a33287"],
+      },
+    });
+    vi.spyOn(demoClient, "get_partner_scorecard").mockResolvedValue(SAMPLE_SCORECARD);
+    vi.spyOn(demoClient, "get_catalog_mapping_health").mockResolvedValue(SAMPLE_MAPPING_HEALTH);
+
+    const demoRouter = createMemoryRouter(
+      [{ path: "/forecasting", element: <ForecastPage /> }],
+      { initialEntries: ["/forecasting"] },
+    );
+    render(
+      <AppProviders
+        env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={demoClient}
+      >
+        <RouterProvider router={demoRouter} />
+      </AppProviders>,
+    );
+
+    expect(await screen.findByRole("tab", { name: "التنبؤ وجودة النماذج" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));
+    expect(await screen.findByTestId("partner-scorecard-panel")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "صحة ربط الكتالوج" }));
+    expect(await screen.findByTestId("mapping-health-panel")).toBeInTheDocument();
   });
 });

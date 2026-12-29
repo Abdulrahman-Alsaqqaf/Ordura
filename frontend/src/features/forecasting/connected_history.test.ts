@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  does_180d_window_overlap_synthetic_archive,
   resolve_insights_data_source,
   SYNTHETIC_ARCHIVE_END,
   SYNTHETIC_ARCHIVE_START,
@@ -55,4 +56,21 @@ it("keeps synthetic archive bounds aligned with immutable demo_forecast.json (18
   expect(spanDays).toBe(180);
   expect(SYNTHETIC_ARCHIVE_START).toBe(demo_forecast.startDate);
   expect(SYNTHETIC_ARCHIVE_END).toBe(end.toISOString().slice(0, 10));
+});
+
+it("accurately checks whether the 180-day Yemen window intersects the synthetic archive", () => {
+  // Inside / overlapping bounds (inclusive)
+  expect(does_180d_window_overlap_synthetic_archive("2026-07-02")).toBe(true);
+  expect(does_180d_window_overlap_synthetic_archive("2026-12-28")).toBe(true);
+  expect(does_180d_window_overlap_synthetic_archive("2026-12-30")).toBe(true);
+  // 2027-06-25 minus 179 days == 2026-12-28 -> exact last day of overlap
+  expect(does_180d_window_overlap_synthetic_archive("2027-06-25")).toBe(true);
+
+  // Strictly outside archive bounds -> zero SIM overlap possible
+  expect(does_180d_window_overlap_synthetic_archive("2026-07-01")).toBe(false);
+  expect(does_180d_window_overlap_synthetic_archive("2027-06-26")).toBe(false);
+  expect(does_180d_window_overlap_synthetic_archive("2027-07-15")).toBe(false);
+
+  // Invalid date fails closed
+  expect(does_180d_window_overlap_synthetic_archive("not-a-date")).toBe(false);
 });

@@ -760,4 +760,181 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(await screen.findByTestId("scorecard-mode-badge")).toHaveTextContent("بيانات حية متصلة");
     expect(screen.queryByTestId("scorecard-training-badge")).not.toBeInTheDocument();
   });
+
+  it("never claims Item Insights response is factually Combined when combined is selected (handles failed scope, non-overlapping window, valid overlap, and explicit connected mode)", async () => {
+    const scopedTenantId = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b";
+    const scopedBranchId = "17a07cc0-2bf1-4758-bf68-e5912b2a8958";
+
+    function makeScopedClient() {
+      const client = new MockApiClient({
+        initialUser: {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          tenant_id: scopedTenantId,
+          tenant_name: "الشيباني جولدن",
+          email: "admin@shaibani.example",
+          full_name: "مدير مطعم",
+          role: "RESTAURANT_ADMIN",
+          is_active: true,
+          assigned_branch_ids: [],
+        },
+      });
+      vi.spyOn(client, "list_branches").mockResolvedValue([
+        { id: scopedBranchId, code: "SANAA-01", name: "فرع سعوان", city: "صنعاء", district: "سعوان", is_active: true },
+      ]);
+      return client;
+    }
+
+    const baseEval = {
+      status: "INSUFFICIENT_DATA" as const,
+      winning_model: "SeasonalNaive(7)",
+      baseline_model: "SeasonalNaive(7)",
+      mae: null,
+      wape: null,
+      baseline_mae: null,
+      baseline_wape: null,
+      beats_baseline: null,
+      evaluated_points: 0,
+      confidence_level: "INSUFFICIENT_DATA" as const,
+      insufficient_data_reason: "لا توجد طلبات كافية.",
+      data_freshness_at: null,
+      rationale: null,
+    };
+
+    // Case 1: User selects `combined`, backend `training.scope()` fails and returns Live-only (e.g., 3 live orders)
+    const clientScopeFailed = makeScopedClient();
+    vi.spyOn(clientScopeFailed, "get_item_insights").mockResolvedValue({
+      through: "2026-12-30",
+      orders: 3,
+      data_freshness_at: "2026-12-30T09:00:00Z",
+      evaluation: baseEval,
+      items: [],
+    });
+    const r1 = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=combined"],
+    });
+    const u1 = render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={clientScopeFailed}
+      >
+        <RouterProvider router={r1} />
+      </AppProviders>,
+    );
+    expect(await screen.findByTestId("insights-source-badge")).toHaveTextContent(
+      "اختيار المصدر: سجل مشترك",
+    );
+    expect(screen.getByTestId("insights-source-badge")).not.toHaveTextContent(
+      "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)",
+    );
+    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+      "اختيار المصدر: سجل مشترك",
+    );
+    const scopeFailNotice = screen.getByTestId("combined-reconciliation-notice");
+    expect(scopeFailNotice).toHaveTextContent("لا يضمّن الخادم الأرشيف التاريخي الاصطناعي");
+    expect(scopeFailNotice).toHaveTextContent("أهلية ربط الفرع والشركاء");
+    expect(scopeFailNotice).toHaveTextContent("وإلا تقتصر الاستجابة على المبيعات الحية المتصلة فقط");
+    expect(screen.getByTestId("item-insights-orders-summary")).not.toHaveTextContent("أرشيف SIM");
+    u1.unmount();
+
+    // Case 2: User selects `combined`, but 180-day window (`through: 2027-07-15`) does NOT intersect archive
+    const clientNoOverlap = makeScopedClient();
+    vi.spyOn(clientNoOverlap, "get_item_insights").mockResolvedValue({
+      through: "2027-07-15",
+      orders: 14,
+      data_freshness_at: "2027-07-15T09:00:00Z",
+      evaluation: baseEval,
+      items: [],
+    });
+    const r2 = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=combined"],
+    });
+    const u2 = render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={clientNoOverlap}
+      >
+        <RouterProvider router={r2} />
+      </AppProviders>,
+    );
+    expect(await screen.findByTestId("forecast-quality-source-badge")).toHaveTextContent(
+      "بيانات حية متصلة",
+    );
+    const noOverlapNotice = screen.getByTestId("combined-reconciliation-notice");
+    expect(noOverlapNotice).toHaveTextContent("لا تتقاطع مع فترة الأرشيف التاريخي الاصطناعي");
+    expect(noOverlapNotice).toHaveTextContent("لا يتضمن هذا التقرير أي بيانات SIM");
+    expect(noOverlapNotice).toHaveTextContent("توقيت اليمن");
+    expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
+      "14 طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.",
+    );
+    u2.unmount();
+
+    // Case 3: Valid training scope + overlapping archive window -> accurate, non-misleading selection disclosure
+    const clientValidOverlap = makeScopedClient();
+    const validOverlapSpy = vi.spyOn(clientValidOverlap, "get_item_insights").mockResolvedValue({
+      through: "2026-12-28",
+      orders: 4215,
+      data_freshness_at: "2026-12-28T18:00:00Z",
+      evaluation: baseEval,
+      items: [],
+    });
+    const r3 = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=combined"],
+    });
+    const u3 = render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={clientValidOverlap}
+      >
+        <RouterProvider router={r3} />
+      </AppProviders>,
+    );
+    expect(await screen.findByTestId("insights-source-badge")).toHaveTextContent(
+      "اختيار المصدر: سجل مشترك",
+    );
+    expect(validOverlapSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), true);
+    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+      "اختيار المصدر: سجل مشترك",
+    );
+    expect(screen.getByTestId("combined-reconciliation-notice")).toHaveTextContent(
+      "فصل زمني غير متداخل",
+    );
+    expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
+      "4215 طلبًا في نتائج التقرير (وفق أهلية المصدر المختار).",
+    );
+    u3.unmount();
+
+    // Case 4: Explicit `connected` mode remains strictly Live-only (includeTraining = false)
+    const clientConnected = makeScopedClient();
+    const connectedSpy = vi.spyOn(clientConnected, "get_item_insights").mockResolvedValue({
+      through: "2026-12-30",
+      orders: 7,
+      data_freshness_at: "2026-12-30T08:00:00Z",
+      evaluation: baseEval,
+      items: [],
+    });
+    const r4 = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=connected"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={clientConnected}
+      >
+        <RouterProvider router={r4} />
+      </AppProviders>,
+    );
+    expect(await screen.findByTestId("insights-source-badge")).toHaveTextContent("بيانات حية متصلة");
+    expect(connectedSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), false);
+    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+      "بيانات حية متصلة",
+    );
+    expect(screen.queryByTestId("combined-reconciliation-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
+      "7 طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.",
+    );
+  });
 });

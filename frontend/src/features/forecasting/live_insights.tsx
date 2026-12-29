@@ -2,6 +2,7 @@ import { Printer } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  does_180d_window_overlap_synthetic_archive,
   resolve_insights_data_source,
   SYNTHETIC_ARCHIVE_END,
   SYNTHETIC_ARCHIVE_START,
@@ -77,12 +78,12 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     user?.assigned_branch_ids?.includes(b.id))) ?? [];
   const branch = active.find(b => b.id === selected) ?? active[0];
   const scopedTrainingBranchId = trainingBranchId(user);
-  const effectiveCombined = Boolean(
+  const combinedRequested = Boolean(
     combined && branch && scopedTrainingBranchId && branch.id === scopedTrainingBranchId,
   );
   const report = useQuery({
-    queryKey: ["item-insights", ...scope, branch?.id, effectiveCombined],
-    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, effectiveCombined),
+    queryKey: ["item-insights", ...scope, branch?.id, combinedRequested],
+    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combinedRequested),
     enabled: enabled && !!branch && !!client.get_item_insights && activeTab === "forecast",
     retry: 1,
     refetchInterval: 120000,
@@ -94,6 +95,9 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   if (branches.isPending) return <p role="status">جارٍ تحميل الفروع…</p>;
   if (!branch) return <p role="status">لا يوجد فرع نشط متاح لحسابك.</p>;
   const data = report.data;
+  const windowOverlapsArchive = data
+    ? does_180d_window_overlap_synthetic_archive(data.through)
+    : false;
   const pageTitle = analytics ? "تحليل الأصناف" : "التنبؤ بالطلب";
 
   const tabs: ReadonlyArray<{ id: InsightsTabId; label: string }> = [
@@ -107,8 +111,8 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">{pageTitle}</h1>
-        <Badge variant={effectiveCombined ? "info" : "success"} data-testid="insights-source-badge">
-          {effectiveCombined ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)" : "بيانات حية متصلة"}
+        <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
+          {combinedRequested ? "اختيار المصدر: سجل مشترك" : "بيانات حية متصلة"}
         </Badge>
       </div>
       {activeTab === "forecast" && data && (
@@ -123,9 +127,11 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 branchName: branch.name,
                 through: data.through,
                 orders: data.orders,
-                sourceLabel: effectiveCombined
-                  ? `السجل المشترك (أرشيف SIM ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} + مبيعات حية خارجه)`
-                  : "مبيعات الكاشير المتصلة",
+                sourceLabel: !combinedRequested
+                  ? "مبيعات الكاشير المتصلة"
+                  : windowOverlapsArchive
+                    ? `اختيار المصدر: السجل المشترك (يُضمّن أرشيف SIM ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
+                    : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق أرشيف SIM)",
                 categoryLabels: labels,
                 items: data.items,
               }),
@@ -174,33 +180,48 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     </div>
 
     {activeTab === "dayparts" ? (
-      <DaypartForecastPanel branchId={branch.id} includeTraining={effectiveCombined} />
+      <DaypartForecastPanel branchId={branch.id} includeTraining={combinedRequested} />
     ) : activeTab === "scorecard" ? (
-      <PartnerScorecardPanel branchId={branch.id} includeTraining={effectiveCombined} />
+      <PartnerScorecardPanel branchId={branch.id} includeTraining={combinedRequested} />
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />
     ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
       <ForecastQualityCard
         evaluation={data.evaluation}
-        isTrainingOverlay={effectiveCombined}
-        sourceMode={effectiveCombined ? "combined" : "live"}
+        isTrainingOverlay={combinedRequested && windowOverlapsArchive}
+        sourceMode={
+          combinedRequested && windowOverlapsArchive ? "combined_requested" : "live"
+        }
       />
-      {effectiveCombined && (
-        <p
-          data-testid="combined-reconciliation-notice"
-          className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
-        >
-          يعتمد السجل المشترك فصلًا زمنيًا غير متداخل بتوقيت اليمن: يُعتمد الأرشيف التاريخي الاصطناعي (SIM)
-          في فترته الثابتة (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
-          <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) دون خلط، وتُضاف المبيعات الحية المتصلة خارجه فقط.
-          الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛ ولعرض الطلبات الحية وحدها (بما فيها أي طلبات داخل فترة الأرشيف)
-          اختر «مبيعات الكاشير».
-        </p>
-      )}
-      <p>
+      {combinedRequested ? (
+        windowOverlapsArchive ? (
+          <p
+            data-testid="combined-reconciliation-notice"
+            className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            <strong>اختيار المصدر: سجل مشترك</strong> — لا يضمّن الخادم الأرشيف التاريخي الاصطناعي (SIM:{" "}
+            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>{" "}
+            بتوقيت اليمن) إلا عند تحقق أهلية ربط الفرع والشركاء وتقاطع النافذة مع الأرشيف؛ وعند التضمين يُطبّق
+            فصل زمني غير متداخل (الأرشيف ضمن حدوده الثابتة والمبيعات الحية خارجه فقط)، وإلا تقتصر الاستجابة على
+            المبيعات الحية المتصلة فقط. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛ ولعرض الطلبات الحية
+            وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+          </p>
+        ) : (
+          <p
+            data-testid="combined-reconciliation-notice"
+            className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            <strong>اختيار المصدر: سجل مشترك</strong> — نافذة آخر 180 يومًا الحالية (حتى{" "}
+            <bdi dir="ltr">{data.through}</bdi> بتوقيت اليمن) لا تتقاطع مع فترة الأرشيف التاريخي الاصطناعي (SIM:{" "}
+            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
+            )؛ لذا لا يتضمن هذا التقرير أي بيانات <code>SIM</code> وتقتصر نتائجه على المبيعات الحية المتصلة فقط.
+          </p>
+        )
+      ) : null}
+      <p data-testid="item-insights-orders-summary">
         آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders}{" "}
-        {effectiveCombined
-          ? "طلبًا ضمن السجل المشترك (أرشيف SIM + طلبات حية خارجه)."
+        {combinedRequested && windowOverlapsArchive
+          ? "طلبًا في نتائج التقرير (وفق أهلية المصدر المختار)."
           : "طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج."}
       </p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}

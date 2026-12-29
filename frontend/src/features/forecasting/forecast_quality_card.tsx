@@ -19,7 +19,7 @@ const CONFIDENCE_META: Readonly<
 export interface ForecastQualityCardProps {
   readonly evaluation?: ForecastEvaluationSummaryDTO | null;
   readonly isTrainingOverlay?: boolean;
-  readonly sourceMode?: "live" | "training" | "combined";
+  readonly sourceMode?: "live" | "training" | "combined" | "combined_requested";
 }
 
 function format_wape_pct(wape: number | null | undefined): string {
@@ -50,7 +50,7 @@ export function ForecastQualityCard({
     return null;
   }
 
-  const effectiveSourceMode = sourceMode ?? (isTrainingOverlay ? "combined" : "live");
+  const effectiveSourceMode = sourceMode ?? (isTrainingOverlay ? "combined_requested" : "live");
 
   const isInsufficient =
     evaluation.status === "INSUFFICIENT_DATA" ||
@@ -84,11 +84,21 @@ export function ForecastQualityCard({
               </Badge>
             ) : null}
             {effectiveSourceMode === "training" ? (
-              <Badge variant="info">تاريخ اصطناعي (SIM)</Badge>
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                تاريخ اصطناعي (SIM)
+              </Badge>
             ) : effectiveSourceMode === "combined" ? (
-              <Badge variant="info">سجل مشترك (أرشيف SIM + حي خارج الأرشيف)</Badge>
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                سجل مشترك (أرشيف SIM + حي خارج الأرشيف)
+              </Badge>
+            ) : effectiveSourceMode === "combined_requested" ? (
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                اختيار المصدر: سجل مشترك
+              </Badge>
             ) : (
-              <Badge variant="success">بيانات حية متصلة</Badge>
+              <Badge variant="success" data-testid="forecast-quality-source-badge">
+                بيانات حية متصلة
+              </Badge>
             )}
           </div>
         </div>

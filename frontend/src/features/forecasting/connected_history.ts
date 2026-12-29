@@ -19,6 +19,24 @@ export type InsightsDataSource = "combined" | "training" | "connected";
 export const SYNTHETIC_ARCHIVE_START = "2026-07-02";
 export const SYNTHETIC_ARCHIVE_END = "2026-12-28";
 
+/**
+ * Checks whether the 180-day local Yemen window ending on `throughIsoDate`
+ * (`[through - 179 days, through]`, inclusive) intersects the immutable
+ * Sanaa synthetic archive interval (`[2026-07-02, 2026-12-28]`, inclusive).
+ * Fails closed (`false`) if `throughIsoDate` is not a valid `YYYY-MM-DD` date.
+ */
+export function does_180d_window_overlap_synthetic_archive(throughIsoDate: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(throughIsoDate)) {
+    return false;
+  }
+  const endMs = Date.parse(`${throughIsoDate}T00:00:00Z`);
+  if (Number.isNaN(endMs)) {
+    return false;
+  }
+  const startIso = new Date(endMs - 179 * 86_400_000).toISOString().slice(0, 10);
+  return startIso <= SYNTHETIC_ARCHIVE_END && throughIsoDate >= SYNTHETIC_ARCHIVE_START;
+}
+
 export function trainingSlug(user?: { tenant_id?: string | null; role: string } | null) {
   return user?.role === "RESTAURANT_ADMIN" && user.tenant_id
     ? trainingScopes.get(user.tenant_id)?.slug

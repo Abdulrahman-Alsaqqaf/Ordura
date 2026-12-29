@@ -402,7 +402,7 @@ def test_slice1_frozen_migrations_001_to_004_and_content_hash_v1_unchanged():
     sd = ScriptDirectory.from_config(Config(str(REPO_ROOT / "alembic.ini")))
     heads = sd.get_heads()
     assert len(heads) == 1
-    assert heads[0] in {REV_005, "b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212", "c9d01b221313", "d0e12c331414"}
+    assert heads[0] in {REV_005, "b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212", "c9d01b221313", "d0e12c331414", "e1f23d441515"}
     rev005 = sd.get_revision(REV_005)
     assert rev005 is not None
     assert rev005.down_revision == REV_004

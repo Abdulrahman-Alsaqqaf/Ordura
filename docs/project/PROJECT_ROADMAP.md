@@ -1,9 +1,9 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.5.0` (متوافقة مع مرجع المتطلبات المبدئية `v1.1.1` وسياسة `Documentation SSOT` دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-26` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
-> **حزمة التقنيات:** FastAPI + PostgreSQL 18.4 + React 19/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
-> **مرجع المتطلبات المعتمد والحالة التشغيلية:** لتفاصيل تسلسل الخطوات المتسارع (`Steps 1–7` والمسارين الموازيين `Analytics` و`AI / Forecasting`) راجع [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`)؛ ولمعرفة الحالة التشغيلية الراهنة المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+> **الإصدار:** `2.6.0` (مواءمة مع الحالة الفعلية المدمجة في `main` حتى `ADR-007` و`ADR-008` و`Migrations 001–015` و`65` عملية OpenAPI؛ مع حفظ السجل التاريخي أدناه دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-29` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **حزمة التقنيات:** FastAPI + PostgreSQL 17/18 + React 19/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
+> **مرجع المتطلبات المعتمد والحالة التشغيلية:** لتفاصيل المتطلبات (`v1.1.1`) راجع [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md)؛ ولمعرفة الحالة التشغيلية الراهنة المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md). *(المتبقي حالياً يتعقّب في [`tasks/todo.md`](../../tasks/todo.md): تطبيق `Migration 015` على Supabase، مراقبة أول إقفال آلي لـ `settlement_automation` بعد `2026-12-31 21:00 UTC`، القيد العكسي للدفعات وصلاحية الطباعة، التحقق البصري على الجوال، قرار الاستضافة المستمرة، واختبار التحمل السحابي.)*
 
 ---
 

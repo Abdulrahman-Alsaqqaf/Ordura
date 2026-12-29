@@ -8,6 +8,7 @@ import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
 import { CashierAvailabilityDrawer } from "@/features/cashier/cashier_availability_drawer";
 import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
+import { OutboundSyncHealthBanner } from "@/features/catalog/outbound_sync_health_banner";
 import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
 
@@ -217,6 +218,7 @@ export function CashierShell() {
       </div>
 
       <main id="cashier-main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+        <OutboundSyncHealthBanner compact />
         {import.meta.env.BASE_URL === "/demo/" && (
           <a href="/" className="mb-3 block text-sm underline">كاشير تجريبي · العودة إلى المنصة المتصلة</a>
         )}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChannelBreakdown } from "./channel_breakdown";
 import { Activity, Store, AlertCircle, AlertTriangle, ArrowLeft, ClipboardList, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
+import { OutboundSyncHealthBanner } from "@/features/catalog/outbound_sync_health_banner";
 import { trainingSlug } from "@/features/forecasting/connected_history";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
@@ -111,6 +112,7 @@ export function RestaurantDashboardPage() {
           </Button>
         </div>
       </header>
+      <OutboundSyncHealthBanner />
       {trainingSlug(user) && (
         <Link to="/analytics" className="block rounded-lg border border-[var(--color-border-subtle)] p-4 text-sm">
           <strong className="underline">تحليل السجل المشترك وتوقع الطلب</strong>

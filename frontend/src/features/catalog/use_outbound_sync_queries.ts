@@ -40,12 +40,20 @@ export const sync_query_keys = {
   reconcileRuns: () => [...sync_query_keys.all, "reconcile-runs"] as const,
 };
 
-export function use_sync_events_query(filters?: {
-  integration_id?: string;
-  sync_status?: OutboundSyncStatus | "";
-  entity_type?: OutboundEntityType | "";
-}) {
+export function use_sync_events_query(
+  filters?: {
+    integration_id?: string;
+    sync_status?: OutboundSyncStatus | "";
+    entity_type?: OutboundEntityType | "";
+  },
+  options?: {
+    enabled?: boolean;
+    refetchIntervalMs?: number | false;
+  },
+) {
   const api = use_api_client();
+  const enabled = options?.enabled ?? true;
+  const refetchIntervalMs = options?.refetchIntervalMs ?? 5_000;
   const clean = {
     ...(filters?.integration_id ? { integration_id: filters.integration_id } : {}),
     ...(filters?.sync_status ? { sync_status: filters.sync_status } : {}),
@@ -54,7 +62,9 @@ export function use_sync_events_query(filters?: {
   return useQuery({
     queryKey: sync_query_keys.events(clean),
     queryFn: ({ signal }) => api.list_sync_events(clean, { signal }),
-    refetchInterval: 5_000,
+    enabled,
+    refetchInterval: enabled ? refetchIntervalMs : false,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -69,12 +79,19 @@ export function use_sync_states_query(entityId?: string, enabled = true) {
   });
 }
 
-export function use_circuit_breakers_query() {
+export function use_circuit_breakers_query(options?: {
+  enabled?: boolean;
+  refetchIntervalMs?: number | false;
+}) {
   const api = use_api_client();
+  const enabled = options?.enabled ?? true;
+  const refetchIntervalMs = options?.refetchIntervalMs ?? 5_000;
   return useQuery({
     queryKey: sync_query_keys.breakers(),
     queryFn: ({ signal }) => api.list_circuit_breakers({ signal }),
-    refetchInterval: 5_000,
+    enabled,
+    refetchInterval: enabled ? refetchIntervalMs : false,
+    refetchIntervalInBackground: false,
   });
 }
 

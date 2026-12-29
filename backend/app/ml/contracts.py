@@ -250,7 +250,17 @@ class TenantAnalyticsDataset:
         for mid, m in self.menu_items.items():
             if m.tenant_id != self.tenant_id or m.menu_item_id != mid:
                 raise ValueError(f"Tenant isolation violation on menu item {mid}.")
+        seen_ids = set()
+        seen_keys = set()
         for order in self.orders:
+            key = (order.source_id, order.integration_id, order.external_order_id)
+            if order.order_id in seen_ids or key in seen_keys:
+                raise ValueError("Duplicate order in tenant analytics input")
+            seen_ids.add(order.order_id)
+            seen_keys.add(key)
+            if (len({line.item_id for line in order.items}) != len(order.items)
+                    or len({line.line_no for line in order.items}) != len(order.items)):
+                raise ValueError("Duplicate order line in tenant analytics input")
             if order.tenant_id != self.tenant_id:
                 raise ValueError(f"Tenant isolation violation on order {order.order_id}.")
             if order.branch_id not in self.branches:

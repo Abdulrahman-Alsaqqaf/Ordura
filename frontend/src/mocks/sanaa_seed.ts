@@ -1,6 +1,6 @@
 import type { OrderDetailDTO, OrderStatusHistoryEntryDTO } from "@/api/api_types";
 import { demo_forecast } from "@/features/forecasting/demo_forecast";
-import { orderSample } from "@/features/forecasting/demand_profile";
+import { decodeDay } from "@/features/forecasting/demand_profile";
 import { sanaa_demo_catalog } from "@/features/forecasting/sanaa_demo_catalog";
 import { MOCK_DEV_PASSWORD } from "./mock_credentials";
 import { MOCK_IDS, type MockSeedDataset } from "./seed_fixtures";
@@ -98,35 +98,33 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
     const forecast = demo_forecast.branches.find((branch) => branch.tenantId === tenantId);
     if (!forecast) throw new Error(`Missing demand series for ${restaurant.slug}`);
     for (const [day, count] of forecast.history.entries()) {
-      const baskets = forecast.baskets[day]!;
-      for (let slot = 0; slot < baskets.length / 2; slot += 1) {
-        const item = items[Number(baskets[slot * 2])]!;
-        const quantity = Number(baskets[slot * 2 + 1]);
-        const subtotal = item.price_yer * quantity;
-        const sample = orderSample(index, day, slot, restaurant.cuisine === "كافيه وعصائر");
+      for (const sample of decodeDay(forecast.baskets[day]!, count, items)) {
+        const { subtotal } = sample;
         const channel = CHANNELS[sample.channel]!;
         const ordinal = ++sequence;
         const at = dayZero + day * 86400000 + sample.utcSecond * 1000;
         const placedAt = new Date(at).toISOString();
-        const status: OrderDetailDTO["status"] = slot >= count
-          ? "CANCELLED"
-          : day === forecast.history.length - 1 && slot < 2 ? "NEW" : "DELIVERED";
-        const minutes = status === "CANCELLED" ? sample.minutes % 10 + 1 : sample.minutes;
-        const statusAt = new Date(at + (status === "NEW" ? 1000 : minutes * 60000)).toISOString();
-        const price = item.price_yer.toFixed(3);
+        const status = sample.cancelled ? "CANCELLED" : "DELIVERED";
+        const minutes = sample.cancelled ? sample.utcSecond % 10 + 1 : 30 + sample.utcSecond % 31;
+        const statusAt = new Date(at + minutes * 60000).toISOString();
         const detail: OrderDetailDTO = {
           id: id(5, ordinal), external_order_id: `SAN-${channel.key}-${ordinal}`,
           source_id: channel.id, source_code: channel.code, source_name: channel.name,
           branch_id: branchId, branch_code: branchCode, branch_name: branchName,
           status, placed_at: placedAt, status_event_time: statusAt, status_received_at: statusAt,
-          updated_at: statusAt, currency: "YER", total_amount: (subtotal + 550).toFixed(3), items_count: 1,
+          updated_at: statusAt, currency: "YER", total_amount: (subtotal + 550).toFixed(3), items_count: sample.lines.length,
           has_quality_warning: false, status_conflict: false, received_at: placedAt, source_status_raw: status,
           status_origin: "SOURCE", subtotal_amount: subtotal.toFixed(3), discount_total: "0.000", delivery_fee: "550.000",
-          tax_total: "0.000", source_version: status === "NEW" ? 1 : 2, source_updated_at: statusAt,
+          tax_total: "0.000", source_version: 2, source_updated_at: statusAt,
           cancelled_at: status === "CANCELLED" ? statusAt : null,
           cancel_reason_raw: status === "CANCELLED" ? "إلغاء تجريبي" : null,
-          items: [{ id: id(6, ordinal), line_no: 1, external_item_id: `${channel.key}-${item.sku}`,
-            item_name: item.name, item_description: null, unit_price: price, quantity, line_total: subtotal.toFixed(3), options: [] }],
+          items: sample.lines.map(({index, quantity}, pos) => {
+            const item = items[index]!;
+            return { id: id(6, ordinal * 2 + pos), line_no: pos + 1,
+              external_item_id: `${channel.key}-${item.sku}`, item_name: item.name,
+              item_description: null, unit_price: item.price_yer.toFixed(3), quantity,
+              line_total: (item.price_yer * quantity).toFixed(3), options: [] };
+          }),
         };
         const initial: OrderStatusHistoryEntryDTO = {
           id: id(7, ordinal), status: "NEW", previous_status: null, origin: "SOURCE", source_status_raw: "NEW",
@@ -134,7 +132,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
           transition_kind: "NORMAL", ignored_reason: null,
         };
         const history: OrderStatusHistoryEntryDTO[] = [initial];
-        if (status !== "NEW") history.push({ ...initial,
+        history.push({ ...initial,
           id: id(8, ordinal), status, previous_status: "NEW", source_status_raw: status,
           event_time: statusAt, received_at: statusAt,
         });

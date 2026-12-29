@@ -49,6 +49,28 @@ def test_s4_decimal_totals_exact_no_float_drift():
 
     order = Order(total_amount=Decimal("2050.000"), delivery_fee=Decimal("550.000"))
     assert restaurant_sales(order) == Decimal("1500.000")
+
+    # The same settled order must have identical branch sales even with multiple lines.
+    from dataclasses import replace
+    from backend.app.ml.contracts import BranchRecord, OrderItemRecord, OrderRecord, TenantAnalyticsDataset
+    from backend.app.ml.features import build_branch_daily_series
+    line = OrderItemRecord("l1", "t", "o", 1, None, "item", 500, 1, 500, None)
+    sale = OrderRecord("o", "t", "b", "s", "i", "ref", start, start.date(), "DELIVERED",
+                       "YER", 2050, 1500, 0, 550, 0, False,
+                       (line, replace(line, item_id="l2", line_no=2, quantity=2, line_total_yer=1000)))
+    data = TenantAnalyticsDataset("t", "test", "example", ("b",), start.date(), start.date(),
+                                 {"b": BranchRecord("b", "t", "name", "code", "city", True)},
+                                 {}, {}, (sale,))
+    point = build_branch_daily_series(data)[0].points[0]
+    assert point.order_count == 1 and point.item_quantity == 3
+    assert point.sales_value_yer == restaurant_sales(order)
+    with pytest.raises(ValueError, match="Duplicate order"):
+        replace(data, orders=(sale, sale))
+    with pytest.raises(ValueError, match="Duplicate order line"):
+        replace(data, orders=(replace(sale, items=(line, line)),))
+    other = replace(sale, order_id="other", integration_id="other", items=())
+    assert len(replace(data, orders=(sale, other)).orders) == 2
+
     order.delivery_fee = None
     assert restaurant_sales(order) == Decimal("2050.000")
     order.delivery_fee = Decimal("2051.000")

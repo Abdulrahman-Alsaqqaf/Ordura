@@ -2,6 +2,7 @@ import type { OrduraApiClient, RequestControlOptions } from "./api_client";
 import { is_api_error } from "./api_error";
 import type {
   ActiveIntegrationSummaryDTO,
+  BranchDaypartInsightsResponse,
   BranchSummaryDTO,
   CatalogItemsListQuery,
   CatalogMappingHealthResponse,
@@ -179,6 +180,21 @@ export class LiveApiClient implements OrduraApiClient {
         signal: options?.signal,
       },
     );
+  }
+
+  get_daypart_insights(
+    params: import("./api_client").DaypartInsightsQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<BranchDaypartInsightsResponse> {
+    return this.http.request<BranchDaypartInsightsResponse>("/api/v1/insights/dayparts", {
+      method: "GET",
+      query: {
+        branch_id: params.branch_id,
+        ...(params.horizon_days !== undefined ? { horizon_days: params.horizon_days } : {}),
+        ...(params.include_training ? { include_training: true } : {}),
+      },
+      signal: options?.signal,
+    });
   }
 
   list_branches(options?: RequestControlOptions): Promise<BranchSummaryDTO[]> {

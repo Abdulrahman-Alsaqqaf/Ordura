@@ -1,5 +1,6 @@
 import type {
   ActiveIntegrationSummaryDTO,
+  BranchDaypartInsightsResponse,
   BranchSummaryDTO,
   CatalogItemsListQuery,
   CatalogMappingHealthResponse,
@@ -127,6 +128,12 @@ export interface PartnerScorecardQueryParams {
   readonly include_training?: boolean;
 }
 
+export interface DaypartInsightsQueryParams {
+  readonly branch_id: string;
+  readonly horizon_days?: number;
+  readonly include_training?: boolean;
+}
+
 export interface OrduraApiClient {
   get_item_insights?(branch: string, options?: RequestControlOptions, includeTraining?: boolean): Promise<ItemInsights>;
   get_catalog_mapping_health?(
@@ -137,6 +144,10 @@ export interface OrduraApiClient {
     params: PartnerScorecardQueryParams,
     options?: RequestControlOptions,
   ): Promise<PartnerCommercialScorecardResponse>;
+  get_daypart_insights?(
+    params: DaypartInsightsQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<BranchDaypartInsightsResponse>;
   readonly mode: DataMode;
 
   /* Health */

@@ -1,6 +1,6 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `67` total operations: `2` operational probes + `65` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `68` total operations: `2` operational probes + `66` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–015` (`e1f23d441515`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `65` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 65`) | `67` | Yes |
+| `functional_business_routes` | Functional Business APIs | `66` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 66`) | `68` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -130,6 +130,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `GET` | `/api/v1/catalog/sync/reconcile/runs` | Outbound Sync S6 (`ADR-007`) | Bearer Access JWT | Tenant-scoped RLS | Active tenant users | List recent partner reconciliation run audit records |
 | `GET` | `/api/v1/catalog/mapping-health` | Catalog Mapping Health (`IE-CAT-001` / `OAD-07` Resolved) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Per-branch, per-partner targeted active item mapping coverage and unmapped active items list |
 | `GET` | `/api/v1/insights/partner-scorecard` | Partner Scorecard & Aging (`IE-PAR-001..003`) | Bearer Access JWT (`settlements.read`) | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, authorized `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Decimal partner commercial comparison (sales ex-delivery, estimated net, cancellation rate, AOV, drivers) and real unsettled balance aging |
+| `GET` | `/api/v1/insights/dayparts` | Daypart Forecast & Channels (`IE-DF-003/004`) | Bearer Access JWT (`orders.read`) | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, authorized `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | `Asia/Aden` 5-daypart `SeasonalNaive(7)` demand forecast (`MAE`/`WAPE`, `INACTIVE_WINDOW`/`INSUFFICIENT_DATA`, top items) and same-branch same-window partner channel demand comparison |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

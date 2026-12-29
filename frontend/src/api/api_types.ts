@@ -62,6 +62,14 @@ export type ScorecardComparisonDriverDTO =
   components["schemas"]["ScorecardComparisonDriverDTO"];
 export type PartnerCommercialScorecardResponse =
   components["schemas"]["PartnerCommercialScorecardResponse"];
+export type DaypartForecastPointDTO = components["schemas"]["DaypartForecastPointDTO"];
+export type DaypartTopItemDTO = components["schemas"]["DaypartTopItemDTO"];
+export type DaypartForecastWindowDTO = components["schemas"]["DaypartForecastWindowDTO"];
+export type ChannelDaypartMetricDTO = components["schemas"]["ChannelDaypartMetricDTO"];
+export type ChannelDemandMetricDTO = components["schemas"]["ChannelDemandMetricDTO"];
+export type ChannelComparisonSectionDTO = components["schemas"]["ChannelComparisonSectionDTO"];
+export type BranchDaypartInsightsResponse =
+  components["schemas"]["BranchDaypartInsightsResponse"];
 
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<

@@ -626,6 +626,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/dayparts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get branch-scoped Asia/Aden daypart demand forecasts and channel demand comparison
+         * @description Computes 5 standard Asia/Aden operational daypart demand forecasts (MORNING, LUNCH, AFTERNOON, DINNER, LATE_NIGHT) using SeasonalNaive(7) with out-of-sample MAE/WAPE (never MAPE), explicit INACTIVE_WINDOW / INSUFFICIENT_DATA abstention, top items per daypart, and same-branch same-window delivery channel demand comparison. Strictly restricted to RESTAURANT_ADMIN and authorized BRANCH_SUPERVISOR with orders.read; CASHIER and PLATFORM_SUPER_ADMIN receive 403 Forbidden.
+         */
+        get: operations["daypart_insights_api_v1_insights_dayparts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights/items": {
         parameters: {
             query?: never;
@@ -1184,6 +1204,61 @@ export interface components {
             /** Branch Ids */
             branch_ids?: string[];
         };
+        /** BranchDaypartInsightsResponse */
+        BranchDaypartInsightsResponse: {
+            /**
+             * Baseline Model
+             * @default SeasonalNaive(7)
+             */
+            baseline_model: string;
+            /** Branch Code */
+            branch_code: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            channel_comparison: components["schemas"]["ChannelComparisonSectionDTO"];
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "live" | "combined_training";
+            /** Dayparts */
+            dayparts: components["schemas"]["DaypartForecastWindowDTO"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** History Days */
+            history_days: number;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Is Training Overlay */
+            is_training_overlay: boolean;
+            /**
+             * Operating Hours Source
+             * @default OBSERVED_ORDERS
+             * @constant
+             */
+            operating_hours_source: "OBSERVED_ORDERS";
+            /**
+             * Timezone
+             * @default Asia/Aden
+             */
+            timezone: string;
+            /** Total Eligible Orders */
+            total_eligible_orders: number;
+            /** Window End */
+            window_end: string;
+            /** Window Start */
+            window_start: string;
+        };
         /** BranchItemInsightsResponse */
         BranchItemInsightsResponse: {
             /** Data Freshness At */
@@ -1397,6 +1472,67 @@ export interface components {
             /** Total Unmapped Pairs */
             total_unmapped_pairs: number;
         };
+        /** ChannelComparisonSectionDTO */
+        ChannelComparisonSectionDTO: {
+            /** Active Partners Count */
+            active_partners_count: number;
+            /** Channels */
+            channels: components["schemas"]["ChannelDemandMetricDTO"][];
+            /** Comparison Available */
+            comparison_available: boolean;
+            /** Comparison Insufficient Reason */
+            comparison_insufficient_reason?: string | null;
+            /** Summary Insights Ar */
+            summary_insights_ar: string[];
+            /** Total Eligible Orders */
+            total_eligible_orders: number;
+        };
+        /** ChannelDaypartMetricDTO */
+        ChannelDaypartMetricDTO: {
+            /** Avg Daily Orders */
+            avg_daily_orders: number;
+            /** Daypart Channel Share Pct */
+            daypart_channel_share_pct: number;
+            /**
+             * Daypart Code
+             * @enum {string}
+             */
+            daypart_code: "MORNING" | "LUNCH" | "AFTERNOON" | "DINNER" | "LATE_NIGHT";
+            /** Label Ar */
+            label_ar: string;
+            /** Orders Count */
+            orders_count: number;
+            /** Partner Daypart Share Pct */
+            partner_daypart_share_pct: number;
+        };
+        /** ChannelDemandMetricDTO */
+        ChannelDemandMetricDTO: {
+            /** Active Days Count */
+            active_days_count: number;
+            /** Avg Active Day Orders */
+            avg_active_day_orders: number;
+            /** Avg Daily Orders */
+            avg_daily_orders: number;
+            /** Daypart Breakdown */
+            daypart_breakdown: components["schemas"]["ChannelDaypartMetricDTO"][];
+            /** Order Share Pct */
+            order_share_pct: number;
+            /** Orders Count */
+            orders_count: number;
+            /**
+             * Partner Integration Id
+             * Format: uuid
+             */
+            partner_integration_id: string;
+            /** Partner Name */
+            partner_name: string;
+            /** Partner Source Code */
+            partner_source_code: string;
+            /** Peak Daypart Code */
+            peak_daypart_code?: ("MORNING" | "LUNCH" | "AFTERNOON" | "DINNER" | "LATE_NIGHT") | null;
+            /** Peak Daypart Label Ar */
+            peak_daypart_label_ar?: string | null;
+        };
         /** CreateMenuCategoryRequest */
         CreateMenuCategoryRequest: {
             /**
@@ -1558,6 +1694,102 @@ export interface components {
             connected: boolean;
             /** Details */
             details: string;
+        };
+        /** DaypartForecastPointDTO */
+        DaypartForecastPointDTO: {
+            /** Forecast Date */
+            forecast_date: string;
+            /** Is Yemen Weekend */
+            is_yemen_weekend: boolean;
+            /** Predicted Orders */
+            predicted_orders: number;
+        };
+        /** DaypartForecastWindowDTO */
+        DaypartForecastWindowDTO: {
+            /** Active Days Count */
+            active_days_count: number;
+            /**
+             * Confidence Level
+             * @enum {string}
+             */
+            confidence_level: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
+            /** Daily Forecast */
+            daily_forecast: components["schemas"]["DaypartForecastPointDTO"][];
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Daypart Code
+             * @enum {string}
+             */
+            daypart_code: "MORNING" | "LUNCH" | "AFTERNOON" | "DINNER" | "LATE_NIGHT";
+            /** End Hour Local */
+            end_hour_local: number;
+            /**
+             * Evaluated Points
+             * @default 0
+             */
+            evaluated_points: number;
+            /** Horizon Forecast Total */
+            horizon_forecast_total?: number | null;
+            /** Insufficient Data Reason */
+            insufficient_data_reason?: string | null;
+            /** Label Ar */
+            label_ar: string;
+            /** Mae */
+            mae?: number | null;
+            /** Model Name */
+            model_name: string;
+            /** Next Day Forecast */
+            next_day_forecast?: number | null;
+            /** Observed Order Share Pct */
+            observed_order_share_pct: number;
+            /** Observed Orders Count */
+            observed_orders_count: number;
+            /** Seven Day Forecast Total */
+            seven_day_forecast_total?: number | null;
+            /** Start Hour Local */
+            start_hour_local: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OK" | "INSUFFICIENT_DATA" | "INACTIVE_WINDOW";
+            /** Top Items */
+            top_items: components["schemas"]["DaypartTopItemDTO"][];
+            /** Wape */
+            wape?: number | null;
+            /** Window Label Local */
+            window_label_local: string;
+        };
+        /** DaypartTopItemDTO */
+        DaypartTopItemDTO: {
+            /** Active Days */
+            active_days: number;
+            /** Category */
+            category?: string | null;
+            /** Horizon Forecast Total */
+            horizon_forecast_total?: number | null;
+            /** Insufficient Data Reason */
+            insufficient_data_reason?: string | null;
+            /** Mae */
+            mae?: number | null;
+            /** Name */
+            name: string;
+            /** Next Day Forecast */
+            next_day_forecast?: number | null;
+            /** Observed Quantity */
+            observed_quantity: number;
+            /** Seven Day Forecast Total */
+            seven_day_forecast_total?: number | null;
+            /** Sku */
+            sku: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OK" | "INSUFFICIENT_DATA";
+            /** Wape */
+            wape?: number | null;
         };
         /** EffectivePermissionsResponse */
         EffectivePermissionsResponse: {
@@ -5014,6 +5246,61 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    daypart_insights_api_v1_insights_dayparts_get: {
+        parameters: {
+            query: {
+                /** @description Target active branch UUID within authenticated tenant. */
+                branch_id: string;
+                /** @description Forecast horizon in days (1..14, default 7). */
+                horizon_days?: number;
+                /** @description Optional read-only training overlay for authorized Sanaa training admins. */
+                include_training?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchDaypartInsightsResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER / PLATFORM_SUPER_ADMIN) or missing orders.read on branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid branch_id, horizon_days, or branch exceeds interactive capacity. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Analytics busy; retry after short delay. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

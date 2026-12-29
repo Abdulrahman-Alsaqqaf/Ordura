@@ -189,7 +189,7 @@ def _send_partner_a(
                 "revision_seq": rev,
                 "placed_at": b_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "status": "ORDER_CREATED",
-                "currency": "SAR",
+                "currency": "YER",
                 "totals": {
                     "total": "62.000",
                     "subtotal": "54.000",
@@ -245,7 +245,7 @@ def _send_partner_b(secret: str, store_id: str, ref: str) -> str:
         "state_code": "10_NEW",
         "created_local_time": placed_local,
         "last_modified_local_time": placed_local,
-        "currency_code": "SAR",
+        "currency_code": "YER",
         "grand_total": "45.000",
         "items_subtotal": "38.000",
         "promo_discount": "0.000",

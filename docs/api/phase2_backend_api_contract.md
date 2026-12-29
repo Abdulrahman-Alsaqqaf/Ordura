@@ -17,7 +17,7 @@
    - Query filter bounds (`placed_from`, `placed_to`) **MUST** include an explicit timezone offset (e.g., `Z` or `+03:00`); naive timestamps without offset are rejected with **`422 Unprocessable Entity`**.
 3. **Monetary Representation (`NUMERIC(14, 3)` — `S6-D4`):**
    - All monetary fields (`total_amount`, `subtotal_amount`, `discount_total`, `delivery_fee`, `tax_total`, `unit_price`, `line_total`) preserve exact `Decimal` precision and serialize in JSON strictly as **fixed 3-decimal strings** (e.g., `"95.500"`, `"0.000"`), or `null` when optional and absent. Binary floating-point values are never emitted.
-   - `currency` is always a trimmed 3-letter uppercase ISO-4217 code (`^[A-Z]{3}$`, e.g., `"SAR"`).
+   - `currency` is always a trimmed 3-letter uppercase ISO-4217 code (`^[A-Z]{3}$`, default `"YER"` per `CONF-07`, e.g., `"YER"`).
 4. **Strict Non-Disclosure Exclusions:**
    - The following fields are **NEVER** exposed by any HTTP endpoint:
      - `raw_payload` (raw partner webhook bytes)
@@ -425,7 +425,7 @@ Returns a paginated list of canonical orders (`PaginatedResponse[OrderSummaryDTO
       "placed_at": "2026-12-07T11:29:45Z",
       "status_event_time": "2026-12-07T11:35:00Z",
       "updated_at": "2026-12-07T11:35:02Z",
-      "currency": "SAR",
+      "currency": "YER",
       "total_amount": "95.500",
       "delivery_fee": "10.000",
       "items_count": 1,
@@ -467,7 +467,7 @@ Returns complete canonical details for a single order including current line ite
   "placed_at": "2026-12-07T11:29:45Z",
   "status_event_time": "2026-12-07T11:35:00Z",
   "updated_at": "2026-12-07T11:35:02Z",
-  "currency": "SAR",
+  "currency": "YER",
   "total_amount": "95.500",
   "items_count": 1,
   "has_quality_warning": false,

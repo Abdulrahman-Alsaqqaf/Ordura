@@ -38,3 +38,9 @@ jobs:
 
       - name: Check Canonical API Inventory
         run: python scripts/check_api_inventory.py
+
+      - name: Check OpenAPI 3.1 Snapshot Parity
+        run: python scripts/check_openapi_contract.py --check
+
+      - name: Run OpenAPI Contract Parity Unit Tests
+        run: python -m pytest --noconftest tests/test_openapi_contract_parity.py -v

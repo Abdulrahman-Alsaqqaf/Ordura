@@ -125,7 +125,7 @@ def _send_partner_a(secret: str, store_id: str, ref: str, total: str, subtotal: 
         "envelope": {"event_id": f"evt-{uuid.uuid4().hex}", "event_type": "ORDER_CREATED", "occurred_at": occ_iso, "channel": "delivery_app", "locale": "ar-SA"},
         "merchant": {"store_id": store_id, "brand_tag": "S4_VERIFY", "platform_region": "SA"},
         "order": {
-            "order_ref": ref, "revision_seq": 1, "placed_at": occ_iso, "status": "ORDER_CREATED", "currency": "SAR",
+            "order_ref": ref, "revision_seq": 1, "placed_at": occ_iso, "status": "ORDER_CREATED", "currency": "YER",
             "totals": {"total": total, "subtotal": subtotal, "discount": "0.000", "delivery_fee": "8.000", "tax": "0.000"},
             "lines": [{"line_no": 1, "external_item_id": "SKU-S4", "item_name": "Kabsa", "unit_price": subtotal, "quantity": 1, "line_total": subtotal}],
             "fulfillment_mode": "DELIVERY", "is_scheduled": False,
@@ -307,7 +307,7 @@ def main() -> None:
                 headers=_hdr(adm_tok),
                 json={
                     "branch_id": br_a, "integration_id": int_a, "period_type": "BIWEEKLY_15D",
-                    "period_start": p_start, "period_end": p_end, "currency": "SAR",
+                    "period_start": p_start, "period_end": p_end, "currency": "YER",
                     "partner_deductions_amount": "12.300", "manual_adjustment_amount": "0.000",
                     "notes": "Biweekly race test", "idempotency_key": idem,
                 },
@@ -337,7 +337,7 @@ def main() -> None:
 
         c_body = {
             "branch_id": br_a, "integration_id": int_a, "period_type": "MONTHLY",
-            "period_start": p_start, "period_end": p_end, "currency": "SAR",
+            "period_start": p_start, "period_end": p_end, "currency": "YER",
             "partner_deductions_amount": "10.300", "manual_adjustment_amount": "0.000",
             "notes": "Monthly settlement", "idempotency_key": "s4-monthly-idem",
         }

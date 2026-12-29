@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify Generated OpenAPI TypeScript Types
+        run: npm run check:types
+
       - name: TypeScript typecheck
         run: npm run typecheck
 

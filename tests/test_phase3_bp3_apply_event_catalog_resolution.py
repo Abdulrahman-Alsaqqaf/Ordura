@@ -1366,7 +1366,7 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
         assert _sha256_upper(REPO_ROOT / rel_path) == expected_sha, f"Frozen file modified: {rel_path}"
     assert _sha256_upper(REPO_ROOT / APPROVED_PLAN_PATH) == APPROVED_PLAN_SHA256
     mig_files = {p.name for p in (REPO_ROOT / "alembic/versions").glob("*.py")}
-    assert len(mig_files) == 14
+    assert len(mig_files) == 15
     assert {
         "2026_12_26_0001-c3d4e5f60707_007_dynamic_permissions.py",
         "2026_12_26_0002-d4e5f6070808_008_cashier_order_operations_lifecycle.py",
@@ -1376,6 +1376,7 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
         "2026_12_26_0006-b8c90a111212_012_outbound_catalog_sync.py",
         "2026_12_26_0007-c9d01b221313_013_order_status_outbox_and_catalog_metadata.py",
         "2026_12_29_0001-d0e12c331414_014_settlement_agreements.py",
+        "2026_12_29_0002-e1f23d441515_015_hardening_trigger_search_paths.py",
     }.issubset(mig_files)
 
     # 6. `conftest.py` offline test registration check (F-14)

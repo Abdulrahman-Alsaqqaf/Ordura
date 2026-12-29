@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Clock,
   FileWarning,
+  Printer,
   RefreshCw,
   ShieldAlert,
 } from "lucide-react";
@@ -26,6 +27,10 @@ import {
 } from "@/features/orders/use_orders_queries";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
+import {
+  build_order_detail_print_html,
+  open_and_print_html,
+} from "@/lib/print_document";
 
 interface OrderDetailLocationState {
   readonly returnSearch?: string;
@@ -212,16 +217,32 @@ export function OrderDetailPage() {
           </Link>
         </Button>
 
-        <Button
-          variant="outline"
-          size="sm"
-          isLoading={isRefreshing}
-          onClick={handleRefreshAll}
-          className="min-h-[38px]"
-        >
-          {!isRefreshing ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
-          {isRefreshing ? "جارٍ التحديث..." : "تحديث"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              open_and_print_html(
+                build_order_detail_print_html(order, historyQuery.data ?? []),
+              )
+            }
+            className="min-h-[38px]"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            طباعة / PDF
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={isRefreshing}
+            onClick={handleRefreshAll}
+            className="min-h-[38px]"
+          >
+            {!isRefreshing ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
+            {isRefreshing ? "جارٍ التحديث..." : "تحديث"}
+          </Button>
+        </div>
       </div>
 
       {/* Calm Commercial Order Header */}

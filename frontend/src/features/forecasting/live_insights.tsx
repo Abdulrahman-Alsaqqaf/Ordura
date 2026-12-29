@@ -1,10 +1,13 @@
+import { Printer } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { trainingSlug } from "./connected_history";
 import { useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
 
 const labels: Record<string, string> = {
   STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
@@ -58,8 +61,34 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   if (branches.isPending) return <p role="status">جارٍ تحميل الفروع…</p>;
   if (!branch) return <p role="status">لا يوجد فرع نشط متاح لحسابك.</p>;
   const data = report.data;
+  const pageTitle = analytics ? "تحليل الأصناف" : "التنبؤ بالطلب";
   return <div className="space-y-4">
-    <h1 className="text-xl font-bold">{analytics ? "تحليل الأصناف" : "التنبؤ بالطلب"}</h1>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h1 className="text-xl font-bold">{pageTitle}</h1>
+      {data && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            open_and_print_html(
+              build_insights_print_html({
+                title: pageTitle,
+                branchName: branch.name,
+                through: data.through,
+                orders: data.orders,
+                sourceLabel: combined ? "السجل المشترك (تدريب + متصل)" : "مبيعات الكاشير المتصلة",
+                categoryLabels: labels,
+                items: data.items,
+              }),
+            )
+          }
+        >
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          طباعة / PDF
+        </Button>
+      )}
+    </div>
     <label className="grid max-w-sm gap-1">الفرع
       <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
         {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}

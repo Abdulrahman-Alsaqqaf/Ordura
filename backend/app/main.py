@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +8,52 @@ from backend.app.api.router import api_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.core.config import Settings, settings, validate_production_fail_closed
 from backend.app.core.database import engine
+
+
+class SecurityHeadersMiddleware:
+    """Pure ASGI middleware attaching baseline HTTP security headers without buffering."""
+
+    def __init__(self, app: Any, *, is_production: bool) -> None:
+        self._app = app
+        self._is_production = is_production
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self._app(scope, receive, send)
+            return
+
+        path = str(scope.get("path", ""))
+        sensitive_no_store = (
+            path.startswith("/api/v1/auth")
+            or path.startswith("/api/v1/ingest")
+            or path.startswith("/api/v1/settlements")
+        )
+
+        async def _send_with_headers(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                headers: list[tuple[bytes, bytes]] = list(message.get("headers") or [])
+                existing = {k.lower() for k, _ in headers}
+
+                def _add(name: bytes, value: bytes) -> None:
+                    if name.lower() not in existing:
+                        headers.append((name, value))
+                        existing.add(name.lower())
+
+                _add(b"x-content-type-options", b"nosniff")
+                _add(b"x-frame-options", b"DENY")
+                _add(b"referrer-policy", b"strict-origin-when-cross-origin")
+                _add(b"permissions-policy", b"camera=(), microphone=(), geolocation=()")
+                if sensitive_no_store:
+                    _add(b"cache-control", b"no-store")
+                if self._is_production:
+                    _add(
+                        b"strict-transport-security",
+                        b"max-age=31536000; includeSubDomains",
+                    )
+                message["headers"] = headers
+            await send(message)
+
+        await self._app(scope, receive, _send_with_headers)
 
 
 @asynccontextmanager
@@ -29,18 +75,26 @@ async def lifespan(app: FastAPI):
 
 
 def create_application(settings_obj: Optional[Settings] = None) -> FastAPI:
-    """FastAPI application factory with fail-closed security config and explicit CORS."""
+    """FastAPI application factory with fail-closed security config, headers, and explicit CORS."""
     active_settings = settings_obj if settings_obj is not None else settings
     validate_production_fail_closed(active_settings)
+    is_prod = active_settings.ENVIRONMENT == "production"
 
     app = FastAPI(
         title=active_settings.PROJECT_NAME,
         version="0.1.0",
         description="ORDURA - Order Data Integration & Analytics Platform for Multi-Delivery Restaurants",
-        debug=active_settings.DEBUG,
+        debug=False if is_prod else active_settings.DEBUG,
+        # Disable interactive OpenAPI/Swagger surfaces strictly in production
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
         lifespan=lifespan,
     )
     app.state.settings = active_settings
+
+    # Baseline HTTP security headers (HSTS enabled strictly in production)
+    app.add_middleware(SecurityHeadersMiddleware, is_production=is_prod)
 
     # Explicit Origin allowlist unified with Auth Origin checks (NEVER '*' with credentials)
     app.add_middleware(

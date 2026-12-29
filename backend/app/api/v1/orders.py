@@ -101,6 +101,7 @@ def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]
     },
 )
 async def list_orders(
+    include_training: bool = Query(False),
     principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: OrderQueryService = Depends(get_order_query_service),
@@ -185,6 +186,8 @@ async def list_orders(
         ) from None
 
     try:
+        if include_training and principal.role == "RESTAURANT_ADMIN":
+            return await service.list_orders(db, principal, filters, include_training=True)
         return await service.list_orders(db, principal, filters)
     except BranchAccessDeniedError as exc:
         raise HTTPException(

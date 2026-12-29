@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   Table2,
 } from "lucide-react";
+import { trainingSlug } from "@/features/forecasting/connected_history";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { is_api_error } from "@/api/api_error";
@@ -104,14 +105,19 @@ export function OrdersListPage() {
 
   const branchesQuery = use_branches_query();
   const integrationsQuery = use_active_integrations_query();
-  const ordersQuery = use_orders_list_query(apiQuery, dateRangeError === null);
+  const training = !!trainingSlug(user);
+  const connectedOnly = searchParams.get("source") === "connected";
+  const ordersQuery = use_orders_list_query(training && !connectedOnly
+    ? { ...apiQuery, include_training: true } : apiQuery, dateRangeError === null);
 
   const updateFilters = (patch: Partial<OrdersFilterState>) => {
     const nextState: OrdersFilterState = {
       ...filters,
       ...patch,
     };
-    setSearchParams(serialize_orders_filter_state(nextState));
+    const params = serialize_orders_filter_state(nextState);
+    if (connectedOnly) params.set("source", "connected");
+    setSearchParams(params);
   };
 
   const resetFilters = () => {
@@ -144,6 +150,15 @@ export function OrdersListPage() {
         <p className="m-0 text-sm text-[var(--color-text-secondary)]">
           متابعة الطلبات المستقبَلة من شركات التوصيل وتصفيتها. للقراءة فقط.
         </p>
+        {training && <label className="flex items-center gap-2 py-2 text-sm">
+          <input type="checkbox" checked={connectedOnly} onChange={event => {
+            const params = serialize_orders_filter_state({ ...filters, page: 1 });
+            if (event.target.checked) params.set("source", "connected");
+            setSearchParams(params);
+          }} />
+          عرض الطلبات المتصلة فقط
+          {!connectedOnly && <span>· يشمل السجل طلبات التدريب المسلّمة (SIM)</span>}
+        </label>}
       </header>
 
       {/* Zero-Branch Supervisor Notice */}

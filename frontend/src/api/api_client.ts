@@ -99,7 +99,7 @@ export interface ItemInsights {
 }
 
 export interface OrduraApiClient {
-  get_item_insights?(branch: string, options?: RequestControlOptions): Promise<ItemInsights>;
+  get_item_insights?(branch: string, options?: RequestControlOptions, includeTraining?: boolean): Promise<ItemInsights>;
   readonly mode: DataMode;
 
   /* Health */

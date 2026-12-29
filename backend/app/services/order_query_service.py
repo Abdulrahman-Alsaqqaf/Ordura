@@ -47,6 +47,7 @@ from backend.app.core.rls import (
     set_tenant_context,
     switch_to_app_role,
 )
+from backend.app.services import training_history as training
 from backend.app.models.branch import Branch
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.order_models import Order, OrderItem, OrderStatusHistory
@@ -285,6 +286,7 @@ class OrderQueryService:
         filters: Optional[OrderListFilterParams] = None,
         *,
         verify_role: bool = False,
+        include_training: bool = False,
     ) -> PaginatedResponse[OrderSummaryDTO]:
         """
         Returns paginated, filtered, deterministically sorted `OrderSummaryDTO` records
@@ -371,6 +373,12 @@ class OrderQueryService:
             .where(*predicates)
         )
         total = int((await db.execute(count_stmt)).scalar_one() or 0)
+        scope = await training.scope(db, principal, effective_filters.branch_id) if include_training else None
+        archive = []
+        if scope:
+            archive = [r for r in training.samples(principal.tenant_id).values()
+                       if training.matches(r, scope[1], effective_filters)]
+        total += len(archive)
         total_pages = math.ceil(total / effective_filters.page_size) if total > 0 else 0
         offset = (effective_filters.page - 1) * effective_filters.page_size
 
@@ -406,6 +414,8 @@ class OrderQueryService:
             .label("items_count")
         )
 
+        # At most len(archive) live rows can move past the requested page.
+        live_start = max(0, offset - len(archive))
         page_stmt = (
             select(
                 Order.id.label("id"),
@@ -435,12 +445,19 @@ class OrderQueryService:
             .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
             .where(*predicates)
             .order_by(*order_by_clauses)
-            .limit(effective_filters.page_size)
-            .offset(offset)
+            .limit(offset - live_start + effective_filters.page_size)
+            .offset(live_start)
         )
 
         rows = (await db.execute(page_stmt)).mappings().all()
         items = tuple(_row_to_order_summary_dto(row) for row in rows)
+        if archive:
+            merged = [*items, *archive]
+            merged.sort(key=lambda r: (getattr(r, effective_filters.sort_by), r.id),
+                        reverse=effective_filters.sort_order == "desc")
+            first = offset - live_start
+            items = tuple(training.summary(r, scope) if isinstance(r, training.Sample) else r
+                          for r in merged[first:first + effective_filters.page_size])
         return PaginatedResponse[OrderSummaryDTO](
             items=items,
             total=total,
@@ -511,6 +528,10 @@ class OrderQueryService:
 
         order_row = (await db.execute(order_stmt)).mappings().one_or_none()
         if order_row is None:
+            if order_id.version == 5:
+                scope = await training.scope(db, principal)
+                if scope and (row := training.samples(principal.tenant_id).get(order_id)):
+                    return training.detail(row, scope)
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
         if (
@@ -564,6 +585,10 @@ class OrderQueryService:
         )
         scope_row = (await db.execute(scope_stmt)).mappings().one_or_none()
         if scope_row is None:
+            if order_id.version == 5:
+                scope = await training.scope(db, principal)
+                if scope and (row := training.samples(principal.tenant_id).get(order_id)):
+                    return training.history(row)
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
         if (

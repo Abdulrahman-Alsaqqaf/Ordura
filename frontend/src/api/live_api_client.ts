@@ -144,9 +144,9 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.logout();
   }
 
-  get_item_insights(branch: string, options?: RequestControlOptions) {
+  get_item_insights(branch: string, options?: RequestControlOptions, includeTraining = false) {
     return this.http.request<import("./api_client").ItemInsights>("/api/v1/insights/items", {
-      method: "GET", query: { branch_id: branch }, signal: options?.signal,
+      method: "GET", query: { branch_id: branch, ...(includeTraining && {include_training: true}) }, signal: options?.signal,
     });
   }
 

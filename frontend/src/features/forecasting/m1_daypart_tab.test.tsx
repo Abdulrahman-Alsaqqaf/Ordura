@@ -827,7 +827,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(screen.getByTestId("insights-source-badge")).not.toHaveTextContent(
       "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)",
     );
-    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+    expect(await screen.findByTestId("forecast-quality-source-badge")).toHaveTextContent(
       "اختيار المصدر: سجل مشترك",
     );
     const scopeFailNotice = screen.getByTestId("combined-reconciliation-notice");
@@ -894,10 +894,10 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(await screen.findByTestId("insights-source-badge")).toHaveTextContent(
       "اختيار المصدر: سجل مشترك",
     );
-    expect(validOverlapSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), true);
-    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+    expect(await screen.findByTestId("forecast-quality-source-badge")).toHaveTextContent(
       "اختيار المصدر: سجل مشترك",
     );
+    expect(validOverlapSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), true);
     expect(screen.getByTestId("combined-reconciliation-notice")).toHaveTextContent(
       "فصل زمني غير متداخل",
     );
@@ -928,10 +928,10 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       </AppProviders>,
     );
     expect(await screen.findByTestId("insights-source-badge")).toHaveTextContent("بيانات حية متصلة");
-    expect(connectedSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), false);
-    expect(screen.getByTestId("forecast-quality-source-badge")).toHaveTextContent(
+    expect(await screen.findByTestId("forecast-quality-source-badge")).toHaveTextContent(
       "بيانات حية متصلة",
     );
+    expect(connectedSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), false);
     expect(screen.queryByTestId("combined-reconciliation-notice")).not.toBeInTheDocument();
     expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
       "7 طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.",

@@ -369,3 +369,67 @@ def test_http_endpoints_forbid_cashier_with_403_and_enforce_branch_scope() -> No
         fastapi_app.dependency_overrides.clear()
 
     assert app_engine_proxy.is_initialized is False
+
+
+def test_item_insights_abstains_on_expired_archive_and_deduplicates_overlapping_live_dates() -> None:
+    """Verifies item insights abstains when static archive is stale and avoids Live+SIM double counting."""
+    from backend.app.api.v1.item_insights import _analyze
+    from backend.app.services import training_history as training
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    archive = list(training.samples(uuid.UUID(tid_str)).values())
+    branch = {"name": "سعوان", "code": "SANAA-01", "city": "صنعاء"}
+
+    # 1. Expired training archive with ZERO live orders after 2026-12-28 -> abstains with INSUFFICIENT_DATA
+    stale_report = _analyze(
+        [],
+        tid_str,
+        bid_str,
+        branch,
+        date(2026, 7, 4),
+        date(2026, 12, 30),
+        archive,
+        training_archive_end=date(2026, 12, 28),
+    )
+    assert stale_report["evaluation"]["status"] == "INSUFFICIENT_DATA"
+    assert stale_report["evaluation"]["confidence_level"] == "INSUFFICIENT_DATA"
+    assert "2026-12-28" in (stale_report["evaluation"]["insufficient_data_reason"] or "")
+    assert all(item["daily"] == [] for item in stale_report["items"])
+
+    # 2. Live order on 2026-12-28 supersedes SIM on 2026-12-28 (zero double counting)
+    dec28_sim_count = sum(
+        1
+        for r in archive
+        if r.placed_at.astimezone(timezone(timedelta(hours=3))).date() == date(2026, 12, 28)
+    )
+    assert dec28_sim_count > 0
+    live_rows = [
+        {
+            "id": uuid.uuid4(),
+            "placed_at": datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc),
+            "source_id": uuid.uuid4(),
+            "integration_id": uuid.uuid4(),
+            "status": "DELIVERED",
+            "line_id": uuid.uuid4(),
+            "line_no": 1,
+            "quantity": 2,
+            "unit_price": Decimal("1200.000"),
+            "line_total": Decimal("2400.000"),
+            "menu_id": uuid.uuid4(),
+            "internal_sku": "CHICKEN-BROAST",
+            "canonical_name_ar": "بروست دجاج",
+            "category": "البروست",
+        }
+    ]
+    merged_report = _analyze(
+        live_rows,
+        tid_str,
+        bid_str,
+        branch,
+        date(2026, 7, 2),
+        date(2026, 12, 28),
+        archive,
+        training_archive_end=date(2026, 12, 28),
+    )
+    assert merged_report["orders"] == len(archive) - dec28_sim_count + 1

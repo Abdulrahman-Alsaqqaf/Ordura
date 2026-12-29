@@ -19,6 +19,8 @@ from backend.app.services.order_query_service import OrderQueryService, OrderNot
 
 
 async def check():
+    start_d, end_d = training.archive_date_bounds()
+    assert (start_d, end_d) == (date(2026, 7, 2), date(2026, 12, 28))
     seen = set()
     service = OrderQueryService()
     for tid, (slug, bid) in training.SCOPES.items():

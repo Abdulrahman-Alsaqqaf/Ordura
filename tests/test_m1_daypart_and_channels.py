@@ -442,12 +442,342 @@ async def test_daypart_service_sql_compiles_postgresql_zero_deprecation_and_filt
     assert "integrations.tenant_id =" in compiled_sqls[1]
     assert "branch_partner_mappings.branch_id =" in compiled_sqls[1]
 
-    # Q3: Orders filtered by tenant_id, branch_id, non-cancelled, HANDED_TO_COURIER
+    # Q3: Orders filtered by tenant_id, branch_id, active integration_id, non-cancelled, HANDED_TO_COURIER
     assert "orders.tenant_id =" in compiled_sqls[2]
     assert "orders.branch_id =" in compiled_sqls[2]
+    assert "orders.integration_id IN" in compiled_sqls[2]
     assert "order_operations_states.operational_status =" in compiled_sqls[2]
+    # Multi-currency preserved (NO hardcoded currency='YER' filter on daypart order counts)
+    assert "orders.currency =" not in compiled_sqls[2]
 
-    # Q4: OrderItems + MenuItems filtered by tenant_id & orders.branch_id
+    # Q4: OrderItems + MenuItems filtered by tenant_id, orders.branch_id, active integration_id
     assert "order_items.tenant_id =" in compiled_sqls[3]
     assert "orders.branch_id =" in compiled_sqls[3]
+    assert "orders.integration_id IN" in compiled_sqls[3]
     assert "menu_items.tenant_id =" in compiled_sqls[3]
+
+
+def test_sanaa_historical_synthetic_archive_integrity_unchanged_and_not_auto_extended() -> None:
+    """Verifies immutable Sanaa synthetic dataset counts, bounds, and SIM identity."""
+    from backend.app.services import training_history as training
+
+    start_d, end_d = training.archive_date_bounds()
+    assert start_d == date(2026, 7, 2)
+    assert end_d == date(2026, 12, 28)
+    assert (end_d - start_d).days + 1 == 180
+    assert len(training.SCOPES) == 7
+
+    total_orders = 0
+    total_skus = 0
+    for tid_str in training.SCOPES:
+        rows = training.samples(uuid.UUID(tid_str))
+        total_orders += len(rows)
+        skus_in_rest: set[str] = set()
+        for row in rows.values():
+            assert row.external_order_id.startswith("SIM-")
+            local_d = to_aden_datetime(row.placed_at).date()
+            assert start_d <= local_d <= end_d
+            for item_meta, _qty in row.lines:
+                skus_in_rest.add(item_meta["sku"])
+        total_skus += len(skus_in_rest)
+
+    assert total_orders == 21555
+    assert total_skus == 43
+
+
+def test_daypart_abstains_on_stale_history_and_expired_training_overlay_never_zero_ok() -> None:
+    """Prevents misleading 0.0 forecasts with status='OK' when recent 7d activity is absent."""
+    tid, bid = uuid.uuid4(), uuid.uuid4()
+    int_a, int_b = uuid.uuid4(), uuid.uuid4()
+    channels = [
+        DaypartChannelInfo(int_a, "mock_partner_a", "وصّلي"),
+        DaypartChannelInfo(int_b, "mock_partner_b", "لقمة"),
+    ]
+
+    # Build 60 days of steady LUNCH activity ending 2026-12-28
+    archive_start = date(2026, 10, 30)
+    archive_end = date(2026, 12, 28)
+    orders: list[DaypartOrderSample] = []
+    for idx in range(60):
+        d = archive_start + timedelta(days=idx)
+        placed = datetime(d.year, d.month, d.day, 13, 0, tzinfo=ADEN).astimezone(timezone.utc)
+        orders.append(
+            DaypartOrderSample(
+                order_id=f"sim-{idx}",
+                integration_id=int_a if idx % 2 == 0 else int_b,
+                placed_at_utc=placed,
+                lines=(DaypartOrderLineSample("m1", "SKU-1", "بروست", "البروست", 2),),
+            )
+        )
+
+    # Case 1: Combined training overlay evaluated AFTER archive_end (2026-12-30) with zero live data
+    res_expired_training = compute_daypart_and_channel_insights(
+        tenant_id=tid,
+        branch_id=bid,
+        branch_code="SAN-01",
+        branch_name="فرع سعوان",
+        window_start=date(2026, 7, 4),
+        window_end=date(2026, 12, 30),
+        horizon_days=7,
+        channels=channels,
+        orders=orders,
+        data_mode="combined_training",
+        is_training_overlay=True,
+        training_archive_end=archive_end,
+        latest_live_local_date=None,
+    )
+    lunch_exp = next(dp for dp in res_expired_training["dayparts"] if dp["daypart_code"] == "LUNCH")
+    assert lunch_exp["status"] == "INSUFFICIENT_DATA"
+    assert lunch_exp["observed_orders_count"] == 60
+    assert lunch_exp["next_day_forecast"] is None
+    assert lunch_exp["seven_day_forecast_total"] is None
+    assert lunch_exp["daily_forecast"] == []
+    assert "2026-12-28" in (lunch_exp["insufficient_data_reason"] or "")
+    assert lunch_exp["top_items"][0]["status"] == "INSUFFICIENT_DATA"
+    assert lunch_exp["top_items"][0]["next_day_forecast"] is None
+
+    # Case 2: Live-only branch whose last order was 10 days ago -> recent 7d = 0 -> INSUFFICIENT_DATA
+    res_stale_live = compute_daypart_and_channel_insights(
+        tenant_id=tid,
+        branch_id=bid,
+        branch_code="SAN-01",
+        branch_name="فرع سعوان",
+        window_start=date(2026, 7, 12),
+        window_end=date(2027, 1, 7),
+        horizon_days=7,
+        channels=channels,
+        orders=orders,
+        data_mode="live",
+        is_training_overlay=False,
+    )
+    lunch_stale = next(dp for dp in res_stale_live["dayparts"] if dp["daypart_code"] == "LUNCH")
+    assert lunch_stale["status"] == "INSUFFICIENT_DATA"
+    assert lunch_stale["next_day_forecast"] is None
+    assert lunch_stale["daily_forecast"] == []
+    assert "آخر 7 أيام" in (lunch_stale["insufficient_data_reason"] or "")
+
+
+def test_daypart_excludes_unmapped_channels_and_preserves_multi_integration_attribution() -> None:
+    """Guarantees total_eligible_orders == sum(dayparts) == sum(channels), even with multi-integrations."""
+    tid, bid = uuid.uuid4(), uuid.uuid4()
+    int_a1, int_a2, int_b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    unmapped_int = uuid.uuid4()
+    end_d = date(2026, 12, 28)
+    start_d = end_d - timedelta(days=29)
+
+    # Partner A has TWO active integrations mapped to this branch; Partner B has one.
+    channels = [
+        DaypartChannelInfo(int_a1, "mock_partner_a", "وصّلي"),
+        DaypartChannelInfo(int_a2, "mock_partner_a", "وصّلي"),
+        DaypartChannelInfo(int_b, "mock_partner_b", "لقمة"),
+    ]
+    orders: list[DaypartOrderSample] = []
+    for day_idx in range(15):
+        d = end_d - timedelta(days=day_idx)
+        ts_lunch = datetime(d.year, d.month, d.day, 13, 0, tzinfo=ADEN).astimezone(timezone.utc)
+        orders.append(DaypartOrderSample(f"a1-{day_idx}", int_a1, ts_lunch))
+        if day_idx < 10:
+            orders.append(DaypartOrderSample(f"a2-{day_idx}", int_a2, ts_lunch))
+        orders.append(DaypartOrderSample(f"b-{day_idx}", int_b, ts_lunch))
+        # Unmapped / inactive integration order must be excluded cleanly
+        orders.append(DaypartOrderSample(f"orphan-{day_idx}", unmapped_int, ts_lunch))
+
+    res = compute_daypart_and_channel_insights(
+        tenant_id=tid,
+        branch_id=bid,
+        branch_code="SAN-01",
+        branch_name="فرع سعوان",
+        window_start=start_d,
+        window_end=end_d,
+        horizon_days=7,
+        channels=channels,
+        orders=orders,
+        data_mode="live",
+        is_training_overlay=False,
+    )
+
+    assert res["total_eligible_orders"] == 40  # 15 + 10 + 15 (15 orphan orders excluded)
+    assert sum(dp["observed_orders_count"] for dp in res["dayparts"]) == 40
+    cc = res["channel_comparison"]
+    assert cc["total_eligible_orders"] == 40
+    by_integ = {c["partner_integration_id"]: c["orders_count"] for c in cc["channels"]}
+    assert by_integ == {int_a1: 15, int_a2: 10, int_b: 15}
+    assert sum(by_integ.values()) == 40
+    assert round(sum(c["order_share_pct"] for c in cc["channels"]), 1) == 100.0
+    assert any("استبعاد 15 طلبًا" in line for line in cc["summary_insights_ar"])
+
+
+@pytest.mark.asyncio
+async def test_training_scope_enforces_active_integration_and_branch_mapping_and_rejects_multi_active() -> None:
+    """Verifies training.scope() requires active BranchPartnerMapping & Integration and rejects ambiguity."""
+    from backend.app.services import training_history as training
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    tid, bid = uuid.UUID(tid_str), uuid.UUID(bid_str)
+    principal = TenantDashboardPrincipal(
+        user_id=uuid.uuid4(),
+        tenant_id=tid,
+        role="RESTAURANT_ADMIN",
+        email="admin@shaibani.example",
+        assigned_branch_ids=frozenset(),
+    )
+    dialect = postgresql.dialect()
+
+    # 1. Inspect compiled SQL for active BranchPartnerMapping EXISTS & Integration.is_active
+    captured_sql: list[str] = []
+
+    class _MockResult:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def all(self):
+            return self._rows
+
+    class _CaptureScopeDB:
+        def __init__(self, partner_rows):
+            self._partner_rows = partner_rows
+
+        async def scalar(self, stmt):
+            captured_sql.append(str(stmt.compile(dialect=dialect)).replace("\n", " "))
+            return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+        async def execute(self, stmt):
+            captured_sql.append(str(stmt.compile(dialect=dialect)).replace("\n", " "))
+            return _MockResult(self._partner_rows)
+
+    # Case A: Integration exists without BranchPartnerMapping -> query returns only 1 partner -> None
+    db_missing_mapping = _CaptureScopeDB(
+        [SimpleNamespace(code="mock_partner_a", id=uuid.uuid4(), name="وصّلي", integration_id=uuid.uuid4())]
+    )
+    assert await training.scope(db_missing_mapping, principal, bid) is None
+    assert "integrations.is_active IS true" in captured_sql[1]
+    assert "delivery_partners.is_active IS true" in captured_sql[1]
+    assert "EXISTS (SELECT branch_partner_mappings.id" in captured_sql[1]
+    assert "branch_partner_mappings.branch_id =" in captured_sql[1]
+    assert "branch_partner_mappings.is_active IS true" in captured_sql[1]
+
+    # Case B: Multiple active integrations for mock_partner_a on same branch -> fail closed (None)
+    db_multi_active = _CaptureScopeDB(
+        [
+            SimpleNamespace(code="mock_partner_a", id=uuid.uuid4(), name="وصّلي", integration_id=uuid.uuid4()),
+            SimpleNamespace(code="mock_partner_a", id=uuid.uuid4(), name="وصّلي", integration_id=uuid.uuid4()),
+            SimpleNamespace(code="mock_partner_b", id=uuid.uuid4(), name="لقمة", integration_id=uuid.uuid4()),
+        ]
+    )
+    assert await training.scope(db_multi_active, principal, bid) is None
+
+
+@pytest.mark.asyncio
+async def test_daypart_service_live_supersedes_sim_on_overlapping_dates_and_skips_when_unmapped() -> None:
+    """Verifies combined temporal non-duplication (Live supersedes SIM on same day) & no false overlay."""
+    from backend.app.services import training_history as training
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    tid, bid = uuid.UUID(tid_str), uuid.UUID(bid_str)
+    int_a, int_b = uuid.uuid4(), uuid.uuid4()
+    dp_a_id, dp_b_id = uuid.uuid4(), uuid.uuid4()
+
+    principal = TenantDashboardPrincipal(
+        user_id=uuid.uuid4(),
+        tenant_id=tid,
+        role="RESTAURANT_ADMIN",
+        email="admin@shaibani.example",
+        assigned_branch_ids=frozenset(),
+    )
+
+    class _FakeRes:
+        def __init__(self, rows=None, scalar_val=None):
+            self._rows = rows or []
+            self._scalar = scalar_val
+
+        def scalar_one_or_none(self):
+            return self._scalar
+
+        def all(self):
+            return self._rows
+
+    # Case 1: Branch has 0 active mapped channels -> zero orders, live mode, is_training_overlay=False
+    class _UnmappedDB:
+        def __init__(self):
+            self._iter = iter([
+                _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+                _FakeRes(rows=[]),
+            ])
+
+        async def execute(self, stmt, *args, **kwargs):
+            return next(self._iter)
+
+        async def scalar(self, stmt, *args, **kwargs):
+            return None
+
+    svc = DaypartForecastService(permission_service=_AllowPermission())
+    resp_unmapped = await svc.get_daypart_insights(
+        _UnmappedDB(),  # type: ignore[arg-type]
+        principal=principal,
+        branch_id=bid,
+        horizon_days=7,
+        include_training=True,
+    )
+    assert resp_unmapped.data_mode == "live"
+    assert resp_unmapped.is_training_overlay is False
+    assert resp_unmapped.total_eligible_orders == 0
+    assert resp_unmapped.channel_comparison.comparison_available is False
+
+    # Case 2: Live order on 2026-12-28 (overlaps SIM) + Live order on today -> no double counting on Dec 28!
+    now_utc = datetime.now(timezone.utc)
+    dec28_utc = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)  # 13:00 Yemen
+    live_oid_1, live_oid_2 = uuid.uuid4(), uuid.uuid4()
+    sim_all = training.samples(tid).values()
+    end_local = now_utc.astimezone(ADEN).date()
+    start_local = end_local - timedelta(days=179)
+    sim_expected_without_dec28_and_today = sum(
+        1
+        for r in sim_all
+        if start_local <= r.placed_at.astimezone(ADEN).date() <= end_local
+        and r.placed_at.astimezone(ADEN).date() not in {date(2026, 12, 28), end_local}
+    )
+
+    class _CombinedDB:
+        def __init__(self):
+            self._exec_iter = iter([
+                # Q1: branch
+                _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+                # Q2: channels
+                _FakeRes(rows=[
+                    (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+                    (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
+                ]),
+                # Q3: live orders (1 on Dec 28 overlapping SIM, 1 today after archive)
+                _FakeRes(rows=[
+                    (live_oid_1, dec28_utc, int_a),
+                    (live_oid_2, now_utc - timedelta(minutes=5), int_b),
+                ]),
+                # Q4: order items
+                _FakeRes(rows=[]),
+                # Q5: training.scope partners query
+                _FakeRes(rows=[
+                    SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
+                    SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
+                ]),
+            ])
+
+        async def execute(self, stmt, *args, **kwargs):
+            return next(self._exec_iter)
+
+        async def scalar(self, stmt, *args, **kwargs):
+            return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+    resp_combined = await svc.get_daypart_insights(
+        _CombinedDB(),  # type: ignore[arg-type]
+        principal=principal,
+        branch_id=bid,
+        horizon_days=7,
+        include_training=True,
+    )
+    assert resp_combined.data_mode == "combined_training"
+    assert resp_combined.is_training_overlay is True
+    assert resp_combined.total_eligible_orders == sim_expected_without_dec28_and_today + 2
+    assert sum(c.orders_count for c in resp_combined.channel_comparison.channels) == resp_combined.total_eligible_orders
+    assert sum(dp.observed_orders_count for dp in resp_combined.dayparts) == resp_combined.total_eligible_orders

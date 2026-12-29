@@ -216,8 +216,11 @@ export function CashierInvoicesPage() {
     if (!activeOps) {
       return [];
     }
-    return get_available_ops_actions(activeOps.operational_status, effectivePermissions);
-  }, [activeOps, effectivePermissions]);
+    const actions = get_available_ops_actions(activeOps.operational_status, effectivePermissions);
+    return orderDetail?.status === "CANCELLED"
+      ? actions.filter(({ targetStatus }) => ["REJECTED", "CANCELLED_EXCEPTION"].includes(targetStatus))
+      : actions;
+  }, [activeOps, effectivePermissions, orderDetail?.status]);
 
   const hasAnyMutatePermission =
     effectivePermissions !== null &&

@@ -129,12 +129,15 @@ def validate_transition_rule(
     current_status: str,
     target_status: str,
     reason: Optional[str],
+    order_status: Optional[str] = None,
 ) -> Optional[str]:
     """Pure state-machine transition and reason validator (zero DB I/O)."""
     if target_status not in OPERATIONAL_STATUSES or target_status == "PENDING_RESTAURANT":
         raise OrderOpsInvalidTransitionError(
             f"Unsupported operational target status: '{target_status}'."
         )
+    if order_status == "CANCELLED" and target_status not in {"REJECTED", "CANCELLED_EXCEPTION"}:
+        raise OrderOpsInvalidTransitionError("Partner cancelled this order.")
     allowed = ALLOWED_OPS_TRANSITIONS.get(current_status, frozenset())
     if target_status not in allowed:
         raise OrderOpsInvalidTransitionError(
@@ -439,7 +442,12 @@ class OrderOpsService:
                 f"Order operational version conflict: expected {expected_version}, actual {state.version}."
             )
 
+        # Check the latest partner status after locking operations and handling replays.
+        order_status = (await db.execute(
+            select(Order.status).where(Order.tenant_id == tenant_id, Order.id == order_id)
+        )).scalar_one()
         cleaned_reason = validate_transition_rule(
+            order_status=order_status,
             current_status=state.operational_status,
             target_status=target_status,
             reason=reason,

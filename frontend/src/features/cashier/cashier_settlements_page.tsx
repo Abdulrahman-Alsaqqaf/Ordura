@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { generate_idempotency_key } from "@/features/cashier/order_ops_constants";
 import {
+  aden_day, due_label, format_micro_decimal,
   compute_preview_due_and_diff,
   map_settlement_error_ar,
   parse_decimal_micro,
@@ -37,6 +38,7 @@ import {
 import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
 import {
   use_eligible_settlement_orders_query,
+  use_receivables,
   use_settlement_detail_query,
   use_settlement_mutations,
   use_settlements_list_query,
@@ -53,7 +55,7 @@ import { format_money } from "@/lib/format_money";
 const PAGE_SIZE = 20;
 
 function default_period_range(type: SettlementPeriodType): { start: string; end: string } {
-  const now = new Date();
+  const now = new Date(aden_day(Date.now()));
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
   if (type === "MONTHLY") {
@@ -74,8 +76,8 @@ function default_period_range(type: SettlementPeriodType): { start: string; end:
   };
 }
 
-function to_utc_iso_start(dateStr: string): string {
-  return `${dateStr}T00:00:00Z`;
+function aden_midnight(dateStr: string): string {
+  return `${dateStr}T00:00:00+03:00`;
 }
 
 export function CashierSettlementsPage() {
@@ -95,8 +97,8 @@ export function CashierSettlementsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [cBranchId, setCBranchId] = useState("");
   const [cIntegrationId, setCIntegrationId] = useState("");
-  const [cPeriodType, setCPeriodType] = useState<SettlementPeriodType>("BIWEEKLY_15D");
-  const initialRange = default_period_range("BIWEEKLY_15D");
+  const [cPeriodType, setCPeriodType] = useState<SettlementPeriodType>("MONTHLY");
+  const initialRange = default_period_range("MONTHLY");
   const [cStart, setCStart] = useState(initialRange.start);
   const [cEnd, setCEnd] = useState(initialRange.end);
   const [cDeductions, setCDeductions] = useState("0.000");
@@ -122,6 +124,7 @@ export function CashierSettlementsPage() {
   const branches = branchesQuery.data ?? [];
   const integrations = integrationsQuery.data ?? [];
 
+  const balances = use_receivables(branchFilter, integrationFilter);
   const listQuery = use_settlements_list_query({
     page,
     page_size: PAGE_SIZE,
@@ -173,8 +176,8 @@ export function CashierSettlementsPage() {
       ? {
           branch_id: cBranchId,
           integration_id: cIntegrationId,
-          period_start: to_utc_iso_start(cStart),
-          period_end: to_utc_iso_start(cEnd),
+          period_start: aden_midnight(cStart),
+          period_end: aden_midnight(cEnd),
         }
       : null;
   const eligibleQuery = use_eligible_settlement_orders_query(eligibleQueryParams, previewEnabled);
@@ -230,8 +233,8 @@ export function CashierSettlementsPage() {
         branch_id: cBranchId,
         integration_id: cIntegrationId,
         period_type: cPeriodType,
-        period_start: to_utc_iso_start(cStart),
-        period_end: to_utc_iso_start(cEnd),
+        period_start: aden_midnight(cStart),
+        period_end: aden_midnight(cEnd),
         ...(eligibleQuery.data.currency ? { currency: eligibleQuery.data.currency } : {}),
         partner_deductions_amount: cDeductions.trim() || "0.000",
         manual_adjustment_amount: cAdjustment.trim() || "0.000",
@@ -346,8 +349,7 @@ export function CashierSettlementsPage() {
               التسويات المالية لشركات التوصيل
             </h1>
             <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-              رصيد أولي دوري (شهري / كل 15 يوماً / مخصص) لطلبات التسليم للمندوب غير الملغاة —
-              <strong> قبل أي عمولات أو استقطاعات غير محسومة</strong>.
+              أرصدة الكشوف المعتمدة لكل الفترات ضمن الفرع والشركة المحدّدين. سجّل التحويل عند استلامه فقط.
             </p>
           </div>
           {canCreateAny ? (
@@ -357,6 +359,26 @@ export function CashierSettlementsPage() {
             </Button>
           ) : null}
         </div>
+
+        {balances.isError ? <p role="alert">تعذر التحقق من إجمالي الأرصدة.</p> :
+          balances.data && (
+            <div className="grid gap-2 p-3 sm:grid-cols-2" aria-label="أرصدة الشركات">
+              {!balances.data.length && <span>لا توجد كشوف معتمدة بعد.</span>}
+              {balances.data.map((g) => {
+                const money = (n: bigint) => format_money(format_micro_decimal(n), {
+                  currency: g.currency, fractionDigits: n % 1000n ? 3 : 0,
+                });
+                return (
+                  <section key={g.integration + g.currency} className="rounded-lg border border-[var(--color-border-default)] p-3 text-sm">
+                    <strong>{partnerName(g.integration)}</strong>
+                    <div className="my-1 font-bold text-[var(--color-text-brand)]">المتبقي {money(g.remaining)}</div>
+                    <div>المستلم {money(g.paid)}</div>
+                    <small>{g.next ? due_label(g.next) : "سُدّدت الكشوف المعتمدة"}</small>
+                  </section>
+                );
+              })}
+            </div>
+          )}
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-sidebar)] px-4 py-2.5">
@@ -538,7 +560,7 @@ export function CashierSettlementsPage() {
                       <td className="px-3 py-3 whitespace-nowrap">
                         <p className="m-0 font-medium">{SETTLEMENT_PERIOD_LABELS_AR[st.period_type]}</p>
                         <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                          {st.period_start.slice(0, 10)} → {st.period_end.slice(0, 10)}
+                          {aden_day(Date.parse(st.period_start))} ← {aden_day(Date.parse(st.period_end) - 1)}
                         </p>
                       </td>
                       <td className="px-3 py-3">
@@ -717,13 +739,15 @@ export function CashierSettlementsPage() {
               {(activeSettlement.status === "APPROVED" ||
                 activeSettlement.status === "PARTIALLY_PAID") &&
               canPay ? (
+                <>
+                <span className="text-sm">{due_label(activeSettlement.period_end)}</span>
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
                   disabled={isBusy}
                   onClick={() => {
-                    setPayAmount(activeSettlement.remaining_amount);
+                    setPayAmount("");
                     setPayRef("");
                     setPayNotes("");
                     setPayError(null);
@@ -731,8 +755,9 @@ export function CashierSettlementsPage() {
                   }}
                 >
                   <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                  تسجيل دفعة
+                  تسجيل دفعة مستلمة
                 </Button>
+                </>
               ) : null}
 
               {(activeSettlement.status === "DRAFT" || activeSettlement.status === "APPROVED") &&
@@ -949,7 +974,7 @@ export function CashierSettlementsPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="stl-start">من تاريخ (UTC)</Label>
+              <Label htmlFor="stl-start">من تاريخ (توقيت صنعاء)</Label>
               <Input
                 id="stl-start"
                 type="date"
@@ -961,7 +986,7 @@ export function CashierSettlementsPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="stl-end">إلى تاريخ (حصري، UTC)</Label>
+              <Label htmlFor="stl-end">حتى بداية يوم (غير مشمول، توقيت صنعاء)</Label>
               <Input
                 id="stl-end"
                 type="date"
@@ -982,7 +1007,7 @@ export function CashierSettlementsPage() {
             onClick={() => {
               setCError(null);
               setPreviewEnabled(true);
-              void eligibleQuery.refetch();
+              if (eligibleQueryParams) void eligibleQuery.refetch();
             }}
           >
             معاينة الطلبات المؤهلة
@@ -1066,7 +1091,7 @@ export function CashierSettlementsPage() {
         open={payOpen}
         onOpenChange={setPayOpen}
         title="تسجيل دفعة تسوية"
-        description="أدخل مبلغ الدفعة الجزئية أو الكاملة (بما لا يتجاوز المتبقي المستحق)."
+        description="سجّل المبلغ الذي وصل إلى المطعم فعليًا. هذا الإجراء لا ينفّذ تحويلًا ماليًا."
         preventClose={paymentMutation.isPending}
         footer={
           <>

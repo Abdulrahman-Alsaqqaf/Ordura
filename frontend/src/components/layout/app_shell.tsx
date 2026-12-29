@@ -368,6 +368,14 @@ export function AppShell() {
             : renderNavSection("upcoming", "مراحل قادمة", UPCOMING_NAV_ITEMS, isCompactRail)}
         </nav>
 
+        {user?.role === "RESTAURANT_ADMIN" && (
+          <Link to="/cashier/settlements" aria-label="مستحقات شركات التوصيل"
+            className="flex items-center justify-center gap-2 p-3 text-sm font-semibold text-[var(--color-text-brand)] hover:underline">
+            <ReceiptText className="h-5 w-5" aria-hidden="true" />
+            {!isCompactRail && "مستحقات شركات التوصيل"}
+          </Link>
+        )}
+
         {/* Product Switcher to Independent Cashier Workspace + Collapse Toggle */}
         <div
           className={cn(

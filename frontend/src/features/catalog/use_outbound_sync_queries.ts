@@ -58,13 +58,14 @@ export function use_sync_events_query(filters?: {
   });
 }
 
-export function use_sync_states_query(entityId?: string) {
+export function use_sync_states_query(entityId?: string, enabled = true) {
   const api = use_api_client();
   return useQuery({
     queryKey: sync_query_keys.states(entityId),
     queryFn: ({ signal }) =>
       api.list_sync_states(entityId ? { entity_id: entityId } : undefined, { signal }),
-    refetchInterval: 5_000,
+    enabled,
+    refetchInterval: enabled ? 5_000 : false,
   });
 }
 

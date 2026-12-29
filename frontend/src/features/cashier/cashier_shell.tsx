@@ -1,4 +1,4 @@
-import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, ReceiptText, Tags, Wallet } from "lucide-react";
+import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, PackageX, ReceiptText, Tags, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
@@ -6,6 +6,8 @@ import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { PasswordDialog } from "@/features/auth/password_dialog";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
+import { CashierAvailabilityDrawer } from "@/features/cashier/cashier_availability_drawer";
+import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
 import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
 
@@ -89,6 +91,11 @@ function CashierLiveClock() {
 export function CashierShell() {
   const { user, logout, isLoggingOut } = use_auth();
   const identityScopeKey = get_identity_scope_key(user);
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  const permsQuery = use_my_permissions_query(undefined);
+  const canManageInventory =
+    !permsQuery.isError &&
+    Boolean(permsQuery.data?.effective_permissions.includes("catalog.manage_inventory"));
 
   return (
     <div
@@ -145,6 +152,18 @@ export function CashierShell() {
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <CashierLiveClock />
             <FullscreenButton />
+
+            {canManageInventory ? (
+              <button
+                type="button"
+                onClick={() => setAvailabilityOpen(true)}
+                aria-label="إيقاف سريع للأصناف"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap cursor-pointer"
+              >
+                <PackageX className="size-4 text-[var(--primitive-orange-400)]" aria-hidden="true" />
+                <span className="hidden lg:inline">توفر الأصناف</span>
+              </button>
+            ) : null}
 
             {user?.role === "CASHIER" ? (
               <Link
@@ -203,6 +222,13 @@ export function CashierShell() {
         )}
         <Outlet key={identityScopeKey} />
       </main>
+
+      {canManageInventory ? (
+        <CashierAvailabilityDrawer
+          open={availabilityOpen}
+          onOpenChange={setAvailabilityOpen}
+        />
+      ) : null}
     </div>
   );
 }

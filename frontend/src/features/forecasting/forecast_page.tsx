@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DaypartForecastPanel } from "@/features/forecasting/daypart_forecast_panel";
 import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
@@ -45,7 +46,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const [days, setDays] = useState(180);
   const [sku, setSku] = useState("");
   const showM1DemoTabs = env.dataMode !== "live";
-  const [activeTab, setActiveTab] = useState<"forecast" | "scorecard" | "mapping">("forecast");
+  const [activeTab, setActiveTab] = useState<"forecast" | "dayparts" | "scorecard" | "mapping">("forecast");
   const branchIndex = env.dataMode === "live"
     ? sanaa_demo_catalog.findIndex(r => r.slug === trainingSlug(user))
     : sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
@@ -106,6 +107,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           {(
             [
               { id: "forecast", label: "التنبؤ وجودة النماذج" },
+              { id: "dayparts", label: "فترات العمل والقنوات" },
               { id: "scorecard", label: "أداء الشركاء والمستحقات" },
               { id: "mapping", label: "صحة ربط الكتالوج" },
             ] as const
@@ -132,7 +134,9 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         </div>
       ) : null}
 
-      {showM1DemoTabs && activeTab === "scorecard" ? (
+      {showM1DemoTabs && activeTab === "dayparts" ? (
+        <DaypartForecastPanel branchId={restaurant.branchId} includeTraining isDemoMode />
+      ) : showM1DemoTabs && activeTab === "scorecard" ? (
         <PartnerScorecardPanel branchId={restaurant.branchId} includeTraining isDemoMode />
       ) : showM1DemoTabs && activeTab === "mapping" ? (
         <MappingHealthPanel branchId={restaurant.branchId} />

@@ -43,4 +43,4 @@ jobs:
         run: python scripts/check_openapi_contract.py --check
 
       - name: Run OpenAPI Contract Parity & M1 Unit Tests
-        run: python -m pytest --noconftest tests/test_openapi_contract_parity.py tests/test_m1_insights_scorecard_mapping.py -v
+        run: python -m pytest --noconftest tests/test_openapi_contract_parity.py tests/test_m1_insights_scorecard_mapping.py tests/test_m1_daypart_and_channels.py -v

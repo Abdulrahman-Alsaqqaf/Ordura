@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 ConfidenceLevel = Literal["HIGH", "MEDIUM", "LOW", "INSUFFICIENT_DATA"]
 EvaluationStatus = Literal["OK", "INSUFFICIENT_DATA"]
+DaypartCode = Literal["MORNING", "LUNCH", "AFTERNOON", "DINNER", "LATE_NIGHT"]
+DaypartStatus = Literal["OK", "INSUFFICIENT_DATA", "INACTIVE_WINDOW"]
 CommissionStatus = Literal["estimated", "unavailable"]
 ScorecardDataMode = Literal["live", "combined_training"]
 ComparisonDriverCode = Literal["COMMISSION", "CANCELLATION_RATE", "AOV", "UNSETTLED_AGING"]
@@ -236,3 +238,119 @@ class PartnerCommercialScorecardResponse(BaseModel):
     comparison_insufficient_reason: Optional[str] = None
     comparison_drivers: list[ScorecardComparisonDriverDTO]
     partners: list[PartnerScorecardRowDTO]
+
+
+# =============================================================================
+# 4. Daypart Demand Forecasting & Channel Demand Comparison (`IE-DF-003/004`)
+# =============================================================================
+
+
+class DaypartForecastPointDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    forecast_date: str
+    predicted_orders: float
+    is_yemen_weekend: bool
+
+
+class DaypartTopItemDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sku: str
+    name: str
+    category: Optional[str] = None
+    observed_quantity: int
+    active_days: int
+    status: EvaluationStatus
+    next_day_forecast: Optional[float] = None
+    seven_day_forecast_total: Optional[float] = None
+    horizon_forecast_total: Optional[float] = None
+    mae: Optional[float] = None
+    wape: Optional[float] = None
+    insufficient_data_reason: Optional[str] = None
+
+
+class DaypartForecastWindowDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daypart_code: DaypartCode
+    label_ar: str
+    start_hour_local: int
+    end_hour_local: int
+    window_label_local: str
+    status: DaypartStatus
+    model_name: str
+    observed_orders_count: int
+    observed_order_share_pct: float
+    active_days_count: int
+    next_day_forecast: Optional[float] = None
+    seven_day_forecast_total: Optional[float] = None
+    horizon_forecast_total: Optional[float] = None
+    mae: Optional[float] = None
+    wape: Optional[float] = None
+    evaluated_points: int = 0
+    confidence_level: ConfidenceLevel
+    insufficient_data_reason: Optional[str] = None
+    data_freshness_at: Optional[str] = None
+    daily_forecast: list[DaypartForecastPointDTO]
+    top_items: list[DaypartTopItemDTO]
+
+
+class ChannelDaypartMetricDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daypart_code: DaypartCode
+    label_ar: str
+    orders_count: int
+    partner_daypart_share_pct: float
+    daypart_channel_share_pct: float
+    avg_daily_orders: float
+
+
+class ChannelDemandMetricDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    partner_integration_id: uuid.UUID
+    partner_source_code: str
+    partner_name: str
+    orders_count: int
+    order_share_pct: float
+    active_days_count: int
+    avg_daily_orders: float
+    avg_active_day_orders: float
+    peak_daypart_code: Optional[DaypartCode] = None
+    peak_daypart_label_ar: Optional[str] = None
+    daypart_breakdown: list[ChannelDaypartMetricDTO]
+
+
+class ChannelComparisonSectionDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    comparison_available: bool
+    comparison_insufficient_reason: Optional[str] = None
+    total_eligible_orders: int
+    active_partners_count: int
+    summary_insights_ar: list[str]
+    channels: list[ChannelDemandMetricDTO]
+
+
+class BranchDaypartInsightsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    branch_id: uuid.UUID
+    branch_code: str
+    branch_name: str
+    timezone: str = "Asia/Aden"
+    operating_hours_source: Literal["OBSERVED_ORDERS"] = "OBSERVED_ORDERS"
+    window_start: str
+    window_end: str
+    history_days: int
+    horizon_days: int
+    baseline_model: str = "SeasonalNaive(7)"
+    data_mode: ScorecardDataMode
+    is_training_overlay: bool
+    total_eligible_orders: int
+    data_freshness_at: Optional[str] = None
+    generated_at: datetime
+    dayparts: list[DaypartForecastWindowDTO]
+    channel_comparison: ChannelComparisonSectionDTO

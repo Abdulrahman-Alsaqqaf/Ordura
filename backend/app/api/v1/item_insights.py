@@ -22,11 +22,18 @@ from backend.app.ml.contracts import (
 )
 from backend.app.ml.item_insights import BASELINE_MODEL_NAME, summarize_branch_insights
 from backend.app.schemas.insights import (
+    BranchDaypartInsightsResponse,
     BranchItemInsightsResponse,
     ForecastEvaluationSummaryDTO,
     PartnerCommercialScorecardResponse,
 )
 from backend.app.schemas.order import TenantDashboardPrincipal
+from backend.app.services.daypart_forecast_service import (
+    DaypartForecastAccessDeniedError,
+    DaypartForecastCapacityError,
+    DaypartForecastService,
+    default_daypart_forecast_service,
+)
 from backend.app.services.partner_scorecard_service import (
     PartnerScorecardAccessDeniedError,
     PartnerScorecardService,
@@ -42,6 +49,11 @@ _capacity = asyncio.Semaphore(1)
 def get_partner_scorecard_service() -> PartnerScorecardService:
     """FastAPI dependency returning active PartnerScorecardService (overridable in tests)."""
     return default_partner_scorecard_service
+
+
+def get_daypart_forecast_service() -> DaypartForecastService:
+    """FastAPI dependency returning active DaypartForecastService (overridable in tests)."""
+    return default_daypart_forecast_service
 
 
 @router.get(
@@ -321,3 +333,69 @@ async def partner_scorecard(
     except PartnerScorecardAccessDeniedError as exc:
         await clear_rls_context(db)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
+
+
+@router.get(
+    "/dayparts",
+    response_model=BranchDaypartInsightsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get branch-scoped Asia/Aden daypart demand forecasts and channel demand comparison",
+    description=(
+        "Computes 5 standard Asia/Aden operational daypart demand forecasts (MORNING, LUNCH, "
+        "AFTERNOON, DINNER, LATE_NIGHT) using SeasonalNaive(7) with out-of-sample MAE/WAPE "
+        "(never MAPE), explicit INACTIVE_WINDOW / INSUFFICIENT_DATA abstention, top items per "
+        "daypart, and same-branch same-window delivery channel demand comparison. Strictly "
+        "restricted to RESTAURANT_ADMIN and authorized BRANCH_SUPERVISOR with orders.read; "
+        "CASHIER and PLATFORM_SUPER_ADMIN receive 403 Forbidden."
+    ),
+    responses={
+        401: {"description": "Missing or invalid Bearer JWT."},
+        403: {"description": "Forbidden role (CASHIER / PLATFORM_SUPER_ADMIN) or missing orders.read on branch."},
+        422: {"description": "Invalid branch_id, horizon_days, or branch exceeds interactive capacity."},
+        503: {"description": "Analytics busy; retry after short delay."},
+    },
+)
+async def daypart_insights(
+    branch_id: UUID = Query(..., description="Target active branch UUID within authenticated tenant."),
+    horizon_days: int = Query(
+        default=7,
+        ge=1,
+        le=14,
+        description="Forecast horizon in days (1..14, default 7).",
+    ),
+    include_training: bool = Query(
+        default=False,
+        description="Optional read-only training overlay for authorized Sanaa training admins.",
+    ),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+    service: DaypartForecastService = Depends(get_daypart_forecast_service),
+) -> BranchDaypartInsightsResponse:
+    if principal.role not in {"RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"}:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Daypart insights require RESTAURANT_ADMIN or BRANCH_SUPERVISOR role.",
+        )
+    if _capacity.locked():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Analytics busy",
+            headers={"Retry-After": "5"},
+        )
+    async with _capacity:
+        try:
+            return await service.get_daypart_insights(
+                db,
+                principal=principal,
+                branch_id=branch_id,
+                horizon_days=horizon_days,
+                include_training=include_training,
+            )
+        except DaypartForecastAccessDeniedError as exc:
+            await clear_rls_context(db)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
+        except DaypartForecastCapacityError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            ) from None

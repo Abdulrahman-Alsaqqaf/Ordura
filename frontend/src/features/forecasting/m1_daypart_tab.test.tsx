@@ -1,0 +1,428 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/api_error";
+import type { BranchDaypartInsightsResponse } from "@/api/api_types";
+import { AppProviders } from "@/app/app_providers";
+import { ForecastPage } from "@/features/forecasting/forecast_page";
+import { LiveInsights } from "@/features/forecasting/live_insights";
+import { create_query_client } from "@/lib/query_client";
+import { MockApiClient } from "@/mocks/mock_api_client";
+import { MOCK_IDS } from "@/mocks/seed_fixtures";
+
+function make_admin_client(): MockApiClient {
+  return new MockApiClient({
+    initialUser: {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      tenant_id: MOCK_IDS.tenantAlpha,
+      tenant_name: "مطعم القلعة",
+      email: "admin@ordura.example",
+      full_name: "مدير مطعم",
+      role: "RESTAURANT_ADMIN",
+      is_active: true,
+      assigned_branch_ids: [MOCK_IDS.branchAlpha01],
+    },
+  });
+}
+
+const SAMPLE_DAYPARTS: BranchDaypartInsightsResponse = {
+  branch_id: MOCK_IDS.branchAlpha01,
+  branch_code: "BR-01",
+  branch_name: "الفرع الرئيسي",
+  timezone: "Asia/Aden",
+  operating_hours_source: "OBSERVED_ORDERS",
+  window_start: "2026-07-02",
+  window_end: "2026-12-28",
+  history_days: 180,
+  horizon_days: 7,
+  baseline_model: "SeasonalNaive(7)",
+  data_mode: "live",
+  is_training_overlay: false,
+  total_eligible_orders: 120,
+  data_freshness_at: "2026-12-28T20:15:00Z",
+  generated_at: "2026-12-29T12:00:00Z",
+  dayparts: [
+    {
+      daypart_code: "MORNING",
+      label_ar: "الصباح",
+      start_hour_local: 6,
+      end_hour_local: 11,
+      window_label_local: "06:00–11:59",
+      status: "INACTIVE_WINDOW",
+      model_name: "SeasonalNaive(7)",
+      observed_orders_count: 0,
+      observed_order_share_pct: 0,
+      active_days_count: 0,
+      next_day_forecast: null,
+      seven_day_forecast_total: null,
+      horizon_forecast_total: null,
+      mae: null,
+      wape: null,
+      evaluated_points: 0,
+      confidence_level: "INSUFFICIENT_DATA",
+      insufficient_data_reason: "فترة غير نشطة — لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة.",
+      data_freshness_at: null,
+      daily_forecast: [],
+      top_items: [],
+    },
+    {
+      daypart_code: "LUNCH",
+      label_ar: "الغداء",
+      start_hour_local: 12,
+      end_hour_local: 15,
+      window_label_local: "12:00–15:59",
+      status: "INSUFFICIENT_DATA",
+      model_name: "SeasonalNaive(7)",
+      observed_orders_count: 8,
+      observed_order_share_pct: 6.67,
+      active_days_count: 5,
+      next_day_forecast: null,
+      seven_day_forecast_total: null,
+      horizon_forecast_total: null,
+      mae: null,
+      wape: null,
+      evaluated_points: 0,
+      confidence_level: "INSUFFICIENT_DATA",
+      insufficient_data_reason: "فترة الغداء تحتوي 5 أيام نشاط فقط (الحد الأدنى 14 يومًا).",
+      data_freshness_at: "2026-12-20T10:00:00Z",
+      daily_forecast: [],
+      top_items: [],
+    },
+    {
+      daypart_code: "AFTERNOON",
+      label_ar: "العصر",
+      start_hour_local: 16,
+      end_hour_local: 18,
+      window_label_local: "16:00–18:59",
+      status: "INACTIVE_WINDOW",
+      model_name: "SeasonalNaive(7)",
+      observed_orders_count: 0,
+      observed_order_share_pct: 0,
+      active_days_count: 0,
+      next_day_forecast: null,
+      seven_day_forecast_total: null,
+      horizon_forecast_total: null,
+      mae: null,
+      wape: null,
+      evaluated_points: 0,
+      confidence_level: "INSUFFICIENT_DATA",
+      insufficient_data_reason: "فترة غير نشطة.",
+      data_freshness_at: null,
+      daily_forecast: [],
+      top_items: [],
+    },
+    {
+      daypart_code: "DINNER",
+      label_ar: "العشاء",
+      start_hour_local: 19,
+      end_hour_local: 22,
+      window_label_local: "19:00–22:59",
+      status: "OK",
+      model_name: "SeasonalNaive(7)",
+      observed_orders_count: 92,
+      observed_order_share_pct: 76.67,
+      active_days_count: 45,
+      next_day_forecast: 4.0,
+      seven_day_forecast_total: 29.0,
+      horizon_forecast_total: 29.0,
+      mae: 0.75,
+      wape: 0.185,
+      evaluated_points: 60,
+      confidence_level: "HIGH",
+      insufficient_data_reason: null,
+      data_freshness_at: "2026-12-28T19:00:00Z",
+      daily_forecast: [
+        { forecast_date: "2026-12-29", predicted_orders: 4.0, is_yemen_weekend: false },
+      ],
+      top_items: [
+        {
+          sku: "BROAST-01",
+          name: "بروست دجاج",
+          category: "البروست",
+          observed_quantity: 140,
+          active_days: 45,
+          status: "OK",
+          next_day_forecast: 6.0,
+          seven_day_forecast_total: 42.0,
+          horizon_forecast_total: 42.0,
+          mae: 0.8,
+          wape: 0.16,
+          insufficient_data_reason: null,
+        },
+      ],
+    },
+    {
+      daypart_code: "LATE_NIGHT",
+      label_ar: "آخر الليل",
+      start_hour_local: 23,
+      end_hour_local: 5,
+      window_label_local: "23:00–05:59",
+      status: "OK",
+      model_name: "SeasonalNaive(7)",
+      observed_orders_count: 20,
+      observed_order_share_pct: 16.67,
+      active_days_count: 20,
+      next_day_forecast: 1.0,
+      seven_day_forecast_total: 7.0,
+      horizon_forecast_total: 7.0,
+      mae: 0.25,
+      wape: 0.22,
+      evaluated_points: 21,
+      confidence_level: "MEDIUM",
+      insufficient_data_reason: null,
+      data_freshness_at: "2026-12-28T20:15:00Z",
+      daily_forecast: [],
+      top_items: [],
+    },
+  ],
+  channel_comparison: {
+    comparison_available: true,
+    comparison_insufficient_reason: null,
+    total_eligible_orders: 120,
+    active_partners_count: 2,
+    summary_insights_ar: [
+      "يتصدّر وصّلي حجم الطلبات بحصة 60.0٪ (72 طلبًا) مقابل لقمة بحصة 40.0٪ (48 طلبًا).",
+    ],
+    channels: [
+      {
+        partner_integration_id: "int-a",
+        partner_source_code: "mock_partner_a",
+        partner_name: "وصّلي",
+        orders_count: 72,
+        order_share_pct: 60.0,
+        active_days_count: 40,
+        avg_daily_orders: 0.4,
+        avg_active_day_orders: 1.8,
+        peak_daypart_code: "DINNER",
+        peak_daypart_label_ar: "العشاء",
+        daypart_breakdown: [
+          {
+            daypart_code: "DINNER",
+            label_ar: "العشاء",
+            orders_count: 55,
+            partner_daypart_share_pct: 76.39,
+            daypart_channel_share_pct: 59.78,
+            avg_daily_orders: 0.31,
+          },
+        ],
+      },
+      {
+        partner_integration_id: "int-b",
+        partner_source_code: "mock_partner_b",
+        partner_name: "لقمة",
+        orders_count: 48,
+        order_share_pct: 40.0,
+        active_days_count: 35,
+        avg_daily_orders: 0.27,
+        avg_active_day_orders: 1.37,
+        peak_daypart_code: "DINNER",
+        peak_daypart_label_ar: "العشاء",
+        daypart_breakdown: [
+          {
+            daypart_code: "DINNER",
+            label_ar: "العشاء",
+            orders_count: 37,
+            partner_daypart_share_pct: 77.08,
+            daypart_channel_share_pct: 40.22,
+            avg_daily_orders: 0.21,
+          },
+        ],
+      },
+    ],
+  },
+};
+
+describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004)", () => {
+  it("loads lazily ONLY when tab is clicked, renders 5 Asia/Aden dayparts (OK, INSUFFICIENT_DATA, INACTIVE_WINDOW), MAE/WAPE, top items, and Channel Comparison", async () => {
+    const user = userEvent.setup();
+    const client = make_admin_client();
+    vi.spyOn(client, "get_item_insights").mockResolvedValue({
+      through: "2026-12-28",
+      orders: 120,
+      items: [],
+    });
+    const daypartSpy = vi.spyOn(client, "get_daypart_insights").mockResolvedValue(SAMPLE_DAYPARTS);
+
+    const router = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={client}
+      >
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    const tab = await screen.findByRole("tab", { name: "فترات العمل والقنوات" });
+    // Lazy guarantee: ZERO calls before opening the tab
+    expect(daypartSpy).not.toHaveBeenCalled();
+
+    await user.click(tab);
+    const panel = await screen.findByTestId("daypart-forecast-panel");
+    expect(daypartSpy).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByTestId("daypart-card-MORNING")).toHaveTextContent("فترة غير نشطة");
+    expect(screen.getByTestId("daypart-card-LUNCH")).toHaveTextContent("بيانات غير كافية");
+    expect(screen.getByTestId("daypart-card-DINNER")).toHaveTextContent("MAE 0.75 · WAPE 18.5٪");
+    expect(screen.getByTestId("daypart-card-DINNER")).toHaveTextContent("بروست دجاج");
+    expect(screen.getByTestId("daypart-card-LATE_NIGHT")).toHaveTextContent("23:00–05:59");
+
+    const ccCard = screen.getByTestId("daypart-channel-comparison-card");
+    expect(ccCard).toHaveTextContent("وصّلي");
+    expect(ccCard).toHaveTextContent("لقمة");
+    expect(ccCard).toHaveTextContent("60.0٪");
+    expect(panel).not.toHaveTextContent(/MAPE/i);
+  });
+
+  it("displays insufficient channel comparison message cleanly and isolates 403 error without breaking Tab 1", async () => {
+    const user = userEvent.setup();
+    const client = make_admin_client();
+    vi.spyOn(client, "get_item_insights").mockResolvedValue({
+      through: "2026-12-28",
+      orders: 10,
+      items: [],
+    });
+    vi.spyOn(client, "get_daypart_insights").mockResolvedValueOnce({
+      ...SAMPLE_DAYPARTS,
+      channel_comparison: {
+        comparison_available: false,
+        comparison_insufficient_reason:
+          "تتطلب مقارنة قنوات التوصيل وجود شريكَي توصيل نشطَين على الأقل.",
+        total_eligible_orders: 10,
+        active_partners_count: 1,
+        summary_insights_ar: [],
+        channels: [SAMPLE_DAYPARTS.channel_comparison.channels[0]!],
+      },
+    });
+
+    const router = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting"],
+    });
+    const { unmount } = render(
+      <AppProviders
+        env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={client}
+      >
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "فترات العمل والقنوات" }));
+    expect(await screen.findByTestId("daypart-channel-comparison-unavailable")).toHaveTextContent(
+      "شريكَي توصيل نشطَين",
+    );
+    unmount();
+
+    // 403 isolation: tab shows localized forbidden card while Tab 1 still works
+    const client403 = make_admin_client();
+    vi.spyOn(client403, "get_item_insights").mockResolvedValue({
+      through: "2026-12-28",
+      orders: 10,
+      items: [],
+    });
+    vi.spyOn(client403, "get_daypart_insights").mockRejectedValue(
+      new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint: "/api/v1/insights/dayparts",
+        detail: "Branch access denied",
+      }),
+    );
+
+    const router403 = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={client403}
+      >
+        <RouterProvider router={router403} />
+      </AppProviders>,
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "فترات العمل والقنوات" }));
+    expect(await screen.findByTestId("daypart-insights-forbidden")).toHaveTextContent(
+      "لا تملك صلاحية عرض توقعات فترات العمل",
+    );
+    // Switch back to Tab 1 -> primary forecast page unaffected
+    await user.click(screen.getByRole("tab", { name: "التنبؤ وجودة النماذج" }));
+    expect(await screen.findByText(/10 طلبًا مسلّمًا للمندوب/)).toBeInTheDocument();
+  });
+
+  it("hides the Dayparts tab inside ForecastPage in live mode (?source=training) and shows synthetic demo disclaimer in mock/demo mode", async () => {
+    const user = userEvent.setup();
+
+    // Live mode (?source=training) -> NO dayparts tab & ZERO calls
+    const liveClient = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: "1d52a8c4-babb-4448-9b08-e3809e6d7d3b",
+        tenant_name: "الشيباني جولدن",
+        email: "admin@shaibani.example",
+        full_name: "مدير مطعم",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    const liveSpy = vi.spyOn(liveClient, "get_daypart_insights");
+    const liveRouter = createMemoryRouter([{ path: "/forecasting", element: <ForecastPage /> }], {
+      initialEntries: ["/forecasting?source=training"],
+    });
+    const { unmount } = render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={liveClient}
+      >
+        <RouterProvider router={liveRouter} />
+      </AppProviders>,
+    );
+    expect(await screen.findByTestId("forecast-quality-card")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "فترات العمل والقنوات" })).not.toBeInTheDocument();
+    expect(liveSpy).not.toHaveBeenCalled();
+    unmount();
+
+    // Mock/demo mode -> tab shown + explicit synthetic disclaimer banner
+    const demoClient = new MockApiClient({
+      initialUser: {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        tenant_id: "ad54b973-6d2a-5df3-b211-8d523c5cce1e",
+        tenant_name: "الشيباني جولدن",
+        email: "demo@shaibani.example",
+        full_name: "مدير تجريبي",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: ["77eb226a-1f54-5dbf-b198-7c1722a33287"],
+      },
+    });
+    vi.spyOn(demoClient, "get_daypart_insights").mockResolvedValue({
+      ...SAMPLE_DAYPARTS,
+      is_training_overlay: true,
+    });
+    const demoRouter = createMemoryRouter([{ path: "/forecasting", element: <ForecastPage /> }], {
+      initialEntries: ["/forecasting"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "mock", apiBaseUrl: "", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={demoClient}
+      >
+        <RouterProvider router={demoRouter} />
+      </AppProviders>,
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "فترات العمل والقنوات" }));
+    expect(await screen.findByTestId("daypart-demo-disclaimer")).toHaveTextContent(
+      "تلخيص بيانات عرض اصطناعية",
+    );
+  });
+});

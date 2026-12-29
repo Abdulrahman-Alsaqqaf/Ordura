@@ -3,6 +3,7 @@ import type { OrduraApiClient, RequestControlOptions } from "@/api/api_client";
 import { ApiError } from "@/api/api_error";
 import type {
   ActiveIntegrationSummaryDTO,
+  BranchDaypartInsightsResponse,
   BranchSummaryDTO,
   CatalogItemsListQuery,
   CatalogMappingHealthResponse,
@@ -2760,6 +2761,207 @@ export class MockApiClient implements OrduraApiClient {
           : null,
       comparison_drivers: [],
       partners,
+    });
+  }
+
+  async get_daypart_insights(
+    params: import("@/api/api_client").DaypartInsightsQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<BranchDaypartInsightsResponse> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = "/api/v1/insights/dayparts";
+    const user = this.require_restaurant_user(ep);
+    if (user.role !== "RESTAURANT_ADMIN" && user.role !== "BRANCH_SUPERVISOR") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Forbidden role" });
+    }
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (!allowedBranches.has(params.branch_id)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Branch access denied" });
+    }
+    const branchEntry = this.dataset.branches.find(
+      (b) => b.tenantId === user.tenant_id && b.branch.id === params.branch_id,
+    );
+    if (!branchEntry) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Branch not found" });
+    }
+    const br = branchEntry.branch;
+    const horizonDays = Math.min(14, Math.max(1, params.horizon_days ?? 7));
+    const now = new Date();
+    const start = new Date(now.getTime() - 179 * 86_400_000);
+
+    const specs = [
+      { code: "MORNING" as const, label_ar: "الصباح", start_hour_local: 6, end_hour_local: 11, window_label_local: "06:00–11:59" },
+      { code: "LUNCH" as const, label_ar: "الغداء", start_hour_local: 12, end_hour_local: 15, window_label_local: "12:00–15:59" },
+      { code: "AFTERNOON" as const, label_ar: "العصر", start_hour_local: 16, end_hour_local: 18, window_label_local: "16:00–18:59" },
+      { code: "DINNER" as const, label_ar: "العشاء", start_hour_local: 19, end_hour_local: 22, window_label_local: "19:00–22:59" },
+      { code: "LATE_NIGHT" as const, label_ar: "آخر الليل", start_hour_local: 23, end_hour_local: 5, window_label_local: "23:00–05:59" },
+    ];
+    const classifyAden = (iso: string) => {
+      const ms = Date.parse(iso);
+      const adenHour = new Date((Number.isNaN(ms) ? now.getTime() : ms) + 3 * 3_600_000).getUTCHours();
+      if (adenHour >= 6 && adenHour <= 11) return "MORNING" as const;
+      if (adenHour >= 12 && adenHour <= 15) return "LUNCH" as const;
+      if (adenHour >= 16 && adenHour <= 18) return "AFTERNOON" as const;
+      if (adenHour >= 19 && adenHour <= 22) return "DINNER" as const;
+      return "LATE_NIGHT" as const;
+    };
+
+    const eligible = this.dataset.orders.filter(
+      (o) =>
+        o.tenantId === user.tenant_id &&
+        o.detail.branch_id === params.branch_id &&
+        o.detail.status !== "CANCELLED",
+    );
+    const totalEligible = eligible.length;
+    const tenantIntegrations = this.dataset.integrations.filter(
+      (i) => i.tenantId === user.tenant_id && i.integration.is_active,
+    );
+
+    const dpCounts = new Map<string, number>();
+    const dpDates = new Map<string, Set<string>>();
+    for (const s of specs) {
+      dpCounts.set(s.code, 0);
+      dpDates.set(s.code, new Set());
+    }
+    let latestIso: string | null = null;
+    for (const ord of eligible) {
+      const code = classifyAden(ord.detail.placed_at);
+      dpCounts.set(code, (dpCounts.get(code) ?? 0) + 1);
+      const adenDay = new Date(Date.parse(ord.detail.placed_at) + 3 * 3_600_000).toISOString().slice(0, 10);
+      dpDates.get(code)!.add(adenDay);
+      if (!latestIso || ord.detail.placed_at > latestIso) {
+        latestIso = ord.detail.placed_at;
+      }
+    }
+
+    const dayparts = specs.map((spec) => {
+      const count = dpCounts.get(spec.code) ?? 0;
+      const activeDays = dpDates.get(spec.code)?.size ?? 0;
+      const share = totalEligible > 0 ? Number(((count / totalEligible) * 100).toFixed(2)) : 0;
+      if (count === 0) {
+        return {
+          daypart_code: spec.code,
+          label_ar: spec.label_ar,
+          start_hour_local: spec.start_hour_local,
+          end_hour_local: spec.end_hour_local,
+          window_label_local: spec.window_label_local,
+          status: "INACTIVE_WINDOW" as const,
+          model_name: "SeasonalNaive(7)",
+          observed_orders_count: 0,
+          observed_order_share_pct: 0,
+          active_days_count: 0,
+          next_day_forecast: null,
+          seven_day_forecast_total: null,
+          horizon_forecast_total: null,
+          mae: null,
+          wape: null,
+          evaluated_points: 0,
+          confidence_level: "INSUFFICIENT_DATA" as const,
+          insufficient_data_reason:
+            "فترة غير نشطة — لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة في نافذة العرض.",
+          data_freshness_at: null,
+          daily_forecast: [],
+          top_items: [],
+        };
+      }
+      return {
+        daypart_code: spec.code,
+        label_ar: spec.label_ar,
+        start_hour_local: spec.start_hour_local,
+        end_hour_local: spec.end_hour_local,
+        window_label_local: spec.window_label_local,
+        status: "INSUFFICIENT_DATA" as const,
+        model_name: "SeasonalNaive(7)",
+        observed_orders_count: count,
+        observed_order_share_pct: share,
+        active_days_count: activeDays,
+        next_day_forecast: null,
+        seven_day_forecast_total: null,
+        horizon_forecast_total: null,
+        mae: null,
+        wape: null,
+        evaluated_points: 0,
+        confidence_level: "INSUFFICIENT_DATA" as const,
+        insufficient_data_reason:
+          `تلخيص بيانات العرض يحتوي ${activeDays} أيام نشاط فقط؛ يتطلب التوقع الحي الموثوق 14 يوم نشاط على الأقل.`,
+        data_freshness_at: latestIso,
+        daily_forecast: [],
+        top_items: [],
+      };
+    });
+
+    const channels = tenantIntegrations.map((entry) => {
+      const integ = entry.integration;
+      const chOrders = eligible.filter((o) => o.detail.source_code === integ.source_code);
+      const activeSet = new Set(
+        chOrders.map((o) => new Date(Date.parse(o.detail.placed_at) + 3 * 3_600_000).toISOString().slice(0, 10)),
+      );
+      const count = chOrders.length;
+      const activeDays = activeSet.size;
+      let peakCode: (typeof specs)[number]["code"] | null = null;
+      let peakLabel: string | null = null;
+      let peakCount = 0;
+      const breakdown = specs.map((spec) => {
+        const c = chOrders.filter((o) => classifyAden(o.detail.placed_at) === spec.code).length;
+        if (c > peakCount) {
+          peakCount = c;
+          peakCode = spec.code;
+          peakLabel = spec.label_ar;
+        }
+        const dpTotal = dpCounts.get(spec.code) ?? 0;
+        return {
+          daypart_code: spec.code,
+          label_ar: spec.label_ar,
+          orders_count: c,
+          partner_daypart_share_pct: count > 0 ? Number(((c / count) * 100).toFixed(2)) : 0,
+          daypart_channel_share_pct: dpTotal > 0 ? Number(((c / dpTotal) * 100).toFixed(2)) : 0,
+          avg_daily_orders: Number((c / 180).toFixed(2)),
+        };
+      });
+      return {
+        partner_integration_id: integ.integration_id,
+        partner_source_code: integ.source_code,
+        partner_name: integ.source_name,
+        orders_count: count,
+        order_share_pct: totalEligible > 0 ? Number(((count / totalEligible) * 100).toFixed(2)) : 0,
+        active_days_count: activeDays,
+        avg_daily_orders: Number((count / 180).toFixed(2)),
+        avg_active_day_orders: activeDays > 0 ? Number((count / activeDays).toFixed(2)) : 0,
+        peak_daypart_code: peakCode,
+        peak_daypart_label_ar: peakLabel,
+        daypart_breakdown: breakdown,
+      };
+    });
+
+    const comparable = channels.filter((c) => c.orders_count >= 10 && c.active_days_count >= 5);
+    return clone_value({
+      branch_id: br.id,
+      branch_code: br.code,
+      branch_name: br.name,
+      timezone: "Asia/Aden",
+      operating_hours_source: "OBSERVED_ORDERS",
+      window_start: start.toISOString().slice(0, 10),
+      window_end: now.toISOString().slice(0, 10),
+      history_days: 180,
+      horizon_days: horizonDays,
+      baseline_model: "SeasonalNaive(7)",
+      data_mode: params.include_training ? "combined_training" : "live",
+      is_training_overlay: Boolean(params.include_training),
+      total_eligible_orders: totalEligible,
+      data_freshness_at: latestIso,
+      generated_at: now.toISOString(),
+      dayparts,
+      channel_comparison: {
+        comparison_available: comparable.length >= 2,
+        comparison_insufficient_reason:
+          comparable.length < 2
+            ? "بيانات غير كافية للمقارنة العادلة بين القنوات (يلزم شريكان على الأقل بحد أدنى 10 طلبات مؤهلة و5 أيام نشاط لكل شريك)."
+            : null,
+        total_eligible_orders: totalEligible,
+        active_partners_count: channels.length,
+        summary_insights_ar: [],
+        channels,
+      },
     });
   }
 }

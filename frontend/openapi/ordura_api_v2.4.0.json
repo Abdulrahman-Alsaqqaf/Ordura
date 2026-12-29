@@ -190,6 +190,115 @@
         "title": "AssignUserBranchesRequest",
         "type": "object"
       },
+      "BranchDaypartInsightsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_model": {
+            "default": "SeasonalNaive(7)",
+            "title": "Baseline Model",
+            "type": "string"
+          },
+          "branch_code": {
+            "title": "Branch Code",
+            "type": "string"
+          },
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "channel_comparison": {
+            "$ref": "#/components/schemas/ChannelComparisonSectionDTO"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "data_mode": {
+            "enum": [
+              "live",
+              "combined_training"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "dayparts": {
+            "items": {
+              "$ref": "#/components/schemas/DaypartForecastWindowDTO"
+            },
+            "title": "Dayparts",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "history_days": {
+            "title": "History Days",
+            "type": "integer"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "is_training_overlay": {
+            "title": "Is Training Overlay",
+            "type": "boolean"
+          },
+          "operating_hours_source": {
+            "const": "OBSERVED_ORDERS",
+            "default": "OBSERVED_ORDERS",
+            "title": "Operating Hours Source",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "Asia/Aden",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_eligible_orders": {
+            "title": "Total Eligible Orders",
+            "type": "integer"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch_id",
+          "branch_code",
+          "branch_name",
+          "window_start",
+          "window_end",
+          "history_days",
+          "horizon_days",
+          "data_mode",
+          "is_training_overlay",
+          "total_eligible_orders",
+          "generated_at",
+          "dayparts",
+          "channel_comparison"
+        ],
+        "title": "BranchDaypartInsightsResponse",
+        "type": "object"
+      },
       "BranchItemInsightsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -682,6 +791,190 @@
         "title": "CatalogMappingHealthResponse",
         "type": "object"
       },
+      "ChannelComparisonSectionDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "active_partners_count": {
+            "title": "Active Partners Count",
+            "type": "integer"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelDemandMetricDTO"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "comparison_available": {
+            "title": "Comparison Available",
+            "type": "boolean"
+          },
+          "comparison_insufficient_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Insufficient Reason"
+          },
+          "summary_insights_ar": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary Insights Ar",
+            "type": "array"
+          },
+          "total_eligible_orders": {
+            "title": "Total Eligible Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comparison_available",
+          "total_eligible_orders",
+          "active_partners_count",
+          "summary_insights_ar",
+          "channels"
+        ],
+        "title": "ChannelComparisonSectionDTO",
+        "type": "object"
+      },
+      "ChannelDaypartMetricDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "avg_daily_orders": {
+            "title": "Avg Daily Orders",
+            "type": "number"
+          },
+          "daypart_channel_share_pct": {
+            "title": "Daypart Channel Share Pct",
+            "type": "number"
+          },
+          "daypart_code": {
+            "enum": [
+              "MORNING",
+              "LUNCH",
+              "AFTERNOON",
+              "DINNER",
+              "LATE_NIGHT"
+            ],
+            "title": "Daypart Code",
+            "type": "string"
+          },
+          "label_ar": {
+            "title": "Label Ar",
+            "type": "string"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "partner_daypart_share_pct": {
+            "title": "Partner Daypart Share Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "daypart_code",
+          "label_ar",
+          "orders_count",
+          "partner_daypart_share_pct",
+          "daypart_channel_share_pct",
+          "avg_daily_orders"
+        ],
+        "title": "ChannelDaypartMetricDTO",
+        "type": "object"
+      },
+      "ChannelDemandMetricDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "active_days_count": {
+            "title": "Active Days Count",
+            "type": "integer"
+          },
+          "avg_active_day_orders": {
+            "title": "Avg Active Day Orders",
+            "type": "number"
+          },
+          "avg_daily_orders": {
+            "title": "Avg Daily Orders",
+            "type": "number"
+          },
+          "daypart_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelDaypartMetricDTO"
+            },
+            "title": "Daypart Breakdown",
+            "type": "array"
+          },
+          "order_share_pct": {
+            "title": "Order Share Pct",
+            "type": "number"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "partner_integration_id": {
+            "format": "uuid",
+            "title": "Partner Integration Id",
+            "type": "string"
+          },
+          "partner_name": {
+            "title": "Partner Name",
+            "type": "string"
+          },
+          "partner_source_code": {
+            "title": "Partner Source Code",
+            "type": "string"
+          },
+          "peak_daypart_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MORNING",
+                  "LUNCH",
+                  "AFTERNOON",
+                  "DINNER",
+                  "LATE_NIGHT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Daypart Code"
+          },
+          "peak_daypart_label_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Daypart Label Ar"
+          }
+        },
+        "required": [
+          "partner_integration_id",
+          "partner_source_code",
+          "partner_name",
+          "orders_count",
+          "order_share_pct",
+          "active_days_count",
+          "avg_daily_orders",
+          "avg_active_day_orders",
+          "daypart_breakdown"
+        ],
+        "title": "ChannelDemandMetricDTO",
+        "type": "object"
+      },
       "CreateMenuCategoryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1083,6 +1376,325 @@
           "details"
         ],
         "title": "DatabaseHealth",
+        "type": "object"
+      },
+      "DaypartForecastPointDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "forecast_date": {
+            "title": "Forecast Date",
+            "type": "string"
+          },
+          "is_yemen_weekend": {
+            "title": "Is Yemen Weekend",
+            "type": "boolean"
+          },
+          "predicted_orders": {
+            "title": "Predicted Orders",
+            "type": "number"
+          }
+        },
+        "required": [
+          "forecast_date",
+          "predicted_orders",
+          "is_yemen_weekend"
+        ],
+        "title": "DaypartForecastPointDTO",
+        "type": "object"
+      },
+      "DaypartForecastWindowDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "active_days_count": {
+            "title": "Active Days Count",
+            "type": "integer"
+          },
+          "confidence_level": {
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INSUFFICIENT_DATA"
+            ],
+            "title": "Confidence Level",
+            "type": "string"
+          },
+          "daily_forecast": {
+            "items": {
+              "$ref": "#/components/schemas/DaypartForecastPointDTO"
+            },
+            "title": "Daily Forecast",
+            "type": "array"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "daypart_code": {
+            "enum": [
+              "MORNING",
+              "LUNCH",
+              "AFTERNOON",
+              "DINNER",
+              "LATE_NIGHT"
+            ],
+            "title": "Daypart Code",
+            "type": "string"
+          },
+          "end_hour_local": {
+            "title": "End Hour Local",
+            "type": "integer"
+          },
+          "evaluated_points": {
+            "default": 0,
+            "title": "Evaluated Points",
+            "type": "integer"
+          },
+          "horizon_forecast_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Forecast Total"
+          },
+          "insufficient_data_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insufficient Data Reason"
+          },
+          "label_ar": {
+            "title": "Label Ar",
+            "type": "string"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mae"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "next_day_forecast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Day Forecast"
+          },
+          "observed_order_share_pct": {
+            "title": "Observed Order Share Pct",
+            "type": "number"
+          },
+          "observed_orders_count": {
+            "title": "Observed Orders Count",
+            "type": "integer"
+          },
+          "seven_day_forecast_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seven Day Forecast Total"
+          },
+          "start_hour_local": {
+            "title": "Start Hour Local",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "INSUFFICIENT_DATA",
+              "INACTIVE_WINDOW"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "top_items": {
+            "items": {
+              "$ref": "#/components/schemas/DaypartTopItemDTO"
+            },
+            "title": "Top Items",
+            "type": "array"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape"
+          },
+          "window_label_local": {
+            "title": "Window Label Local",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daypart_code",
+          "label_ar",
+          "start_hour_local",
+          "end_hour_local",
+          "window_label_local",
+          "status",
+          "model_name",
+          "observed_orders_count",
+          "observed_order_share_pct",
+          "active_days_count",
+          "confidence_level",
+          "daily_forecast",
+          "top_items"
+        ],
+        "title": "DaypartForecastWindowDTO",
+        "type": "object"
+      },
+      "DaypartTopItemDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "horizon_forecast_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Forecast Total"
+          },
+          "insufficient_data_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insufficient Data Reason"
+          },
+          "mae": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mae"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_day_forecast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Day Forecast"
+          },
+          "observed_quantity": {
+            "title": "Observed Quantity",
+            "type": "integer"
+          },
+          "seven_day_forecast_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seven Day Forecast Total"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "INSUFFICIENT_DATA"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "observed_quantity",
+          "active_days",
+          "status"
+        ],
+        "title": "DaypartTopItemDTO",
         "type": "object"
       },
       "EffectivePermissionsResponse": {
@@ -8652,6 +9264,85 @@
         "summary": "Unified partner webhook ingestion endpoint",
         "tags": [
           "Ingestion"
+        ]
+      }
+    },
+    "/api/v1/insights/dayparts": {
+      "get": {
+        "description": "Computes 5 standard Asia/Aden operational daypart demand forecasts (MORNING, LUNCH, AFTERNOON, DINNER, LATE_NIGHT) using SeasonalNaive(7) with out-of-sample MAE/WAPE (never MAPE), explicit INACTIVE_WINDOW / INSUFFICIENT_DATA abstention, top items per daypart, and same-branch same-window delivery channel demand comparison. Strictly restricted to RESTAURANT_ADMIN and authorized BRANCH_SUPERVISOR with orders.read; CASHIER and PLATFORM_SUPER_ADMIN receive 403 Forbidden.",
+        "operationId": "daypart_insights_api_v1_insights_dayparts_get",
+        "parameters": [
+          {
+            "description": "Target active branch UUID within authenticated tenant.",
+            "in": "query",
+            "name": "branch_id",
+            "required": true,
+            "schema": {
+              "description": "Target active branch UUID within authenticated tenant.",
+              "format": "uuid",
+              "title": "Branch Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Forecast horizon in days (1..14, default 7).",
+            "in": "query",
+            "name": "horizon_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "Forecast horizon in days (1..14, default 7).",
+              "maximum": 14,
+              "minimum": 1,
+              "title": "Horizon Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional read-only training overlay for authorized Sanaa training admins.",
+            "in": "query",
+            "name": "include_training",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Optional read-only training overlay for authorized Sanaa training admins.",
+              "title": "Include Training",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchDaypartInsightsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (CASHIER / PLATFORM_SUPER_ADMIN) or missing orders.read on branch."
+          },
+          "422": {
+            "description": "Invalid branch_id, horizon_days, or branch exceeds interactive capacity."
+          },
+          "503": {
+            "description": "Analytics busy; retry after short delay."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get branch-scoped Asia/Aden daypart demand forecasts and channel demand comparison",
+        "tags": [
+          "Analytics"
         ]
       }
     },

@@ -8,6 +8,7 @@ import { use_auth } from "@/features/auth/auth_context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DaypartForecastPanel } from "@/features/forecasting/daypart_forecast_panel";
 import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
@@ -18,7 +19,7 @@ const labels: Record<string, string> = {
   UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
 };
 
-type InsightsTabId = "forecast" | "scorecard" | "mapping";
+type InsightsTabId = "forecast" | "dayparts" | "scorecard" | "mapping";
 
 const TrainingHistory = lazy(() => import("./forecast_page").then(m => ({ default: m.ForecastPage })));
 
@@ -76,6 +77,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
 
   const tabs: ReadonlyArray<{ id: InsightsTabId; label: string }> = [
     { id: "forecast", label: "التنبؤ وجودة النماذج" },
+    { id: "dayparts", label: "فترات العمل والقنوات" },
     { id: "scorecard", label: "أداء الشركاء والمستحقات" },
     { id: "mapping", label: "صحة ربط الكتالوج" },
   ];
@@ -143,7 +145,9 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
       </div>
     </div>
 
-    {activeTab === "scorecard" ? (
+    {activeTab === "dayparts" ? (
+      <DaypartForecastPanel branchId={branch.id} includeTraining={combined} />
+    ) : activeTab === "scorecard" ? (
       <PartnerScorecardPanel branchId={branch.id} includeTraining={combined} />
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />

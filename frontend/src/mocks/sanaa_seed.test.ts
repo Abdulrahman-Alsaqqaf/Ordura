@@ -46,7 +46,9 @@ describe("published Sanaa demo data", () => {
         expect(rows.reduce((sum,r) => sum+r.count,0)).toBe(counts[channel]);
         expect(rows.reduce((sum,r) => sum+r.gross,0)).toBe(gross[channel]! * 1000);
         expect(rows.reduce((sum,r) => sum+r.net,0)).toBe(gross[channel]! * (100-Number(rate))*10);
-        expect(rows.every(r => r.net+r.fee === r.gross)).toBe(true);
+        expect(rows.every(r => r.net+r.fee === r.gross && r.paid + r.remaining === r.net)).toBe(true);
+        expect(rows.filter(r => r.remaining > 0)).toHaveLength(1);
+        expect(rows.at(-1)?.paid).toBe(0);
       }
       expect(channels.size).toBe(menu.items.length * 2);
       expect(sales).toBe(branch.salesYER);

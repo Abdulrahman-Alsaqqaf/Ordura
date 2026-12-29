@@ -18,24 +18,24 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
   const [params, setParams] = useSearchParams();
   const slug = trainingSlug(user);
   if (!slug) return <OperationalInsights analytics={analytics} />;
-  const connected = params.get("source") === "connected";
+  const selected = params.get("source") ?? "combined";
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
-      {(["training", "connected"] as const).map(source =>
-        <button key={source} type="button" aria-pressed={connected === (source === "connected")}
+      {(["combined", "training", "connected"] as const).map(source =>
+        <button key={source} type="button" aria-pressed={selected === source}
           className="min-h-11 rounded-md border px-4 text-sm aria-pressed:bg-teal-800 aria-pressed:text-white"
           onClick={() => setParams({ source })}>
-          {source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
+          {source === "combined" ? "السجل المشترك" : source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
         </button>)}
     </div>
-    {connected ? <OperationalInsights analytics={analytics} /> :
+    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected !== "connected"} /> :
       <Suspense fallback={<p role="status">جارٍ تحميل السجل…</p>}>
         <TrainingHistory key={slug} analytics={analytics} />
       </Suspense>}
   </div>;
 }
 
-function OperationalInsights({ analytics }: { analytics: boolean }) {
+function OperationalInsights({ analytics, combined = false }: { analytics: boolean; combined?: boolean }) {
   const { user } = use_auth();
   const client = use_api_client();
   const [selected, setSelected] = useState("");
@@ -49,9 +49,9 @@ function OperationalInsights({ analytics }: { analytics: boolean }) {
     user?.assigned_branch_ids?.includes(b.id))) ?? [];
   const branch = active.find(b => b.id === selected) ?? active[0];
   const report = useQuery({
-    queryKey: ["item-insights", ...scope, branch?.id],
-    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }),
-    enabled: enabled && !!branch && !!client.get_item_insights, retry: 1,
+    queryKey: ["item-insights", ...scope, branch?.id, combined],
+    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combined),
+    enabled: enabled && !!branch && !!client.get_item_insights, retry: 1, refetchInterval: 120000,
   });
   if (!enabled) return <p role="status">لا تتوفر صلاحية التحليل لهذا الحساب.</p>;
   if (branches.isError || report.isError) return <p role="alert">تعذّر تحميل سجل الفرع. تحقق من صلاحية عرض الطلبات وأعد المحاولة.</p>;
@@ -66,6 +66,7 @@ function OperationalInsights({ analytics }: { analytics: boolean }) {
       </select>
     </label>
     {!data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
+      {combined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة مرة واحدة ضمن نافذة متحركة. سجل المحاكاة الكامل متاح في تبويب المحاكاة.</p>}
       <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
       {data.items.map(item => <Card key={item.sku}>

@@ -38,7 +38,8 @@ const DASHBOARD_ORDERS_QUERY = {
  */
 export function RestaurantDashboardPage() {
   const { user } = use_auth();
-  const ordersQuery = use_orders_list_query(DASHBOARD_ORDERS_QUERY, true);
+  const ordersQuery = use_orders_list_query(trainingSlug(user)
+    ? { ...DASHBOARD_ORDERS_QUERY, include_training: true } : DASHBOARD_ORDERS_QUERY, true);
   const branchesQuery = use_branches_query();
   const integrationsQuery = use_active_integrations_query();
 
@@ -112,8 +113,8 @@ export function RestaurantDashboardPage() {
       </header>
       {trainingSlug(user) && (
         <Link to="/analytics" className="block rounded-lg border border-[var(--color-border-subtle)] p-4 text-sm">
-          <strong className="underline">عرض سجل المطعم ومحاكاة مبيعات ١٨٠ يومًا</strong>
-          <span className="mt-1 block">تعرض لوحة التشغيل الطلبات المتصلة فقط. لا تدخل المحاكاة في رصيد المطعم.</span>
+          <strong className="underline">تحليل السجل المشترك وتوقع الطلب</strong>
+          <span className="mt-1 block">الإجمالي يشمل الطلبات المتصلة وسجل التدريب المسلّم. طلبات SIM للعرض فقط ولا تدخل في الأرصدة.</span>
         </Link>
       )}
 
@@ -402,7 +403,7 @@ export function RestaurantDashboardPage() {
                             to={`/orders/${encodeURIComponent(order.id)}`}
                             className="ltr-isolate font-mono text-xs font-semibold text-[var(--color-text-brand)] hover:underline"
                           >
-                            {order.external_order_id}
+                            {order.external_order_id.startsWith("SIM-") && "تدريب · "}{order.external_order_id}
                           </Link>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">

@@ -28,7 +28,12 @@ export function simulateWindows(slug: string, channel: number, day: number, rate
     for (const subtotal of sales.subtotals) group.fee += Math.floor((subtotal * basisPoints + 5) / 10);
     windows.set(end, group);
   });
-  return [...windows].map(([end, group]) => ({ ...group, end, net: group.gross - group.fee }));
+  const through = new Date(start + (branch.history.length - 1) * 86400000).toISOString().slice(0, 10);
+  return [...windows].map(([end, group]) => {
+    const net = group.gross - group.fee;
+    const paid = end <= through ? net : 0;
+    return { ...group, end, net, paid, remaining: net - paid };
+  });
 }
 
 const money = (amount: number) => (amount / 1000).toLocaleString("ar-YE", { maximumFractionDigits: 3 });
@@ -47,16 +52,17 @@ export function TrainingSettlements({ slug, channels, rules }: {
     <section className="space-y-3 border-t pt-3">
       <h3 className="font-bold">محاكاة تسويات 180 يومًا</h3>
       <p>تطبيق الاتفاقات الحالية على مبيعات التدريب فقط من {demo_forecast.startDate} حتى {new Date(Date.parse(demo_forecast.startDate) + 179 * 86400000).toISOString().slice(0, 10)}.
-        قد تكون أول وآخر فترة جزئيتين. هذه الأرقام لا تدخل في المستحقات أو الدفعات.</p>
+        نفترض استلام الصافي في نهاية كل دورة مكتملة حتى نهاية السجل. المتبقي يخص آخر دورة مفتوحة فقط. هذه دفعات محاكاة لا تؤثر على المستحقات الفعلية.</p>
       {groups.map(({channel, rule, rows}) => (
         <details key={channel.integration_id}>
           <summary className="cursor-pointer py-2 font-semibold">{channel.source_name} · {rule.rate}٪ · صافي المحاكاة {money(rows.reduce((sum, row) => sum + row.net, 0))} ر.ي</summary>
+          <p className="py-2">المستلم افتراضيًا {money(rows.reduce((sum, row) => sum + row.paid, 0))} ر.ي · المتبقي {money(rows.reduce((sum, row) => sum + row.remaining, 0))} ر.ي</p>
           <div className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-start text-xs tabular-nums">
-              <thead><tr>{["نهاية الدورة", "طلبات", "مبيعات", "عمولة", "صافي"].map(h =>
+              <thead><tr>{["نهاية الدورة", "طلبات", "مبيعات", "عمولة", "صافي", "دفعة محاكاة", "متبقٍ"].map(h =>
                 <th key={h} className="px-2 text-start">{h}</th>)}</tr></thead>
               <tbody>{rows.map(row => <tr key={row.end}>
-                {[row.end, row.count, money(row.gross), money(row.fee), money(row.net)].map((x,i) =>
+                {[row.end, row.count, money(row.gross), money(row.fee), money(row.net), money(row.paid), money(row.remaining)].map((x,i) =>
                   <td className="p-2" key={i}>{x}</td>)}
               </tr>)}</tbody>
             </table>

@@ -1,0 +1,128 @@
+"""Read-only training overlay. Never create Order, payment or worker rows."""
+import json
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+from typing import NamedTuple
+from uuid import UUID, uuid5
+
+from sqlalchemy import select
+
+from backend.app.models.branch import Branch
+from backend.app.models.delivery_partner import DeliveryPartner
+from backend.app.models.partner_integration import Integration
+from backend.app.schemas.order import OrderSummaryDTO, OrderDetailDTO, OrderStatusHistoryEntryDTO
+
+ROOT = Path(__file__).resolve().parents[3] / "frontend/src/features/forecasting"
+SCOPES = {
+    "1d52a8c4-babb-4448-9b08-e3809e6d7d3b": ("sanaa-shaibani-golden", "17a07cc0-2bf1-4758-bf68-e5912b2a8958"),
+    "e20d1e08-f443-4736-b5f9-ffbfd49dc45b": ("sanaa-shawaya-altazaj", "f3270aeb-4dec-410a-978d-9a0902b66e80"),
+    "a1987c53-c6bb-41b3-a3e3-b0fbbe577bb5": ("sanaa-pastry-pioneer", "7f4507ba-7463-4701-a58a-8c879ca9e298"),
+    "7f80690a-d626-4254-8d10-e0319b3ce5f6": ("sanaa-almathaq-alraqi", "f88fbffc-0757-4550-bef1-c991cf22c769"),
+    "31375579-1cb4-45f9-b8dd-7f66ed234691": ("sanaa-castle", "2080949d-1e71-4adb-b134-4713a87b6010"),
+    "b216eed7-467c-4446-a753-4558933f4781": ("sanaa-hazem", "5c0d1910-5fcc-43f4-8e53-b8d6801c9c13"),
+    "4b0d91b7-d91c-4278-bf20-d77c83dba08d": ("sanaa-downtown", "6491de63-a612-436f-a7e6-95cc27ee8c23"),
+}
+CODES = ("mock_partner_a", "mock_partner_b")
+
+
+class Sample(NamedTuple):
+    id: UUID
+    external_order_id: str
+    source_code: str
+    placed_at: datetime
+    updated_at: datetime
+    total_amount: int
+    lines: tuple
+
+
+@lru_cache(maxsize=7)
+def samples(tenant):
+    slug, _ = SCOPES[str(tenant)]
+    catalog = json.loads((ROOT / "sanaa_demo_catalog.json").read_text("utf8"))
+    menu = next(m for m in catalog if m["slug"] == slug)
+    data = json.loads((ROOT / "demo_forecast.json").read_text("utf8"))
+    branch = next(b for b in data["branches"] if b["tenantId"] == menu["tenantId"])
+    start = datetime.fromisoformat(data["startDate"]).replace(tzinfo=timezone.utc)
+    rows = {}
+    for day, (count, packed) in enumerate(zip(branch["history"], branch["baskets"], strict=True)):
+        for slot, token in enumerate(packed.split(",")[:count]):
+            seconds = int(token[1:6])
+            placed = start + timedelta(days=day, seconds=seconds)
+            updated = placed + timedelta(minutes=30 + seconds % 31)
+            lines = tuple((menu["items"][int(token[i])], int(token[i+1]))
+                          for i in range(6, len(token), 2))
+            amount = sum(m["price_yer"] * qty for m, qty in lines)
+            ref = f"SIM-{menu['branchCode']}-{placed:%Y%m%d}-{slot+1:03}"
+            oid = uuid5(tenant, ref)
+            rows[oid] = Sample(oid, ref, CODES[int(token[0])], placed, updated, amount+550, lines)
+    if len(rows) != sum(branch["history"]):
+        raise ValueError("Training count mismatch")
+    return rows
+
+
+async def scope(db, principal, branch_id=None):
+    tid = principal.tenant_id
+    entry = SCOPES.get(str(tid))
+    if principal.role != "RESTAURANT_ADMIN" or not entry:
+        return None
+    bid = UUID(entry[1])
+    if branch_id and branch_id != bid:
+        return None
+    branch = await db.scalar(select(Branch).where(
+        Branch.tenant_id == tid, Branch.id == bid, Branch.is_active))
+    if not branch:
+        return None
+    partners = (await db.execute(select(DeliveryPartner.code, DeliveryPartner.id,
+        DeliveryPartner.name, Integration.id.label("integration_id"))
+        .join(Integration, Integration.source_id == DeliveryPartner.id)
+        .where(Integration.tenant_id == tid, DeliveryPartner.code.in_(CODES)))).all()
+    sources = {p.code: p for p in partners}
+    if len(sources) != 2 or len(partners) != 2:
+        return None
+    return branch, sources
+
+
+def matches(row, sources, filters):
+    return (not filters.has_quality_warning and not filters.status_conflict
+            and (not filters.statuses or "DELIVERED" in filters.statuses)
+            and (not filters.source_code or row.source_code == filters.source_code)
+            and (not filters.source_id or sources[row.source_code].id == filters.source_id)
+            and (not filters.search or filters.search.lower() in row.external_order_id.lower())
+            and (not filters.placed_from or row.placed_at >= filters.placed_from)
+            and (not filters.placed_to or row.placed_at <= filters.placed_to))
+
+
+def summary(row, scope):
+    branch, sources = scope
+    partner = sources[row.source_code]
+    return OrderSummaryDTO(
+        id=row.id, external_order_id=row.external_order_id, source_id=partner.id,
+        source_code=row.source_code, source_name=partner.name, branch_id=branch.id,
+        branch_code=branch.code, branch_name=branch.name, status="DELIVERED",
+        placed_at=row.placed_at, status_event_time=row.updated_at, updated_at=row.updated_at,
+        currency="YER", total_amount=row.total_amount, delivery_fee=550,
+        items_count=len(row.lines), has_quality_warning=False, status_conflict=False)
+
+
+def detail(row, scope):
+    return OrderDetailDTO(
+        **summary(row, scope).model_dump(), received_at=row.placed_at,
+        status_received_at=row.updated_at, status_origin="SOURCE", source_status_raw="SIM-DELIVERED",
+        subtotal_amount=row.total_amount-550, tax_total=0, discount_total=0,
+        items=[dict(id=uuid5(row.id, str(i)), line_no=i, external_item_id=m["sku"],
+                    item_name=m["name"], quantity=q, unit_price=m["price_yer"],
+                    line_total=m["price_yer"]*q, options=[])
+               for i, (m, q) in enumerate(row.lines, 1)])
+
+
+def history(row):
+    result = []
+    states = ["NEW", "PENDING_CONFIRMATION", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED"]
+    for index, status in enumerate(states):
+        at = row.placed_at + (row.updated_at-row.placed_at) * (0, .04, .1, .45, .55, 1)[index]
+        result.append(OrderStatusHistoryEntryDTO(
+            id=uuid5(row.id, status), status=status, previous_status=states[index-1] if index else None,
+            origin="SOURCE", source_status_raw="SIM-"+status, event_time=at, received_at=at,
+            mapping_version=1, applied=True, clock_skew_ms=0, transition_kind="NORMAL"))
+    return result

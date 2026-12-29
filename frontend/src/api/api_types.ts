@@ -48,7 +48,7 @@ export type HTTPValidationErrorDTO = components["schemas"]["HTTPValidationError"
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<
   paths["/api/v1/orders"]["get"]["parameters"]["query"]
->;
+> & { include_training?: boolean };
 export type CatalogItemsListQuery = NonNullable<
   paths["/api/v1/catalog/items"]["get"]["parameters"]["query"]
 >;

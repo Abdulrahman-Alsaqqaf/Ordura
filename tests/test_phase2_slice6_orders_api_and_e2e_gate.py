@@ -1182,11 +1182,12 @@ def test_slice6_openapi_contract_and_docs_parity_offline():
     expected_order_query_names = {
         "page", "page_size", "status", "branch_id", "source_code", "source_id",
         "search", "placed_from", "placed_to", "has_quality_warning",
-        "status_conflict", "sort_by", "sort_order",
+        "status_conflict", "sort_by", "sort_order", "include_training",
     }
     assert set(orders_params.keys()) == expected_order_query_names
     assert "tenant_id" not in orders_params
     assert set(orders_params["sort_by"]["schema"]["enum"]) == set(ORDER_SORT_FIELDS)
+    assert orders_params["include_training"]["schema"]["default"] is False
     assert set(orders_params["sort_order"]["schema"]["enum"]) == set(ORDER_SORT_ORDERS)
 
     # 4. Component schemas match exact DTO fields and exclude all forbidden fields

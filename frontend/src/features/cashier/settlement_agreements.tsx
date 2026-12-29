@@ -79,11 +79,12 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
   const scope = get_identity_scope_key(user);
   const available = user?.role === "RESTAURANT_ADMIN" && !!api.list_agreements && !!api.save_agreement;
   const rules = useQuery({
-    queryKey: ["settlements", scope, "agreements"], enabled: available && open,
+    queryKey: ["settlements", scope, "agreements"], enabled: available && (open || !!slug),
     queryFn: () => api.list_agreements!(), retry: false,
   });
   if (!available) return null;
   return (
+    <>
     <details className="px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-bold text-[var(--color-text-brand)]">إعداد العمولة ومواعيد السداد</summary>
       <p className="my-2 leading-6">يشمل الاتفاق كل الفروع من لحظة التفعيل. تسري التعديلات على الفترة المفتوحة.
@@ -96,9 +97,16 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
         return <AgreementForm key={scope + channel.integration_id + (current?.version ?? 0)}
           channel={channel} current={current} refresh={rules.refetch} />;
       })}
-      {open && slug && rules.data && !rules.isError && <Suspense fallback={<p>جارٍ حساب المحاكاة…</p>}>
+    </details>
+    {slug && <details className="px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-bold">سجل التسويات والدفعات التدريبية · 180 يومًا</summary>
+      {rules.isError && <p role="alert">تعذّر تحميل الاتفاقات.</p>}
+      {rules.isLoading && <p>جارٍ التحميل…</p>}
+      {rules.data && !rules.data.some(rule => rule.enabled) && <p>فعّل اتفاقًا لعرض المحاكاة.</p>}
+      {rules.data && !rules.isError && <Suspense fallback={<p>جارٍ حساب المحاكاة…</p>}>
         <TrainingSettlements slug={slug} channels={channels} rules={rules.data} />
       </Suspense>}
-    </details>
+    </details>}
+    </>
   );
 }

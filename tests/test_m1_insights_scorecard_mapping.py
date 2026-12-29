@@ -371,14 +371,23 @@ def test_http_endpoints_forbid_cashier_with_403_and_enforce_branch_scope() -> No
     assert app_engine_proxy.is_initialized is False
 
 
-def test_item_insights_abstains_on_expired_archive_and_deduplicates_overlapping_live_dates() -> None:
-    """Verifies item insights abstains when static archive is stale and avoids Live+SIM double counting."""
+def test_item_insights_temporal_partition_preserves_sim_and_respects_connected_vs_combined() -> None:
+    """
+    Verifies Option 2 deterministic non-overlapping temporal partition in Item Insights:
+    1. Expired training archive with ZERO live orders after 2026-12-28 -> abstains (`INSUFFICIENT_DATA`).
+    2. Single Live order on 2026-12-28 (inside archive) MUST NOT discard SIM orders on 2026-12-28
+       in combined mode, and MUST NOT suppress stale-archive abstention when evaluated on 2026-12-30.
+    3. That same 2026-12-28 Live order REMAINS available in `connected` mode (`archive=()`).
+    4. Live order outside archive (e.g. 2026-12-28T21:30:00Z -> 2026-12-29 Yemen) IS included in
+       combined mode and advances `latest_live_local_date` beyond archive end.
+    """
     from backend.app.api.v1.item_insights import _analyze
     from backend.app.services import training_history as training
 
     tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
     _, bid_str = training.SCOPES[tid_str]
     archive = list(training.samples(uuid.UUID(tid_str)).values())
+    archive_bounds = training.archive_date_bounds()
     branch = {"name": "سعوان", "code": "SANAA-01", "city": "صنعاء"}
 
     # 1. Expired training archive with ZERO live orders after 2026-12-28 -> abstains with INSUFFICIENT_DATA
@@ -390,24 +399,25 @@ def test_item_insights_abstains_on_expired_archive_and_deduplicates_overlapping_
         date(2026, 7, 4),
         date(2026, 12, 30),
         archive,
-        training_archive_end=date(2026, 12, 28),
+        training_archive_end=archive_bounds[1],
+        training_archive_bounds=archive_bounds,
     )
     assert stale_report["evaluation"]["status"] == "INSUFFICIENT_DATA"
     assert stale_report["evaluation"]["confidence_level"] == "INSUFFICIENT_DATA"
     assert "2026-12-28" in (stale_report["evaluation"]["insufficient_data_reason"] or "")
     assert all(item["daily"] == [] for item in stale_report["items"])
 
-    # 2. Live order on 2026-12-28 supersedes SIM on 2026-12-28 (zero double counting)
+    # 2. Single Live order on 2026-12-28 (inside archive) MUST preserve ALL SIM orders on 2026-12-28
+    # (never discarding the day's SIM history) and MUST NOT double count or mark archive fresh!
     dec28_sim_count = sum(
-        1
-        for r in archive
-        if r.placed_at.astimezone(timezone(timedelta(hours=3))).date() == date(2026, 12, 28)
+        1 for r in archive if training.to_yemen_local_date(r.placed_at) == date(2026, 12, 28)
     )
-    assert dec28_sim_count > 0
-    live_rows = [
-        {
+    assert dec28_sim_count > 1
+
+    def _make_live_row(placed_utc: datetime) -> dict:
+        return {
             "id": uuid.uuid4(),
-            "placed_at": datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc),
+            "placed_at": placed_utc,
             "source_id": uuid.uuid4(),
             "integration_id": uuid.uuid4(),
             "status": "DELIVERED",
@@ -421,15 +431,608 @@ def test_item_insights_abstains_on_expired_archive_and_deduplicates_overlapping_
             "canonical_name_ar": "بروست دجاج",
             "category": "البروست",
         }
-    ]
-    merged_report = _analyze(
-        live_rows,
+
+    live_dec28 = _make_live_row(datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc))  # 13:00 Yemen (inside)
+    # Yemen midnight crossover: 2026-12-28T21:30Z == 2026-12-29 00:30 Yemen (OUTSIDE archive!)
+    live_yemen_dec29 = _make_live_row(datetime(2026, 12, 28, 21, 30, tzinfo=timezone.utc))
+
+    merged_within_bounds = _analyze(
+        [live_dec28],
         tid_str,
         bid_str,
         branch,
         date(2026, 7, 2),
         date(2026, 12, 28),
         archive,
-        training_archive_end=date(2026, 12, 28),
+        training_archive_end=archive_bounds[1],
+        training_archive_bounds=archive_bounds,
     )
-    assert merged_report["orders"] == len(archive) - dec28_sim_count + 1
+    # Full SIM archive preserved verbatim; the single Dec 28 Live order neither discards SIM nor double-counts
+    assert merged_within_bounds["orders"] == len(archive)
+
+    # 3. Same Live order inside archive REMAINS available in explicit `connected` mode (`archive=()`)
+    connected_only = _analyze(
+        [live_dec28],
+        tid_str,
+        bid_str,
+        branch,
+        date(2026, 7, 2),
+        date(2026, 12, 28),
+        archive=(),
+    )
+    assert connected_only["orders"] == 1
+
+    # 4. Combined on 2026-12-30 with Live order on Dec 28 (inside) + Live order on Yemen Dec 29 (outside):
+    # keeps ALL in-window SIM rows + the 1 post-archive Live order (Yemen Dec 29), and advances freshness!
+    in_window_sim_dec30 = sum(
+        1
+        for r in archive
+        if date(2026, 7, 4) <= training.to_yemen_local_date(r.placed_at) <= date(2026, 12, 30)
+    )
+    merged_post_archive = _analyze(
+        [live_dec28, live_yemen_dec29],
+        tid_str,
+        bid_str,
+        branch,
+        date(2026, 7, 4),
+        date(2026, 12, 30),
+        archive,
+        training_archive_end=archive_bounds[1],
+        training_archive_bounds=archive_bounds,
+    )
+    assert merged_post_archive["orders"] == in_window_sim_dec30 + 1
+    assert merged_post_archive["data_freshness_at"] == "2026-12-28T21:30:00Z"
+    # Post-archive Live order lifts stale-archive block
+    assert "انتهت نافذة السجل التاريخي الاصطناعي" not in (
+        merged_post_archive["evaluation"]["insufficient_data_reason"] or ""
+    )
+
+
+def test_item_insights_query_enforces_active_branch_mapped_integrations_and_no_duplicates() -> None:
+    """
+    Finding 2 regression test:
+    1. Compiles `_build_eligible_item_insights_query` with PostgreSQL dialect (ZERO SADeprecationWarning)
+       and verifies tenant, active Integration, active DeliveryPartner, and EXISTS(BranchPartnerMapping).
+    2. Executes the actual compiled SQL against an in-memory SQLite relational schema proving exclusion of:
+       - Inactive integrations
+       - Inactive delivery partners
+       - Integrations without an active mapping to the requested branch (missing or inactive)
+       - Active mappings belonging to another branch
+       - Active mappings belonging to another tenant
+       - Integrations belonging to another tenant
+       AND inclusion of valid active branch-mapped integrations WITHOUT duplicate rows when 2 active
+       mappings exist for the same `(tenant_id, integration_id, branch_id)`.
+    3. Proves excluded recent orders CANNOT advance `latest_live_local_date` or defeat stale-archive abstention.
+    """
+    import sqlite3
+    import warnings
+    from sqlalchemy.dialects import postgresql, sqlite as sqlite_dialect
+    from sqlalchemy.exc import SADeprecationWarning
+
+    from backend.app.api.v1.item_insights import _analyze, _build_eligible_item_insights_query
+    from backend.app.services import training_history as training
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    tenant_id = uuid.UUID(tid_str)
+    other_tenant_id = uuid.uuid4()
+    branch_id = uuid.UUID(bid_str)
+    other_branch_id = uuid.uuid4()
+
+    start_dt = datetime(2026, 7, 4, 0, 0, tzinfo=timezone.utc)
+    now_dt = datetime(2026, 12, 30, 15, 0, tzinfo=timezone.utc)
+
+    stmt = _build_eligible_item_insights_query(
+        tenant_id=tenant_id,
+        branch_id=branch_id,
+        start_dt=start_dt,
+        now_dt=now_dt,
+    )
+
+    # 1. PostgreSQL dialect compilation check (ZERO SADeprecationWarning)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SADeprecationWarning)
+        pg_sql = str(stmt.compile(dialect=postgresql.dialect())).replace("\n", " ")
+
+    assert "JOIN integrations ON integrations.tenant_id = orders.tenant_id AND integrations.id = orders.integration_id" in pg_sql
+    assert "JOIN delivery_partners ON delivery_partners.id = integrations.source_id" in pg_sql
+    assert "integrations.is_active IS true" in pg_sql
+    assert "delivery_partners.is_active IS true" in pg_sql
+    assert "EXISTS (SELECT branch_partner_mappings.id" in pg_sql
+    assert "branch_partner_mappings.tenant_id = integrations.tenant_id" in pg_sql
+    assert "branch_partner_mappings.integration_id = integrations.id" in pg_sql
+    assert "branch_partner_mappings.branch_id =" in pg_sql
+    assert "branch_partner_mappings.is_active IS true" in pg_sql
+    assert "orders.currency =" in pg_sql
+    assert "menu_items.is_active IS true" in pg_sql
+
+    # 2. Real relational execution against in-memory SQLite using the exact compiled SQLAlchemy statement
+    compiled_sqlite = stmt.compile(dialect=sqlite_dialect.dialect())
+    sql_text = str(compiled_sqlite)
+    raw_params = compiled_sqlite.params
+
+    def _adapt_param(val):
+        if isinstance(val, uuid.UUID):
+            return str(val)
+        if isinstance(val, datetime):
+            return val.astimezone(timezone.utc).isoformat()
+        return val
+
+    params = tuple(_adapt_param(raw_params[k]) for k in compiled_sqlite.positiontup)
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE delivery_partners (id TEXT PRIMARY KEY, code TEXT, name TEXT, is_active INTEGER);
+        CREATE TABLE integrations (id TEXT PRIMARY KEY, tenant_id TEXT, source_id TEXT, is_active INTEGER);
+        CREATE TABLE branch_partner_mappings (
+            id TEXT PRIMARY KEY, tenant_id TEXT, branch_id TEXT, integration_id TEXT, is_active INTEGER
+        );
+        CREATE TABLE menu_items (
+            id TEXT PRIMARY KEY, tenant_id TEXT, internal_sku TEXT, canonical_name_ar TEXT, category TEXT, is_active INTEGER
+        );
+        CREATE TABLE orders (
+            id TEXT PRIMARY KEY, tenant_id TEXT, branch_id TEXT, source_id TEXT, integration_id TEXT,
+            placed_at TEXT, status TEXT, currency TEXT
+        );
+        CREATE TABLE order_operations_states (
+            id TEXT PRIMARY KEY, tenant_id TEXT, order_id TEXT, operational_status TEXT
+        );
+        CREATE TABLE order_items (
+            id TEXT PRIMARY KEY, tenant_id TEXT, order_id TEXT, line_no INTEGER,
+            quantity INTEGER, unit_price REAL, line_total REAL, menu_item_id TEXT
+        );
+        """
+    )
+
+    dp_active = str(uuid.uuid4())
+    dp_inactive = str(uuid.uuid4())
+    conn.execute("INSERT INTO delivery_partners VALUES (?, 'mock_partner_a', 'وصّلي', 1)", (dp_active,))
+    conn.execute("INSERT INTO delivery_partners VALUES (?, 'mock_partner_x', 'معطّل', 0)", (dp_inactive,))
+
+    menu_active = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO menu_items VALUES (?, ?, 'CHICKEN-BROAST', 'بروست دجاج', 'البروست', 1)",
+        (menu_active, str(tenant_id)),
+    )
+
+    # Integrations covering EVERY positive & negative eligibility case
+    int_valid = str(uuid.uuid4())          # Active integ + active partner + TWO active mappings on target branch
+    int_inactive = str(uuid.uuid4())       # Inactive integration (is_active=0)
+    int_bad_partner = str(uuid.uuid4())    # Active integration, INACTIVE delivery partner
+    int_no_mapping = str(uuid.uuid4())     # Active integration, ZERO branch mappings
+    int_inactive_map = str(uuid.uuid4())   # Active integration, ONLY inactive branch mapping
+    int_other_branch = str(uuid.uuid4())   # Active integration, active mapping on OTHER branch
+    int_other_tenant_map = str(uuid.uuid4())  # Active integration, active mapping tagged with OTHER tenant
+    int_other_tenant = str(uuid.uuid4())   # Integration owned by OTHER tenant
+
+    integrations_seed = [
+        (int_valid, str(tenant_id), dp_active, 1),
+        (int_inactive, str(tenant_id), dp_active, 0),
+        (int_bad_partner, str(tenant_id), dp_inactive, 1),
+        (int_no_mapping, str(tenant_id), dp_active, 1),
+        (int_inactive_map, str(tenant_id), dp_active, 1),
+        (int_other_branch, str(tenant_id), dp_active, 1),
+        (int_other_tenant_map, str(tenant_id), dp_active, 1),
+        (int_other_tenant, str(other_tenant_id), dp_active, 1),
+    ]
+    conn.executemany("INSERT INTO integrations VALUES (?, ?, ?, ?)", integrations_seed)
+
+    mappings_seed = [
+        # TWO active mappings for int_valid on the exact target branch -> must NOT duplicate order rows!
+        (str(uuid.uuid4()), str(tenant_id), str(branch_id), int_valid, 1),
+        (str(uuid.uuid4()), str(tenant_id), str(branch_id), int_valid, 1),
+        # Active mapping for inactive integration (must still be excluded because integration is inactive)
+        (str(uuid.uuid4()), str(tenant_id), str(branch_id), int_inactive, 1),
+        # Active mapping for inactive delivery partner (must still be excluded)
+        (str(uuid.uuid4()), str(tenant_id), str(branch_id), int_bad_partner, 1),
+        # Inactive mapping on target branch
+        (str(uuid.uuid4()), str(tenant_id), str(branch_id), int_inactive_map, 0),
+        # Active mapping on ANOTHER branch
+        (str(uuid.uuid4()), str(tenant_id), str(other_branch_id), int_other_branch, 1),
+        # Active mapping on target branch_id but ANOTHER tenant_id
+        (str(uuid.uuid4()), str(other_tenant_id), str(branch_id), int_other_tenant_map, 1),
+        # Active mapping for another tenant's integration
+        (str(uuid.uuid4()), str(other_tenant_id), str(branch_id), int_other_tenant, 1),
+    ]
+    conn.executemany("INSERT INTO branch_partner_mappings VALUES (?, ?, ?, ?, ?)", mappings_seed)
+
+    def _insert_order(oid: str, integ_id: str, dp_id: str, placed_iso: str) -> None:
+        conn.execute(
+            "INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, 'DELIVERED', 'YER')",
+            (oid, str(tenant_id), str(branch_id), dp_id, integ_id, placed_iso),
+        )
+        conn.execute(
+            "INSERT INTO order_operations_states VALUES (?, ?, ?, 'HANDED_TO_COURIER')",
+            (str(uuid.uuid4()), str(tenant_id), oid),
+        )
+        conn.execute(
+            "INSERT INTO order_items VALUES (?, ?, ?, 1, 2, 1200.0, 2400.0, ?)",
+            (str(uuid.uuid4()), str(tenant_id), oid, menu_active),
+        )
+
+    # All invalid orders are placed on 2026-12-30 (AFTER archive end 2026-12-28!) to test staleness defense!
+    recent_post_archive = "2026-12-30T10:00:00+00:00"
+    oid_valid = str(uuid.uuid4())
+    _insert_order(oid_valid, int_valid, dp_active, "2026-12-20T10:00:00+00:00")
+    _insert_order(str(uuid.uuid4()), int_inactive, dp_active, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_bad_partner, dp_inactive, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_no_mapping, dp_active, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_inactive_map, dp_active, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_other_branch, dp_active, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_other_tenant_map, dp_active, recent_post_archive)
+    _insert_order(str(uuid.uuid4()), int_other_tenant, dp_active, recent_post_archive)
+
+    result_rows = [dict(r) for r in conn.execute(sql_text, params).fetchall()]
+    conn.close()
+
+    # ONLY the single valid active branch-mapped order is returned, ONCE (zero duplicates from 2 mappings)!
+    assert len(result_rows) == 1
+    assert result_rows[0]["id"] == oid_valid
+
+    # 3. Feed actual filtered rows into `_analyze` on 2026-12-30 with the expired SIM archive:
+    # Because ALL 2026-12-30 invalid/unmapped orders were excluded, `latest_live_local_date` is NOT
+    # advanced to 2026-12-30 and stale-archive protection (`INSUFFICIENT_DATA`) remains strictly enforced!
+    adapted_rows = [
+        {
+            **r,
+            "placed_at": datetime.fromisoformat(r["placed_at"]),
+            "unit_price": Decimal(str(r["unit_price"])),
+            "line_total": Decimal(str(r["line_total"])),
+        }
+        for r in result_rows
+    ]
+    archive = list(training.samples(tenant_id).values())
+    archive_bounds = training.archive_date_bounds()
+    report = _analyze(
+        adapted_rows,
+        tid_str,
+        bid_str,
+        {"name": "سعوان", "code": "SANAA-01", "city": "صنعاء"},
+        date(2026, 7, 4),
+        date(2026, 12, 30),
+        archive,
+        training_archive_end=archive_bounds[1],
+        training_archive_bounds=archive_bounds,
+    )
+    assert report["evaluation"]["status"] == "INSUFFICIENT_DATA"
+    assert "2026-12-28" in (report["evaluation"]["insufficient_data_reason"] or "")
+    assert all(item["daily"] == [] for item in report["items"])
+
+
+def test_partner_scorecard_service_temporal_partition_aging_isolation_and_multi_integration(
+    monkeypatch,
+) -> None:
+    """
+    Verifies PartnerScorecardService end-to-end:
+    1. Option 2 reconciliation: 1 Live order on 2026-12-28 (inside archive) does NOT discard SIM
+       orders on Dec 28 in combined mode and is NOT mixed into combined commercial metrics;
+       Live order outside archive (2026-12-30) IS included in combined commercial metrics.
+    2. Explicit `connected` mode (`include_training=False`) retains the Dec 28 Live order.
+    3. Unsettled Balance Aging remains 100% REAL PostgreSQL only (ZERO SIM rows ever enter aging,
+       while real unclaimed orders — even from Dec 28 inside archive bounds — remain in aging!).
+    4. Multiple active integrations for the same partner maintain exact per-integration attribution
+       (and `training.scope()` fails closed on ambiguity so SIM is never misattributed).
+    """
+    import asyncio
+    from types import SimpleNamespace
+    from backend.app.services import partner_scorecard_service as pss_mod
+    from backend.app.services import training_history as training
+    from backend.app.services.permission_service import PermissionService
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    tid, bid = uuid.UUID(tid_str), uuid.UUID(bid_str)
+    int_a, int_a2, int_b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    dp_a_id, dp_b_id = uuid.uuid4(), uuid.uuid4()
+
+    principal = TenantDashboardPrincipal(
+        user_id=uuid.uuid4(),
+        tenant_id=tid,
+        role="RESTAURANT_ADMIN",
+        email="admin@shaibani.example",
+        assigned_branch_ids=frozenset(),
+    )
+
+    fixed_now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)  # 30d window: 2026-12-01..2026-12-30
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(pss_mod, "datetime", _FixedDatetime)
+
+    class _AllowPerms(PermissionService):
+        async def assert_has_permission(self, *args, **kwargs) -> None:
+            return None
+
+    class _FakeRes:
+        def __init__(self, rows=None, scalar_val=None, scalars_list=None):
+            self._rows = rows or []
+            self._scalar = scalar_val
+            self._scalars = scalars_list if scalars_list is not None else []
+
+        def scalar_one_or_none(self):
+            return self._scalar
+
+        def scalars(self):
+            return self
+
+        def all(self):
+            return self._scalars if self._scalars else self._rows
+
+    def _make_ord(integ_id: uuid.UUID, placed_utc: datetime, subtotal: Decimal) -> tuple:
+        ord_obj = SimpleNamespace(
+            integration_id=integ_id,
+            placed_at=placed_utc,
+            status="DELIVERED",
+            total_amount=subtotal + Decimal("500.000"),
+            delivery_fee=Decimal("500.000"),
+            subtotal_amount=subtotal,
+            discount_total=Decimal("0.000"),
+            tax_total=Decimal("0.000"),
+        )
+        ops_obj = SimpleNamespace(
+            operational_status="HANDED_TO_COURIER",
+            handed_to_courier_at=placed_utc + timedelta(minutes=25),
+        )
+        return ord_obj, ops_obj
+
+    dec28_live = _make_ord(int_a, datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc), Decimal("3000.000"))
+    dec30_live = _make_ord(int_b, datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc), Decimal("4500.000"))
+
+    sim_30d_a = [
+        r
+        for r in training.samples(tid).values()
+        if r.source_code == "mock_partner_a"
+        and date(2026, 12, 1) <= training.to_yemen_local_date(r.placed_at) <= date(2026, 12, 30)
+    ]
+    sim_30d_b = [
+        r
+        for r in training.samples(tid).values()
+        if r.source_code == "mock_partner_b"
+        and date(2026, 12, 1) <= training.to_yemen_local_date(r.placed_at) <= date(2026, 12, 30)
+    ]
+    assert len(sim_30d_a) > 10 and len(sim_30d_b) > 10
+
+    def _make_scorecard_db(*, include_training_scope_query: bool):
+        queries = [
+            # Q1: branch
+            _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+            # Q2: active mapped channels
+            _FakeRes(rows=[
+                (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+                (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
+            ]),
+            # Q3: settlement agreements
+            _FakeRes(scalars_list=[]),
+            # Q4: real orders in 30d window
+            _FakeRes(rows=[dec28_live, dec30_live]),
+        ]
+        if include_training_scope_query:
+            # Q5: training.scope partners query
+            queries.append(
+                _FakeRes(rows=[
+                    SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
+                    SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
+                ])
+            )
+        # Unclaimed real orders & open settlements (STRICTLY real PostgreSQL!)
+        queries.extend([
+            _FakeRes(rows=[dec28_live]),  # Real Dec 28 unclaimed order MUST stay in aging!
+            _FakeRes(scalars_list=[]),
+        ])
+        exec_iter = iter(queries)
+
+        class _DB:
+            async def execute(self, stmt, *args, **kwargs):
+                return next(exec_iter)
+
+            async def scalar(self, stmt, *args, **kwargs):
+                return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+        return _DB()
+
+    svc = pss_mod.PartnerScorecardService(permission_service=_AllowPerms())
+
+    # 1. Combined mode: preserves ALL Dec 1..28 SIM orders (including Dec 28!), excludes Dec 28 Live
+    # from commercial metrics, includes Dec 30 Live, and keeps Aging strictly real-only (Dec 28 Live = 3000 YER).
+    sc_combined = asyncio.run(
+        svc.get_partner_scorecard(
+            _make_scorecard_db(include_training_scope_query=True),  # type: ignore[arg-type]
+            principal=principal,
+            branch_id=bid,
+            days=30,
+            include_training=True,
+        )
+    )
+    assert sc_combined.data_mode == "combined_training"
+    assert sc_combined.training_excluded_from_aging is True
+    by_id = {p.partner_integration_id: p for p in sc_combined.partners}
+    assert by_id[int_a].eligible_orders_count == len(sim_30d_a)  # Dec 28 Live did NOT drop SIM or double-count
+    assert by_id[int_b].eligible_orders_count == len(sim_30d_b) + 1  # SIM + Dec 30 Live outside archive
+    # Aging is 100% real-only: ONLY the 1 real unclaimed Dec 28 order (3000.000 YER), ZERO SIM!
+    assert by_id[int_a].unsettled_balance_aging.unclaimed_orders_count == 1
+    assert by_id[int_a].unsettled_balance_aging.total_unsettled_yer == Decimal("3000.000")
+    assert by_id[int_b].unsettled_balance_aging.unclaimed_orders_count == 0
+    assert by_id[int_b].unsettled_balance_aging.total_unsettled_yer == Decimal("0.000")
+
+    # 2. Connected mode (`include_training=False`): Dec 28 Live order IS included in commercial metrics!
+    sc_connected = asyncio.run(
+        svc.get_partner_scorecard(
+            _make_scorecard_db(include_training_scope_query=False),  # type: ignore[arg-type]
+            principal=principal,
+            branch_id=bid,
+            days=30,
+            include_training=False,
+        )
+    )
+    assert sc_connected.data_mode == "live"
+    by_id_conn = {p.partner_integration_id: p for p in sc_connected.partners}
+    assert by_id_conn[int_a].eligible_orders_count == 1
+    assert by_id_conn[int_a].restaurant_sales_yer == Decimal("3000.000")
+    assert by_id_conn[int_b].eligible_orders_count == 1
+    assert by_id_conn[int_b].restaurant_sales_yer == Decimal("4500.000")
+
+    # 3. Multiple active integrations for the SAME partner (int_a & int_a2 both mock_partner_a):
+    # training.scope fails closed (ambiguous) -> live mode, exact per-integration attribution preserved!
+    dec30_a1 = _make_ord(int_a, datetime(2026, 12, 30, 8, 0, tzinfo=timezone.utc), Decimal("2000.000"))
+    dec30_a2 = _make_ord(int_a2, datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc), Decimal("5000.000"))
+    multi_exec = iter([
+        _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+        _FakeRes(rows=[
+            (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+            (SimpleNamespace(id=int_a2), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+            (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
+        ]),
+        _FakeRes(scalars_list=[]),
+        _FakeRes(rows=[dec30_a1, dec30_a2]),
+        # training.scope sees 2 active integrations for mock_partner_a -> fails closed (returns None)
+        _FakeRes(rows=[
+            SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
+            SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a2),
+            SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
+        ]),
+        _FakeRes(rows=[dec30_a2]),
+        _FakeRes(scalars_list=[]),
+    ])
+
+    class _MultiDB:
+        async def execute(self, stmt, *args, **kwargs):
+            return next(multi_exec)
+
+        async def scalar(self, stmt, *args, **kwargs):
+            return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+    sc_multi = asyncio.run(
+        svc.get_partner_scorecard(
+            _MultiDB(),  # type: ignore[arg-type]
+            principal=principal,
+            branch_id=bid,
+            days=30,
+            include_training=True,
+        )
+    )
+    assert sc_multi.data_mode == "live"
+    by_id_multi = {p.partner_integration_id: p for p in sc_multi.partners}
+    assert by_id_multi[int_a].eligible_orders_count == 1
+    assert by_id_multi[int_a].restaurant_sales_yer == Decimal("2000.000")
+    assert by_id_multi[int_a2].eligible_orders_count == 1
+    assert by_id_multi[int_a2].restaurant_sales_yer == Decimal("5000.000")
+    assert by_id_multi[int_a2].unsettled_balance_aging.total_unsettled_yer == Decimal("5000.000")
+    assert by_id_multi[int_a].unsettled_balance_aging.total_unsettled_yer == Decimal("0.000")
+
+
+def test_http_item_insights_includes_training_only_when_scope_succeeds(monkeypatch) -> None:
+    """Proves GET /api/v1/insights/items loads training archive ONLY when training.scope() succeeds."""
+    from types import SimpleNamespace
+    from backend.app.api.v1 import item_insights as item_insights_api
+    from backend.app.services import training_history as training
+    from backend.app.services.permission_service import PermissionService
+
+    tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
+    _, bid_str = training.SCOPES[tid_str]
+    tid, bid = uuid.UUID(tid_str), uuid.UUID(bid_str)
+
+    fixed_now = datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(item_insights_api, "datetime", _FixedDatetime)
+
+    class _AllowPerms(PermissionService):
+        async def assert_has_permission(self, *args, **kwargs) -> None:
+            return None
+
+    monkeypatch.setattr(item_insights_api, "default_permission_service", _AllowPerms())
+
+    class _FakeMappings:
+        def __init__(self, rows=None, one=None):
+            self._rows = rows or []
+            self._one = one
+
+        def one_or_none(self):
+            return self._one
+
+        def all(self):
+            return self._rows
+
+    class _FakeResult:
+        def __init__(self, rows=None, one=None):
+            self._rows = rows or []
+            self._one = one
+
+        def mappings(self):
+            return _FakeMappings(rows=self._rows, one=self._one)
+
+        def all(self):
+            return self._rows
+
+    def _make_db(*, valid_scope: bool):
+        partner_rows = (
+            [
+                SimpleNamespace(code="mock_partner_a", id=uuid.uuid4(), name="وصّلي", integration_id=uuid.uuid4()),
+                SimpleNamespace(code="mock_partner_b", id=uuid.uuid4(), name="لقمة", integration_id=uuid.uuid4()),
+            ]
+            if valid_scope
+            else [
+                SimpleNamespace(code="mock_partner_a", id=uuid.uuid4(), name="وصّلي", integration_id=uuid.uuid4()),
+            ]
+        )
+        exec_iter = iter([
+            _FakeResult(one={"name": "سعوان", "code": "SANAA-01", "city": "صنعاء"}),
+            _FakeResult(rows=[]),  # Live orders query -> 0 eligible rows
+            _FakeResult(rows=partner_rows),  # training.scope partners query
+        ])
+
+        class _DB:
+            async def execute(self, stmt, *args, **kwargs):
+                return next(exec_iter)
+
+            async def scalar(self, stmt, *args, **kwargs):
+                return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+        return _DB()
+
+    principal = TenantDashboardPrincipal(
+        user_id=uuid.uuid4(),
+        tenant_id=tid,
+        role="RESTAURANT_ADMIN",
+        email="admin@shaibani.example",
+        assigned_branch_ids=frozenset(),
+    )
+
+    try:
+        fastapi_app.dependency_overrides[require_tenant_dashboard_user] = lambda: principal
+        client = TestClient(fastapi_app)
+
+        # 1. Missing active mapping for second partner -> training.scope() fails -> 0 orders (NO training leaked)
+        async def _db_invalid():
+            yield _make_db(valid_scope=False)
+
+        fastapi_app.dependency_overrides[get_db] = _db_invalid
+        r_no_scope = client.get(
+            "/api/v1/insights/items",
+            params={"branch_id": bid_str, "include_training": "true"},
+        )
+        assert r_no_scope.status_code == 200
+        assert r_no_scope.json()["orders"] == 0
+
+        # 2. Valid branch-mapped scope -> training archive IS included cleanly
+        async def _db_valid():
+            yield _make_db(valid_scope=True)
+
+        fastapi_app.dependency_overrides[get_db] = _db_valid
+        r_with_scope = client.get(
+            "/api/v1/insights/items",
+            params={"branch_id": bid_str, "include_training": "true"},
+        )
+        assert r_with_scope.status_code == 200
+        assert r_with_scope.json()["orders"] == len(training.samples(tid))
+    finally:
+        fastapi_app.dependency_overrides.clear()

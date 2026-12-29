@@ -9,6 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
+import {
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
+} from "@/features/forecasting/connected_history";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
 
@@ -136,7 +140,7 @@ export function PartnerScorecardPanel({
   const scorecardModeBadgeLabel = isDemoMode
     ? "تاريخ اصطناعي للعرض (SIM)"
     : data.data_mode === "combined_training"
-      ? "سجل مشترك (تاريخ اصطناعي SIM + حي)"
+      ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)"
       : "بيانات حية متصلة";
 
   return (
@@ -184,7 +188,26 @@ export function PartnerScorecardPanel({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="m-0">
-            <strong>تنبيه بيانات تدريبية / تقديرية:</strong> تتضمن مؤشرات المقارنة أعلاه بيانات التدريب/العرض ولا تثبت تحويلًا ماليًا فعليًا. جدول <strong>عمر المستحقات غير المسوّاة</strong> أدناه يعتمد حصريًا على الطلبات الفعلية ودفتر التسويات ويستبعد تمامًا سجل <code>SIM</code>.
+            <strong>
+              {isDemoMode
+                ? "تنبيه بيانات عرض اصطناعية (وضع /demo):"
+                : "سجل مشترك بفصل زمني غير متداخل (أرشيف SIM + حي):"}
+            </strong>{" "}
+            {isDemoMode ? (
+              <>
+                تعتمد مؤشرات المقارنة أعلاه على بيانات عرض اصطناعية لا تمثل مبيعات أو تحويلات مالية فعلية. جدول{" "}
+                <strong>عمر المستحقات غير المسوّاة</strong> أدناه يعتمد حصريًا على الطلبات الفعلية ودفتر التسويات ويستبعد تمامًا سجل{" "}
+                <code>SIM</code>.
+              </>
+            ) : (
+              <>
+                تعتمد مؤشرات المقارنة التجارية أعلاه بتوقيت اليمن الأرشيف التاريخي الاصطناعي (SIM) خلال فترته الثابتة (
+                <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
+                ) وتضيف المبيعات الحية المتصلة خارجه فقط دون تداخل، ولا تمثل بيانات الأرشيف مبيعات أو تحويلات مالية فعلية. أما جدول{" "}
+                <strong>عمر المستحقات غير المسوّاة</strong> أدناه فيعتمد حصريًا على الطلبات الفعلية ودفتر التسويات ويستبعد تمامًا سجل{" "}
+                <code>SIM</code>.
+              </>
+            )}
           </p>
         </div>
       ) : null}

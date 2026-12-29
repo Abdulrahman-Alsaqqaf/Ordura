@@ -19,6 +19,7 @@ const CONFIDENCE_META: Readonly<
 export interface ForecastQualityCardProps {
   readonly evaluation?: ForecastEvaluationSummaryDTO | null;
   readonly isTrainingOverlay?: boolean;
+  readonly sourceMode?: "live" | "training" | "combined";
 }
 
 function format_wape_pct(wape: number | null | undefined): string {
@@ -43,10 +44,13 @@ function format_mae(mae: number | null | undefined): string {
 export function ForecastQualityCard({
   evaluation,
   isTrainingOverlay = false,
+  sourceMode,
 }: ForecastQualityCardProps) {
   if (!evaluation) {
     return null;
   }
+
+  const effectiveSourceMode = sourceMode ?? (isTrainingOverlay ? "combined" : "live");
 
   const isInsufficient =
     evaluation.status === "INSUFFICIENT_DATA" ||
@@ -79,8 +83,10 @@ export function ForecastQualityCard({
                 خط الأساس المعتمد
               </Badge>
             ) : null}
-            {isTrainingOverlay ? (
-              <Badge variant="info">تاريخ اصطناعي / سجل مشترك (SIM)</Badge>
+            {effectiveSourceMode === "training" ? (
+              <Badge variant="info">تاريخ اصطناعي (SIM)</Badge>
+            ) : effectiveSourceMode === "combined" ? (
+              <Badge variant="info">سجل مشترك (أرشيف SIM + حي خارج الأرشيف)</Badge>
             ) : (
               <Badge variant="success">بيانات حية متصلة</Badge>
             )}

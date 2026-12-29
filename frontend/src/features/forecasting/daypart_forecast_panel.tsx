@@ -9,6 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
+import {
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
+} from "@/features/forecasting/connected_history";
 import { format_datetime_ar } from "@/lib/format_datetime";
 
 export interface DaypartForecastPanelProps {
@@ -155,7 +159,7 @@ export function DaypartForecastPanel({
   const modeBadgeLabel = isDemoMode
     ? "تاريخ اصطناعي للعرض (SIM)"
     : data.is_training_overlay
-      ? "سجل مشترك (تاريخ اصطناعي SIM + حي)"
+      ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)"
       : "بيانات حية متصلة";
 
   return (
@@ -209,11 +213,18 @@ export function DaypartForecastPanel({
             <strong>
               {isDemoMode
                 ? "تلخيص بيانات عرض اصطناعية (وضع /demo):"
-                : "دمج بيانات تدريبية محاكاة (Training Overlay):"}
+                : "سجل مشترك بفصل زمني غير متداخل (أرشيف SIM + حي):"}
             </strong>{" "}
             {isDemoMode
               ? "الأرقام وتوزيع ساعات الطلب هنا تلخيص لبيانات عرض اصطناعية وليست قياسًا ميدانيًا فعليًا؛ يظهر التنبؤ الحي الحقيقي لفترات العمل عند الاتصال ببيانات المطعم الفعلية."
-              : "تتضمن فترات العمل ومقارنة القنوات أدناه بيانات المحاكاة التدريبية مع المبيعات المتصلة لأغراض التوضيح ولا تُمثل قياسًا ميدانيًا منفردًا."}
+              : (
+                <>
+                  يعتمد السجل المشترك بتوقيت اليمن الأرشيف التاريخي الاصطناعي (SIM) خلال فترته الثابتة (
+                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
+                  ) ويضيف المبيعات الحية المتصلة خارجه فقط دون تداخل. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛
+                  ولعرض المبيعات الحية وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+                </>
+              )}
           </p>
         </div>
       ) : null}

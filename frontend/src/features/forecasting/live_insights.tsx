@@ -3,6 +3,8 @@ import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   resolve_insights_data_source,
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
   trainingBranchId,
   trainingSlug,
 } from "./connected_history";
@@ -106,7 +108,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">{pageTitle}</h1>
         <Badge variant={effectiveCombined ? "info" : "success"} data-testid="insights-source-badge">
-          {effectiveCombined ? "سجل مشترك (تاريخ اصطناعي SIM + حي)" : "بيانات حية متصلة"}
+          {effectiveCombined ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)" : "بيانات حية متصلة"}
         </Badge>
       </div>
       {activeTab === "forecast" && data && (
@@ -121,7 +123,9 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 branchName: branch.name,
                 through: data.through,
                 orders: data.orders,
-                sourceLabel: effectiveCombined ? "السجل المشترك (تدريب + متصل)" : "مبيعات الكاشير المتصلة",
+                sourceLabel: effectiveCombined
+                  ? `السجل المشترك (أرشيف SIM ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} + مبيعات حية خارجه)`
+                  : "مبيعات الكاشير المتصلة",
                 categoryLabels: labels,
                 items: data.items,
               }),
@@ -176,9 +180,29 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />
     ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
-      <ForecastQualityCard evaluation={data.evaluation} isTrainingOverlay={effectiveCombined} />
-      {effectiveCombined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة دون تكرار (تتقدم المبيعات الحية على الأيام المتقاطعة). سجل المحاكاة الثابت متاح منفصلًا في تبويب المحاكاة.</p>}
-      <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
+      <ForecastQualityCard
+        evaluation={data.evaluation}
+        isTrainingOverlay={effectiveCombined}
+        sourceMode={effectiveCombined ? "combined" : "live"}
+      />
+      {effectiveCombined && (
+        <p
+          data-testid="combined-reconciliation-notice"
+          className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
+        >
+          يعتمد السجل المشترك فصلًا زمنيًا غير متداخل بتوقيت اليمن: يُعتمد الأرشيف التاريخي الاصطناعي (SIM)
+          في فترته الثابتة (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
+          <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) دون خلط، وتُضاف المبيعات الحية المتصلة خارجه فقط.
+          الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛ ولعرض الطلبات الحية وحدها (بما فيها أي طلبات داخل فترة الأرشيف)
+          اختر «مبيعات الكاشير».
+        </p>
+      )}
+      <p>
+        آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders}{" "}
+        {effectiveCombined
+          ? "طلبًا ضمن السجل المشترك (أرشيف SIM + طلبات حية خارجه)."
+          : "طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج."}
+      </p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
       {data.items.map(item => <Card key={item.sku}>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">

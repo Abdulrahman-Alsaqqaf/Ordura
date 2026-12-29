@@ -669,8 +669,21 @@ async def test_training_scope_enforces_active_integration_and_branch_mapping_and
 
 
 @pytest.mark.asyncio
-async def test_daypart_service_live_supersedes_sim_on_overlapping_dates_and_skips_when_unmapped() -> None:
-    """Verifies combined temporal non-duplication (Live supersedes SIM on same day) & no false overlay."""
+async def test_daypart_service_temporal_partition_reconciliation_and_connected_vs_combined(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies Option 2 deterministic non-overlapping temporal partition in DaypartForecastService:
+    1. Unmapped branch -> live mode, is_training_overlay=False, zero orders.
+    2. Single Live order on 2026-12-28 (inside SIM archive) MUST NOT discard SIM history on Dec 28
+       and is NOT mixed into combined; Live order outside archive (2026-12-29 / Yemen midnight
+       crossover 2026-12-28T21:30:00Z -> 2026-12-29 Yemen) IS included in combined.
+    3. Live order inside archive (2026-12-28) REMAINS available in explicit `connected` mode
+       (`include_training=False`).
+    4. Window completely after archive (zero SIM overlap) labels result `data_mode='live'`,
+       `is_training_overlay=False` (never silently labels a Live-only result as combined).
+    """
+    from backend.app.services import daypart_forecast_service as dfs_mod
     from backend.app.services import training_history as training
 
     tid_str = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b"
@@ -697,6 +710,16 @@ async def test_daypart_service_live_supersedes_sim_on_overlapping_dates_and_skip
 
         def all(self):
             return self._rows
+
+    # Fixed reference clock: 2026-12-30 12:00 UTC (15:00 Yemen) -> window 2026-07-04..2026-12-30
+    fixed_now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now.astimezone(tz) if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(dfs_mod, "datetime", _FixedDatetime)
 
     # Case 1: Branch has 0 active mapped channels -> zero orders, live mode, is_training_overlay=False
     class _UnmappedDB:
@@ -725,52 +748,56 @@ async def test_daypart_service_live_supersedes_sim_on_overlapping_dates_and_skip
     assert resp_unmapped.total_eligible_orders == 0
     assert resp_unmapped.channel_comparison.comparison_available is False
 
-    # Case 2: Live order on 2026-12-28 (overlaps SIM) + Live order on today -> no double counting on Dec 28!
-    now_utc = datetime.now(timezone.utc)
-    dec28_utc = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)  # 13:00 Yemen
-    live_oid_1, live_oid_2 = uuid.uuid4(), uuid.uuid4()
-    sim_all = training.samples(tid).values()
-    end_local = now_utc.astimezone(ADEN).date()
-    start_local = end_local - timedelta(days=179)
-    sim_expected_without_dec28_and_today = sum(
-        1
-        for r in sim_all
-        if start_local <= r.placed_at.astimezone(ADEN).date() <= end_local
-        and r.placed_at.astimezone(ADEN).date() not in {date(2026, 12, 28), end_local}
+    # Case 2: 1 Live order on 2026-12-28 (inside archive) + 1 Live order on 2026-12-28T21:30Z
+    # (which is 2026-12-29 00:30 Yemen -> OUTSIDE archive!) + 1 Live order on 2026-12-30 (OUTSIDE).
+    dec28_in_archive_utc = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)   # 2026-12-28 13:00 Yemen
+    yemen_dec29_midnight_utc = datetime(2026, 12, 28, 21, 30, tzinfo=timezone.utc)  # 2026-12-29 00:30 Yemen
+    dec30_outside_utc = datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc)       # 2026-12-30 12:00 Yemen
+    live_oid_in, live_oid_mid, live_oid_out = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    sim_all = list(training.samples(tid).values())
+    end_local = date(2026, 12, 30)
+    start_local = end_local - timedelta(days=179)  # 2026-07-04
+    sim_in_window_all = [
+        r for r in sim_all if start_local <= training.to_yemen_local_date(r.placed_at) <= end_local
+    ]
+    sim_dec28_count = sum(
+        1 for r in sim_in_window_all if training.to_yemen_local_date(r.placed_at) == date(2026, 12, 28)
     )
+    assert sim_dec28_count > 1
 
-    class _CombinedDB:
-        def __init__(self):
-            self._exec_iter = iter([
-                # Q1: branch
-                _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
-                # Q2: channels
-                _FakeRes(rows=[
-                    (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
-                    (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
-                ]),
-                # Q3: live orders (1 on Dec 28 overlapping SIM, 1 today after archive)
-                _FakeRes(rows=[
-                    (live_oid_1, dec28_utc, int_a),
-                    (live_oid_2, now_utc - timedelta(minutes=5), int_b),
-                ]),
-                # Q4: order items
-                _FakeRes(rows=[]),
-                # Q5: training.scope partners query
-                _FakeRes(rows=[
-                    SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
-                    SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
-                ]),
-            ])
+    def _make_combined_db():
+        exec_iter = iter([
+            _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+            _FakeRes(rows=[
+                (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+                (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
+            ]),
+            _FakeRes(rows=[
+                (live_oid_in, dec28_in_archive_utc, int_a),
+                (live_oid_mid, yemen_dec29_midnight_utc, int_a),
+                (live_oid_out, dec30_outside_utc, int_b),
+            ]),
+            _FakeRes(rows=[]),
+            _FakeRes(rows=[
+                SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
+                SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
+            ]),
+        ])
 
-        async def execute(self, stmt, *args, **kwargs):
-            return next(self._exec_iter)
+        class _DB:
+            async def execute(self, stmt, *args, **kwargs):
+                return next(exec_iter)
 
-        async def scalar(self, stmt, *args, **kwargs):
-            return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+            async def scalar(self, stmt, *args, **kwargs):
+                return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
 
+        return _DB()
+
+    # Combined mode: preserves ALL SIM orders on Dec 28 (does NOT drop them!), excludes the 1 Dec 28 Live order,
+    # and includes BOTH post-archive Live orders (Yemen Dec 29 midnight crossover + Dec 30).
     resp_combined = await svc.get_daypart_insights(
-        _CombinedDB(),  # type: ignore[arg-type]
+        _make_combined_db(),  # type: ignore[arg-type]
         principal=principal,
         branch_id=bid,
         horizon_days=7,
@@ -778,6 +805,95 @@ async def test_daypart_service_live_supersedes_sim_on_overlapping_dates_and_skip
     )
     assert resp_combined.data_mode == "combined_training"
     assert resp_combined.is_training_overlay is True
-    assert resp_combined.total_eligible_orders == sim_expected_without_dec28_and_today + 2
+    assert resp_combined.total_eligible_orders == len(sim_in_window_all) + 2
     assert sum(c.orders_count for c in resp_combined.channel_comparison.channels) == resp_combined.total_eligible_orders
     assert sum(dp.observed_orders_count for dp in resp_combined.dayparts) == resp_combined.total_eligible_orders
+    # Yemen Dec 29 00:30 order lands in LATE_NIGHT and confirms Yemen-local date classification
+    late_night = next(dp for dp in resp_combined.dayparts if dp.daypart_code == "LATE_NIGHT")
+    assert late_night.observed_orders_count == 1
+
+    # Case 3: Explicit `connected` mode (`include_training=False`) retains ALL 3 Live orders
+    # including the Dec 28 order inside the SIM archive bounds!
+    resp_connected = await svc.get_daypart_insights(
+        _make_combined_db(),  # type: ignore[arg-type]
+        principal=principal,
+        branch_id=bid,
+        horizon_days=7,
+        include_training=False,
+    )
+    assert resp_connected.data_mode == "live"
+    assert resp_connected.is_training_overlay is False
+    assert resp_connected.total_eligible_orders == 3
+
+    # Case 4: Future window completely outside SIM archive (`2027-07-15`, window `2027-01-17..2027-07-15`)
+    # has zero SIM overlap -> MUST report data_mode='live', is_training_overlay=False (never mislabeled combined).
+    future_now = datetime(2027, 7, 15, 12, 0, tzinfo=timezone.utc)
+
+    class _FutureDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return future_now.astimezone(tz) if tz is not None else future_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(dfs_mod, "datetime", _FutureDatetime)
+
+    future_order_utc = datetime(2027, 7, 14, 16, 0, tzinfo=timezone.utc)
+    exec_future = iter([
+        _FakeRes(scalar_val=SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")),
+        _FakeRes(rows=[
+            (SimpleNamespace(id=int_a), SimpleNamespace(code="mock_partner_a", name="وصّلي")),
+            (SimpleNamespace(id=int_b), SimpleNamespace(code="mock_partner_b", name="لقمة")),
+        ]),
+        _FakeRes(rows=[(uuid.uuid4(), future_order_utc, int_a)]),
+        _FakeRes(rows=[]),
+        _FakeRes(rows=[
+            SimpleNamespace(code="mock_partner_a", id=dp_a_id, name="وصّلي", integration_id=int_a),
+            SimpleNamespace(code="mock_partner_b", id=dp_b_id, name="لقمة", integration_id=int_b),
+        ]),
+    ])
+
+    class _FutureDB:
+        async def execute(self, stmt, *args, **kwargs):
+            return next(exec_future)
+
+        async def scalar(self, stmt, *args, **kwargs):
+            return SimpleNamespace(id=bid, code="SANAA-01", name="سعوان")
+
+    resp_future = await svc.get_daypart_insights(
+        _FutureDB(),  # type: ignore[arg-type]
+        principal=principal,
+        branch_id=bid,
+        horizon_days=7,
+        include_training=True,
+    )
+    assert resp_future.data_mode == "live"
+    assert resp_future.is_training_overlay is False
+    assert resp_future.total_eligible_orders == 1
+
+
+def test_training_history_temporal_partition_helpers_use_yemen_local_dates() -> None:
+    """Directly verifies Option 2 temporal boundary helpers at both inclusive bounds & UTC/Yemen midnight."""
+    from backend.app.services import training_history as training
+
+    bounds = training.archive_date_bounds()
+    assert bounds == (date(2026, 7, 2), date(2026, 12, 28))
+
+    # Inclusive archive bounds -> SIM authoritative -> Live NOT included in combined
+    assert training.is_within_archive_bounds(date(2026, 7, 2), bounds) is True
+    assert training.is_within_archive_bounds(date(2026, 12, 28), bounds) is True
+    assert training.should_include_live_in_combined(date(2026, 7, 2), bounds) is False
+    assert training.should_include_live_in_combined(date(2026, 12, 28), bounds) is False
+
+    # Immediately outside either bound -> Live included in combined
+    assert training.should_include_live_in_combined(date(2026, 7, 1), bounds) is True
+    assert training.should_include_live_in_combined(date(2026, 12, 29), bounds) is True
+
+    # UTC vs Yemen midnight crossover checks:
+    # 2026-07-01 21:30 UTC == 2026-07-02 00:30 Yemen -> INSIDE archive!
+    start_crossover = datetime(2026, 7, 1, 21, 30, tzinfo=timezone.utc)
+    assert training.to_yemen_local_date(start_crossover) == date(2026, 7, 2)
+    assert training.should_include_live_in_combined(training.to_yemen_local_date(start_crossover), bounds) is False
+
+    # 2026-12-28 21:30 UTC == 2026-12-29 00:30 Yemen -> OUTSIDE archive!
+    end_crossover = datetime(2026, 12, 28, 21, 30, tzinfo=timezone.utc)
+    assert training.to_yemen_local_date(end_crossover) == date(2026, 12, 29)
+    assert training.should_include_live_in_combined(training.to_yemen_local_date(end_crossover), bounds) is True

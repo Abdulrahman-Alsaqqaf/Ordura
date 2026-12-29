@@ -540,4 +540,224 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       }
     }
   });
+
+  it("discloses the non-overlapping temporal partition accurately across LiveInsights, Dayparts, and Scorecard without claiming Live supersedes SIM on overlapping dates", async () => {
+    const user = userEvent.setup();
+    const scopedTenantId = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b";
+    const scopedBranchId = "17a07cc0-2bf1-4758-bf68-e5912b2a8958";
+    const client = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: scopedTenantId,
+        tenant_name: "الشيباني جولدن",
+        email: "admin@shaibani.example",
+        full_name: "مدير مطعم",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    vi.spyOn(client, "list_branches").mockResolvedValue([
+      { id: scopedBranchId, code: "SANAA-01", name: "فرع سعوان", city: "صنعاء", district: "سعوان", is_active: true },
+    ]);
+    vi.spyOn(client, "get_item_insights").mockResolvedValue({
+      through: "2026-12-30",
+      orders: 2150,
+      items: [],
+    });
+    vi.spyOn(client, "get_daypart_insights").mockResolvedValue({
+      ...SAMPLE_DAYPARTS,
+      data_mode: "combined_training",
+      is_training_overlay: true,
+    });
+    vi.spyOn(client, "get_partner_scorecard").mockResolvedValue({
+      branch_id: scopedBranchId,
+      branch_code: "SANAA-01",
+      branch_name: "فرع سعوان",
+      currency: "YER",
+      timezone: "Asia/Aden",
+      days: 30,
+      window_start: "2026-12-01",
+      window_end: "2026-12-30",
+      data_mode: "combined_training",
+      training_excluded_from_aging: true,
+      generated_at: "2026-12-30T12:00:00Z",
+      comparison_available: false,
+      comparison_insufficient_reason: "عينة غير كافية.",
+      comparison_drivers: [],
+      partners: [
+        {
+          partner_integration_id: "int-a",
+          partner_source_code: "mock_partner_a",
+          partner_name: "وصّلي",
+          eligible_orders_count: 100,
+          cancelled_orders_count: 0,
+          cancellation_numerator: 0,
+          cancellation_denominator: 100,
+          cancellation_rate: 0,
+          restaurant_sales_yer: "250000.000",
+          aov_yer: "2500.000",
+          commission_status: "unavailable",
+          commission_rate: null,
+          estimated_commission_yer: null,
+          estimated_net_revenue_yer: null,
+          unsettled_balance_aging: {
+            bucket_0_7_days_yer: "0.000",
+            bucket_8_15_days_yer: "0.000",
+            bucket_16_30_days_yer: "0.000",
+            bucket_over_30_days_yer: "0.000",
+            total_unsettled_yer: "0.000",
+            unclaimed_orders_count: 0,
+            unclaimed_orders_amount_yer: "0.000",
+            open_settlements_count: 0,
+            open_settlements_remaining_yer: "0.000",
+            draft_settlements_count: 0,
+            approved_settlements_count: 0,
+            partially_paid_settlements_count: 0,
+          },
+        },
+      ],
+    });
+
+    const router = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=combined"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={client}
+      >
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    const notice = await screen.findByTestId("combined-reconciliation-notice");
+    expect(notice).toHaveTextContent("2026-07-02");
+    expect(notice).toHaveTextContent("2026-12-28");
+    expect(notice).toHaveTextContent("توقيت اليمن");
+    expect(notice).toHaveTextContent("لا يمثل مبيعات فعلية");
+    expect(notice).not.toHaveTextContent("تتقدم المبيعات الحية");
+    expect(notice).not.toHaveTextContent("الأيام المتقاطعة");
+    expect(notice).not.toHaveTextContent("Asia/Aden");
+
+    // Dayparts tab discloses exact non-overlapping temporal partition
+    await user.click(screen.getByRole("tab", { name: "فترات العمل والقنوات" }));
+    const daypartDisclaimer = await screen.findByTestId("daypart-demo-disclaimer");
+    expect(daypartDisclaimer).toHaveTextContent("2026-07-02");
+    expect(daypartDisclaimer).toHaveTextContent("2026-12-28");
+    expect(daypartDisclaimer).toHaveTextContent("توقيت اليمن");
+    expect(daypartDisclaimer).toHaveTextContent("لا يمثل مبيعات فعلية");
+    expect(daypartDisclaimer).not.toHaveTextContent("Asia/Aden");
+
+    // Scorecard tab discloses exact non-overlapping temporal partition & aging separation
+    await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));
+    const scorecardNotice = await screen.findByTestId("scorecard-training-badge");
+    expect(scorecardNotice).toHaveTextContent("2026-07-02");
+    expect(scorecardNotice).toHaveTextContent("2026-12-28");
+    expect(scorecardNotice).toHaveTextContent("توقيت اليمن");
+    expect(scorecardNotice).toHaveTextContent("عمر المستحقات غير المسوّاة");
+    expect(scorecardNotice).not.toHaveTextContent("Asia/Aden");
+  });
+
+  it("never silently labels a Live-only API response as combined in DaypartForecastPanel or PartnerScorecardPanel", async () => {
+    const user = userEvent.setup();
+    const scopedTenantId = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b";
+    const scopedBranchId = "17a07cc0-2bf1-4758-bf68-e5912b2a8958";
+    const client = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: scopedTenantId,
+        tenant_name: "الشيباني جولدن",
+        email: "admin@shaibani.example",
+        full_name: "مدير مطعم",
+        role: "RESTAURANT_ADMIN",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    vi.spyOn(client, "list_branches").mockResolvedValue([
+      { id: scopedBranchId, code: "SANAA-01", name: "فرع سعوان", city: "صنعاء", district: "سعوان", is_active: true },
+    ]);
+    vi.spyOn(client, "get_item_insights").mockResolvedValue({
+      through: "2027-07-15",
+      orders: 5,
+      items: [],
+    });
+    // API returns strictly Live-only data (e.g., window outside archive or unmapped scope)
+    vi.spyOn(client, "get_daypart_insights").mockResolvedValue({
+      ...SAMPLE_DAYPARTS,
+      data_mode: "live",
+      is_training_overlay: false,
+    });
+    vi.spyOn(client, "get_partner_scorecard").mockResolvedValue({
+      branch_id: scopedBranchId,
+      branch_code: "SANAA-01",
+      branch_name: "فرع سعوان",
+      currency: "YER",
+      timezone: "Asia/Aden",
+      days: 30,
+      window_start: "2027-06-16",
+      window_end: "2027-07-15",
+      data_mode: "live",
+      training_excluded_from_aging: true,
+      generated_at: "2027-07-15T12:00:00Z",
+      comparison_available: false,
+      comparison_insufficient_reason: "عينة غير كافية.",
+      comparison_drivers: [],
+      partners: [
+        {
+          partner_integration_id: "int-a",
+          partner_source_code: "mock_partner_a",
+          partner_name: "وصّلي",
+          eligible_orders_count: 5,
+          cancelled_orders_count: 0,
+          cancellation_numerator: 0,
+          cancellation_denominator: 5,
+          cancellation_rate: 0,
+          restaurant_sales_yer: "12000.000",
+          aov_yer: "2400.000",
+          commission_status: "unavailable",
+          commission_rate: null,
+          estimated_commission_yer: null,
+          estimated_net_revenue_yer: null,
+          unsettled_balance_aging: {
+            bucket_0_7_days_yer: "0.000",
+            bucket_8_15_days_yer: "0.000",
+            bucket_16_30_days_yer: "0.000",
+            bucket_over_30_days_yer: "0.000",
+            total_unsettled_yer: "0.000",
+            unclaimed_orders_count: 0,
+            unclaimed_orders_amount_yer: "0.000",
+            open_settlements_count: 0,
+            open_settlements_remaining_yer: "0.000",
+            draft_settlements_count: 0,
+            approved_settlements_count: 0,
+            partially_paid_settlements_count: 0,
+          },
+        },
+      ],
+    });
+
+    const router = createMemoryRouter([{ path: "/forecasting", element: <LiveInsights /> }], {
+      initialEntries: ["/forecasting?source=combined"],
+    });
+    render(
+      <AppProviders
+        env={{ dataMode: "live", apiBaseUrl: "https://api.example", appTitle: "ORDURA" }}
+        queryClient={create_query_client()}
+        apiClient={client}
+      >
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "فترات العمل والقنوات" }));
+    expect(await screen.findByTestId("daypart-mode-badge")).toHaveTextContent("بيانات حية متصلة");
+    expect(screen.queryByTestId("daypart-demo-disclaimer")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));
+    expect(await screen.findByTestId("scorecard-mode-badge")).toHaveTextContent("بيانات حية متصلة");
+    expect(screen.queryByTestId("scorecard-training-badge")).not.toBeInTheDocument();
+  });
 });

@@ -25,6 +25,36 @@ SCOPES = {
     "4b0d91b7-d91c-4278-bf20-d77c83dba08d": ("sanaa-downtown", "6491de63-a612-436f-a7e6-95cc27ee8c23"),
 }
 CODES = ("mock_partner_a", "mock_partner_b")
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+
+
+def to_yemen_local_date(dt: datetime) -> date:
+    """Converts aware or naive-UTC timestamps to Yemen local calendar date (`Asia/Aden`, `UTC+3`)."""
+    utc_dt = dt.astimezone(timezone.utc) if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    return utc_dt.astimezone(YEMEN_TIMEZONE).date()
+
+
+def is_within_archive_bounds(
+    local_date: date,
+    bounds: tuple[date, date] | None = None,
+) -> bool:
+    """Returns True when `local_date` falls inside the immutable SIM archive interval (inclusive)."""
+    archive_start, archive_end = bounds if bounds is not None else archive_date_bounds()
+    return archive_start <= local_date <= archive_end
+
+
+def should_include_live_in_combined(
+    local_date: date,
+    bounds: tuple[date, date] | None = None,
+) -> bool:
+    """
+    Deterministic non-overlapping temporal partition for `combined` mode (Option 2):
+    - SIM is authoritative within `[archive_start, archive_end]` (inclusive, Yemen local dates).
+    - Live orders are included strictly outside `[archive_start, archive_end]`.
+    Live orders inside the archive interval remain visible in explicit `connected` mode and
+    never discard or duplicate SIM history in `combined` mode.
+    """
+    return not is_within_archive_bounds(local_date, bounds)
 
 
 class Sample(NamedTuple):

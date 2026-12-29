@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 import {
   resolve_insights_data_source,
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
   trainingBranchId,
   trainingSlug,
 } from "./connected_history";
+import { demo_forecast } from "./demo_forecast";
 import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
 
 it("scopes each connected manager to the matching training restaurant and branch", () => {
@@ -43,4 +46,13 @@ it("validates ?source= explicitly and never lets unknown URL values activate com
     source: "connected",
     invalidSourceRequested: true,
   });
+});
+
+it("keeps synthetic archive bounds aligned with immutable demo_forecast.json (180 days)", () => {
+  const start = new Date(`${demo_forecast.startDate}T00:00:00Z`);
+  const spanDays = demo_forecast.branches[0]!.history.length;
+  const end = new Date(start.getTime() + (spanDays - 1) * 86_400_000);
+  expect(spanDays).toBe(180);
+  expect(SYNTHETIC_ARCHIVE_START).toBe(demo_forecast.startDate);
+  expect(SYNTHETIC_ARCHIVE_END).toBe(end.toISOString().slice(0, 10));
 });

@@ -149,6 +149,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         <>
       <ForecastQualityCard
         isTrainingOverlay
+        sourceMode="training"
         evaluation={{
           status: "INSUFFICIENT_DATA",
           winning_model: demo_forecast.model,

@@ -11,6 +11,14 @@ const trainingScopes = new Map<string, { readonly slug: string; readonly branchI
 
 export type InsightsDataSource = "combined" | "training" | "connected";
 
+/**
+ * Immutable Yemen-local (`Asia/Aden`) bounds of the Sanaa synthetic reference archive
+ * (`demo_forecast.json`, 180 days: `2026-07-02` through `2026-12-28`, inclusive).
+ * Kept lightweight here so Live builds never pull the static JSON archive into the main bundle.
+ */
+export const SYNTHETIC_ARCHIVE_START = "2026-07-02";
+export const SYNTHETIC_ARCHIVE_END = "2026-12-28";
+
 export function trainingSlug(user?: { tenant_id?: string | null; role: string } | null) {
   return user?.role === "RESTAURANT_ADMIN" && user.tenant_id
     ? trainingScopes.get(user.tenant_id)?.slug

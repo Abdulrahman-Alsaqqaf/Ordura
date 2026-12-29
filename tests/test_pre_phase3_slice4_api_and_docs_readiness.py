@@ -1032,6 +1032,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
     assert snapshot.functional_routes == frozenset(
         {
             ("GET", "/api/v1/insights/items"),
+            ("GET", "/api/v1/insights/partner-scorecard"),
             ("POST", "/api/v1/auth/login"),
             ("POST", "/api/v1/auth/refresh"),
             ("POST", "/api/v1/auth/logout"),
@@ -1052,6 +1053,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
             ("GET", "/api/v1/catalog/mappings"),
             ("POST", "/api/v1/catalog/mappings"),
             ("PATCH", "/api/v1/catalog/mappings/{mapping_id}"),
+            ("GET", "/api/v1/catalog/mapping-health"),
             ("GET", "/api/v1/permissions"),
             ("GET", "/api/v1/permissions/me"),
             ("GET", "/api/v1/permissions/users/{user_id}"),
@@ -1105,7 +1107,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
         }
     )
     assert snapshot.unclassified_hidden_routes == frozenset()
-    assert snapshot.openapi_total == 65
+    assert snapshot.openapi_total == 67
     assert snapshot.operational_routes.isdisjoint(snapshot.functional_routes)
     assert snapshot.docs_utility_routes.isdisjoint(snapshot.functional_routes)
 

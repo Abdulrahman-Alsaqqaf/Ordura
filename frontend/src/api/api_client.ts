@@ -2,9 +2,11 @@ import type {
   ActiveIntegrationSummaryDTO,
   BranchSummaryDTO,
   CatalogItemsListQuery,
+  CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
   CurrentUserResponse,
+  ForecastEvaluationSummaryDTO,
   HealthResponse,
   LoginRequest,
   LogoutResponse,
@@ -17,6 +19,7 @@ import type {
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
+  PartnerCommercialScorecardResponse,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
@@ -94,12 +97,46 @@ export interface RequestControlOptions {
 export interface ItemInsights {
   through: string;
   orders: number;
-  items: Array<{ name: string; sku: string; category: string; sold: number; recent: number;
-    prior: number; daily: number[]; advice: string }>;
+  data_freshness_at?: string | null;
+  evaluation?: ForecastEvaluationSummaryDTO;
+  items: Array<{
+    name: string;
+    sku: string;
+    model?: string;
+    category: string;
+    sold: number;
+    recent: number;
+    prior: number;
+    daily: number[];
+    advice: string;
+    action?: string;
+    winning_model?: string;
+    baseline_model?: string;
+    mae?: number | null;
+    wape?: number | null;
+    beats_baseline?: boolean | null;
+    data_freshness_at?: string | null;
+    confidence_level?: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
+    insufficient_data_reason?: string | null;
+  }>;
+}
+
+export interface PartnerScorecardQueryParams {
+  readonly branch_id: string;
+  readonly days?: number;
+  readonly include_training?: boolean;
 }
 
 export interface OrduraApiClient {
   get_item_insights?(branch: string, options?: RequestControlOptions, includeTraining?: boolean): Promise<ItemInsights>;
+  get_catalog_mapping_health?(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<CatalogMappingHealthResponse>;
+  get_partner_scorecard?(
+    params: PartnerScorecardQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<PartnerCommercialScorecardResponse>;
   readonly mode: DataMode;
 
   /* Health */

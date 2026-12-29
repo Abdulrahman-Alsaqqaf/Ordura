@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.branches import router as branches_router
 from backend.app.api.v1.catalog import router as catalog_router
+from backend.app.api.v1.catalog_mapping_health import router as catalog_mapping_health_router
 from backend.app.api.v1.catalog_s5 import router as catalog_s5_router
 from backend.app.api.v1.health import router as health_router
 from backend.app.api.v1.ingest import router as ingest_router
@@ -31,6 +32,9 @@ api_router.include_router(order_ops_router, prefix="/order-ops", tags=["Order Op
 api_router.include_router(permissions_router, prefix="/permissions", tags=["Permissions"])
 api_router.include_router(settlements_router, prefix="/settlements", tags=["Settlements"])
 api_router.include_router(catalog_router, prefix="/catalog", tags=["Catalog"])
+api_router.include_router(
+    catalog_mapping_health_router, prefix="/catalog", tags=["Catalog Mapping Health"]
+)
 api_router.include_router(catalog_s5_router, prefix="/catalog", tags=["Catalog Pricing & Categories"])
 api_router.include_router(outbound_sync_router, prefix="/catalog", tags=["Outbound Catalog Sync"])
 api_router.include_router(promotions_router, prefix="/promotions", tags=["Promotions"])

@@ -3,6 +3,9 @@ import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
+import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
+import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { demo_forecast } from "./demo_forecast";
 import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -41,6 +44,8 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const env = use_runtime_env();
   const [days, setDays] = useState(180);
   const [sku, setSku] = useState("");
+  const showM1DemoTabs = env.dataMode !== "live";
+  const [activeTab, setActiveTab] = useState<"forecast" | "scorecard" | "mapping">("forecast");
   const branchIndex = env.dataMode === "live"
     ? sanaa_demo_catalog.findIndex(r => r.slug === trainingSlug(user))
     : sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
@@ -91,6 +96,67 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           <Download className="size-4" aria-hidden="true" /> تنزيل سجل الفرع CSV
         </Button>
       </header>
+
+      {showM1DemoTabs ? (
+        <div
+          role="tablist"
+          aria-label="أقسام التنبؤ والأداء"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1 w-fit"
+        >
+          {(
+            [
+              { id: "forecast", label: "التنبؤ وجودة النماذج" },
+              { id: "scorecard", label: "أداء الشركاء والمستحقات" },
+              { id: "mapping", label: "صحة ربط الكتالوج" },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={
+                  "min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer " +
+                  (isActive
+                    ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]")
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {showM1DemoTabs && activeTab === "scorecard" ? (
+        <PartnerScorecardPanel branchId={restaurant.branchId} includeTraining isDemoMode />
+      ) : showM1DemoTabs && activeTab === "mapping" ? (
+        <MappingHealthPanel branchId={restaurant.branchId} />
+      ) : (
+        <>
+      <ForecastQualityCard
+        isTrainingOverlay
+        evaluation={{
+          status: "INSUFFICIENT_DATA",
+          winning_model: demo_forecast.model,
+          baseline_model: "SeasonalNaive(7)",
+          mae: null,
+          wape: null,
+          baseline_mae: null,
+          baseline_wape: null,
+          beats_baseline: null,
+          evaluated_points: 0,
+          confidence_level: "INSUFFICIENT_DATA",
+          insufficient_data_reason:
+            "وضع العرض الساكن يعرض خط الأساس SeasonalNaive(7) لبيانات المحاكاة؛ تظهر قيم MAE وWAPE الحقيقية خارج العينة في الاتصال الحي بـ GET /api/v1/insights/items.",
+          data_freshness_at: dayAt(branch.history.length - 1).toISOString(),
+          rationale: null,
+        }}
+      />
 
       {analytics && env.dataMode === "live" && <Card>
         <CardHeader>
@@ -239,6 +305,8 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           </CardContent>
         </Card>}
       </div>
+        </>
+      )}
     </div>
   );
 }

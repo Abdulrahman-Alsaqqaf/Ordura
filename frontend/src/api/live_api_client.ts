@@ -4,6 +4,7 @@ import type {
   ActiveIntegrationSummaryDTO,
   BranchSummaryDTO,
   CatalogItemsListQuery,
+  CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
   CurrentUserResponse,
@@ -19,6 +20,7 @@ import type {
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
+  PartnerCommercialScorecardResponse,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
@@ -148,6 +150,35 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<import("./api_client").ItemInsights>("/api/v1/insights/items", {
       method: "GET", query: { branch_id: branch, ...(includeTraining && {include_training: true}) }, signal: options?.signal,
     });
+  }
+
+  get_catalog_mapping_health(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<CatalogMappingHealthResponse> {
+    return this.http.request<CatalogMappingHealthResponse>("/api/v1/catalog/mapping-health", {
+      method: "GET",
+      query: branchId ? { branch_id: branchId } : undefined,
+      signal: options?.signal,
+    });
+  }
+
+  get_partner_scorecard(
+    params: import("./api_client").PartnerScorecardQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<PartnerCommercialScorecardResponse> {
+    return this.http.request<PartnerCommercialScorecardResponse>(
+      "/api/v1/insights/partner-scorecard",
+      {
+        method: "GET",
+        query: {
+          branch_id: params.branch_id,
+          ...(params.days !== undefined ? { days: params.days } : {}),
+          ...(params.include_training ? { include_training: true } : {}),
+        },
+        signal: options?.signal,
+      },
+    );
   }
 
   list_branches(options?: RequestControlOptions): Promise<BranchSummaryDTO[]> {

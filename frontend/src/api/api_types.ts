@@ -45,6 +45,24 @@ export type PaginatedPartnerMappingsResponse =
 export type ValidationErrorDTO = components["schemas"]["ValidationError"];
 export type HTTPValidationErrorDTO = components["schemas"]["HTTPValidationError"];
 
+/* M1 Insights, Catalog Mapping Health & Partner Commercial Scorecard */
+export type ForecastEvaluationSummaryDTO =
+  components["schemas"]["ForecastEvaluationSummaryDTO"];
+export type ItemInsightDTO = components["schemas"]["ItemInsightDTO"];
+export type BranchItemInsightsResponse =
+  components["schemas"]["BranchItemInsightsResponse"];
+export type UnmappedCatalogItemDTO = components["schemas"]["UnmappedCatalogItemDTO"];
+export type BranchPartnerMappingHealthDTO =
+  components["schemas"]["BranchPartnerMappingHealthDTO"];
+export type CatalogMappingHealthResponse =
+  components["schemas"]["CatalogMappingHealthResponse"];
+export type UnsettledBalanceAgingDTO = components["schemas"]["UnsettledBalanceAgingDTO"];
+export type PartnerScorecardRowDTO = components["schemas"]["PartnerScorecardRowDTO"];
+export type ScorecardComparisonDriverDTO =
+  components["schemas"]["ScorecardComparisonDriverDTO"];
+export type PartnerCommercialScorecardResponse =
+  components["schemas"]["PartnerCommercialScorecardResponse"];
+
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<
   paths["/api/v1/orders"]["get"]["parameters"]["query"]

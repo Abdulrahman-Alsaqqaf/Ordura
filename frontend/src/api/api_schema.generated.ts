@@ -346,6 +346,26 @@ export interface paths {
         patch: operations["update_item_pricing_api_v1_catalog_items__menu_item_id__pricing_patch"];
         trace?: never;
     };
+    "/api/v1/catalog/mapping-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get per-branch, per-partner catalog mapping coverage and unmapped active items
+         * @description Returns mapping health across active branch-partner channels strictly scoped to the authenticated tenant and authorized branches under direct `ordura_app` PostgreSQL RLS. Denominator counts only active canonical items targeted for each partner integration (excluding inactive or partner-excluded items). Accessible to RESTAURANT_ADMIN and BRANCH_SUPERVISOR (restricted to assigned branches); CASHIER and PLATFORM_SUPER_ADMIN receive 403 Forbidden.
+         */
+        get: operations["get_catalog_mapping_health_api_v1_catalog_mapping_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/mappings": {
         parameters: {
             query?: never;
@@ -613,8 +633,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Item Insights */
+        /** Get branch-scoped item demand forecasts, menu intelligence, and MAE/WAPE evaluation */
         get: operations["item_insights_api_v1_insights_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/partner-scorecard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get branch-scoped partner commercial scorecard and unsettled balance aging
+         * @description Compares active delivery partners within the exact same branch and local Asia/Aden window using pure Decimal arithmetic (excluding delivery fees and cancelled orders). Strictly restricted to RESTAURANT_ADMIN / authorized settlements.read users; CASHIER and PLATFORM_SUPER_ADMIN receive 403 Forbidden. Unsettled balance aging never mixes SIM training orders.
+         */
+        get: operations["partner_scorecard_api_v1_insights_partner_scorecard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1144,6 +1184,51 @@ export interface components {
             /** Branch Ids */
             branch_ids?: string[];
         };
+        /** BranchItemInsightsResponse */
+        BranchItemInsightsResponse: {
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            evaluation: components["schemas"]["ForecastEvaluationSummaryDTO"];
+            /** Items */
+            items: components["schemas"]["ItemInsightDTO"][];
+            /** Orders */
+            orders: number;
+            /** Through */
+            through: string;
+        };
+        /** BranchPartnerMappingHealthDTO */
+        BranchPartnerMappingHealthDTO: {
+            /** Branch Code */
+            branch_code: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /** External Store Ids */
+            external_store_ids: string[];
+            /** Mapped Items Count */
+            mapped_items_count: number;
+            /**
+             * Partner Integration Id
+             * Format: uuid
+             */
+            partner_integration_id: string;
+            /** Partner Name */
+            partner_name: string;
+            /** Partner Source Code */
+            partner_source_code: string;
+            /** Targeted Active Items Count */
+            targeted_active_items_count: number;
+            /** Unmapped Items */
+            unmapped_items: components["schemas"]["UnmappedCatalogItemDTO"][];
+            /** Unmapped Items Count */
+            unmapped_items_count: number;
+            /** Unmapped Rate */
+            unmapped_rate: number;
+        };
         /**
          * BranchSummaryDTO
          * @description Authorized restaurant branch summary returned by `GET /api/v1/branches` (`S6-D1`).
@@ -1293,6 +1378,24 @@ export interface components {
             occurred_at: string;
             /** Reason */
             reason?: string | null;
+        };
+        /** CatalogMappingHealthResponse */
+        CatalogMappingHealthResponse: {
+            /** Channels */
+            channels: components["schemas"]["BranchPartnerMappingHealthDTO"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Overall Unmapped Rate */
+            overall_unmapped_rate: number;
+            /** Total Mapped Pairs */
+            total_mapped_pairs: number;
+            /** Total Targeted Pairs */
+            total_targeted_pairs: number;
+            /** Total Unmapped Pairs */
+            total_unmapped_pairs: number;
         };
         /** CreateMenuCategoryRequest */
         CreateMenuCategoryRequest: {
@@ -1537,6 +1640,44 @@ export interface components {
              */
             period_start: string;
         };
+        /** ForecastEvaluationSummaryDTO */
+        ForecastEvaluationSummaryDTO: {
+            /** Baseline Mae */
+            baseline_mae?: number | null;
+            /** Baseline Model */
+            baseline_model: string;
+            /** Baseline Wape */
+            baseline_wape?: number | null;
+            /** Beats Baseline */
+            beats_baseline?: boolean | null;
+            /**
+             * Confidence Level
+             * @enum {string}
+             */
+            confidence_level: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Evaluated Points
+             * @default 0
+             */
+            evaluated_points: number;
+            /** Insufficient Data Reason */
+            insufficient_data_reason?: string | null;
+            /** Mae */
+            mae?: number | null;
+            /** Rationale */
+            rationale?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OK" | "INSUFFICIENT_DATA";
+            /** Wape */
+            wape?: number | null;
+            /** Winning Model */
+            winning_model: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1553,6 +1694,48 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /** ItemInsightDTO */
+        ItemInsightDTO: {
+            /** Action */
+            action: string;
+            /** Advice */
+            advice: string;
+            /** Baseline Model */
+            baseline_model: string;
+            /** Beats Baseline */
+            beats_baseline?: boolean | null;
+            /** Category */
+            category: string;
+            /**
+             * Confidence Level
+             * @enum {string}
+             */
+            confidence_level: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
+            /** Daily */
+            daily: number[];
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /** Insufficient Data Reason */
+            insufficient_data_reason?: string | null;
+            /** Mae */
+            mae?: number | null;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Prior */
+            prior: number;
+            /** Recent */
+            recent: number;
+            /** Sku */
+            sku: string;
+            /** Sold */
+            sold: number;
+            /** Wape */
+            wape?: number | null;
+            /** Winning Model */
+            winning_model: string;
         };
         /**
          * LoginRequest
@@ -2423,6 +2606,57 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PartnerCommercialScorecardResponse */
+        PartnerCommercialScorecardResponse: {
+            /** Branch Code */
+            branch_code: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /** Comparison Available */
+            comparison_available: boolean;
+            /** Comparison Drivers */
+            comparison_drivers: components["schemas"]["ScorecardComparisonDriverDTO"][];
+            /** Comparison Insufficient Reason */
+            comparison_insufficient_reason?: string | null;
+            /**
+             * Currency
+             * @default YER
+             */
+            currency: string;
+            /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "live" | "combined_training";
+            /** Days */
+            days: number;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Partners */
+            partners: components["schemas"]["PartnerScorecardRowDTO"][];
+            /**
+             * Timezone
+             * @default Asia/Aden
+             */
+            timezone: string;
+            /**
+             * Training Excluded From Aging
+             * @default true
+             */
+            training_excluded_from_aging: boolean;
+            /** Window End */
+            window_end: string;
+            /** Window Start */
+            window_start: string;
+        };
         /**
          * PartnerMappingCreateRequest
          * @description Request contract for `POST /api/v1/catalog/mappings` (`P3-BP-2`, Option A).
@@ -2551,6 +2785,44 @@ export interface components {
              * Format: uuid
              */
             menu_item_id?: string;
+        };
+        /** PartnerScorecardRowDTO */
+        PartnerScorecardRowDTO: {
+            /** Aov Yer */
+            aov_yer?: string | null;
+            /** Cancellation Denominator */
+            cancellation_denominator: number;
+            /** Cancellation Numerator */
+            cancellation_numerator: number;
+            /** Cancellation Rate */
+            cancellation_rate?: number | null;
+            /** Cancelled Orders Count */
+            cancelled_orders_count: number;
+            /** Commission Rate */
+            commission_rate?: string | null;
+            /**
+             * Commission Status
+             * @enum {string}
+             */
+            commission_status: "estimated" | "unavailable";
+            /** Eligible Orders Count */
+            eligible_orders_count: number;
+            /** Estimated Commission Yer */
+            estimated_commission_yer?: string | null;
+            /** Estimated Net Revenue Yer */
+            estimated_net_revenue_yer?: string | null;
+            /**
+             * Partner Integration Id
+             * Format: uuid
+             */
+            partner_integration_id: string;
+            /** Partner Name */
+            partner_name: string;
+            /** Partner Source Code */
+            partner_source_code: string;
+            /** Restaurant Sales Yer */
+            restaurant_sales_yer: string | null;
+            unsettled_balance_aging: components["schemas"]["UnsettledBalanceAgingDTO"];
         };
         /** PartnerSyncStateDTO */
         PartnerSyncStateDTO: {
@@ -2803,6 +3075,18 @@ export interface components {
         /** RetryEventResponse */
         RetryEventResponse: {
             event: components["schemas"]["OutboundSyncEventDTO"];
+        };
+        /** ScorecardComparisonDriverDTO */
+        ScorecardComparisonDriverDTO: {
+            /**
+             * Driver Code
+             * @enum {string}
+             */
+            driver_code: "COMMISSION" | "CANCELLATION_RATE" | "AOV" | "UNSETTLED_AGING";
+            /** Summary Ar */
+            summary_ar: string;
+            /** Title Ar */
+            title_ar: string;
         };
         /** SettlementAuditEventDTO */
         SettlementAuditEventDTO: {
@@ -3181,6 +3465,76 @@ export interface components {
             source_id: string;
             /** Source Name */
             source_name: string;
+        };
+        /** UnmappedCatalogItemDTO */
+        UnmappedCatalogItemDTO: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /** Category */
+            category?: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Partner Integration Id
+             * Format: uuid
+             */
+            partner_integration_id: string;
+            /** Partner Name */
+            partner_name: string;
+            /** Sku */
+            sku: string;
+        };
+        /** UnsettledBalanceAgingDTO */
+        UnsettledBalanceAgingDTO: {
+            /**
+             * Approved Settlements Count
+             * @default 0
+             */
+            approved_settlements_count: number;
+            /** Bucket 0 7 Days Yer */
+            bucket_0_7_days_yer?: string;
+            /** Bucket 16 30 Days Yer */
+            bucket_16_30_days_yer?: string;
+            /** Bucket 8 15 Days Yer */
+            bucket_8_15_days_yer?: string;
+            /** Bucket Over 30 Days Yer */
+            bucket_over_30_days_yer?: string;
+            /**
+             * Draft Settlements Count
+             * @default 0
+             */
+            draft_settlements_count: number;
+            /**
+             * Open Settlements Count
+             * @default 0
+             */
+            open_settlements_count: number;
+            /** Open Settlements Remaining Yer */
+            open_settlements_remaining_yer?: string;
+            /**
+             * Partially Paid Settlements Count
+             * @default 0
+             */
+            partially_paid_settlements_count: number;
+            /** Total Unsettled Yer */
+            total_unsettled_yer?: string;
+            /** Unclaimed Orders Amount Yer */
+            unclaimed_orders_amount_yer?: string;
+            /**
+             * Unclaimed Orders Count
+             * @default 0
+             */
+            unclaimed_orders_count: number;
         };
         /** UpdateMenuCategoryRequest */
         UpdateMenuCategoryRequest: {
@@ -4073,6 +4427,50 @@ export interface operations {
             };
         };
     };
+    get_catalog_mapping_health_api_v1_catalog_mapping_health_get: {
+        parameters: {
+            query?: {
+                /** @description Optional active branch UUID filter within the authenticated tenant. */
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogMappingHealthResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role or unauthorized/foreign/inactive branch_id. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid branch_id UUID. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_partner_mappings_api_v1_catalog_mappings_get: {
         parameters: {
             query?: {
@@ -4637,9 +5035,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["BranchItemInsightsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4650,6 +5046,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    partner_scorecard_api_v1_insights_partner_scorecard_get: {
+        parameters: {
+            query: {
+                /** @description Target active branch UUID within authenticated tenant. */
+                branch_id: string;
+                /** @description Lookback window in local Asia/Aden days. */
+                days?: number;
+                /** @description Optional training overlay for commercial metrics only (never included in aging). */
+                include_training?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCommercialScorecardResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER / PLATFORM_SUPER_ADMIN) or missing settlements.read. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid branch_id or days query parameter. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

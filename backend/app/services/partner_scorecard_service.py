@@ -39,6 +39,7 @@ from backend.app.schemas.insights import (
     UnsettledBalanceAgingDTO,
 )
 from backend.app.schemas.order import TenantDashboardPrincipal
+from backend.app.services import training_history as training
 from backend.app.services.permission_service import (
     PermissionDeniedError,
     PermissionService,
@@ -51,7 +52,8 @@ from backend.app.services.settlement_service import (
     restaurant_sales,
 )
 
-ADEN = timezone(timedelta(hours=3))
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+ADEN = YEMEN_TIMEZONE
 MIN_ORDERS_FOR_COMPARISON: int = 5
 CANCELLED_OPS_STATUSES: frozenset[str] = frozenset({"CANCELLED_EXCEPTION", "REJECTED"})
 OPEN_SETTLEMENT_STATUSES: frozenset[str] = frozenset({"DRAFT", "APPROVED", "PARTIALLY_PAID"})
@@ -508,6 +510,7 @@ class PartnerScorecardService:
                 .where(
                     Integration.tenant_id == tenant_id,
                     Integration.is_active.is_(True),
+                    DeliveryPartner.is_active.is_(True),
                     active_branch_link,
                 )
                 .order_by(DeliveryPartner.name.asc(), Integration.id.asc())
@@ -538,29 +541,72 @@ class PartnerScorecardService:
             ],
             key=lambda c: (c.partner_name, str(c.integration_id)),
         )
-        channel_by_code = {ch.source_code: ch for ch in channels}
+        active_integration_ids = tuple(ch.integration_id for ch in channels)
+        active_integration_id_set = frozenset(active_integration_ids)
 
         # 1. Real orders in window `[start_utc, now_utc]` for commercial metrics
         order_rows = (
-            await db.execute(
-                select(Order, OrderOperationsState)
-                .outerjoin(
-                    OrderOperationsState,
-                    (OrderOperationsState.tenant_id == Order.tenant_id)
-                    & (OrderOperationsState.order_id == Order.id),
+            (
+                await db.execute(
+                    select(Order, OrderOperationsState)
+                    .outerjoin(
+                        OrderOperationsState,
+                        (OrderOperationsState.tenant_id == Order.tenant_id)
+                        & (OrderOperationsState.order_id == Order.id),
+                    )
+                    .where(
+                        Order.tenant_id == tenant_id,
+                        Order.branch_id == branch_id,
+                        Order.integration_id.in_(active_integration_ids),
+                        Order.currency == "YER",
+                        Order.placed_at >= start_utc,
+                        Order.placed_at <= now_utc,
+                    )
                 )
-                .where(
-                    Order.tenant_id == tenant_id,
-                    Order.branch_id == branch_id,
-                    Order.currency == "YER",
-                    Order.placed_at >= start_utc,
-                    Order.placed_at <= now_utc,
-                )
-            )
-        ).all()
+            ).all()
+            if active_integration_ids
+            else []
+        )
 
+        # Optional read-only training overlay (ONLY in commercial metrics, NEVER in unsettled aging!)
+        resolved_training_integrations: dict[str, uuid.UUID] = {}
+        archive_bounds: Optional[tuple[date, date]] = None
+        sim_in_window_rows: list[tuple[object, uuid.UUID]] = []
+        if include_training and principal.role == "RESTAURANT_ADMIN" and active_integration_ids:
+            training_scope = await training.scope(db, principal, branch_id)
+            if training_scope is not None:
+                _, training_sources = training_scope
+                for code, partner_row in training_sources.items():
+                    integ_id = getattr(partner_row, "integration_id", None)
+                    if integ_id in active_integration_id_set:
+                        resolved_training_integrations[code] = integ_id
+
+                if len(resolved_training_integrations) == len(training.CODES):
+                    archive_bounds = training.archive_date_bounds()
+                    for sample_row in training.samples(tenant_id).values():
+                        local_d = training.to_yemen_local_date(sample_row.placed_at)
+                        if not (start_local <= local_d <= end_local):
+                            continue
+                        if not training.is_within_archive_bounds(local_d, archive_bounds):
+                            continue
+                        target_integ_id = resolved_training_integrations.get(sample_row.source_code)
+                        if target_integ_id is None:
+                            continue
+                        sim_in_window_rows.append((sample_row, target_integ_id))
+
+        training_overlay_active = bool(archive_bounds is not None and sim_in_window_rows)
+        data_mode: ScorecardDataMode = "combined_training" if training_overlay_active else "live"
+
+        # Deterministic non-overlapping temporal partition for commercial metrics in combined mode:
+        # - SIM is authoritative inside `[archive_start, archive_end]` (Yemen local dates, inclusive).
+        # - Live is included strictly outside that interval (and remains fully available in `connected`).
+        # Real PostgreSQL unsettled balance aging below is ALWAYS strictly real-only regardless of bounds.
         order_samples: list[ScorecardOrderSample] = []
         for ord_row, ops_row in order_rows:
+            if training_overlay_active and archive_bounds is not None:
+                local_d = training.to_yemen_local_date(ord_row.placed_at)
+                if not training.should_include_live_in_combined(local_d, archive_bounds):
+                    continue
             ops_status = ops_row.operational_status if ops_row is not None else None
             is_cancelled = (
                 ord_row.status == "CANCELLED" or ops_status in CANCELLED_OPS_STATUSES
@@ -578,30 +624,18 @@ class PartnerScorecardService:
                 )
             )
 
-        # Optional read-only training overlay (ONLY in commercial metrics, NEVER in unsettled aging!)
-        data_mode: ScorecardDataMode = "live"
-        if include_training and principal.role == "RESTAURANT_ADMIN":
-            from backend.app.services import training_history as training
-
-            if await training.scope(db, principal, branch_id):
-                data_mode = "combined_training"
-                for sample_row in training.samples(tenant_id).values():
-                    local_d = sample_row.placed_at.astimezone(ADEN).date()
-                    if not (start_local <= local_d <= end_local):
-                        continue
-                    ch_match = channel_by_code.get(sample_row.source_code)
-                    if ch_match is None:
-                        continue
-                    # Training sample total_amount includes 550 YER delivery fee -> exclude it
-                    net_item_sales = Decimal(sample_row.total_amount - 550).quantize(MONEY_QUANT)
-                    order_samples.append(
-                        ScorecardOrderSample(
-                            integration_id=ch_match.integration_id,
-                            is_eligible=True,
-                            is_cancelled=False,
-                            restaurant_sales_yer=net_item_sales,
-                        )
+        if training_overlay_active:
+            for sample_row, target_integ_id in sim_in_window_rows:
+                # Training sample total_amount includes 550 YER delivery fee -> exclude it
+                net_item_sales = Decimal(sample_row.total_amount - 550).quantize(MONEY_QUANT)  # type: ignore[attr-defined]
+                order_samples.append(
+                    ScorecardOrderSample(
+                        integration_id=target_integ_id,
+                        is_eligible=True,
+                        is_cancelled=False,
+                        restaurant_sales_yer=net_item_sales,
                     )
+                )
 
         # 2. Strictly REAL PostgreSQL Unsettled Balance Aging (NEVER includes SIM/training!)
         active_claim_subq = (

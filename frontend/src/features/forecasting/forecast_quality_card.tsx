@@ -19,6 +19,7 @@ const CONFIDENCE_META: Readonly<
 export interface ForecastQualityCardProps {
   readonly evaluation?: ForecastEvaluationSummaryDTO | null;
   readonly isTrainingOverlay?: boolean;
+  readonly sourceMode?: "live" | "training" | "combined" | "combined_requested";
 }
 
 function format_wape_pct(wape: number | null | undefined): string {
@@ -43,10 +44,13 @@ function format_mae(mae: number | null | undefined): string {
 export function ForecastQualityCard({
   evaluation,
   isTrainingOverlay = false,
+  sourceMode,
 }: ForecastQualityCardProps) {
   if (!evaluation) {
     return null;
   }
+
+  const effectiveSourceMode = sourceMode ?? (isTrainingOverlay ? "combined_requested" : "live");
 
   const isInsufficient =
     evaluation.status === "INSUFFICIENT_DATA" ||
@@ -79,7 +83,23 @@ export function ForecastQualityCard({
                 خط الأساس المعتمد
               </Badge>
             ) : null}
-            {isTrainingOverlay ? <Badge variant="info">سجل تدريبي/تقديري</Badge> : null}
+            {effectiveSourceMode === "training" ? (
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                تاريخ اصطناعي (SIM)
+              </Badge>
+            ) : effectiveSourceMode === "combined" ? (
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                سجل مشترك (أرشيف SIM + حي خارج الأرشيف)
+              </Badge>
+            ) : effectiveSourceMode === "combined_requested" ? (
+              <Badge variant="info" data-testid="forecast-quality-source-badge">
+                اختيار المصدر: سجل مشترك
+              </Badge>
+            ) : (
+              <Badge variant="success" data-testid="forecast-quality-source-badge">
+                بيانات حية متصلة
+              </Badge>
+            )}
           </div>
         </div>
         <CardDescription>
@@ -144,7 +164,7 @@ export function ForecastQualityCard({
           <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3">
             <p className="m-0 flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              حداثة البيانات (صنعاء)
+              حداثة البيانات (توقيت اليمن)
             </p>
             <p className="m-0 mt-1 font-bold tabular-nums text-[var(--color-text-primary)]">
               {freshnessLabel}

@@ -8,7 +8,7 @@ Additive, backward-compatible extension over Ashraf's `WS-4B` core engine:
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Mapping, Optional, Sequence
 
 from backend.app.ml.contracts import (
@@ -32,6 +32,7 @@ from backend.app.ml.menu_intelligence import analyze_menu_intelligence
 from backend.app.ml.promo_recommender import generate_promo_recommendations
 
 BASELINE_MODEL_NAME: str = BASELINE_MODEL_SEASONAL_NAIVE_7
+MIN_RECENT_WINDOW_DAYS: int = 7
 
 
 def _format_utc_iso(dt: Optional[datetime]) -> Optional[str]:
@@ -170,15 +171,40 @@ def _beats_baseline_flag(
     return bool(win_metrics.wape < base_metrics.wape and win_metrics.mae < base_metrics.mae)
 
 
-def summarize_branch_insights(dataset: TenantAnalyticsDataset) -> dict[str, Any]:
+def summarize_branch_insights(
+    dataset: TenantAnalyticsDataset,
+    *,
+    training_archive_end: Optional[date] = None,
+    latest_live_local_date: Optional[date] = None,
+) -> dict[str, Any]:
     """Runs WS-4B pipeline and returns both branch-level evaluation summary and per-item insights."""
     series = build_branch_item_daily_series(dataset)
     branch_freshness, item_freshness_map = _compute_data_freshness(dataset)
+    series_by_item_id = {s.menu_item_id: s for s in series if s.menu_item_id is not None}
+
+    stale_training_archive = bool(
+        training_archive_end is not None
+        and dataset.end_local_date > training_archive_end
+        and (latest_live_local_date is None or latest_live_local_date <= training_archive_end)
+    )
+    stale_training_reason = (
+        f"انتهت نافذة السجل التاريخي الاصطناعي في {training_archive_end.isoformat()} ولا توجد طلبات "
+        "تشغيلية حية حديثة بعدها؛ يمتنع النموذج عن إصدار توقع غير موثوق أو صفري مضلل حتى تتوفر "
+        "بيانات تشغيلية حديثة."
+        if stale_training_archive and training_archive_end is not None
+        else None
+    )
+    branch_recent_7_total = sum(
+        sum(p.value for p in s.points[-MIN_RECENT_WINDOW_DAYS:]) for s in series
+    )
+    branch_stale_zero_tail = bool(series and branch_recent_7_total == 0)
 
     comparison_report: Optional[ModelComparisonReport] = None
     model = BASELINE_MODEL_NAME
     can_run_rolling = bool(
         series
+        and not stale_training_archive
+        and not branch_stale_zero_tail
         and series[0].history_span_days >= 180
         and any(sum(p.value > 0 for p in s.points[:90]) >= 14 for s in series)
     )
@@ -211,14 +237,23 @@ def summarize_branch_insights(dataset: TenantAnalyticsDataset) -> dict[str, Any]
         else None
     )
     branch_has_eval = (
-        branch_win_metrics is not None
+        not stale_training_archive
+        and not branch_stale_zero_tail
+        and branch_win_metrics is not None
         and branch_win_metrics.evaluated_points > 0
         and branch_win_metrics.total_actual > 0.0
     )
-    branch_confidence = _classify_confidence(branch_win_metrics)
+    branch_confidence = _classify_confidence(branch_win_metrics) if branch_has_eval else "INSUFFICIENT_DATA"
     branch_insuff_reason: Optional[str] = None
     if not branch_has_eval:
-        if not series:
+        if stale_training_archive and stale_training_reason is not None:
+            branch_insuff_reason = stale_training_reason
+        elif branch_stale_zero_tail:
+            branch_insuff_reason = (
+                f"لا توجد طلبات مؤهلة خلال آخر {MIN_RECENT_WINDOW_DAYS} أيام في نافذة التحليل؛ "
+                "يمتنع النموذج عن إصدار توقع صفري مضلل حتى تتوفر مبيعات حديثة."
+            )
+        elif not series:
             branch_insuff_reason = "لا توجد سلاسل طلبات أصناف نشطة كافية لتقييم التوقعات."
         elif series[0].history_span_days < 180:
             branch_insuff_reason = (
@@ -270,16 +305,33 @@ def summarize_branch_insights(dataset: TenantAnalyticsDataset) -> dict[str, Any]
             continue
         card = cards[f.menu_item_id]
         rec = recommendations.get(f.menu_item_id)
+        item_series = series_by_item_id.get(f.menu_item_id)
+        item_recent_7 = (
+            sum(p.value for p in item_series.points[-MIN_RECENT_WINDOW_DAYS:])
+            if item_series is not None
+            else 0
+        )
+        raw_daily = [round(p.predicted_value, 1) for p in f.points]
+        item_stale_zero = bool(item_recent_7 == 0 and (not raw_daily or all(v == 0.0 for v in raw_daily)))
+        abstain_item = stale_training_archive or item_stale_zero or f.status == "INSUFFICIENT_DATA"
+
         item_win, item_base = per_item_eval.get(f.menu_item_id, (None, None))
         item_eval_ok = (
-            f.status == "OK"
+            not abstain_item
             and item_win is not None
             and item_win.evaluated_points > 0
             and item_win.total_actual > 0.0
         )
         item_confidence = _classify_confidence(item_win) if item_eval_ok else "INSUFFICIENT_DATA"
         item_insuff_reason: Optional[str] = None
-        if f.status == "INSUFFICIENT_DATA":
+        if stale_training_archive and stale_training_reason is not None:
+            item_insuff_reason = stale_training_reason
+        elif item_stale_zero:
+            item_insuff_reason = (
+                f"لا توجد مبيعات مؤهلة لهذا الصنف خلال آخر {MIN_RECENT_WINDOW_DAYS} أيام؛ "
+                "يمتنع النموذج عن إصدار توقع صفري مضلل."
+            )
+        elif f.status == "INSUFFICIENT_DATA":
             item_insuff_reason = (
                 f.insufficient_data_reason
                 or "لا تتوفر أيام بيع نشطة كافية لتوليد توقع موثوق لهذا الصنف."
@@ -296,7 +348,7 @@ def summarize_branch_insights(dataset: TenantAnalyticsDataset) -> dict[str, Any]
                 "sku": f.internal_sku,
                 "model": model,
                 "category": card.quadrant,
-                "daily": [round(p.predicted_value, 1) for p in f.points],
+                "daily": [] if abstain_item else raw_daily,
                 "sold": card.total_quantity_sold,
                 "recent": card.recent_30d_quantity,
                 "prior": card.prior_30d_quantity,

@@ -9,6 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
+import {
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
+} from "@/features/forecasting/connected_history";
 import { format_datetime_ar } from "@/lib/format_datetime";
 
 export interface DaypartForecastPanelProps {
@@ -152,17 +156,30 @@ export function DaypartForecastPanel({
 
   const showDemoOrTrainingBadge = isDemoMode || data.is_training_overlay;
   const cc = data.channel_comparison;
+  const modeBadgeLabel = isDemoMode
+    ? "تاريخ اصطناعي للعرض (SIM)"
+    : data.is_training_overlay
+      ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)"
+      : "بيانات حية متصلة";
 
   return (
     <div className="space-y-4" data-testid="daypart-forecast-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
-            <Clock className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-            توقع فترات العمل ومقارنة القنوات — {data.branch_name}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
+              <Clock className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
+              توقع فترات العمل ومقارنة القنوات — {data.branch_name}
+            </h2>
+            <Badge
+              variant={showDemoOrTrainingBadge ? "info" : "success"}
+              data-testid="daypart-mode-badge"
+            >
+              {modeBadgeLabel}
+            </Badge>
+          </div>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            توقيت صنعاء <code>{data.timezone}</code> · النافذة:{" "}
+            توقيت اليمن · النافذة:{" "}
             <bdi dir="ltr">{data.window_start}</bdi> ← <bdi dir="ltr">{data.window_end}</bdi> ·
             خط الأساس <code>{data.baseline_model}</code>
             {data.data_freshness_at
@@ -196,11 +213,18 @@ export function DaypartForecastPanel({
             <strong>
               {isDemoMode
                 ? "تلخيص بيانات عرض اصطناعية (وضع /demo):"
-                : "دمج بيانات تدريبية محاكاة (Training Overlay):"}
+                : "سجل مشترك بفصل زمني غير متداخل (أرشيف SIM + حي):"}
             </strong>{" "}
             {isDemoMode
               ? "الأرقام وتوزيع ساعات الطلب هنا تلخيص لبيانات عرض اصطناعية وليست قياسًا ميدانيًا فعليًا؛ يظهر التنبؤ الحي الحقيقي لفترات العمل عند الاتصال ببيانات المطعم الفعلية."
-              : "تتضمن فترات العمل ومقارنة القنوات أدناه بيانات المحاكاة التدريبية مع المبيعات المتصلة لأغراض التوضيح ولا تُمثل قياسًا ميدانيًا منفردًا."}
+              : (
+                <>
+                  يعتمد السجل المشترك بتوقيت اليمن الأرشيف التاريخي الاصطناعي (SIM) خلال فترته الثابتة (
+                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
+                  ) ويضيف المبيعات الحية المتصلة خارجه فقط دون تداخل. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛
+                  ولعرض المبيعات الحية وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+                </>
+              )}
           </p>
         </div>
       ) : null}
@@ -208,7 +232,10 @@ export function DaypartForecastPanel({
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {data.dayparts.map((dp) => {
           const isInactive = dp.status === "INACTIVE_WINDOW";
-          const isInsufficient = dp.status === "INSUFFICIENT_DATA";
+          const isInsufficient =
+            dp.status === "INSUFFICIENT_DATA" ||
+            (dp.status === "OK" &&
+              (dp.next_day_forecast === null || dp.next_day_forecast === undefined));
           return (
             <Card key={dp.daypart_code} data-testid={`daypart-card-${dp.daypart_code}`}>
               <CardHeader className="space-y-1.5">

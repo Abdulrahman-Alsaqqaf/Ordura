@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_db, require_tenant_dashboard_user
@@ -21,6 +21,12 @@ from backend.app.ml.contracts import (
     TenantAnalyticsDataset,
 )
 from backend.app.ml.item_insights import BASELINE_MODEL_NAME, summarize_branch_insights
+from backend.app.models.branch_partner_mapping import BranchPartnerMapping
+from backend.app.models.delivery_partner import DeliveryPartner
+from backend.app.models.menu_models import MenuItem
+from backend.app.models.order_models import Order, OrderItem
+from backend.app.models.order_ops_models import OrderOperationsState
+from backend.app.models.partner_integration import Integration
 from backend.app.schemas.insights import (
     BranchDaypartInsightsResponse,
     BranchItemInsightsResponse,
@@ -42,7 +48,8 @@ from backend.app.services.partner_scorecard_service import (
 from backend.app.services.permission_service import PermissionDeniedError, default_permission_service
 
 router = APIRouter()
-ADEN = timezone(timedelta(hours=3))
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+ADEN = YEMEN_TIMEZONE
 _capacity = asyncio.Semaphore(1)
 
 
@@ -54,6 +61,96 @@ def get_partner_scorecard_service() -> PartnerScorecardService:
 def get_daypart_forecast_service() -> DaypartForecastService:
     """FastAPI dependency returning active DaypartForecastService (overridable in tests)."""
     return default_daypart_forecast_service
+
+
+def _build_eligible_item_insights_query(
+    *,
+    tenant_id: UUID,
+    branch_id: UUID,
+    start_dt: datetime,
+    now_dt: datetime,
+):
+    """
+    Builds the tenant/branch-scoped Live Item Insights query aligned with Daypart Forecasting,
+    Partner Scorecard, and `training.scope()`:
+    - Integration belongs to the exact same tenant and `Integration.is_active = true`.
+    - Associated `DeliveryPartner.is_active = true`.
+    - Active `BranchPartnerMapping` exists for exact `(tenant_id, integration_id, branch_id)`
+      via `EXISTS` (never duplicates order rows even with multiple active mappings).
+    - Preserves tenant, branch, currency (`YER`), non-cancelled, `HANDED_TO_COURIER`,
+      date-window, and active `MenuItem` filters.
+    """
+    active_branch_link = (
+        select(BranchPartnerMapping.id)
+        .where(
+            BranchPartnerMapping.tenant_id == Integration.tenant_id,
+            BranchPartnerMapping.integration_id == Integration.id,
+            BranchPartnerMapping.branch_id == branch_id,
+            BranchPartnerMapping.is_active.is_(True),
+        )
+        .exists()
+    )
+    return (
+        select(
+            Order.id.label("id"),
+            Order.placed_at.label("placed_at"),
+            Order.source_id.label("source_id"),
+            Order.integration_id.label("integration_id"),
+            Order.status.label("status"),
+            OrderItem.id.label("line_id"),
+            OrderItem.line_no.label("line_no"),
+            OrderItem.quantity.label("quantity"),
+            OrderItem.unit_price.label("unit_price"),
+            OrderItem.line_total.label("line_total"),
+            MenuItem.id.label("menu_id"),
+            MenuItem.internal_sku.label("internal_sku"),
+            MenuItem.canonical_name_ar.label("canonical_name_ar"),
+            MenuItem.category.label("category"),
+        )
+        .join(
+            OrderOperationsState,
+            (OrderOperationsState.tenant_id == Order.tenant_id)
+            & (OrderOperationsState.order_id == Order.id),
+        )
+        .join(
+            Integration,
+            (Integration.tenant_id == Order.tenant_id)
+            & (Integration.id == Order.integration_id),
+        )
+        .join(
+            DeliveryPartner,
+            DeliveryPartner.id == Integration.source_id,
+        )
+        .join(
+            OrderItem,
+            (OrderItem.tenant_id == Order.tenant_id)
+            & (OrderItem.order_id == Order.id),
+        )
+        .join(
+            MenuItem,
+            (MenuItem.tenant_id == OrderItem.tenant_id)
+            & (MenuItem.id == OrderItem.menu_item_id),
+        )
+        .where(
+            Order.tenant_id == tenant_id,
+            Order.branch_id == branch_id,
+            Order.currency == "YER",
+            Order.placed_at >= start_dt,
+            Order.placed_at <= now_dt,
+            OrderOperationsState.tenant_id == tenant_id,
+            OrderOperationsState.operational_status == "HANDED_TO_COURIER",
+            Order.status != "CANCELLED",
+            Integration.tenant_id == tenant_id,
+            Integration.is_active.is_(True),
+            DeliveryPartner.is_active.is_(True),
+            active_branch_link,
+            OrderItem.tenant_id == tenant_id,
+            MenuItem.tenant_id == tenant_id,
+            MenuItem.is_active.is_(True),
+        )
+        .order_by(Order.placed_at.asc(), Order.id.asc(), OrderItem.line_no.asc())
+        .limit(12001)
+    )
 
 
 @router.get(
@@ -84,8 +181,10 @@ async def item_insights(
     except PermissionDeniedError as exc:
         await clear_rls_context(db)
         raise HTTPException(403, "Branch access denied") from exc
-    end = datetime.now(ADEN).date()
+    now_utc = datetime.now(timezone.utc)
+    end = now_utc.astimezone(YEMEN_TIMEZONE).date()
     start = end - timedelta(days=179)
+    start_utc = datetime.combine(start, datetime.min.time(), YEMEN_TIMEZONE).astimezone(timezone.utc)
     args = {"tenant": principal.tenant_id, "branch": branch_id}
     branch = (
         await db.execute(
@@ -104,57 +203,99 @@ async def item_insights(
     if _capacity.locked():
         raise HTTPException(503, "Analytics busy", headers={"Retry-After": "5"})
     async with _capacity:
-        rows = (
-            await db.execute(
-                text(
-                    """
-            SELECT o.id, o.placed_at, o.source_id, o.integration_id, o.status,
-                   i.id AS line_id, i.line_no, i.quantity, i.unit_price, i.line_total,
-                   m.id AS menu_id, m.internal_sku, m.canonical_name_ar, m.category
-            FROM orders o
-            JOIN order_operations_states s ON s.order_id=o.id AND s.tenant_id=o.tenant_id
-            JOIN order_items i ON i.order_id=o.id AND i.tenant_id=o.tenant_id
-            JOIN menu_items m ON m.id=i.menu_item_id AND m.tenant_id=i.tenant_id
-            WHERE o.tenant_id=:tenant AND o.branch_id=:branch AND o.currency='YER'
-              AND o.placed_at >= :start AND o.placed_at <= :now
-              AND s.operational_status='HANDED_TO_COURIER' AND o.status <> 'CANCELLED'
-              AND m.is_active
-            ORDER BY o.placed_at, o.id, i.line_no LIMIT 12001
-        """
-                ),
-                {
-                    **args,
-                    "start": datetime.combine(start, datetime.min.time(), ADEN),
-                    "now": datetime.now(ADEN),
-                },
-            )
-        ).mappings().all()
+        eligible_stmt = _build_eligible_item_insights_query(
+            tenant_id=principal.tenant_id,
+            branch_id=branch_id,
+            start_dt=start_utc,
+            now_dt=now_utc,
+        )
+        rows = (await db.execute(eligible_stmt)).mappings().all()
         if len(rows) > 12000 or len({r["menu_id"] for r in rows}) > 150:
             raise HTTPException(422, "Branch exceeds interactive analysis capacity")
         archive = ()
+        training_archive_bounds = None
+        training_archive_end = None
         if include_training:
             from backend.app.services import training_history as training
 
             if await training.scope(db, principal, branch_id):
-                archive = training.samples(principal.tenant_id).values()
+                archive = tuple(training.samples(principal.tenant_id).values())
+                training_archive_bounds = training.archive_date_bounds()
+                training_archive_end = training_archive_bounds[1]
         payload = await asyncio.to_thread(
-            _analyze, rows, str(principal.tenant_id), str(branch_id), branch, start, end, archive
+            _analyze,
+            rows,
+            str(principal.tenant_id),
+            str(branch_id),
+            branch,
+            start,
+            end,
+            archive,
+            training_archive_end,
+            training_archive_bounds,
         )
         return BranchItemInsightsResponse.model_validate(payload)
 
 
-def _analyze(rows, tenant, bid, branch, start, end, archive=()):
-    menu, partners, grouped = {}, {}, defaultdict(list)
-    for r in rows:
-        mid, source = str(r["menu_id"]), str(r["source_id"])
-        menu[mid] = MenuItemRecord(
-            mid, tenant, r["internal_sku"], r["canonical_name_ar"], None, r["category"], True
+def _analyze(
+    rows,
+    tenant,
+    bid,
+    branch,
+    start,
+    end,
+    archive=(),
+    training_archive_end=None,
+    training_archive_bounds=None,
+):
+    from backend.app.services import training_history as training
+
+    archive_list = tuple(archive)
+    archive_bounds = training_archive_bounds
+    if archive_bounds is None and archive_list:
+        local_dates = [training.to_yemen_local_date(row.placed_at) for row in archive_list]
+        archive_bounds = (
+            min(local_dates),
+            training_archive_end if training_archive_end is not None else max(local_dates),
         )
-        partners[source] = PartnerRecord(source, source, source)
+
+    in_window_archive = []
+    if archive_bounds is not None:
+        for row in archive_list:
+            local = training.to_yemen_local_date(row.placed_at)
+            if not (start <= local <= end):
+                continue
+            if not training.is_within_archive_bounds(local, archive_bounds):
+                continue
+            in_window_archive.append((row, local))
+
+    training_overlay_active = bool(archive_bounds is not None and in_window_archive)
+
+    grouped = defaultdict(list)
+    for r in rows:
         grouped[str(r["id"])].append(r)
+
+    menu, partners = {}, {}
     orders = []
+    live_order_ids = set()
+    latest_live_local_date = None
     for oid, lines in grouped.items():
         first = lines[0]
+        placed = first["placed_at"]
+        local_date = training.to_yemen_local_date(placed)
+        # Deterministic non-overlapping temporal partition in combined mode:
+        # SIM is authoritative within `[archive_start, archive_end]` (Yemen local dates, inclusive);
+        # Live is included strictly outside that interval (Live inside archive stays available in `connected`).
+        if training_overlay_active and not training.should_include_live_in_combined(
+            local_date, archive_bounds
+        ):
+            continue
+        for r in lines:
+            mid, source = str(r["menu_id"]), str(r["source_id"])
+            menu[mid] = MenuItemRecord(
+                mid, tenant, r["internal_sku"], r["canonical_name_ar"], None, r["category"], True
+            )
+            partners[source] = PartnerRecord(source, source, source)
         items = tuple(
             OrderItemRecord(
                 str(r["line_id"]),
@@ -171,7 +312,14 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
             for r in lines
         )
         total = sum(i.line_total_yer for i in items)
-        placed = first["placed_at"]
+        live_order_ids.add(oid)
+        if latest_live_local_date is None or local_date > latest_live_local_date:
+            latest_live_local_date = local_date
+        placed_utc = (
+            placed.astimezone(timezone.utc)
+            if placed.tzinfo is not None
+            else placed.replace(tzinfo=timezone.utc)
+        )
         orders.append(
             OrderRecord(
                 oid,
@@ -180,8 +328,8 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
                 str(first["source_id"]),
                 str(first["integration_id"]),
                 oid,
-                placed.astimezone(timezone.utc),
-                placed.astimezone(ADEN).date(),
+                placed_utc,
+                local_date,
                 first["status"],
                 "YER",
                 total,
@@ -197,54 +345,54 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         )
     # Keep a single series per SKU even when the connected catalog uses different UUIDs.
     by_sku = {m.internal_sku: mid for mid, m in menu.items()}
-    for row in archive:
-        local = row.placed_at.astimezone(ADEN).date()
-        if not start <= local <= end:
-            continue
-        oid, source = str(row.id), row.source_code
-        partners.setdefault(source, PartnerRecord(source, source, source))
-        lines = []
-        for n, (m, qty) in enumerate(row.lines, 1):
-            mid = by_sku.setdefault(m["sku"], m["id"])
-            if mid not in menu:
-                menu[mid] = MenuItemRecord(mid, tenant, m["sku"], m["name"], None, m["category"], True)
-            lines.append(
-                OrderItemRecord(
-                    f"{oid}-{n}",
-                    tenant,
+    if training_overlay_active:
+        for row, local in in_window_archive:
+            oid, source = str(row.id), row.source_code
+            if oid in live_order_ids:
+                continue
+            partners.setdefault(source, PartnerRecord(source, source, source))
+            lines = []
+            for n, (m, qty) in enumerate(row.lines, 1):
+                mid = by_sku.setdefault(m["sku"], m["id"])
+                if mid not in menu:
+                    menu[mid] = MenuItemRecord(mid, tenant, m["sku"], m["name"], None, m["category"], True)
+                lines.append(
+                    OrderItemRecord(
+                        f"{oid}-{n}",
+                        tenant,
+                        oid,
+                        n,
+                        m["sku"],
+                        m["name"],
+                        m["price_yer"],
+                        qty,
+                        qty * m["price_yer"],
+                        mid,
+                    )
+                )
+            orders.append(
+                OrderRecord(
                     oid,
-                    n,
-                    m["sku"],
-                    m["name"],
-                    m["price_yer"],
-                    qty,
-                    qty * m["price_yer"],
-                    mid,
+                    tenant,
+                    bid,
+                    source,
+                    source,
+                    row.external_order_id,
+                    row.placed_at,
+                    local,
+                    "DELIVERED",
+                    "YER",
+                    row.total_amount,
+                    row.total_amount - 550,
+                    0,
+                    550,
+                    0,
+                    False,
+                    tuple(lines),
+                    "HANDED_TO_COURIER",
+                    True,
                 )
             )
-        orders.append(
-            OrderRecord(
-                oid,
-                tenant,
-                bid,
-                source,
-                source,
-                row.external_order_id,
-                row.placed_at,
-                local,
-                "DELIVERED",
-                "YER",
-                row.total_amount,
-                row.total_amount - 550,
-                0,
-                550,
-                0,
-                False,
-                tuple(lines),
-                "HANDED_TO_COURIER",
-                True,
-            )
-        )
     if not orders:
         empty_eval = ForecastEvaluationSummaryDTO(
             status="INSUFFICIENT_DATA",
@@ -271,6 +419,7 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
             "items": [],
         }
 
+    effective_archive_end = archive_bounds[1] if training_overlay_active and archive_bounds is not None else None
     dataset = TenantAnalyticsDataset(
         tenant,
         branch["name"],
@@ -283,7 +432,11 @@ def _analyze(rows, tenant, bid, branch, start, end, archive=()):
         menu,
         tuple(orders),
     )
-    summary = summarize_branch_insights(dataset)
+    summary = summarize_branch_insights(
+        dataset,
+        training_archive_end=effective_archive_end,
+        latest_live_local_date=latest_live_local_date,
+    )
     return {
         "through": end.isoformat(),
         "orders": len(orders),

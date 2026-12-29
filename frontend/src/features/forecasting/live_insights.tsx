@@ -1,7 +1,14 @@
 import { Printer } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { trainingSlug } from "./connected_history";
+import {
+  does_180d_window_overlap_synthetic_archive,
+  resolve_insights_data_source,
+  SYNTHETIC_ARCHIVE_END,
+  SYNTHETIC_ARCHIVE_START,
+  trainingBranchId,
+  trainingSlug,
+} from "./connected_history";
 import { useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -28,7 +35,9 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
   const [params, setParams] = useSearchParams();
   const slug = trainingSlug(user);
   if (!slug) return <OperationalInsights analytics={analytics} />;
-  const selected = params.get("source") ?? "combined";
+  const { source: selected, invalidSourceRequested } = resolve_insights_data_source(
+    params.get("source"),
+  );
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
       {(["combined", "training", "connected"] as const).map(source =>
@@ -38,7 +47,16 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
           {source === "combined" ? "السجل المشترك" : source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
         </button>)}
     </div>
-    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected !== "connected"} /> :
+    {invalidSourceRequested ? (
+      <p
+        role="status"
+        data-testid="invalid-source-fallback-notice"
+        className="rounded-md border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3 py-2 text-xs text-[var(--color-status-warning-fg)]"
+      >
+        قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج بيانات التدريب.
+      </p>
+    ) : null}
+    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} /> :
       <Suspense fallback={<p role="status">جارٍ تحميل السجل…</p>}>
         <TrainingHistory key={slug} analytics={analytics} />
       </Suspense>}
@@ -59,9 +77,13 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   const active = branches.data?.filter(b => b.is_active && (user?.role === "RESTAURANT_ADMIN" ||
     user?.assigned_branch_ids?.includes(b.id))) ?? [];
   const branch = active.find(b => b.id === selected) ?? active[0];
+  const scopedTrainingBranchId = trainingBranchId(user);
+  const combinedRequested = Boolean(
+    combined && branch && scopedTrainingBranchId && branch.id === scopedTrainingBranchId,
+  );
   const report = useQuery({
-    queryKey: ["item-insights", ...scope, branch?.id, combined],
-    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combined),
+    queryKey: ["item-insights", ...scope, branch?.id, combinedRequested],
+    queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combinedRequested),
     enabled: enabled && !!branch && !!client.get_item_insights && activeTab === "forecast",
     retry: 1,
     refetchInterval: 120000,
@@ -73,6 +95,9 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   if (branches.isPending) return <p role="status">جارٍ تحميل الفروع…</p>;
   if (!branch) return <p role="status">لا يوجد فرع نشط متاح لحسابك.</p>;
   const data = report.data;
+  const windowOverlapsArchive = data
+    ? does_180d_window_overlap_synthetic_archive(data.through)
+    : false;
   const pageTitle = analytics ? "تحليل الأصناف" : "التنبؤ بالطلب";
 
   const tabs: ReadonlyArray<{ id: InsightsTabId; label: string }> = [
@@ -84,7 +109,12 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-bold">{pageTitle}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold">{pageTitle}</h1>
+        <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
+          {combinedRequested ? "اختيار المصدر: سجل مشترك" : "بيانات حية متصلة"}
+        </Badge>
+      </div>
       {activeTab === "forecast" && data && (
         <Button
           type="button"
@@ -97,7 +127,11 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 branchName: branch.name,
                 through: data.through,
                 orders: data.orders,
-                sourceLabel: combined ? "السجل المشترك (تدريب + متصل)" : "مبيعات الكاشير المتصلة",
+                sourceLabel: !combinedRequested
+                  ? "مبيعات الكاشير المتصلة"
+                  : windowOverlapsArchive
+                    ? `اختيار المصدر: السجل المشترك (يُضمّن أرشيف SIM ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
+                    : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق أرشيف SIM)",
                 categoryLabels: labels,
                 items: data.items,
               }),
@@ -146,15 +180,50 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     </div>
 
     {activeTab === "dayparts" ? (
-      <DaypartForecastPanel branchId={branch.id} includeTraining={combined} />
+      <DaypartForecastPanel branchId={branch.id} includeTraining={combinedRequested} />
     ) : activeTab === "scorecard" ? (
-      <PartnerScorecardPanel branchId={branch.id} includeTraining={combined} />
+      <PartnerScorecardPanel branchId={branch.id} includeTraining={combinedRequested} />
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />
     ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
-      <ForecastQualityCard evaluation={data.evaluation} isTrainingOverlay={combined} />
-      {combined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة مرة واحدة ضمن نافذة متحركة. سجل المحاكاة الكامل متاح في تبويب المحاكاة.</p>}
-      <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
+      <ForecastQualityCard
+        evaluation={data.evaluation}
+        isTrainingOverlay={combinedRequested && windowOverlapsArchive}
+        sourceMode={
+          combinedRequested && windowOverlapsArchive ? "combined_requested" : "live"
+        }
+      />
+      {combinedRequested ? (
+        windowOverlapsArchive ? (
+          <p
+            data-testid="combined-reconciliation-notice"
+            className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            <strong>اختيار المصدر: سجل مشترك</strong> — لا يضمّن الخادم الأرشيف التاريخي الاصطناعي (SIM:{" "}
+            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>{" "}
+            بتوقيت اليمن) إلا عند تحقق أهلية ربط الفرع والشركاء وتقاطع النافذة مع الأرشيف؛ وعند التضمين يُطبّق
+            فصل زمني غير متداخل (الأرشيف ضمن حدوده الثابتة والمبيعات الحية خارجه فقط)، وإلا تقتصر الاستجابة على
+            المبيعات الحية المتصلة فقط. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛ ولعرض الطلبات الحية
+            وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+          </p>
+        ) : (
+          <p
+            data-testid="combined-reconciliation-notice"
+            className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            <strong>اختيار المصدر: سجل مشترك</strong> — نافذة آخر 180 يومًا الحالية (حتى{" "}
+            <bdi dir="ltr">{data.through}</bdi> بتوقيت اليمن) لا تتقاطع مع فترة الأرشيف التاريخي الاصطناعي (SIM:{" "}
+            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
+            )؛ لذا لا يتضمن هذا التقرير أي بيانات <code>SIM</code> وتقتصر نتائجه على المبيعات الحية المتصلة فقط.
+          </p>
+        )
+      ) : null}
+      <p data-testid="item-insights-orders-summary">
+        آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders}{" "}
+        {combinedRequested && windowOverlapsArchive
+          ? "طلبًا في نتائج التقرير (وفق أهلية المصدر المختار)."
+          : "طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج."}
+      </p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
       {data.items.map(item => <Card key={item.sku}>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">

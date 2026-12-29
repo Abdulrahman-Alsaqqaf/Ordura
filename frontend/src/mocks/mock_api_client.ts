@@ -1,4 +1,9 @@
 import { restaurant_amount } from "@/lib/format_money";
+import {
+  classifyYemenDaypartFromIso,
+  toYemenLocalDate,
+  YEMEN_DAYPARTS,
+} from "@/features/forecasting/demand_profile";
 import type { OrduraApiClient, RequestControlOptions } from "@/api/api_client";
 import { ApiError } from "@/api/api_error";
 import type {
@@ -2787,57 +2792,81 @@ export class MockApiClient implements OrduraApiClient {
     const br = branchEntry.branch;
     const horizonDays = Math.min(14, Math.max(1, params.horizon_days ?? 7));
     const now = new Date();
-    const start = new Date(now.getTime() - 179 * 86_400_000);
+    const nowMs = now.getTime();
+    const start = new Date(nowMs - 179 * 86_400_000);
+    const windowStartDate = toYemenLocalDate(start.toISOString(), nowMs);
+    const windowEndDate = toYemenLocalDate(now.toISOString(), nowMs);
+    const recent7Dates: string[] = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      recent7Dates.push(toYemenLocalDate(new Date(nowMs - offset * 86_400_000).toISOString(), nowMs));
+    }
 
-    const specs = [
-      { code: "MORNING" as const, label_ar: "الصباح", start_hour_local: 6, end_hour_local: 11, window_label_local: "06:00–11:59" },
-      { code: "LUNCH" as const, label_ar: "الغداء", start_hour_local: 12, end_hour_local: 15, window_label_local: "12:00–15:59" },
-      { code: "AFTERNOON" as const, label_ar: "العصر", start_hour_local: 16, end_hour_local: 18, window_label_local: "16:00–18:59" },
-      { code: "DINNER" as const, label_ar: "العشاء", start_hour_local: 19, end_hour_local: 22, window_label_local: "19:00–22:59" },
-      { code: "LATE_NIGHT" as const, label_ar: "آخر الليل", start_hour_local: 23, end_hour_local: 5, window_label_local: "23:00–05:59" },
-    ];
-    const classifyAden = (iso: string) => {
-      const ms = Date.parse(iso);
-      const adenHour = new Date((Number.isNaN(ms) ? now.getTime() : ms) + 3 * 3_600_000).getUTCHours();
-      if (adenHour >= 6 && adenHour <= 11) return "MORNING" as const;
-      if (adenHour >= 12 && adenHour <= 15) return "LUNCH" as const;
-      if (adenHour >= 16 && adenHour <= 18) return "AFTERNOON" as const;
-      if (adenHour >= 19 && adenHour <= 22) return "DINNER" as const;
-      return "LATE_NIGHT" as const;
-    };
-
-    const eligible = this.dataset.orders.filter(
-      (o) =>
-        o.tenantId === user.tenant_id &&
-        o.detail.branch_id === params.branch_id &&
-        o.detail.status !== "CANCELLED",
+    const mappedBranchIntegrationIds = new Set(
+      this.dataset.stores
+        .filter(
+          (s) =>
+            s.tenantId === user.tenant_id &&
+            s.store.branch_id === params.branch_id &&
+            s.store.is_active,
+        )
+        .map((s) => s.store.integration_id),
     );
-    const totalEligible = eligible.length;
     const tenantIntegrations = this.dataset.integrations.filter(
-      (i) => i.tenantId === user.tenant_id && i.integration.is_active,
+      (i) =>
+        i.tenantId === user.tenant_id &&
+        i.integration.is_active &&
+        mappedBranchIntegrationIds.has(i.integration.integration_id),
     );
+    const activeSourceCodes = new Set(tenantIntegrations.map((i) => i.integration.source_code));
+
+    const eligible = this.dataset.orders.filter((o) => {
+      if (
+        o.tenantId !== user.tenant_id ||
+        o.detail.branch_id !== params.branch_id ||
+        o.detail.status === "CANCELLED" ||
+        !activeSourceCodes.has(o.detail.source_code)
+      ) {
+        return false;
+      }
+      const localDay = toYemenLocalDate(o.detail.placed_at, nowMs);
+      return localDay >= windowStartDate && localDay <= windowEndDate;
+    });
+    const totalEligible = eligible.length;
 
     const dpCounts = new Map<string, number>();
-    const dpDates = new Map<string, Set<string>>();
-    for (const s of specs) {
+    const dpDailyCounts = new Map<string, Map<string, number>>();
+    const dpLatestDay = new Map<string, string>();
+    const dpLatestIso = new Map<string, string>();
+    for (const s of YEMEN_DAYPARTS) {
       dpCounts.set(s.code, 0);
-      dpDates.set(s.code, new Set());
+      dpDailyCounts.set(s.code, new Map());
     }
     let latestIso: string | null = null;
     for (const ord of eligible) {
-      const code = classifyAden(ord.detail.placed_at);
+      const code = classifyYemenDaypartFromIso(ord.detail.placed_at, nowMs);
+      const localDay = toYemenLocalDate(ord.detail.placed_at, nowMs);
       dpCounts.set(code, (dpCounts.get(code) ?? 0) + 1);
-      const adenDay = new Date(Date.parse(ord.detail.placed_at) + 3 * 3_600_000).toISOString().slice(0, 10);
-      dpDates.get(code)!.add(adenDay);
+      const perDay = dpDailyCounts.get(code)!;
+      perDay.set(localDay, (perDay.get(localDay) ?? 0) + 1);
+      const prevDpDay = dpLatestDay.get(code);
+      if (!prevDpDay || localDay > prevDpDay) {
+        dpLatestDay.set(code, localDay);
+      }
+      const prevDpIso = dpLatestIso.get(code);
+      if (!prevDpIso || ord.detail.placed_at > prevDpIso) {
+        dpLatestIso.set(code, ord.detail.placed_at);
+      }
       if (!latestIso || ord.detail.placed_at > latestIso) {
         latestIso = ord.detail.placed_at;
       }
     }
 
-    const dayparts = specs.map((spec) => {
+    const dayparts = YEMEN_DAYPARTS.map((spec) => {
       const count = dpCounts.get(spec.code) ?? 0;
-      const activeDays = dpDates.get(spec.code)?.size ?? 0;
+      const perDay = dpDailyCounts.get(spec.code)!;
+      const activeDays = perDay.size;
       const share = totalEligible > 0 ? Number(((count / totalEligible) * 100).toFixed(2)) : 0;
+      const dpFreshness = dpLatestIso.get(spec.code) ?? null;
       if (count === 0) {
         return {
           daypart_code: spec.code,
@@ -2858,34 +2887,105 @@ export class MockApiClient implements OrduraApiClient {
           evaluated_points: 0,
           confidence_level: "INSUFFICIENT_DATA" as const,
           insufficient_data_reason:
-            "فترة غير نشطة — لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة في نافذة العرض.",
+            "فترة غير نشطة — لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة في نافذة التحليل.",
           data_freshness_at: null,
           daily_forecast: [],
           top_items: [],
         };
       }
+      if (activeDays < 14) {
+        return {
+          daypart_code: spec.code,
+          label_ar: spec.label_ar,
+          start_hour_local: spec.start_hour_local,
+          end_hour_local: spec.end_hour_local,
+          window_label_local: spec.window_label_local,
+          status: "INSUFFICIENT_DATA" as const,
+          model_name: "SeasonalNaive(7)",
+          observed_orders_count: count,
+          observed_order_share_pct: share,
+          active_days_count: activeDays,
+          next_day_forecast: null,
+          seven_day_forecast_total: null,
+          horizon_forecast_total: null,
+          mae: null,
+          wape: null,
+          evaluated_points: 0,
+          confidence_level: "INSUFFICIENT_DATA" as const,
+          insufficient_data_reason:
+            `فترة ${spec.label_ar} تحتوي ${activeDays} أيام نشاط فقط خلال نافذة التحليل (الحد الأدنى المعتمد للتوقع هو 14 يوم نشاط).`,
+          data_freshness_at: dpFreshness,
+          daily_forecast: [],
+          top_items: [],
+        };
+      }
+      const last7Vals = recent7Dates.map((d) => perDay.get(d) ?? 0);
+      const recent7Total = last7Vals.reduce((acc, v) => acc + v, 0);
+      if (recent7Total === 0) {
+        const lastDay = dpLatestDay.get(spec.code) ?? windowStartDate;
+        return {
+          daypart_code: spec.code,
+          label_ar: spec.label_ar,
+          start_hour_local: spec.start_hour_local,
+          end_hour_local: spec.end_hour_local,
+          window_label_local: spec.window_label_local,
+          status: "INSUFFICIENT_DATA" as const,
+          model_name: "SeasonalNaive(7)",
+          observed_orders_count: count,
+          observed_order_share_pct: share,
+          active_days_count: activeDays,
+          next_day_forecast: null,
+          seven_day_forecast_total: null,
+          horizon_forecast_total: null,
+          mae: null,
+          wape: null,
+          evaluated_points: 0,
+          confidence_level: "INSUFFICIENT_DATA" as const,
+          insufficient_data_reason:
+            `بيانات العرض التاريخية لفترة ${spec.label_ar} (${activeDays} يوم نشاط حتى ${lastDay}) غير حديثة بما يكفي لإصدار توقع تشغيلي حي؛ يمتنع النموذج عن إصدار توقع صفري مضلل حتى تتوفر طلبات حديثة.`,
+          data_freshness_at: dpFreshness,
+          daily_forecast: [],
+          top_items: [],
+        };
+      }
+
+      const dailyForecast = Array.from({ length: horizonDays }, (_, step) => {
+        const fcDate = new Date(nowMs + (step + 1) * 86_400_000);
+        const fcLocalDate = toYemenLocalDate(fcDate.toISOString(), nowMs);
+        const weekday = new Date(`${fcLocalDate}T00:00:00Z`).getUTCDay();
+        // Yemen weekend: Thursday (4) & Friday (5) in JS getUTCDay()
+        return {
+          forecast_date: fcLocalDate,
+          predicted_orders: Number((last7Vals[step % 7] ?? 0).toFixed(2)),
+          is_yemen_weekend: weekday === 4 || weekday === 5,
+        };
+      });
+      const sevenDayTotal = Number(last7Vals.reduce((acc, v) => acc + v, 0).toFixed(2));
+      const horizonTotal = Number(
+        dailyForecast.reduce((acc, pt) => acc + pt.predicted_orders, 0).toFixed(2),
+      );
       return {
         daypart_code: spec.code,
         label_ar: spec.label_ar,
         start_hour_local: spec.start_hour_local,
         end_hour_local: spec.end_hour_local,
         window_label_local: spec.window_label_local,
-        status: "INSUFFICIENT_DATA" as const,
+        status: "OK" as const,
         model_name: "SeasonalNaive(7)",
         observed_orders_count: count,
         observed_order_share_pct: share,
         active_days_count: activeDays,
-        next_day_forecast: null,
-        seven_day_forecast_total: null,
-        horizon_forecast_total: null,
+        next_day_forecast: dailyForecast[0]?.predicted_orders ?? null,
+        seven_day_forecast_total: sevenDayTotal,
+        horizon_forecast_total: horizonTotal,
         mae: null,
         wape: null,
         evaluated_points: 0,
         confidence_level: "INSUFFICIENT_DATA" as const,
         insufficient_data_reason:
-          `تلخيص بيانات العرض يحتوي ${activeDays} أيام نشاط فقط؛ يتطلب التوقع الحي الموثوق 14 يوم نشاط على الأقل.`,
-        data_freshness_at: latestIso,
-        daily_forecast: [],
+          "تظهر قيم MAE/WAPE الحقيقية خارج العينة عند الاتصال ببيانات التشغيل الحية.",
+        data_freshness_at: dpFreshness,
+        daily_forecast: dailyForecast,
         top_items: [],
       };
     });
@@ -2894,15 +2994,17 @@ export class MockApiClient implements OrduraApiClient {
       const integ = entry.integration;
       const chOrders = eligible.filter((o) => o.detail.source_code === integ.source_code);
       const activeSet = new Set(
-        chOrders.map((o) => new Date(Date.parse(o.detail.placed_at) + 3 * 3_600_000).toISOString().slice(0, 10)),
+        chOrders.map((o) => toYemenLocalDate(o.detail.placed_at, nowMs)),
       );
       const count = chOrders.length;
       const activeDays = activeSet.size;
-      let peakCode: (typeof specs)[number]["code"] | null = null;
+      let peakCode: (typeof YEMEN_DAYPARTS)[number]["code"] | null = null;
       let peakLabel: string | null = null;
       let peakCount = 0;
-      const breakdown = specs.map((spec) => {
-        const c = chOrders.filter((o) => classifyAden(o.detail.placed_at) === spec.code).length;
+      const breakdown = YEMEN_DAYPARTS.map((spec) => {
+        const c = chOrders.filter(
+          (o) => classifyYemenDaypartFromIso(o.detail.placed_at, nowMs) === spec.code,
+        ).length;
         if (c > peakCount) {
           peakCount = c;
           peakCode = spec.code;
@@ -2933,15 +3035,29 @@ export class MockApiClient implements OrduraApiClient {
       };
     });
 
+    channels.sort((a, b) => b.orders_count - a.orders_count || a.partner_name.localeCompare(b.partner_name));
     const comparable = channels.filter((c) => c.orders_count >= 10 && c.active_days_count >= 5);
+    const summaryInsightsAr: string[] = [];
+    if (comparable.length >= 2) {
+      const leader = comparable[0]!;
+      const runnerUp = comparable[1]!;
+      summaryInsightsAr.push(
+        `يتصدّر ${leader.partner_name} حجم الطلبات بحصة ${leader.order_share_pct.toFixed(1)}٪ (${leader.orders_count} طلبًا) مقابل ${runnerUp.partner_name} بحصة ${runnerUp.order_share_pct.toFixed(1)}٪ (${runnerUp.orders_count} طلبًا).`,
+      );
+      if (leader.peak_daypart_label_ar && runnerUp.peak_daypart_label_ar) {
+        summaryInsightsAr.push(
+          `فترة الذروة لدى ${leader.partner_name} هي «${leader.peak_daypart_label_ar}»، ولدى ${runnerUp.partner_name} هي «${runnerUp.peak_daypart_label_ar}» بتوقيت اليمن.`,
+        );
+      }
+    }
     return clone_value({
       branch_id: br.id,
       branch_code: br.code,
       branch_name: br.name,
       timezone: "Asia/Aden",
       operating_hours_source: "OBSERVED_ORDERS",
-      window_start: start.toISOString().slice(0, 10),
-      window_end: now.toISOString().slice(0, 10),
+      window_start: windowStartDate,
+      window_end: windowEndDate,
       history_days: 180,
       horizon_days: horizonDays,
       baseline_model: "SeasonalNaive(7)",
@@ -2954,12 +3070,14 @@ export class MockApiClient implements OrduraApiClient {
       channel_comparison: {
         comparison_available: comparable.length >= 2,
         comparison_insufficient_reason:
-          comparable.length < 2
-            ? "بيانات غير كافية للمقارنة العادلة بين القنوات (يلزم شريكان على الأقل بحد أدنى 10 طلبات مؤهلة و5 أيام نشاط لكل شريك)."
-            : null,
+          channels.length === 0
+            ? "لا توجد قنوات توصيل نشطة مربوطة بهذا الفرع."
+            : comparable.length < 2
+              ? "بيانات غير كافية للمقارنة العادلة بين القنوات (يلزم شريكان على الأقل بحد أدنى 10 طلبات مؤهلة و5 أيام نشاط لكل شريك)."
+              : null,
         total_eligible_orders: totalEligible,
         active_partners_count: channels.length,
-        summary_insights_ar: [],
+        summary_insights_ar: summaryInsightsAr,
         channels,
       },
     });

@@ -35,7 +35,7 @@
 | **`OAD-04`** | التعبئة التاريخية (`Historical Backfill`) | `Deferred — P3-BP-4 Historical Backfill`؛ لا تعديل لبيانات تاريخية ولا `Migration 007` | `Approved (Deferred)` | **غير منفّذ (`Deferred`)** — قرار تأجيل وليس عملاً منفذاً |
 | **`OAD-05`** | عقد `OrderItemDTO` | يبقى دون `menu_item_id` طوال التسلسل الأساسي `P3-BP-1..3` | `Approved` | مُحافَظ عليه في `main` (لا تغيير في العقد) |
 | **`OAD-06`** | بادئة مسارات الكتالوج | بادئة موحدة `/api/v1/catalog/` مع تحديث جرد الـ API المتوافق (`scripts/check_api_inventory.py`) | `Approved` | منفّذ ضمن `P3-BP-1` و`P3-BP-2` ومدموج في `main` (**PR #7** — `21` عملية OpenAPI) |
-| **`OAD-07`** | `GET /api/v1/catalog/unmapped-items` | `Alternative A1` — تأجيل المسار بالكامل خارج التسلسل الأساسي (لا `A2`، لا `B`، لا `Migration 007`) | `Approved (A1)` | **غير منفّذ (`Deferred`)** — مسار `/unmapped-items` مؤجَّل |
+| **`OAD-07`** | صحة ربط الكتالوج والأصناف غير المربوطة (`IE-CAT-001`) | فك تأجيل `A1` بتفويض صريح من صاحب المشروع لتفعيل مسار القراءة المعزول `GET /api/v1/catalog/mapping-health` (مع إبقاء `/api/v1/catalog/unmapped-items` غير مُركّب حفاظاً على التوافق الخلفي) | **`Resolved`** | منفّذ ضمن الشريحة `M1` (`GET /api/v1/catalog/mapping-health`) مع عزل المستأجر والفرع و`FORCE RLS` |
 
 > **تنبيه تمييز حرفي:** رموز `OAD-0X` (قرارات تخطيط `Phase 3 Backend Prep`) مستقلة تماماً عن رموز `OD-0X` الواردة في `ERD v0.1 §12.1` وسجل الحالة (`PROJECT_STATUS.md §6-ب`). فـ `OAD-04` لا علاقة له بـ `OD-04`، و`OAD-07` (مسار `unmapped-items`) لا علاقة له بـ `OD-07` (بروتوكول توقيع الـ Webhook الإنتاجي). لم تُحوَّل أي حالة `OD-0X` استناداً إلى تشابه الرمز.
 
@@ -44,7 +44,7 @@
 | العنصر | الحالة |
 | :--- | :--- |
 | `P3-BP-4 — Historical Backfill` (`OAD-04`) | `Deferred` — يحتاج قراراً معمارياً وتفويضاً مستقلين |
-| `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`) | `Deferred` — لا `A2` ولا `B` دون قرار معماري مستقل |
+| صحة ربط الكتالوج (`OAD-07` / `IE-CAT-001`) | **`Resolved`** — فُكّ تأجيل `A1` بتفويض صريح عبر مسار `GET /api/v1/catalog/mapping-health` (مع إبقاء `/unmapped-items` غير مُركّب) |
 | أي `Migration 007` مستقبلية | لا وجود لها في خط الأساس الحالي (`Migrations 001–006`)؛ تحتاج قراراً معمارياً مستقلاً |
 
 > **قاعدة الحوكمة والتفويض:** لا يمنح إغلاق قرار أو اكتمال مرحلة تفويضاً تلقائياً لبدء أي مسار أو شريحة لاحقة؛ راجع [`AGENTS.md §11`](../../AGENTS.md) لضوابط العمل المتوازي والتفويض المستقل، و[`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md) للحالة التشغيلية المدمجة في `main`.

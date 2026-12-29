@@ -5,14 +5,20 @@ import { trainingSlug } from "./connected_history";
 import { useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
+import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
+import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
 
 const labels: Record<string, string> = {
   STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
   UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
 };
+
+type InsightsTabId = "forecast" | "scorecard" | "mapping";
 
 const TrainingHistory = lazy(() => import("./forecast_page").then(m => ({ default: m.ForecastPage })));
 
@@ -42,6 +48,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   const { user } = use_auth();
   const client = use_api_client();
   const [selected, setSelected] = useState("");
+  const [activeTab, setActiveTab] = useState<InsightsTabId>("forecast");
   const scope = [user?.tenant_id, user?.id, user?.role, user?.assigned_branch_ids];
   const enabled = !!user?.tenant_id && ["RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"].includes(user.role);
   const branches = useQuery({
@@ -54,18 +61,29 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   const report = useQuery({
     queryKey: ["item-insights", ...scope, branch?.id, combined],
     queryFn: ({ signal }) => client.get_item_insights!(branch!.id, { signal }, combined),
-    enabled: enabled && !!branch && !!client.get_item_insights, retry: 1, refetchInterval: 120000,
+    enabled: enabled && !!branch && !!client.get_item_insights && activeTab === "forecast",
+    retry: 1,
+    refetchInterval: 120000,
   });
   if (!enabled) return <p role="status">لا تتوفر صلاحية التحليل لهذا الحساب.</p>;
-  if (branches.isError || report.isError) return <p role="alert">تعذّر تحميل سجل الفرع. تحقق من صلاحية عرض الطلبات وأعد المحاولة.</p>;
+  if (branches.isError || (activeTab === "forecast" && report.isError)) {
+    return <p role="alert">تعذّر تحميل سجل الفرع. تحقق من صلاحية عرض الطلبات وأعد المحاولة.</p>;
+  }
   if (branches.isPending) return <p role="status">جارٍ تحميل الفروع…</p>;
   if (!branch) return <p role="status">لا يوجد فرع نشط متاح لحسابك.</p>;
   const data = report.data;
   const pageTitle = analytics ? "تحليل الأصناف" : "التنبؤ بالطلب";
+
+  const tabs: ReadonlyArray<{ id: InsightsTabId; label: string }> = [
+    { id: "forecast", label: "التنبؤ وجودة النماذج" },
+    { id: "scorecard", label: "أداء الشركاء والمستحقات" },
+    { id: "mapping", label: "صحة ربط الكتالوج" },
+  ];
+
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-xl font-bold">{pageTitle}</h1>
-      {data && (
+      {activeTab === "forecast" && data && (
         <Button
           type="button"
           variant="outline"
@@ -89,19 +107,69 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
         </Button>
       )}
     </div>
-    <label className="grid max-w-sm gap-1">الفرع
-      <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
-        {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-      </select>
-    </label>
-    {!data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
+
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <label className="grid max-w-sm gap-1">الفرع
+        <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
+          {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </label>
+
+      <div
+        role="tablist"
+        aria-label="أقسام التنبؤ والأداء"
+        className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={
+                "min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer " +
+                (isActive
+                  ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
+                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]")
+              }
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+
+    {activeTab === "scorecard" ? (
+      <PartnerScorecardPanel branchId={branch.id} includeTraining={combined} />
+    ) : activeTab === "mapping" ? (
+      <MappingHealthPanel branchId={branch.id} />
+    ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
+      <ForecastQualityCard evaluation={data.evaluation} isTrainingOverlay={combined} />
       {combined && <p>تُحسب طلبات التدريب والمبيعات المتصلة المسلّمة مرة واحدة ضمن نافذة متحركة. سجل المحاكاة الكامل متاح في تبويب المحاكاة.</p>}
       <p>آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders} طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.</p>
       {!data.items.length && <p role="status">لا توجد مبيعات مرتبطة بأصناف هذا الفرع بعد.</p>}
       {data.items.map(item => <Card key={item.sku}>
-        <CardHeader><CardTitle>{item.name}</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>{item.name}</CardTitle>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {item.confidence_level === "INSUFFICIENT_DATA" ? (
+              <Badge variant="warning">بيانات غير كافية</Badge>
+            ) : item.wape !== null && item.wape !== undefined && item.mae !== null && item.mae !== undefined ? (
+              <Badge variant="neutral">
+                MAE {item.mae.toFixed(2)} · WAPE {(item.wape * 100).toFixed(1)}٪
+              </Badge>
+            ) : null}
+          </div>
+        </CardHeader>
         <CardContent className="space-y-3">
           <p>{labels[item.category]} · {item.sold} وحدة. آخر 30 يومًا {item.recent} مقابل {item.prior} في الشهر السابق.</p>
+          {item.insufficient_data_reason ? (
+            <p className="text-xs text-[var(--color-status-warning-fg)]">{item.insufficient_data_reason}</p>
+          ) : null}
           {item.daily.length ? <div className="grid grid-cols-4 gap-3 sm:grid-cols-7">
             {item.daily.map((qty, i) => <div key={i} className="border-s ps-2">
               {new Date(Date.parse(data.through) + 86400000 * (i + 1)).toLocaleDateString("ar-YE", { day:"numeric", month:"short", timeZone:"Asia/Aden" })}

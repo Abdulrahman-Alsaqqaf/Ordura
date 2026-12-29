@@ -5,6 +5,7 @@ import type {
   ActiveIntegrationSummaryDTO,
   BranchSummaryDTO,
   CatalogItemsListQuery,
+  CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
   CurrentUserResponse,
@@ -21,6 +22,7 @@ import type {
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
+  PartnerCommercialScorecardResponse,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
@@ -2563,4 +2565,201 @@ export class MockApiClient implements OrduraApiClient {
   }
   async run_sync_reconciliation(): Promise<readonly ReconciliationRunDTO[]> { return []; }
   async list_reconciliation_runs(): Promise<readonly ReconciliationRunDTO[]> { return []; }
+
+  async get_item_insights(
+    _branch: string,
+    options?: RequestControlOptions,
+    _includeTraining = false,
+  ): Promise<import("@/api/api_client").ItemInsights> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return {
+      through: new Date().toISOString().slice(0, 10),
+      orders: 0,
+      data_freshness_at: null,
+      items: [],
+    };
+  }
+
+  async get_catalog_mapping_health(
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<CatalogMappingHealthResponse> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = "/api/v1/catalog/mapping-health";
+    const user = this.require_restaurant_user(ep);
+    if (user.role !== "RESTAURANT_ADMIN" && user.role !== "BRANCH_SUPERVISOR") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Forbidden role" });
+    }
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (branchId && !allowedBranches.has(branchId)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Branch access denied" });
+    }
+    const tenantStores = this.dataset.stores.filter(
+      (s) =>
+        s.tenantId === user.tenant_id &&
+        s.store.is_active &&
+        allowedBranches.has(s.store.branch_id) &&
+        (!branchId || s.store.branch_id === branchId),
+    );
+    const activeItems = this.dataset.menuItems
+      .filter((m) => m.tenantId === user.tenant_id && m.item.is_active)
+      .map((m) => m.item);
+    const activeMappings = this.dataset.mappings.filter(
+      (mp) => mp.tenantId === user.tenant_id && mp.mapping.is_active,
+    );
+
+    const channels = tenantStores.map((entry) => {
+      const st = entry.store;
+      const mappedIds = new Set(
+        activeMappings
+          .filter(
+            (mp) =>
+              mp.mapping.integration_id === st.integration_id &&
+              mp.mapping.external_store_id === st.external_store_id,
+          )
+          .map((mp) => mp.mapping.menu_item_id),
+      );
+      const unmapped = activeItems
+        .filter((it) => !mappedIds.has(it.id))
+        .map((it) => ({
+          item_id: it.id,
+          sku: it.internal_sku,
+          name: it.canonical_name_ar,
+          category: it.category ?? null,
+          partner_integration_id: st.integration_id,
+          partner_name: st.source_name,
+          branch_id: st.branch_id,
+          branch_name: st.branch_name,
+        }));
+      const targeted = activeItems.length;
+      const mapped = targeted - unmapped.length;
+      return {
+        branch_id: st.branch_id,
+        branch_code: st.branch_code,
+        branch_name: st.branch_name,
+        partner_integration_id: st.integration_id,
+        partner_source_code: st.source_code,
+        partner_name: st.source_name,
+        external_store_ids: [st.external_store_id],
+        targeted_active_items_count: targeted,
+        mapped_items_count: mapped,
+        unmapped_items_count: unmapped.length,
+        unmapped_rate: targeted > 0 ? Number((unmapped.length / targeted).toFixed(4)) : 0,
+        unmapped_items: unmapped,
+      };
+    });
+
+    const totalTargeted = channels.reduce((s, c) => s + c.targeted_active_items_count, 0);
+    const totalMapped = channels.reduce((s, c) => s + c.mapped_items_count, 0);
+    const totalUnmapped = totalTargeted - totalMapped;
+    return clone_value({
+      generated_at: new Date().toISOString(),
+      total_targeted_pairs: totalTargeted,
+      total_mapped_pairs: totalMapped,
+      total_unmapped_pairs: totalUnmapped,
+      overall_unmapped_rate: totalTargeted > 0 ? Number((totalUnmapped / totalTargeted).toFixed(4)) : 0,
+      channels,
+    });
+  }
+
+  async get_partner_scorecard(
+    params: import("@/api/api_client").PartnerScorecardQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<PartnerCommercialScorecardResponse> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const ep = "/api/v1/insights/partner-scorecard";
+    const user = this.require_restaurant_user(ep);
+    if (user.role !== "RESTAURANT_ADMIN" && user.role !== "BRANCH_SUPERVISOR") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Forbidden for CASHIER" });
+    }
+    this.require_settlement_perm(user, "settlements.read", ep);
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (!allowedBranches.has(params.branch_id)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Branch access denied" });
+    }
+    const branchEntry = this.dataset.branches.find(
+      (b) => b.tenantId === user.tenant_id && b.branch.id === params.branch_id,
+    );
+    if (!branchEntry) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: ep, detail: "Branch not found" });
+    }
+    const br = branchEntry.branch;
+    const days = params.days ?? 30;
+    const now = new Date();
+    const start = new Date(now.getTime() - (days - 1) * 86_400_000);
+    const tenantIntegrations = this.dataset.integrations.filter(
+      (i) => i.tenantId === user.tenant_id && i.integration.is_active,
+    );
+    const tenantOrders = this.dataset.orders.filter(
+      (o) => o.tenantId === user.tenant_id && o.detail.branch_id === params.branch_id,
+    );
+
+    const partners = tenantIntegrations.map((entry) => {
+      const integ = entry.integration;
+      const chOrders = tenantOrders.filter((o) => o.detail.source_code === integ.source_code);
+      const cancelled = chOrders.filter((o) => o.detail.status === "CANCELLED").length;
+      const eligible = chOrders.filter((o) => o.detail.status !== "CANCELLED");
+      let totalMicro = 0n;
+      for (const ord of eligible) {
+        const netStr = restaurant_amount(ord.detail) ?? ord.detail.total_amount;
+        totalMicro += parse_decimal_micro(netStr) ?? 0n;
+      }
+      const eligibleCount = eligible.length;
+      const denom = eligibleCount + cancelled;
+      const aovMicro = eligibleCount > 0 ? totalMicro / BigInt(eligibleCount) : null;
+      const zero = "0.000";
+      return {
+        partner_integration_id: integ.integration_id,
+        partner_source_code: integ.source_code,
+        partner_name: integ.source_name,
+        eligible_orders_count: eligibleCount,
+        cancelled_orders_count: cancelled,
+        cancellation_numerator: cancelled,
+        cancellation_denominator: denom,
+        cancellation_rate: denom > 0 ? Number((cancelled / denom).toFixed(4)) : null,
+        restaurant_sales_yer: format_micro_decimal(totalMicro),
+        aov_yer: aovMicro !== null ? format_micro_decimal(aovMicro) : null,
+        commission_status: "unavailable" as const,
+        commission_rate: null,
+        estimated_commission_yer: null,
+        estimated_net_revenue_yer: null,
+        unsettled_balance_aging: {
+          bucket_0_7_days_yer: format_micro_decimal(totalMicro),
+          bucket_8_15_days_yer: zero,
+          bucket_16_30_days_yer: zero,
+          bucket_over_30_days_yer: zero,
+          total_unsettled_yer: format_micro_decimal(totalMicro),
+          unclaimed_orders_count: eligibleCount,
+          unclaimed_orders_amount_yer: format_micro_decimal(totalMicro),
+          open_settlements_count: 0,
+          open_settlements_remaining_yer: zero,
+          draft_settlements_count: 0,
+          approved_settlements_count: 0,
+          partially_paid_settlements_count: 0,
+        },
+      };
+    });
+
+    const comparable = partners.filter((p) => p.eligible_orders_count >= 5);
+    return clone_value({
+      branch_id: br.id,
+      branch_code: br.code,
+      branch_name: br.name,
+      currency: "YER",
+      timezone: "Asia/Aden",
+      days,
+      window_start: start.toISOString().slice(0, 10),
+      window_end: now.toISOString().slice(0, 10),
+      data_mode: params.include_training ? "combined_training" : "live",
+      training_excluded_from_aging: true,
+      generated_at: now.toISOString(),
+      comparison_available: comparable.length >= 2,
+      comparison_insufficient_reason:
+        comparable.length < 2
+          ? "تتطلب المقارنة العادلة بين الشركاء وجود شريكين على الأقل بعينة لا تقل عن 5 طلبات مؤهلة لكل شريك ضمن نفس الفرع والفترة."
+          : null,
+      comparison_drivers: [],
+      partners,
+    });
+  }
 }

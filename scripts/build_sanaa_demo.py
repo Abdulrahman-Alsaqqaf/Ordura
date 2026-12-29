@@ -9,6 +9,7 @@ from random import Random
 from uuid import NAMESPACE_URL, uuid5
 
 from backend.app.ml.contracts import DailyDemandSeries, DailySeriesPoint
+from backend.app.ml.features import build_branch_daily_series
 from backend.app.ml.forecasting import forecast_series_baseline
 from backend.app.ml.contracts import (
     BranchRecord, MenuItemRecord, OrderItemRecord, OrderRecord, TenantAnalyticsDataset, PartnerRecord,
@@ -42,24 +43,34 @@ def item_insights(entry, start, end, points, baskets):
             for it in entry["items"]}
     orders = []
     for point, encoded in zip(points, baskets, strict=True):
-        for slot in range(len(encoded) // 2):
-            item = entry["items"][int(encoded[2 * slot])]
-            qty = int(encoded[2 * slot + 1])
-            amount = qty * item["price_yer"]
+        for slot, token in enumerate(encoded.split(",")):
+            source = ("mock_partner_a", "mock_partner_b")[int(token[0])]
+            seconds = int(token[1:6])
             oid = f"{branch}-{point.local_date}-{slot}"
-            line = OrderItemRecord(oid, tenant, oid, 1, item["sku"], item["name"],
-                                   item["price_yer"], qty, amount, item["id"])
+            lines = []
+            for pos in range(6, len(token), 2):
+                item = entry["items"][int(token[pos])]
+                qty = int(token[pos + 1])
+                lines.append(OrderItemRecord(
+                    f"{oid}-{pos}", tenant, oid, len(lines)+1, item["sku"], item["name"],
+                    item["price_yer"], qty, qty * item["price_yer"], item["id"]))
+            amount = sum(line.line_total_yer for line in lines)
+            sold = slot < point.order_count
             orders.append(OrderRecord(
-                oid, tenant, branch, "aggregate", "aggregate", oid,
-                datetime.combine(point.local_date, datetime.min.time(), timezone.utc),
-                point.local_date, "CANCELLED" if slot >= point.order_count else "DELIVERED",
-                "YER", amount + 550, amount, 0, 550, 0, False, (line,),
+                oid, tenant, branch, source, f"{branch}-{source}", oid,
+                datetime.combine(point.local_date, datetime.min.time(), timezone.utc) + timedelta(seconds=seconds),
+                point.local_date, "DELIVERED" if sold else "CANCELLED",
+                "YER", amount + 550, amount, 0, 550, 0, False, tuple(lines),
+                "HANDED_TO_COURIER" if sold else "CANCELLED_EXCEPTION", True,
             ))
     dataset = TenantAnalyticsDataset(
         tenant, entry["name"], entry["slug"], (branch,), start, end,
         {branch: BranchRecord(branch, tenant, entry["branch"], entry["branchCode"], "صنعاء", True)},
-        {"aggregate": PartnerRecord("aggregate", "Both channels", "aggregate")}, menu, tuple(orders),
+        {code: PartnerRecord(code, name, code) for code, name in (("mock_partner_a", "وصّلي"), ("mock_partner_b", "لقمة"))}, menu, tuple(orders),
     )
+    daily, = build_branch_daily_series(dataset)
+    if daily.points != tuple(points):
+        raise ValueError(f"Daily sales or volume mismatch for {entry['slug']}")
     return summarize_items(dataset)
 
 
@@ -113,17 +124,29 @@ def build(end: date) -> None:
             weights = [max(1, 10 - 2 * i) for i in range(len(entry["items"]))]
             weights[0] *= 1.6 - offset / WINDOW_DAYS
             weights[1] *= 0.6 + offset / WINDOW_DAYS
-            # A compact pair of digits per order: menu index, then quantity.
-            # Store the same draws consumed by the UI, including cancelled orders.
-            if len(entry["items"]) > 10:
-                raise ValueError("Basket encoding supports at most ten menu items")
-            cancelled = int(baskets.random() < 0.09)
-            orders = [
-                (baskets.choices(range(len(weights)), weights)[0], baskets.choices([1, 2, 3], [75, 20, 5])[0])
-                for _ in range(count + cancelled)
-            ]
-            daily_baskets.append("".join(f"{item}{qty}" for item, qty in orders))
-            sold = orders[:count]
+            # Channel digit + five UTC seconds digits + one index/quantity pair per line.
+            if not 2 <= len(weights) <= 10:
+                raise ValueError("Expected two to ten items")
+            hours = ([3, 6, 7, 6, 5, 9, 12, 12, 9, 5, 4, 4, 5, 6, 5, 2]
+                     if slug == "sanaa-downtown" else [2, 4, 5, 4, 5, 10, 17, 16, 11, 5, 3, 3, 4, 5, 4, 2])
+            cancelled = sum(baskets.random() < .035 for _ in range(count))
+            tokens = []
+            sold = []
+            for slot in range(count + cancelled):
+                hour = baskets.choices(range(7, 23), hours)[0]
+                seconds = (hour - 3) * 3600 + baskets.randrange(3600)
+                channel = int(baskets.random() >= .46 + (index % 4) * .05)
+                choices = weights.copy()
+                token = f"{channel}{seconds:05}"
+                for _ in range(1 + int(baskets.random() < (.34 if 12 <= hour < 16 else .22))):
+                    item = baskets.choices(range(len(weights)), choices)[0]
+                    choices[item] = 0
+                    qty = baskets.choices([1, 2, 3], [75, 20, 5])[0]
+                    token += f"{item}{qty}"
+                    if slot < count:
+                        sold.append((item, qty))
+                tokens.append(token)
+            daily_baskets.append(",".join(tokens))
             points.append(DailySeriesPoint(
                 day, count, count, sum(qty for _, qty in sold),
                 sum(entry["items"][item]["price_yer"] * qty for item, qty in sold), cancelled,
@@ -167,5 +190,5 @@ def build(end: date) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--end", type=date.fromisoformat, default=date(2026, 12, 27))
+    parser.add_argument("--end", type=date.fromisoformat, default=date(2026, 12, 28))
     build(parser.parse_args().end)

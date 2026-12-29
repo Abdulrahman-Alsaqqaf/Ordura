@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { demo_forecast } from "./demo_forecast";
 import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
-import { orderSample } from "./demand_profile";
+import { summarizeDay } from "./demand_profile";
 import { sanaa_demo_catalog } from "./sanaa_demo_catalog";
 import { trainingSlug } from "./connected_history";
 
@@ -61,23 +61,12 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const history = branch.history.slice(-days);
   const startOffset = branch.history.length - history.length;
 
-  const isCafe = sanaa_demo_catalog[branchIndex]?.cuisine === "كافيه وعصائر";
-  const menu = sanaa_demo_catalog[branchIndex]!.items;
-  const units = menu.map(() => 0);
-  const sources = [0, 0];
-  let cancelled = 0;
-  const hours = Array<number>(24).fill(0);
-  history.forEach((count, day) => {
-    const baskets = branch.baskets[startOffset + day]!;
-    cancelled += baskets.length / 2 - count;
-    for (let slot = 0; slot < count; slot++) {
-      const { hour, channel } = orderSample(branchIndex, startOffset + day, slot, isCafe);
-      const item = Number(baskets[slot * 2]);
-      units[item] = units[item]! + Number(baskets[slot * 2 + 1]);
-      sources[channel] = sources[channel]! + 1;
-      hours[hour] = (hours[hour] ?? 0) + 1;
-    }
-  });
+  const menu = restaurant.items;
+  const daily = history.map((count, day) => summarizeDay(branch.baskets[startOffset + day]!, count, menu));
+  const units = menu.map((_, i) => daily.reduce((n, d) => n + d.units[i]!, 0));
+  const sources = [0, 1].map(i => daily.reduce((n, d) => n + d.channels[i]!.orders, 0));
+  const cancelled = daily.reduce((n, d) => n + d.cancelled, 0);
+  const hours = Array.from({ length: 24 }, (_, i) => daily.reduce((n, d) => n + d.hours[i]!, 0));
   const peak = hours.indexOf(Math.max(...hours));
   const demand = history.reduce((sum, count) => sum + count, 0);
   const total = branch.forecast.reduce((sum, count) => sum + count, 0);
@@ -106,7 +95,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
       {analytics && env.dataMode === "live" && <Card>
         <CardHeader>
           <CardTitle>سجل المحاكاة · {restaurant.name}</CardTitle>
-          <CardDescription>الطلبات التاريخية منفصلة عن طلبات الكاشير والتسويات. المبالغ بالريال اليمني دون التوصيل.</CardDescription>
+          <CardDescription>طلبات مسلّمة في المحاكاة دون رسوم التوصيل. لا تُضاف إلى رصيد الكاشير.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="max-h-72 overflow-auto">
@@ -117,17 +106,12 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
               </thead>
               <tbody>{history.map((count, offset) => {
                 const day = startOffset + offset;
-                const baskets = branch.baskets[day]!;
-                let sales = 0;
-                let wassali = 0;
-                for (let slot = 0; slot < count; slot++) {
-                  if (orderSample(branchIndex, day, slot, isCafe).channel === 0) wassali++;
-                  sales += menu[Number(baskets[slot * 2])]!.price_yer * Number(baskets[slot * 2 + 1]);
-                }
+                const row = daily[offset]!;
+                const wassali = row.channels[0]!.orders;
                 return <tr key={day} className="border-t border-[var(--color-border-subtle)]">
                   <td className="py-2">{dateFormat.format(dayAt(day))}</td>
-                  <td>{wassali}</td><td>{count - wassali}</td><td>{baskets.length / 2 - count}</td>
-                  <td>{numberFormat.format(sales)}</td>
+                  <td>{wassali}</td><td>{count - wassali}</td><td>{row.cancelled}</td>
+                  <td>{numberFormat.format(row.sales)}</td>
                 </tr>;
               }).reverse()}</tbody>
             </table>
@@ -138,7 +122,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
       {insight && <Card>
         <CardHeader>
           <CardTitle>أداء الصنف وتوقع الكمية</CardTitle>
-          <CardDescription>تحليل آخر 180 يومًا وتوقع الوحدات المطلوبة للأسبوع التالي</CardDescription>
+          <CardDescription>تحليل 180 يومًا حتى {dateFormat.format(dayAt(179))} وتوقع الوحدات للأسبوع التالي للمحاكاة</CardDescription>
           <label className="grid gap-1 text-sm sm:max-w-sm">الصنف
             <select className={selectClass + " w-full min-w-0"} value={insight.sku ?? ""} onChange={event => setSku(event.target.value)}>
               {menu.map(item => <option key={item.id} value={item.sku}>{item.name}</option>)}
@@ -216,11 +200,12 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           <CardContent className="space-y-4">
             <p className="text-xl font-bold tabular-nums">{numberFormat.format(sales)} ر.ي</p>
             <table className="w-full text-sm">
-              <thead><tr><th className="text-start">الصنف</th><th className="text-end">الكمية</th></tr></thead>
+              <thead><tr><th className="text-start">الصنف</th><th className="text-end">الكمية</th><th className="text-end">المبيعات (ر.ي)</th></tr></thead>
               <tbody>{menu.map((item, i) => (
                 <tr key={item.sku} className="border-b border-[var(--color-border-subtle)]">
                   <th scope="row" className="py-2 text-start font-normal">{item.name}</th>
                   <td className="text-end tabular-nums">{numberFormat.format(units[i]!)}</td>
+                  <td className="text-end tabular-nums">{numberFormat.format(units[i]! * item.price_yer)}</td>
                 </tr>
               ))}</tbody>
             </table>

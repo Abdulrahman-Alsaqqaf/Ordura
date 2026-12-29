@@ -98,7 +98,9 @@ def build_branch_daily_series(
             continue
         valid_orders_by_bd[key] += 1
         valid_qty_by_bd[key] += order.total_item_quantity
-        valid_sales_by_bd[key] += order.total_amount_yer
+        if order.delivery_fee_yer > order.total_amount_yer:
+            raise ValueError("Delivery fee exceeds order total")
+        valid_sales_by_bd[key] += order.total_amount_yer - order.delivery_fee_yer
 
     series_out: list[DailyDemandSeries] = []
     sorted_branches = sorted(dataset.branches.values(), key=lambda b: (b.code, b.branch_id))

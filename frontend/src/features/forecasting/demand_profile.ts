@@ -1,24 +1,42 @@
-// Synthetic local-hour weights, not measurements of restaurant opening hours.
-const lunch = [2, 4, 5, 4, 5, 10, 17, 16, 11, 5, 3, 3, 4, 5, 4, 2];
-const cafe = [3, 6, 7, 6, 5, 9, 12, 12, 9, 5, 4, 4, 5, 6, 5, 2];
+type Menu = readonly { price_yer: number }[];
 
-export function orderSample(branch: number, day: number, slot: number, isCafe: boolean) {
-  // Each order has its own deterministic stream so filtering never changes history.
-  let seed = (branch + 1) * 1000000 + day * 1000 + slot;
-  function draw() {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+// Each token encodes one order, including its channel, UTC seconds and distinct SKU lines.
+export function decodeDay(encoded: string, count: number, menu: Menu) {
+  const tokens = encoded.split(",");
+  if (count > tokens.length || count < 0) throw Error("Invalid delivered count");
+  return tokens.map((token, slot) => {
+    if (!/^[01]\d{5}(?:\d[1-3]){1,2}$/.test(token)) throw Error("Malformed Sanaa order");
+    const channel = Number(token[0]);
+    const utcSecond = Number(token.slice(1, 6));
+    const hour = Math.floor(utcSecond / 3600) + 3;
+    if (hour < 7 || hour > 22) throw Error("Invalid local hour");
+    const lines: { index: number; quantity: number }[] = [];
+    let subtotal = 0;
+    for (let pos = 6; pos < token.length; pos += 2) {
+      const index = Number(token[pos]);
+      const quantity = Number(token[pos + 1]);
+      const item = menu[index];
+      if (!item || lines.some(line => line.index === index)) throw Error("Invalid SKU");
+      lines.push({ index, quantity });
+      subtotal += item.price_yer * quantity;
+    }
+    return { channel, hour, utcSecond, lines, subtotal, cancelled: slot >= count };
+  });
+}
+
+export function summarizeDay(encoded: string, count: number, menu: Menu) {
+  const hours = Array<number>(24).fill(0);
+  const units = menu.map(() => 0);
+  const channels = [0, 1].map(() => ({ orders: 0, gross: 0, subtotals: [] as number[] }));
+  const orders = decodeDay(encoded, count, menu);
+  for (const order of orders) {
+    if (order.cancelled) continue;
+    const source = channels[order.channel]!;
+    source.orders++;
+    source.gross += order.subtotal;
+    source.subtotals.push(order.subtotal);
+    hours[order.hour]!++;
+    for (const line of order.lines) units[line.index]! += line.quantity;
   }
-  const weights = isCafe ? cafe : lunch;
-  let pick = draw() * weights.reduce((sum, w) => sum + w, 0);
-  const hour = 7 + weights.findIndex((weight) => (pick -= weight) < 0);
-  return {
-    hour,
-    // Asia/Aden is UTC+3 throughout the demo period.
-    utcSecond: (hour - 3) * 3600 + Math.floor(draw() * 3600),
-    channel: draw() < 0.46 + (branch % 4) * 0.05 ? 0 : 1,
-    minutes: 30 + Math.floor(draw() * 31),
-  };
+  return { channels, units, hours, cancelled: orders.length - count, sales: channels[0]!.gross + channels[1]!.gross };
 }

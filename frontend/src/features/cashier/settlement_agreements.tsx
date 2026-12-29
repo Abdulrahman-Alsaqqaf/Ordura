@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { trainingSlug } from "@/features/forecasting/connected_history";
+import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import type { Agreement, AgreementInput } from "@/api/settlement_types";
@@ -9,7 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { aden_day } from "./settlement_constants";
 
-type Channel = { integration_id: string; source_name: string };
+const TrainingSettlements = lazy(() => import("@/features/forecasting/training_settlements")
+  .then(module => ({ default: module.TrainingSettlements })));
+
+type Channel = { integration_id: string; source_name: string; source_code: string };
 
 function AgreementForm({ channel, current, refresh }: {
   channel: Channel; current?: Agreement; refresh: () => Promise<unknown>;
@@ -71,6 +75,7 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
   const api = use_api_client();
   const { user } = use_auth();
   const [open, setOpen] = useState(false);
+  const slug = trainingSlug(user);
   const scope = get_identity_scope_key(user);
   const available = user?.role === "RESTAURANT_ADMIN" && !!api.list_agreements && !!api.save_agreement;
   const rules = useQuery({
@@ -91,6 +96,9 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
         return <AgreementForm key={scope + channel.integration_id + (current?.version ?? 0)}
           channel={channel} current={current} refresh={rules.refetch} />;
       })}
+      {open && slug && rules.data && !rules.isError && <Suspense fallback={<p>جارٍ حساب المحاكاة…</p>}>
+        <TrainingSettlements slug={slug} channels={channels} rules={rules.data} />
+      </Suspense>}
     </details>
   );
 }

@@ -1,4 +1,7 @@
 import type {
+  ActionFeedResponse,
+  ActOnDecisionRequest,
+  ActOnDecisionResponse,
   ActiveIntegrationSummaryDTO,
   BranchDaypartInsightsResponse,
   BranchSummaryDTO,
@@ -146,7 +149,22 @@ export interface UnitEconomicsQueryParams {
   readonly as_of?: string;
 }
 
+export interface ActionFeedQueryParams {
+  readonly branch_id: string;
+  readonly status?: ActionFeedResponse["items"][number]["status"];
+  readonly decision_type?: string;
+  readonly include_training?: boolean;
+}
+
 export interface OrduraApiClient {
+  get_action_feed?(
+    params: ActionFeedQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<ActionFeedResponse>;
+  act_on_decision?(
+    decisionId: string,
+    payload: ActOnDecisionRequest,
+  ): Promise<ActOnDecisionResponse>;
   get_unit_economics_overview?(
     params?: UnitEconomicsQueryParams,
     options?: RequestControlOptions,

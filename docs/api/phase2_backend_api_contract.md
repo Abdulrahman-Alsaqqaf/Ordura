@@ -1,6 +1,6 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `72` total operations: `2` operational probes + `70` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `74` total operations: `2` operational probes + `72` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–016` (`f2a34e551616`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `70` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 70`) | `72` | Yes |
+| `functional_business_routes` | Functional Business APIs | `72` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 72`) | `74` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -135,6 +135,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `PUT` | `/api/v1/unit-economics/items/{menu_item_id}` | Unit Economics M2a (`IE-UE-002`) | Bearer Access JWT | Tenant-scoped RLS | `RESTAURANT_ADMIN` only (`403` for `BRANCH_SUPERVISOR`, `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Set or update item-level estimated unit cost (YER) or margin override percentage with security audit entry |
 | `PUT` | `/api/v1/unit-economics/categories/{category_id}` | Unit Economics M2a (`IE-UE-002`) | Bearer Access JWT | Tenant-scoped RLS | `RESTAURANT_ADMIN` only (`403` for `BRANCH_SUPERVISOR`, `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Set or update default estimated margin percentage for a structured menu category with security audit entry |
 | `POST` | `/api/v1/unit-economics/commission-terms` | Unit Economics M2a (`IE-UE-001`) | Bearer Access JWT | Tenant-scoped RLS | `RESTAURANT_ADMIN` only (`403` for `BRANCH_SUPERVISOR`, `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Add effective-dated partner commission rate and calculation basis, auto-closing prior open term when non-overlapping |
+| `GET` | `/api/v1/actions/feed` | Action Feed M2b (`IE-REC-001..003`, `IE-BRIEF-001/002`, `IE-AN-001/002`, `IE-CAT-002`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Unified cooldown-gated Action Feed (anomalies, disruptions, silent OOS advisory, margins, mapping gaps, peak readiness) plus deterministic 4-line Arabic Owner Daily Brief (zero LLM, zero PII) |
+| `POST` | `/api/v1/actions/{decision_id}/act` | Action Feed M2b (`IE-REC-003`, `IE-FDB-001/002`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (limited actions; `403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Apply human decision transition (mandatory dismiss_reason + 14..30d cooldown on DISMISSED, future snoozed_until on SNOOZED) with append-only decision_audit_events and security audit log |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

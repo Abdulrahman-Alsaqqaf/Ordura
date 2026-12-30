@@ -85,6 +85,11 @@ const UsersPermissionsPage = lazy(() =>
     default: mod.UsersPermissionsPage,
   })),
 );
+const ActionFeedPage = lazy(() =>
+  import("@/features/actions/action_feed_page").then((mod) => ({
+    default: mod.ActionFeedPage,
+  })),
+);
 const ForecastPage = lazy(() => __ORDURA_ENABLE_MOCK__
   ? import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage }))
   : import("@/features/forecasting/live_insights").then((mod) => ({ default: mod.LiveInsights })),
@@ -312,6 +317,10 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "/dashboard",
                   element: with_route_suspense(<RestaurantDashboardPage />),
+                },
+                {
+                  path: "/actions",
+                  element: with_route_suspense(<ActionFeedPage />),
                 },
                 {
                   path: "/orders",

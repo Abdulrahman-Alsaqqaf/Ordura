@@ -94,6 +94,20 @@ export type UnitEconomicsPartnerSummaryDTO =
 export type UnitEconomicsOverviewResponse =
   components["schemas"]["UnitEconomicsOverviewResponse"];
 
+/* M2b Action Feed, Owner Daily Brief & Decision Actions */
+export type OwnerDailyBriefLineDTO =
+  components["schemas"]["OwnerDailyBriefLineDTO"];
+export type OwnerDailyBriefDTO = components["schemas"]["OwnerDailyBriefDTO"];
+export type ActionFeedItemDTO = components["schemas"]["ActionFeedItemDTO"];
+export type ActionFeedCountsDTO = components["schemas"]["ActionFeedCountsDTO"];
+export type ActionFeedResponse = components["schemas"]["ActionFeedResponse"];
+export type ActOnDecisionRequest =
+  components["schemas"]["ActOnDecisionRequest"];
+export type DecisionAuditEventDTO =
+  components["schemas"]["DecisionAuditEventDTO"];
+export type ActOnDecisionResponse =
+  components["schemas"]["ActOnDecisionResponse"];
+
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<
   paths["/api/v1/orders"]["get"]["parameters"]["query"]

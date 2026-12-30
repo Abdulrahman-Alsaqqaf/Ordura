@@ -1,6 +1,9 @@
-import type { OrduraApiClient, RequestControlOptions } from "./api_client";
+import type { ActionFeedQueryParams, OrduraApiClient, RequestControlOptions } from "./api_client";
 import { is_api_error } from "./api_error";
 import type {
+  ActionFeedResponse,
+  ActOnDecisionRequest,
+  ActOnDecisionResponse,
   ActiveIntegrationSummaryDTO,
   BranchDaypartInsightsResponse,
   BranchSummaryDTO,
@@ -684,6 +687,31 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<readonly ReconciliationRunDTO[]>(
       "/api/v1/catalog/sync/reconcile/runs",
       { signal: options?.signal },
+    );
+  }
+
+  /* Slice 5 (M2b) — Unified Action Feed & Owner Daily Brief */
+  get_action_feed(
+    params: ActionFeedQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<ActionFeedResponse> {
+    const search = new URLSearchParams();
+    search.set("branch_id", params.branch_id);
+    if (params.status) search.set("status", params.status);
+    if (params.decision_type) search.set("decision_type", params.decision_type);
+    if (params.include_training) search.set("include_training", "true");
+    return this.http.request<ActionFeedResponse>(
+      `/api/v1/actions/feed?${search.toString()}`,
+      { signal: options?.signal },
+    );
+  }
+  act_on_decision(
+    decisionId: string,
+    payload: ActOnDecisionRequest,
+  ): Promise<ActOnDecisionResponse> {
+    return this.http.request<ActOnDecisionResponse>(
+      `/api/v1/actions/${encodeURIComponent(decisionId)}/act`,
+      { method: "POST", body: payload },
     );
   }
 }

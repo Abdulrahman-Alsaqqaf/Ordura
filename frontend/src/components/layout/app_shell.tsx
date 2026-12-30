@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ClipboardList,
+  Inbox,
   LayoutDashboard,
   Link2,
   LogOut,
@@ -57,6 +58,7 @@ interface BreadcrumbEntry {
 
 const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/dashboard", labelAr: "نظرة عامة", icon: LayoutDashboard },
+  { to: "/actions", labelAr: "مركز القرار", icon: Inbox },
   { to: "/orders", labelAr: "الطلبات", icon: ClipboardList },
   { to: "/forecasting", labelAr: "التنبؤ بالطلب", icon: TrendingUp },
   { to: "/catalog/items", labelAr: "الكتالوج الموحد", icon: BookOpen },
@@ -104,6 +106,9 @@ function write_sidebar_collapsed(collapsed: boolean): void {
 function resolve_route_breadcrumbs(pathname: string): readonly BreadcrumbEntry[] {
   if (pathname === "/dashboard") {
     return [{ labelAr: "إدارة المطعم" }, { labelAr: "نظرة عامة" }];
+  }
+  if (pathname === "/actions") {
+    return [{ labelAr: "إدارة المطعم" }, { labelAr: "مركز القرار" }];
   }
   if (pathname === "/orders") {
     return [{ labelAr: "العمليات" }, { labelAr: "الطلبات الموحدة" }];

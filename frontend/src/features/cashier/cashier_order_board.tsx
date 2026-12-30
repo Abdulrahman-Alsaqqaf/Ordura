@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { format_money, restaurant_amount } from "@/lib/format_money";
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 
-const MAX_TICKET_LINES = 4;
+const MAX_TICKET_LINES = 3;
 
 export interface BoardLane {
   readonly id: "new" | "kitchen" | "ready";
@@ -119,7 +119,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
       aria-label={`طلب ${item.external_order_id}`}
       data-testid={`ticket-${item.order_id}`}
       className={cn(
-        "relative rounded-[var(--primitive-radius-md)] border bg-[var(--color-bg-surface)] shadow-[var(--elevation-raised)]",
+        "@container relative rounded-[var(--primitive-radius-md)] border bg-[var(--color-bg-surface)] shadow-[var(--elevation-raised)]",
         isOpen
           ? "border-[var(--color-action-primary)] ring-1 ring-[var(--color-action-primary)]"
           : time.tone === "late" || item.cancelled_by_partner
@@ -128,7 +128,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
         isNew && !isOpen && "ring-2 ring-[var(--primitive-orange-400)]",
       )}
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-3">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 pt-2.5">
         <button
           type="button"
           onClick={onOpen}
@@ -136,56 +136,55 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
           aria-label={`تفاصيل الطلب ${item.external_order_id}`}
           className="cursor-pointer text-start after:absolute after:inset-0 after:rounded-[var(--primitive-radius-md)] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-focus-ring)]"
         >
-          <span className="ltr-isolate text-3xl leading-none font-bold tabular-nums text-[var(--color-text-primary)]">
+          <span className="ltr-isolate text-xl leading-none font-bold tabular-nums text-[var(--color-text-primary)]">
             {short_order_number(item.external_order_id)}
           </span>
         </button>
-        <span className="flex min-w-0 items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+        <p
+          data-testid={`ticket-time-${item.order_id}`}
+          className={cn(
+            "m-0 flex items-center gap-1 text-xs font-semibold tabular-nums @max-[17rem]:order-last @max-[17rem]:basis-full",
+            time.tone === "late"
+              ? "text-[var(--color-status-danger-fg)]"
+              : time.tone === "urgent"
+                ? "text-[var(--color-text-accent)]"
+                : "text-[var(--color-text-secondary)]",
+          )}
+        >
+          {time.tone === "late" ? (
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <Clock className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          {time.textAr}
+        </p>
+        <span className="ms-auto flex min-w-0 items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
           <span className="truncate">{[item.source_name, branchName].filter(Boolean).join("، ")}</span>
           {item.source_code ? <PartnerMonogram code={item.source_code} size="sm" decorative /> : null}
         </span>
       </div>
 
-      <p
-        data-testid={`ticket-time-${item.order_id}`}
-        className={cn(
-          "m-0 mt-1.5 flex items-center gap-1.5 px-4 text-sm font-semibold tabular-nums",
-          time.tone === "late"
-            ? "text-[var(--color-status-danger-fg)]"
-            : time.tone === "urgent"
-              ? "text-[var(--color-text-accent)]"
-              : "text-[var(--color-text-secondary)]",
-        )}
-      >
-        {time.tone === "late" ? (
-          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-        ) : (
-          <Clock className="size-4 shrink-0" aria-hidden="true" />
-        )}
-        {time.textAr}
-      </p>
-
       {item.cancelled_by_partner ? (
-        <p className="m-0 mt-2 bg-[var(--color-status-danger-bg)] px-4 py-2 text-sm font-semibold text-[var(--color-status-danger-fg)]">
+        <p className="m-0 mt-2 bg-[var(--color-status-danger-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--color-status-danger-fg)]">
           ألغاه تطبيق التوصيل. أوقف التجهيز.
         </p>
       ) : null}
 
-      <ul className="m-0 mt-3 list-none space-y-1.5 px-4 text-base text-[var(--color-text-primary)]">
+      <ul className="m-0 mt-2 list-none space-y-0.5 px-3 text-sm text-[var(--color-text-primary)]">
         {lines.slice(0, MAX_TICKET_LINES).map((line, index) => (
-          <li key={`${line.item_name}-${index}`} className="flex gap-2.5 leading-snug">
-            <span className="min-w-6 shrink-0 font-bold tabular-nums">{line.quantity}×</span>
+          <li key={`${line.item_name}-${index}`} className="flex gap-1.5 leading-snug">
+            <span className="min-w-5 shrink-0 font-bold tabular-nums">{line.quantity}×</span>
             <span className="min-w-0 break-words">{line.item_name}</span>
           </li>
         ))}
         {hiddenLines > 0 ? (
-          <li className="ps-8.5 text-sm text-[var(--color-text-secondary)]">
+          <li className="ps-6.5 text-xs text-[var(--color-text-secondary)]">
             و{count_ar(hiddenLines, ITEM_FORMS).replace("صنف واحد", "صنف آخر")}
           </li>
         ) : null}
       </ul>
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-3.5">
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 pb-2.5">
         <span className="me-auto text-sm font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
           {order_value_ar(item)}
         </span>
@@ -195,7 +194,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
               variant="outline"
               disabled={isBusy}
               onClick={() => onAction(secondary)}
-              className="relative z-10 min-h-11 px-3 text-[var(--color-status-danger-fg)] xl:px-4"
+              className="relative z-10 min-h-10 px-3 text-sm text-[var(--color-status-danger-fg)]"
             >
               {secondary.targetStatus === "REJECTED" ? "رفض" : "إلغاء الطلب"}
             </Button>
@@ -206,7 +205,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
               isLoading={isBusy}
               variant={item.operational_status === "PENDING_RESTAURANT" ? "primary" : "outline"}
               onClick={() => onAction(primary)}
-              className="relative z-10 min-h-11 px-3 text-base xl:px-5 font-semibold not-disabled:border-[var(--color-border-control)]"
+              className="relative z-10 min-h-10 px-3.5 text-sm font-semibold not-disabled:border-[var(--color-border-control)]"
             >
               {primary.labelAr}
             </Button>
@@ -288,7 +287,7 @@ export function CashierOrderBoard({
                 {lane.emptyAr}
               </p>
             ) : (
-              <div className="-mx-1 min-h-0 flex-1 space-y-3 px-1 pt-0.5 pb-2 lg:overflow-y-auto">
+              <div className="-mx-1 grid min-h-0 flex-1 auto-rows-max grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] content-start items-start gap-2 px-1 pt-0.5 pb-2 lg:overflow-y-auto">
                 {lane.orders.map((item) => (
                   <OrderTicket
                     key={item.order_id}

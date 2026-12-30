@@ -872,7 +872,7 @@ def main() -> None:
         for oid in (ok_oid, cxl_oid):
             st = httpx.get(f"{API_URL}/api/v1/order-ops/{oid}", headers=_hdr(alpha_tok), timeout=10.0).json()
             ver = st["version"]
-            for nxt in ("ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "HANDED_TO_COURIER"):
+            for nxt in ("ACCEPTED", "READY_FOR_PICKUP", "HANDED_TO_COURIER"):
                 tr = httpx.post(
                     f"{API_URL}/api/v1/order-ops/{oid}/transitions",
                     json={

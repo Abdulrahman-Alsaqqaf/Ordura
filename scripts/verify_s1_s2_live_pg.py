@@ -881,7 +881,8 @@ def main() -> None:
             race_codes = sorted([f1.result(), f2.result()])
         assert race_codes == [200, 409]
         race_det = httpx.get(f"{API_URL}/api/v1/order-ops/{o_race}", headers=_hdr(alpha_adm_tok)).json()
-        assert race_det["version"] == 2
+        assert race_det["version"] == 3 and race_det["operational_status"] == "PREPARING"
+        assert [e["to_status"] for e in race_det["events"]][-2:] == ["ACCEPTED", "PREPARING"]
         assert sum(1 for e in race_det["events"] if e["to_status"] == "ACCEPTED") == 1
         report["04_concurrent_accept"] = {"status": "PASS", "http_codes": race_codes}
 
@@ -901,9 +902,9 @@ def main() -> None:
         report["05_idempotent_repeated_accept"] = {"status": "PASS"}
 
         assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_rej}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "PREPARING", "expected_version": 1}).status_code == 409
-        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_main}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "HANDED_TO_COURIER", "expected_version": 2}).status_code == 409
+        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_main}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "HANDED_TO_COURIER", "expected_version": 3}).status_code == 409
         assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_rej}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "PENDING_RESTAURANT", "expected_version": 1}).status_code == 409
-        for tgt, v in (("PREPARING", 2), ("READY_FOR_PICKUP", 3), ("HANDED_TO_COURIER", 4)):
+        for tgt, v in (("READY_FOR_PICKUP", 3), ("HANDED_TO_COURIER", 4)):
             assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_main}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": tgt, "expected_version": v}).status_code == 200
         assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_main}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 5, "reason": "late"}).status_code == 409
         report["06_invalid_transition_rejection"] = {"status": "PASS"}
@@ -916,12 +917,12 @@ def main() -> None:
 
         assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 1, "reason": "early"}).status_code == 409
         assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "ACCEPTED", "expected_version": 1}).status_code == 200
-        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 2, "reason": "no perm"}).status_code == 403
+        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 3, "reason": "no perm"}).status_code == 403
         r_g_rej = httpx.put(f"{API_URL}/api/v1/permissions/users/{alpha_sup_id}", headers=_hdr(alpha_adm_tok), json={"permission_key": "orders.reject", "branch_id": br_a, "is_granted": True})
         assert r_g_rej.status_code == 200
-        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 2}).status_code == 422
-        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 2, "reason": "انقطاع الكهرباء"}).status_code == 200
-        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "ACCEPTED", "expected_version": 3}).status_code == 409
+        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 3}).status_code == 422
+        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_sup_tok), json={"target_status": "CANCELLED_EXCEPTION", "expected_version": 3, "reason": "انقطاع الكهرباء"}).status_code == 200
+        assert httpx.post(f"{API_URL}/api/v1/order-ops/{o_can}/transitions", headers=_hdr(alpha_adm_tok), json={"target_status": "ACCEPTED", "expected_version": 4}).status_code == 409
         assert httpx.delete(f"{API_URL}/api/v1/permissions/users/{alpha_sup_id}/{r_g_rej.json()['id']}", headers=_hdr(alpha_adm_tok)).status_code == 204
         report["08_cancellation_permission_and_policy"] = {"status": "PASS"}
 

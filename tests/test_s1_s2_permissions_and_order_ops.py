@@ -5,16 +5,19 @@ and S2 (Order Operations Lifecycle) under unified `ADR-008`.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 import uuid
 
 import pytest
 
+from backend.app.models.order_ops_models import OrderOperationEvent, OrderOperationsState
 from backend.app.models.permission_models import INITIAL_PERMISSION_KEYS
 from backend.app.services.order_ops_service import (
     ALLOWED_OPS_TRANSITIONS,
     REQUIRED_PERMISSION_BY_TARGET,
     OrderOpsInvalidTransitionError,
+    OrderOpsService,
     OrderOpsValidationError,
     compute_acceptance_sla,
     validate_transition_rule,
@@ -179,6 +182,77 @@ def test_s2_valid_and_invalid_operational_transitions() -> None:
         "HANDED_TO_COURIER",
         "CANCELLED_EXCEPTION",
     }
+
+
+class _Result:
+    def __init__(self, value: object) -> None:
+        self._value = value
+
+    def one_or_none(self) -> object:
+        return self._value
+
+    scalar_one = one_or_none
+
+
+class _TransitionSession:
+    """Answers the order, state and partner-status reads of one transition in order."""
+
+    def __init__(self, order_row: tuple[object, ...], state: OrderOperationsState) -> None:
+        self._answers = [_Result(order_row), _Result(state), _Result("PENDING_CONFIRMATION")]
+        self.added: list[OrderOperationEvent] = []
+
+    async def execute(self, _statement: object) -> _Result:
+        return self._answers.pop(0)
+
+    def add(self, row: OrderOperationEvent) -> None:
+        row.id = uuid.uuid4()
+        self.added.append(row)
+
+    async def flush(self) -> None: ...
+
+    async def refresh(self, _row: object) -> None: ...
+
+
+@pytest.mark.parametrize(
+    ("start", "target", "expected_steps"),
+    [
+        ("PENDING_RESTAURANT", "ACCEPTED", ["ACCEPTED", "PREPARING"]),
+        ("ACCEPTED", "PREPARING", ["PREPARING"]),
+        ("PREPARING", "READY_FOR_PICKUP", ["READY_FOR_PICKUP"]),
+    ],
+)
+def test_s2_accepting_an_order_sends_it_straight_to_the_kitchen(
+    monkeypatch: pytest.MonkeyPatch, start: str, target: str, expected_steps: list[str]
+) -> None:
+    now = datetime.now(timezone.utc)
+    tenant_id, order_id, branch_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = OrderOperationsState(
+        tenant_id=tenant_id, order_id=order_id, branch_id=branch_id,
+        operational_status=start, version=4, accept_deadline_at=now, updated_at=now,
+    )
+    session = _TransitionSession((order_id, branch_id, "WSL-1"), state)
+    service = OrderOpsService()
+
+    async def _already_enrolled(*_args: object, **_kwargs: object) -> None: ...
+
+    monkeypatch.setattr(service, "enroll_missing_orders", _already_enrolled)
+    dto, event, is_replay = asyncio.run(
+        service.apply_transition(
+            session,  # type: ignore[arg-type]
+            tenant_id=tenant_id, order_id=order_id, actor_user_id=uuid.uuid4(),
+            target_status=target, expected_version=4, reason=None,
+            idempotency_key=None, sla_seconds=300,
+        )
+    )
+
+    assert [row.to_status for row in session.added] == expected_steps
+    assert [row.from_status for row in session.added] == [start, *expected_steps[:-1]]
+    assert [row.version_after for row in session.added] == [5 + i for i in range(len(expected_steps))]
+    assert dto.operational_status == expected_steps[-1]
+    assert dto.version == 4 + len(expected_steps)
+    assert event is not None and event.to_status == target and is_replay is False
+    assert (dto.accepted_at is not None) == (target == "ACCEPTED")
+    assert (dto.preparing_started_at is not None) == ("PREPARING" in expected_steps)
 
 
 def test_s2_sla_delay_alert_never_auto_rejects() -> None:

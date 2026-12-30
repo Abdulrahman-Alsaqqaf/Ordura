@@ -2,17 +2,15 @@ import {
   Activity,
   Building2,
   Layers,
-  LogOut,
   Network,
   ShieldCheck,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
-import { PasswordDialog } from "@/features/auth/password_dialog";
-import { Badge } from "@/components/ui/badge";
+import { AccountMenu } from "@/components/layout/account_menu";
 import { use_auth } from "@/features/auth/auth_context";
-import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
+import { get_identity_scope_key } from "@/features/auth/role_utils";
 import { cn } from "@/lib/cn";
 
 const PLATFORM_NAV_ITEMS = [
@@ -28,7 +26,7 @@ const PLATFORM_NAV_ITEMS = [
  * Strictly accessible to `PLATFORM_SUPER_ADMIN` only and never calls restaurant APIs.
  */
 export function PlatformAdminShell() {
-  const { user, logout, isLoggingOut } = use_auth();
+  const { user } = use_auth();
   const identityScopeKey = get_identity_scope_key(user);
 
   return (
@@ -61,16 +59,6 @@ export function PlatformAdminShell() {
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => void logout()}
-            disabled={isLoggingOut}
-            className="inline-flex min-h-11 items-center gap-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2 text-xs text-[var(--color-rail-fg)] lg:hidden cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>خروج</span>
-          </button>
         </div>
 
         <nav
@@ -99,24 +87,6 @@ export function PlatformAdminShell() {
             );
           })}
         </nav>
-
-        <div className="hidden shrink-0 space-y-2.5 border-t border-[var(--color-rail-border)] p-3.5 lg:block">
-          <div className="space-y-0.5 text-xs">
-            <p className="m-0 truncate font-semibold text-[var(--color-rail-fg)]">{user?.full_name ?? "—"}</p>
-            <p className="ltr-isolate m-0 truncate font-mono text-[var(--color-rail-muted)]">
-              {user?.email ?? ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            disabled={isLoggingOut}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-xs font-semibold text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isLoggingOut ? "جارٍ تسجيل الخروج..." : "تسجيل الخروج"}</span>
-          </button>
-        </div>
       </aside>
 
       {/* Main Column */}
@@ -129,11 +99,8 @@ export function PlatformAdminShell() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Badge variant="brand" className="hidden sm:inline-flex">
-              {get_role_label_ar(user?.role)}
-            </Badge>
-            <PasswordDialog />
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </header>
 

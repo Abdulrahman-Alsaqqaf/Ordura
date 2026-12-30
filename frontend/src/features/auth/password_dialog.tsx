@@ -1,11 +1,16 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, KeyRound, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Eye, EyeOff, X } from "lucide-react";
 import { use_api_client } from "@/app/api_client_context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { use_auth } from "./auth_context";
 
-export function PasswordDialog() {
+export interface PasswordDialogProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+}
+
+export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { user, logout } = use_auth();
   const client = use_api_client();
@@ -13,6 +18,9 @@ export function PasswordDialog() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
   if (!client.change_password || !user) return null;
   const target = user.role === "RESTAURANT_ADMIN" ? "الكاشير" :
     user.role === "PLATFORM_SUPER_ADMIN" ? "مدير المطعم" : null;
@@ -49,17 +57,13 @@ export function PasswordDialog() {
     }
   }
 
-  return <>
-    <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-teal-500/10"
-      aria-label="تغيير كلمة المرور" title="تغيير كلمة المرور" onClick={() => dialog.current?.showModal()}>
-      <KeyRound size={19} aria-hidden />
-    </button>
+  return (
     <dialog ref={dialog} dir="rtl" aria-labelledby="password-title"
       className="m-auto w-[min(92vw,26rem)] rounded-2xl bg-[var(--color-bg-surface)] p-5 text-start text-[var(--color-text-primary)] shadow-xl backdrop:bg-black/50"
       onCancel={e => { if (busy) e.preventDefault(); }}
       onClose={() => {
         dialog.current?.querySelector("form")?.reset();
-        setMessage(""); setReset(false); setVisible(false);
+        setMessage(""); setReset(false); setVisible(false); onClose();
       }}>
       <div className="mb-4 flex items-center justify-between">
         <h2 id="password-title" className="text-lg font-bold">تغيير كلمة المرور</h2>
@@ -89,5 +93,5 @@ export function PasswordDialog() {
         </fieldset>
       </form>
     </dialog>
-  </>;
+  );
 }

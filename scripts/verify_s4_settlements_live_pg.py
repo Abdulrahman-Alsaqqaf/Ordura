@@ -150,7 +150,7 @@ def _wait_settled(sender_id: str, secret: str, raw_id: str) -> None:
 
 
 def _hand_order_to_courier(tok: str, order_id: str) -> None:
-    for tgt, v in (("ACCEPTED", 1), ("PREPARING", 2), ("READY_FOR_PICKUP", 3), ("HANDED_TO_COURIER", 4)):
+    for tgt, v in (("ACCEPTED", 1), ("READY_FOR_PICKUP", 3), ("HANDED_TO_COURIER", 4)):
         r = httpx.post(f"{API_URL}/api/v1/order-ops/{order_id}/transitions", headers=_hdr(tok), json={"target_status": tgt, "expected_version": v}, timeout=10.0)
         assert r.status_code == 200, f"{tgt} failed: {r.status_code} {r.text}"
 

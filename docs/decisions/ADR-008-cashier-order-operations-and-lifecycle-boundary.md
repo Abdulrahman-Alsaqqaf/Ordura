@@ -29,6 +29,7 @@
 
 - **المسار الأساسي:**
   `PENDING_RESTAURANT → ACCEPTED → PREPARING → READY_FOR_PICKUP → HANDED_TO_COURIER`
+- **القبول يبدأ التجهيز مباشرة (تحديث 2026-12-30):** طلب الانتقال إلى `ACCEPTED` يسجّل `ACCEPTED` ثم `PREPARING` في المعاملة نفسها، بحدثين منفصلين في `order_operation_events` وزيادة رقم الإصدار بمقدار `2`. تكفي صلاحية `orders.accept`، ويحمل حدث القبول وحده مفتاح `idempotency_key`، وتستلم شركة التوصيل تحديثاً واحداً بالحالة `PREPARING`. يبقى الانتقال `ACCEPTED → PREPARING` مسموحاً للطلبات التي قُبلت قبل هذا التحديث.
 - **مسار الرفض (يشترط سبباً صريحاً غير فارغ):**
   `PENDING_RESTAURANT → REJECTED`
 - **مسار الإلغاء الاستثنائي بعد القبول (يشترط سبباً صريحاً ويُسجَّل في `security_audit_logs`):**

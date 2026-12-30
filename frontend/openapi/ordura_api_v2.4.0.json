@@ -4892,6 +4892,39 @@
         "title": "OrderOperationsStateDTO",
         "type": "object"
       },
+      "OrderPartnerCountDTO": {
+        "additionalProperties": false,
+        "description": "Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`.",
+        "properties": {
+          "order_count": {
+            "minimum": 0.0,
+            "title": "Order Count",
+            "type": "integer"
+          },
+          "share_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Share Pct",
+            "type": "number"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "source_name",
+          "order_count",
+          "share_pct"
+        ],
+        "title": "OrderPartnerCountDTO",
+        "type": "object"
+      },
       "OrderStatusHistoryEntryDTO": {
         "additionalProperties": false,
         "description": "Append-only canonical status history entry returned by `GET /api/v1/orders/{order_id}/history`.\n\nMatches exact 12 fields specified in `Phase 2 Plan §7 (Slice 6)` verified against\n`public.order_status_history`. Ordered deterministically by\n`(event_time ASC, received_at ASC, id ASC)`.",
@@ -5157,6 +5190,104 @@
         "title": "OrderSummaryDTO",
         "type": "object"
       },
+      "OrderSummaryStatsDTO": {
+        "additionalProperties": false,
+        "description": "Full-dataset read-only dashboard aggregates returned by `GET /api/v1/orders/summary`.\n\nComputed across ALL matching orders (never capped to a 50-row page sample) under strict\n`ordura_app` `FORCE RLS` and branch-assignment isolation.",
+        "properties": {
+          "active_orders_count": {
+            "minimum": 0.0,
+            "title": "Active Orders Count",
+            "type": "integer"
+          },
+          "attention_count": {
+            "minimum": 0.0,
+            "title": "Attention Count",
+            "type": "integer"
+          },
+          "data_mode": {
+            "default": "live",
+            "enum": [
+              "live",
+              "combined_training"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "days": {
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "partner_counts": {
+            "items": {
+              "$ref": "#/components/schemas/OrderPartnerCountDTO"
+            },
+            "title": "Partner Counts",
+            "type": "array"
+          },
+          "period_orders_count": {
+            "minimum": 0.0,
+            "title": "Period Orders Count",
+            "type": "integer"
+          },
+          "period_revenue_yer": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Period Revenue Yer",
+            "type": "string"
+          },
+          "status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Status Counts",
+            "type": "object"
+          },
+          "timezone": {
+            "default": "Asia/Aden",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today_orders_count": {
+            "minimum": 0.0,
+            "title": "Today Orders Count",
+            "type": "integer"
+          },
+          "today_revenue_yer": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Today Revenue Yer",
+            "type": "string"
+          },
+          "total_orders": {
+            "minimum": 0.0,
+            "title": "Total Orders",
+            "type": "integer"
+          },
+          "trend_series": {
+            "items": {
+              "$ref": "#/components/schemas/OrderTrendPointDTO"
+            },
+            "title": "Trend Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_orders",
+          "active_orders_count",
+          "attention_count",
+          "today_orders_count",
+          "today_revenue_yer",
+          "period_orders_count",
+          "period_revenue_yer",
+          "days"
+        ],
+        "title": "OrderSummaryStatsDTO",
+        "type": "object"
+      },
       "OrderTransitionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5242,6 +5373,35 @@
           "state"
         ],
         "title": "OrderTransitionResponse",
+        "type": "object"
+      },
+      "OrderTrendPointDTO": {
+        "additionalProperties": false,
+        "description": "Single Yemen-local (`Asia/Aden`) bucket in `OrderSummaryStatsDTO.trend_series`.",
+        "properties": {
+          "bucket_label": {
+            "title": "Bucket Label",
+            "type": "string"
+          },
+          "orders_count": {
+            "minimum": 0.0,
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "revenue_yer": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Revenue Yer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucket_label",
+          "orders_count",
+          "revenue_yer"
+        ],
+        "title": "OrderTrendPointDTO",
         "type": "object"
       },
       "OutboundSyncEventDTO": {
@@ -12674,6 +12834,94 @@
           }
         ],
         "summary": "List paginated tenant orders with filtering and deterministic sorting",
+        "tags": [
+          "Orders"
+        ]
+      }
+    },
+    "/api/v1/orders/summary": {
+      "get": {
+        "description": "Returns exact read-only aggregates computed across ALL matching orders (never a 50-row page sample) strictly scoped to the authenticated tenant and authorized branches under PostgreSQL FORCE RLS. Optional `include_training=true` includes the read-only synthetic archive for eligible mapped `RESTAURANT_ADMIN` scopes.",
+        "operationId": "get_order_summary_api_v1_orders_summary_get",
+        "parameters": [
+          {
+            "description": "Optional authorized branch UUID filter.",
+            "in": "query",
+            "name": "branch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional authorized branch UUID filter.",
+              "title": "Branch Id"
+            }
+          },
+          {
+            "description": "Trend window length in Yemen-local days (1..365).",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Trend window length in Yemen-local days (1..365).",
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_training",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Training",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSummaryStatsDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or inconsistent Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized branch."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get full-dataset order KPIs, status/partner breakdown, and trend series",
         "tags": [
           "Orders"
         ]

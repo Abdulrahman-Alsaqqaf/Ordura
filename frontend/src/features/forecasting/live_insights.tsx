@@ -46,7 +46,7 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
     <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
       {(["combined", "training", "connected"] as const).map(source =>
         <button key={source} type="button" aria-pressed={selected === source}
-          className="min-h-11 rounded-md border px-4 text-sm aria-pressed:bg-teal-800 aria-pressed:text-white"
+          className="min-h-10 cursor-pointer rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] aria-pressed:border-transparent aria-pressed:bg-[var(--color-action-primary)] aria-pressed:font-semibold aria-pressed:text-[var(--color-action-primary-fg)]"
           onClick={() => setParams({ source })}>
           {source === "combined" ? "السجل المشترك" : source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
         </button>)}

@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { OrderSummaryQueryParams } from "@/api/api_client";
 import type { OrdersListQuery } from "@/api/api_types";
 import { use_api_client } from "@/app/api_client_context";
 import { orders_query_keys } from "@/features/orders/orders_query_keys";
@@ -28,6 +29,20 @@ export function use_active_integrations_query(enabled = true) {
     queryFn: ({ signal }) => apiClient.list_active_integrations({ signal }),
     staleTime: 60_000,
     enabled,
+  });
+}
+
+/**
+ * Full-dataset read-only order KPIs, status/partner breakdown, and trend series
+ * (`GET /api/v1/orders/summary`).
+ */
+export function use_orders_summary_query(query: OrderSummaryQueryParams = {}, enabled = true) {
+  const apiClient = use_api_client();
+  return useQuery({
+    queryKey: orders_query_keys.summary(query as Record<string, unknown>),
+    queryFn: ({ signal }) => apiClient.get_order_summary!(query, { signal }),
+    placeholderData: keepPreviousData,
+    enabled: enabled && Boolean(apiClient.get_order_summary),
   });
 }
 

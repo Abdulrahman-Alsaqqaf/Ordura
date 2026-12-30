@@ -55,6 +55,7 @@ from backend.app.schemas.action_feed import (
 )
 from backend.app.schemas.insights import BranchDaypartInsightsResponse
 from backend.app.schemas.order import TenantDashboardPrincipal
+from backend.app.services import training_history as training
 from backend.app.services.anomaly_detection_service import (
     MIN_BASELINE_SAMPLES,
     OUTBOX_DELAY_MINUTES,
@@ -367,6 +368,8 @@ class ActionFeedService:
         tenant_id: uuid.UUID,
         branch_id: uuid.UUID,
         now: datetime,
+        principal: Optional[TenantDashboardPrincipal] = None,
+        include_training: bool = False,
     ) -> tuple[list[DetectedActionSignal], Optional[int], list[float], Optional[datetime]]:
         signals: list[DetectedActionSignal] = []
         now_local = now.astimezone(YEMEN_TIMEZONE)
@@ -440,11 +443,27 @@ class ActionFeedService:
 
         cutoff_recent_latency = now - timedelta(hours=24)
 
+        training_scope = None
+        archive_bounds = None
+        integration_id_by_code: dict[str, uuid.UUID] = {}
+        if include_training and principal is not None and principal.role == "RESTAURANT_ADMIN":
+            training_scope = await training.scope(db, principal, branch_id)
+            if training_scope is not None:
+                archive_bounds = training.archive_date_bounds()
+                for code, partner_row in training_scope[1].items():
+                    integration_id_by_code[code] = partner_row.integration_id
+
         for row in order_rows:
             placed_utc = _ensure_utc(row.placed_at)
+            local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
+            if (
+                training_scope is not None
+                and archive_bounds is not None
+                and not training.should_include_live_in_combined(local_d, archive_bounds)
+            ):
+                continue
             if latest_freshness is None or placed_utc > latest_freshness:
                 latest_freshness = placed_utc
-            local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
             dp_code = classify_yemen_daypart(placed_utc)
             is_cancelled = row.operational_status in CANCELLED_OPS_STATUSES
 
@@ -467,8 +486,30 @@ class ActionFeedService:
                 else:
                     baseline_latencies.append(lat_sec)
 
+        has_any_orders = bool(order_rows)
+        if training_scope is not None:
+            for sample in training.samples(tenant_id).values():
+                placed_utc = _ensure_utc(sample.placed_at)
+                local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
+                if local_d < start_local or local_d > today_local:
+                    continue
+                iid = integration_id_by_code.get(sample.source_code)
+                if iid is None:
+                    continue
+                has_any_orders = True
+                if latest_freshness is None or placed_utc > latest_freshness:
+                    latest_freshness = placed_utc
+                dp_code = classify_yemen_daypart(placed_utc)
+                daily_total[local_d] += 1
+                daily_eligible[local_d] += 1
+                daily_partner_total[(iid, local_d)] += 1
+                daily_partner_eligible[(iid, local_d)] += 1
+                order_meta[sample.id] = (iid, local_d, dp_code)
+                if local_d == today_local and dp_code == current_daypart:
+                    current_dp_partner_orders[iid] += 1
+
         # Comparable baseline dates (same weekday over prior 8 weeks excluding yesterday)
-        yesterday_orders: Optional[int] = daily_eligible.get(yesterday_local, 0) if order_rows else None
+        yesterday_orders: Optional[int] = daily_eligible.get(yesterday_local, 0) if has_any_orders else None
         same_weekday_baseline = [
             float(daily_eligible.get(d, 0))
             for d in [yesterday_local - timedelta(days=7 * k) for k in range(1, 9)]
@@ -729,7 +770,12 @@ class ActionFeedService:
 
         signals, yesterday_orders, baseline_counts, order_freshness = (
             await self._collect_order_and_ops_signals(
-                db, tenant_id=principal.tenant_id, branch_id=branch_id, now=now_utc
+                db,
+                tenant_id=principal.tenant_id,
+                branch_id=branch_id,
+                now=now_utc,
+                principal=principal,
+                include_training=include_training,
             )
         )
 

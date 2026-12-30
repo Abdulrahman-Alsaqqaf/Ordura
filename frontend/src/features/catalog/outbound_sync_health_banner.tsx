@@ -70,7 +70,7 @@ export function OutboundSyncHealthBanner({
   }
   if (failedEvents.length > 0) {
     summaryParts.push(
-      `${failedEvents.length} حدث مزامنة فاشل (Dead Letter)`,
+      `${failedEvents.length} حدث مزامنة بحاجة لإعادة محاولة`,
     );
   }
 

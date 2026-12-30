@@ -2,6 +2,7 @@ import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, P
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
+import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { PasswordDialog } from "@/features/auth/password_dialog";
 import { use_auth } from "@/features/auth/auth_context";
@@ -114,14 +115,15 @@ export function CashierShell() {
       {/* Navy #0B2E3B Horizontal Command Header with Orange #F97316 Accent */}
       <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-rail-border)] shadow-[var(--elevation-raised)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
         <div className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 py-1.5 min-[380px]:gap-x-4 min-[380px]:px-4 sm:px-5 xl:py-0">
-          <div className="flex flex-1 xl:flex-none items-center gap-2 min-w-0">
-            <OrduraLogo variant="app-mark" size="md" product="cashier" className="max-[380px]:hidden" decorative />
+          <div className="flex flex-1 xl:flex-none items-center gap-2.5 min-w-0">
+            <RestaurantLogoBadge name={user?.tenant_name} size="sm" className="max-[380px]:hidden" />
+            <OrduraLogo variant="app-mark" size="md" product="cashier" className="hidden sm:inline-flex" decorative />
             <div className="min-w-0 leading-tight">
-              <p className="ltr-isolate m-0 font-sans text-[0.6875rem] min-[380px]:text-xs sm:text-sm font-bold sm:tracking-[0.06em] text-[var(--color-rail-fg)]">
-                ORDURA Cashier
+              <p className="m-0 truncate text-xs sm:text-sm font-bold text-[var(--color-rail-fg)]">
+                {user?.tenant_name ?? "مطعم"}
               </p>
-              <p className="m-0 truncate text-xs text-[var(--color-rail-muted)]">
-                {user?.tenant_name ?? "مطعم"} · {get_role_label_ar(user?.role)}
+              <p className="m-0 truncate text-[11px] text-[var(--color-rail-muted)]">
+                كاشير التوصيل · {get_role_label_ar(user?.role)}
               </p>
             </div>
           </div>

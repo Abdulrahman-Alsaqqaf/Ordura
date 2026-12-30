@@ -1357,8 +1357,8 @@ def test_bp3_e_parse_raw_ast_zero_catalog_reads_order_item_dto_and_inbound_uncha
     assert validate_inventory_parity(app, doc_path=DEFAULT_API_CONTRACT_PATH) == []
     snap = extract_registered_routes(app)
     assert len(snap.operational_routes) == 2
-    assert len(snap.functional_routes) == 75
-    assert snap.openapi_total == 77
+    assert len(snap.functional_routes) == 76
+    assert snap.openapi_total == 78
     assert len(snap.docs_utility_routes) == 4
 
     # 5. All 20 permanently frozen baselines + plan v1.0.3 + 6 frozen + authorized 007..017

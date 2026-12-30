@@ -808,6 +808,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get full-dataset order KPIs, status/partner breakdown, and trend series
+         * @description Returns exact read-only aggregates computed across ALL matching orders (never a 50-row page sample) strictly scoped to the authenticated tenant and authorized branches under PostgreSQL FORCE RLS. Optional `include_training=true` includes the read-only synthetic archive for eligible mapped `RESTAURANT_ADMIN` scopes.
+         */
+        get: operations["get_order_summary_api_v1_orders_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{order_id}": {
         parameters: {
             query?: never;
@@ -3107,6 +3127,20 @@ export interface components {
             version: number;
         };
         /**
+         * OrderPartnerCountDTO
+         * @description Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`.
+         */
+        OrderPartnerCountDTO: {
+            /** Order Count */
+            order_count: number;
+            /** Share Pct */
+            share_pct: number;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
          * OrderStatusHistoryEntryDTO
          * @description Append-only canonical status history entry returned by `GET /api/v1/orders/{order_id}/history`.
          *
@@ -3230,6 +3264,58 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * OrderSummaryStatsDTO
+         * @description Full-dataset read-only dashboard aggregates returned by `GET /api/v1/orders/summary`.
+         *
+         *     Computed across ALL matching orders (never capped to a 50-row page sample) under strict
+         *     `ordura_app` `FORCE RLS` and branch-assignment isolation.
+         */
+        OrderSummaryStatsDTO: {
+            /** Active Orders Count */
+            active_orders_count: number;
+            /** Attention Count */
+            attention_count: number;
+            /**
+             * Data Mode
+             * @default live
+             * @enum {string}
+             */
+            data_mode: "live" | "combined_training";
+            /** Days */
+            days: number;
+            /** Partner Counts */
+            partner_counts?: components["schemas"]["OrderPartnerCountDTO"][];
+            /** Period Orders Count */
+            period_orders_count: number;
+            /**
+             * Period Revenue Yer
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            period_revenue_yer: string;
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Timezone
+             * @default Asia/Aden
+             */
+            timezone: string;
+            /** Today Orders Count */
+            today_orders_count: number;
+            /**
+             * Today Revenue Yer
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            today_revenue_yer: string;
+            /** Total Orders */
+            total_orders: number;
+            /** Trend Series */
+            trend_series?: components["schemas"]["OrderTrendPointDTO"][];
+        };
         /** OrderTransitionRequest */
         OrderTransitionRequest: {
             /** Expected Version */
@@ -3257,6 +3343,22 @@ export interface components {
                 [key: string]: unknown;
             };
             state: components["schemas"]["OrderOperationsStateDTO"];
+        };
+        /**
+         * OrderTrendPointDTO
+         * @description Single Yemen-local (`Asia/Aden`) bucket in `OrderSummaryStatsDTO.trend_series`.
+         */
+        OrderTrendPointDTO: {
+            /** Bucket Label */
+            bucket_label: string;
+            /** Orders Count */
+            orders_count: number;
+            /**
+             * Revenue Yer
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            revenue_yer: string;
         };
         /** OutboundSyncEventDTO */
         OutboundSyncEventDTO: {
@@ -6701,6 +6803,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_order_summary_api_v1_orders_summary_get: {
+        parameters: {
+            query?: {
+                /** @description Optional authorized branch UUID filter. */
+                branch_id?: string | null;
+                /** @description Trend window length in Yemen-local days (1..365). */
+                days?: number;
+                include_training?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryStatsDTO"];
+                };
+            };
+            /** @description Missing, invalid, expired, or inconsistent Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

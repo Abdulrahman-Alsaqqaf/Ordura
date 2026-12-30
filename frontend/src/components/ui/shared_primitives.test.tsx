@@ -295,10 +295,9 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     );
     expect(aside).toHaveAttribute("data-collapsed", "false");
 
-    // Breadcrumb reflects current route cleanly
-    const breadcrumbNav = screen.getByRole("navigation", { name: "مسار التنقل" });
-    expect(within(breadcrumbNav).getByText("القائمة والأسعار")).toBeInTheDocument();
-    expect(within(breadcrumbNav).getByText("ربط الشركاء")).toBeInTheDocument();
+    // Header cleanly shows restaurant name without redundant breadcrumb clutter
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText(/مطعم/)).toBeInTheDocument();
 
     // Collapse desktop rail -> persists in localStorage
     const collapseBtn = screen.getByRole("button", { name: "طي القائمة الجانبية" });

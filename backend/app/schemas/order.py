@@ -470,6 +470,52 @@ PaginatedOrdersResponse = PaginatedResponse[OrderSummaryDTO]
 # =============================================================================
 
 
+class OrderPartnerCountDTO(BaseModel):
+    """Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    source_code: str
+    source_name: str
+    order_count: int = Field(..., ge=0)
+    share_pct: float = Field(..., ge=0.0, le=100.0)
+
+
+class OrderTrendPointDTO(BaseModel):
+    """Single Yemen-local (`Asia/Aden`) bucket in `OrderSummaryStatsDTO.trend_series`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    bucket_label: str
+    orders_count: int = Field(..., ge=0)
+    revenue_yer: MoneyDecimal
+
+
+class OrderSummaryStatsDTO(BaseModel):
+    """
+    Full-dataset read-only dashboard aggregates returned by `GET /api/v1/orders/summary`.
+
+    Computed across ALL matching orders (never capped to a 50-row page sample) under strict
+    `ordura_app` `FORCE RLS` and branch-assignment isolation.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    total_orders: int = Field(..., ge=0)
+    active_orders_count: int = Field(..., ge=0)
+    attention_count: int = Field(..., ge=0)
+    today_orders_count: int = Field(..., ge=0)
+    today_revenue_yer: MoneyDecimal
+    period_orders_count: int = Field(..., ge=0)
+    period_revenue_yer: MoneyDecimal
+    days: int = Field(..., ge=1, le=365)
+    timezone: str = "Asia/Aden"
+    status_counts: dict[str, int] = Field(default_factory=dict)
+    partner_counts: list[OrderPartnerCountDTO] = Field(default_factory=list)
+    trend_series: list[OrderTrendPointDTO] = Field(default_factory=list)
+    data_mode: Literal["live", "combined_training"] = "live"
+
+
 class OrderListFilterParams(BaseModel):
     """
     Validated query filter & pagination parameters for `GET /api/v1/orders` (`S6-D2`, `S6-D3`).
@@ -603,6 +649,9 @@ __all__ = [
     "BranchSummaryDTO",
     "OrderItemDTO",
     "OrderSummaryDTO",
+    "OrderPartnerCountDTO",
+    "OrderTrendPointDTO",
+    "OrderSummaryStatsDTO",
     "OrderDetailDTO",
     "OrderStatusHistoryEntryDTO",
     "PaginatedResponse",

@@ -17,7 +17,7 @@ export const SYNC_STATUS_META: Readonly<
   PENDING: { labelAr: "بانتظار الإرسال", variant: "info" },
   PROCESSING: { labelAr: "جاري الإرسال", variant: "info" },
   RETRYING: { labelAr: "إعادة محاولة", variant: "warning" },
-  FAILED: { labelAr: "فشل (Dead Letter)", variant: "danger" },
+  FAILED: { labelAr: "بحاجة لإعادة محاولة", variant: "danger" },
   UNMAPPED: { labelAr: "غير مربوط", variant: "warning" },
   SUPERSEDED: { labelAr: "تم تجاوزه بنسخة أحدث", variant: "neutral" },
   LOCAL_SAVED: { labelAr: "محفوظ محلياً", variant: "neutral" },

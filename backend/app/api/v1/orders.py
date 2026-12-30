@@ -39,6 +39,7 @@ from backend.app.schemas.order import (
     OrderSortOrder,
     OrderStatusHistoryEntryDTO,
     OrderSummaryDTO,
+    OrderSummaryStatsDTO,
     TenantDashboardPrincipal,
 )
 from backend.app.services.order_query_service import (
@@ -189,6 +190,45 @@ async def list_orders(
         if include_training and principal.role == "RESTAURANT_ADMIN":
             return await service.list_orders(db, principal, filters, include_training=True)
         return await service.list_orders(db, principal, filters)
+    except BranchAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=exc.message,
+        ) from None
+
+
+@router.get(
+    "/summary",
+    response_model=OrderSummaryStatsDTO,
+    status_code=status.HTTP_200_OK,
+    summary="Get full-dataset order KPIs, status/partner breakdown, and trend series",
+    description=(
+        "Returns exact read-only aggregates computed across ALL matching orders (never a 50-row "
+        "page sample) strictly scoped to the authenticated tenant and authorized branches under "
+        "PostgreSQL FORCE RLS. Optional `include_training=true` includes the read-only synthetic "
+        "archive for eligible mapped `RESTAURANT_ADMIN` scopes."
+    ),
+    responses={
+        401: {"description": "Missing, invalid, expired, or inconsistent Bearer JWT."},
+        403: {"description": "Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized branch."},
+    },
+)
+async def get_order_summary(
+    branch_id: Optional[uuid.UUID] = Query(default=None, description="Optional authorized branch UUID filter."),
+    days: int = Query(default=30, ge=1, le=365, description="Trend window length in Yemen-local days (1..365)."),
+    include_training: bool = Query(default=False),
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+    service: OrderQueryService = Depends(get_order_query_service),
+) -> OrderSummaryStatsDTO:
+    try:
+        return await service.get_order_summary(
+            db,
+            principal,
+            branch_id=branch_id,
+            days=days,
+            include_training=bool(include_training and principal.role == "RESTAURANT_ADMIN"),
+        )
     except BranchAccessDeniedError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -25,6 +25,7 @@ import type {
   OrderDetailDTO,
   OrdersListQuery,
   OrderStatusHistoryEntryDTO,
+  OrderSummaryStatsDTO,
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
@@ -154,6 +155,12 @@ export interface UnitEconomicsQueryParams {
   readonly as_of?: string;
 }
 
+export interface OrderSummaryQueryParams {
+  readonly branch_id?: string;
+  readonly days?: number;
+  readonly include_training?: boolean;
+}
+
 export interface ActionFeedQueryParams {
   readonly branch_id: string;
   readonly status?: ActionFeedResponse["items"][number]["status"];
@@ -233,6 +240,10 @@ export interface OrduraApiClient {
     query?: OrdersListQuery,
     options?: RequestControlOptions,
   ): Promise<PaginatedOrdersResponse>;
+  get_order_summary?(
+    query?: OrderSummaryQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<OrderSummaryStatsDTO>;
   get_order_detail(
     orderId: string,
     options?: RequestControlOptions,

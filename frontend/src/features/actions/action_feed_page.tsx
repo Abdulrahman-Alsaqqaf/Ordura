@@ -27,6 +27,7 @@ import {
 } from "@/features/actions/decision_action_dialog";
 import { OwnerDailyBriefCard } from "@/features/actions/owner_daily_brief_card";
 import { use_auth } from "@/features/auth/auth_context";
+import { trainingBranchId } from "@/features/forecasting/connected_history";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
@@ -97,6 +98,10 @@ export function ActionFeedPage() {
   }, [branches, branchId]);
 
   const activeBranchId = branchId || branches[0]?.id || "";
+  const scopedTrainingBranchId = trainingBranchId(user);
+  const includeTraining = Boolean(
+    scopedTrainingBranchId && activeBranchId && activeBranchId === scopedTrainingBranchId,
+  );
   const feedKey = [
     "m2b-action-feed",
     user?.tenant_id,
@@ -104,6 +109,7 @@ export function ActionFeedPage() {
     activeBranchId,
     statusFilter || "all",
     typeFilter || "all",
+    includeTraining,
   ] as const;
 
   const feedQuery = useQuery({
@@ -114,6 +120,7 @@ export function ActionFeedPage() {
           branch_id: activeBranchId,
           ...(statusFilter ? { status: statusFilter as NonNullable<Parameters<NonNullable<typeof client.get_action_feed>>[0]["status"]> } : {}),
           ...(typeFilter ? { decision_type: typeFilter } : {}),
+          ...(includeTraining ? { include_training: true } : {}),
         },
         { signal },
       ),

@@ -23,6 +23,9 @@ export type ActiveIntegrationSummaryDTO = components["schemas"]["ActiveIntegrati
 
 /* Orders */
 export type OrderSummaryDTO = components["schemas"]["OrderSummaryDTO"];
+export type OrderPartnerCountDTO = components["schemas"]["OrderPartnerCountDTO"];
+export type OrderTrendPointDTO = components["schemas"]["OrderTrendPointDTO"];
+export type OrderSummaryStatsDTO = components["schemas"]["OrderSummaryStatsDTO"];
 export type OrderDetailDTO = components["schemas"]["OrderDetailDTO"];
 export type OrderItemDTO = components["schemas"]["OrderItemDTO"];
 export type OrderStatusHistoryEntryDTO = components["schemas"]["OrderStatusHistoryEntryDTO"];

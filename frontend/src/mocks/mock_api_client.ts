@@ -36,6 +36,7 @@ import type {
   OrdersListQuery,
   OrderStatusHistoryEntryDTO,
   OrderSummaryDTO,
+  OrderSummaryStatsDTO,
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
@@ -926,6 +927,127 @@ export class MockApiClient implements OrduraApiClient {
     });
 
     return paginate(filtered, query.page, query.page_size);
+  }
+
+  async get_order_summary(
+    query: { branch_id?: string; days?: number; include_training?: boolean } = {},
+    options?: RequestControlOptions,
+  ): Promise<OrderSummaryStatsDTO> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/orders/summary";
+    const user = this.require_restaurant_user(endpoint);
+    const days = query.days ?? 30;
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      throw new ApiError({
+        status: 422,
+        code: "VALIDATION_ERROR",
+        endpoint,
+        detail: "days must be between 1 and 365",
+      });
+    }
+    const allowedBranchIds = this.get_authorized_branch_ids(user);
+    if (query.branch_id) {
+      assert_valid_uuid(query.branch_id, "branch_id", endpoint);
+      if (!allowedBranchIds.has(query.branch_id)) {
+        throw new ApiError({
+          status: 403,
+          code: "FORBIDDEN",
+          endpoint,
+          detail: "Forbidden branch filter",
+        });
+      }
+    }
+    const matching = this.dataset.orders
+      .filter((entry) => entry.tenantId === user.tenant_id)
+      .filter((entry) => allowedBranchIds.has(entry.detail.branch_id))
+      .filter((entry) => (query.branch_id ? entry.detail.branch_id === query.branch_id : true))
+      .map((entry) => entry.detail);
+
+    const todayLocal = toYemenLocalDate(new Date().toISOString());
+    const todayMs = Date.parse(`${todayLocal}T00:00:00Z`);
+    const periodStartIso = new Date(todayMs - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+
+    const statusCounts: Record<string, number> = {};
+    const partnerTotals = new Map<string, { name: string; count: number }>();
+    const bucketOrders = new Map<string, number>();
+    const bucketMicro = new Map<string, bigint>();
+    let activeOrdersCount = 0;
+    let attentionCount = 0;
+    let todayOrdersCount = 0;
+    let todayMicro = 0n;
+    let periodOrdersCount = 0;
+    let periodMicro = 0n;
+
+    for (const order of matching) {
+      statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
+      if (order.status !== "DELIVERED" && order.status !== "CANCELLED") activeOrdersCount++;
+      if (order.has_quality_warning || order.status_conflict) attentionCount++;
+      const existingPartner = partnerTotals.get(order.source_code);
+      if (existingPartner) existingPartner.count++;
+      else partnerTotals.set(order.source_code, { name: order.source_name, count: 1 });
+
+      const localDate = toYemenLocalDate(order.placed_at);
+      if (localDate >= periodStartIso && localDate <= todayLocal) {
+        const netStr =
+          order.status !== "CANCELLED" && order.currency === "YER"
+            ? (restaurant_amount(order) ?? "0.000")
+            : "0.000";
+        const micro = BigInt(netStr.replace(".", ""));
+        const localHour = new Date(Date.parse(order.placed_at) + 3 * 3_600_000)
+          .toISOString()
+          .slice(11, 13);
+        const key = days === 1 ? `${localHour}:00` : localDate;
+        bucketOrders.set(key, (bucketOrders.get(key) ?? 0) + 1);
+        bucketMicro.set(key, (bucketMicro.get(key) ?? 0n) + micro);
+        periodOrdersCount++;
+        periodMicro += micro;
+        if (localDate === todayLocal) {
+          todayOrdersCount++;
+          todayMicro += micro;
+        }
+      }
+    }
+
+    const fmtMicro = (m: bigint) =>
+      `${(m / 1000n).toString()}.${(m % 1000n).toString().padStart(3, "0")}`;
+    const totalOrders = matching.length;
+    const partnerCounts = [...partnerTotals.entries()]
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+      .map(([source_code, info]) => ({
+        source_code,
+        source_name: info.name,
+        order_count: info.count,
+        share_pct: totalOrders > 0 ? Math.round((info.count / totalOrders) * 1000) / 10 : 0,
+      }));
+
+    const keys: string[] = [];
+    if (days === 1) {
+      for (let h = 0; h < 24; h++) keys.push(`${String(h).padStart(2, "0")}:00`);
+    } else {
+      for (let i = 0; i < days; i++) {
+        keys.push(new Date(todayMs - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
+      }
+    }
+
+    return {
+      total_orders: totalOrders,
+      active_orders_count: activeOrdersCount,
+      attention_count: attentionCount,
+      today_orders_count: todayOrdersCount,
+      today_revenue_yer: fmtMicro(todayMicro),
+      period_orders_count: periodOrdersCount,
+      period_revenue_yer: fmtMicro(periodMicro),
+      days,
+      timezone: "Asia/Aden",
+      status_counts: statusCounts,
+      partner_counts: partnerCounts,
+      trend_series: keys.map((k) => ({
+        bucket_label: k,
+        orders_count: bucketOrders.get(k) ?? 0,
+        revenue_yer: fmtMicro(bucketMicro.get(k) ?? 0n),
+      })),
+      data_mode: "live",
+    };
   }
 
   async get_order_detail(

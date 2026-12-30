@@ -1,4 +1,9 @@
-import type { ActionFeedQueryParams, OrduraApiClient, RequestControlOptions } from "./api_client";
+import type {
+  ActionFeedQueryParams,
+  OrderSummaryQueryParams,
+  OrduraApiClient,
+  RequestControlOptions,
+} from "./api_client";
 import { is_api_error } from "./api_error";
 import type {
   ActionFeedResponse,
@@ -26,6 +31,7 @@ import type {
   OrderDetailDTO,
   OrdersListQuery,
   OrderStatusHistoryEntryDTO,
+  OrderSummaryStatsDTO,
   PaginatedMenuItemsResponse,
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
@@ -278,6 +284,21 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<PaginatedOrdersResponse>("/api/v1/orders", {
       method: "GET",
       query,
+      signal: options?.signal,
+    });
+  }
+
+  get_order_summary(
+    query: OrderSummaryQueryParams = {},
+    options?: RequestControlOptions,
+  ): Promise<OrderSummaryStatsDTO> {
+    return this.http.request<OrderSummaryStatsDTO>("/api/v1/orders/summary", {
+      method: "GET",
+      query: {
+        ...(query.branch_id ? { branch_id: query.branch_id } : {}),
+        ...(query.days ? { days: query.days } : {}),
+        ...(query.include_training ? { include_training: true } : {}),
+      },
       signal: options?.signal,
     });
   }

@@ -174,7 +174,7 @@ describe("CashierAvailabilityDrawer (quick out-of-stock inside /cashier)", () =>
     expect(within(card).getByText("وصّلي:")).toBeInTheDocument();
     expect(within(card).getByText("متزامن (مؤكد)")).toBeInTheDocument();
     expect(within(card).getByText("لقمة:")).toBeInTheDocument();
-    expect(within(card).getByText("فشل (Dead Letter)")).toBeInTheDocument();
+    expect(within(card).getByText("بحاجة لإعادة محاولة")).toBeInTheDocument();
 
     // Manual resync targets ONLY the failed integration (int-b).
     await user.click(within(card).getByRole("button", { name: "إعادة مزامنة" }));

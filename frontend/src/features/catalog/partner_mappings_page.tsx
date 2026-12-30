@@ -1,6 +1,9 @@
+import { PageHeader } from "@/components/layout/page_header";
+import { SectionTabs } from "@/components/layout/section_tabs";
+import { SYNC_SECTION_TABS } from "@/features/catalog/sync_section_tabs";
 import { CheckCircle2, Info, Plus, RefreshCw, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import type {
   MenuItemDTO,
   PartnerMappingDTO,
@@ -312,40 +315,20 @@ export function PartnerMappingsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Minimal Page Header: title, concise description, single primary CTA */}
-      <nav aria-label="أقسام المزامنة وربط الأصناف" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
-        <Link to="/catalog/sync" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
-          حالة المزامنة
-        </Link>
-        <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
-          ربط الأصناف
-        </span>
-      </nav>
+      <SectionTabs label="أقسام المزامنة وربط الأصناف" tabs={SYNC_SECTION_TABS} />
 
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            ربط الأصناف بتطبيقات التوصيل
-          </h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            كل صنف في التطبيق مربوط بصنفه هنا، فتصل الأسعار والتوفر صحيحة وتُحسب المبيعات على الصنف الصحيح.
-            {isReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}
-          </p>
-        </div>
-
-        {canWrite ? (
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={() => openCreateDialog(null)}
-            className="self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            إنشاء ربط جديد
-          </Button>
-        ) : null}
-      </header>
+      <PageHeader
+        title="ربط الأصناف بتطبيقات التوصيل"
+        description={`كل صنف في التطبيق مربوط بصنفه هنا، فتصل الأسعار والتوفر صحيحة وتُحسب المبيعات على الصنف الصحيح.${isReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}`}
+        actions={
+          canWrite ? (
+            <Button type="button" variant="primary" size="sm" onClick={() => openCreateDialog(null)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              إنشاء ربط جديد
+            </Button>
+          ) : null
+        }
+      />
 
       {/* Operation / Option A Locate Feedback Banner */}
       {feedbackBanner ? (

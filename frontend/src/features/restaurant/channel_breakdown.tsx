@@ -87,7 +87,7 @@ export function ChannelBreakdown({
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg-subtle)]">
                     <div
-                      className="h-full rounded-full bg-[var(--color-action-primary)] motion-safe:transition-[width] motion-safe:duration-300"
+                      className="animate-ordura-grow h-full rounded-full bg-[var(--color-action-primary)] motion-safe:transition-[width] motion-safe:duration-300"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>

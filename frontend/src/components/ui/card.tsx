@@ -39,7 +39,9 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5 pt-0 sm:p-6 sm:pt-0", className)} {...props} />;
+  // A caller that sets its own padding has no header above it, so the default must not cut the top.
+  const hasOwnPadding = /(^|\s)p-\d/.test(className ?? "");
+  return <div className={cn(!hasOwnPadding && "p-5 pt-0 sm:p-6 sm:pt-0", className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

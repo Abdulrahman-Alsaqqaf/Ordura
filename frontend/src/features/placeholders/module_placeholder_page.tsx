@@ -37,7 +37,7 @@ export function ModulePlaceholderPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{titleAr}</h1>
+            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">{titleAr}</h1>
             <Badge variant={isFutureOutsideContract ? "neutral" : "brand"}>{phaseBadgeAr}</Badge>
             {isCatalogReadOnly ? (
               <Badge variant="info">

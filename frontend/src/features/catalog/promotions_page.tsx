@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle2, Percent, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { PageHeader } from "@/components/layout/page_header";
+import { AlertCircle, CheckCircle2, Percent, Plus, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { is_api_error } from "@/api/api_error";
 import type { PromoGuardrailPreviewResponse } from "@/api/api_types";
@@ -136,35 +137,21 @@ export function PromotionsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
-            <Percent className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            العروض والخصومات
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            خصم على أصناف تختارها، في التطبيقات والفترة التي تحددها. يظهر للزبائن تلقائياً بعد الحفظ.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canManage ? (
+    <div className="space-y-5">
+      <PageHeader
+        title="العروض والخصومات"
+        description="خصم على أصناف تختارها، في التطبيقات والفترة التي تحددها. يظهر للزبائن تلقائياً بعد الحفظ."
+        isRefreshing={promosQuery.isFetching}
+        onRefresh={() => void promosQuery.refetch()}
+        actions={
+          canManage ? (
             <Button type="button" variant="primary" size="sm" onClick={() => setOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               إنشاء عرض جديد
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            isLoading={promosQuery.isFetching}
-            onClick={() => void promosQuery.refetch()}
-          >
-            {!promosQuery.isFetching ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
-          </Button>
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {banner ? (
         <div

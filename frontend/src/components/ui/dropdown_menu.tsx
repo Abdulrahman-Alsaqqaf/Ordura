@@ -191,7 +191,7 @@ export function DropdownMenuContent({
       dir="rtl"
       onKeyDown={handleKeyDown}
       className={cn(
-        "absolute top-full z-[var(--primitive-z-toast)] mt-2 min-w-[14rem] max-w-[calc(100vw-2rem)] rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1.5 text-start shadow-[var(--elevation-popover)]",
+        "animate-ordura-menu absolute top-full z-[var(--primitive-z-toast)] mt-2 min-w-[14rem] max-w-[calc(100vw-2rem)] rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1.5 text-start shadow-[var(--elevation-popover)]",
         align === "end" ? "end-0" : "start-0",
         className,
       )}

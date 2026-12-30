@@ -5,13 +5,16 @@ import {
   Network,
   ShieldCheck,
 } from "lucide-react";
+import { useRef } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { AccountMenu } from "@/components/layout/account_menu";
+import { ActiveMarker } from "@/components/layout/active_marker";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key } from "@/features/auth/role_utils";
 import { cn } from "@/lib/cn";
+import { use_page_motion } from "@/lib/use_page_motion";
 
 const PLATFORM_NAV_ITEMS = [
   { to: "/platform", labelAr: "نظرة عامة", icon: Layers, end: true },
@@ -27,6 +30,8 @@ const PLATFORM_NAV_ITEMS = [
  */
 export function PlatformAdminShell() {
   const { user } = use_auth();
+  const mainRef = useRef<HTMLElement>(null);
+  use_page_motion(mainRef);
   const identityScopeKey = get_identity_scope_key(user);
 
   return (
@@ -63,7 +68,7 @@ export function PlatformAdminShell() {
 
         <nav
           aria-label="أقسام بوابة إدارة المنصة"
-          className="grid grid-cols-3 gap-1 px-2 py-2 sm:flex sm:flex-wrap sm:px-3 lg:flex-1 lg:flex-col lg:flex-nowrap lg:gap-2 lg:overflow-y-auto lg:py-4"
+          className="relative isolate grid grid-cols-3 gap-1 px-2 py-2 sm:flex sm:flex-wrap sm:px-3 lg:flex-1 lg:flex-col lg:flex-nowrap lg:gap-2 lg:overflow-y-auto lg:py-4"
         >
           {PLATFORM_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -76,7 +81,7 @@ export function PlatformAdminShell() {
                   cn(
                     "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[var(--primitive-radius-lg)] px-1 py-2 text-xs font-medium max-sm:flex-col max-sm:text-center sm:gap-2.5 sm:whitespace-nowrap sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-teal-400)] lg:text-sm",
                     isActive
-                      ? "bg-[var(--ordura-primary-500)] font-semibold text-[var(--primitive-navy-950)]"
+                      ? "font-semibold text-[var(--primitive-navy-950)]"
                       : "text-[var(--color-rail-muted)] hover:bg-[var(--color-rail-surface)] hover:text-[var(--color-rail-fg)]",
                   )
                 }
@@ -86,6 +91,10 @@ export function PlatformAdminShell() {
               </NavLink>
             );
           })}
+          <ActiveMarker
+            id="platform"
+            className="rounded-[var(--primitive-radius-lg)] bg-[var(--ordura-primary-500)]"
+          />
         </nav>
       </aside>
 
@@ -105,6 +114,7 @@ export function PlatformAdminShell() {
         </header>
 
         <main
+          ref={mainRef}
           id="platform-main"
           tabIndex={-1}
           className="mx-auto w-full max-w-[var(--comp-layout-max-width)] flex-1 px-4 py-6 outline-none sm:px-6"

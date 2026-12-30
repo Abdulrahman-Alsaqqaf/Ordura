@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page_header";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -5,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
-  RefreshCw,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
@@ -180,23 +180,17 @@ export function ActionFeedPage() {
 
   return (
     <div className="space-y-5" data-testid="action-feed-page">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-2xl font-bold text-[var(--color-text-primary)]">
-              مركز القرار
-            </h1>
-            {env.dataMode !== "live" ? <Badge variant="info">معاينة</Badge> : null}
-          </div>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            توصيات وتنبيهات قابلة للتفسير تتطلب قرارًا بشريًا — لا يُنفّذ أي تغيير تلقائي على الأسعار أو التوفر أو الطلبات.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {branches.length > 0 ? (
+      <PageHeader
+        title="مركز القرار"
+        description="تنبيهات وتوصيات تنتظر قرارك. لا يتغير سعر ولا توفر ولا طلب قبل موافقتك."
+        badge={env.dataMode !== "live" ? <Badge variant="info">معاينة</Badge> : null}
+        isRefreshing={feedQuery.isFetching}
+        onRefresh={() => void feedQuery.refetch()}
+        actions={
+          branches.length > 1 ? (
             <Select
               aria-label="اختيار الفرع لمركز القرار"
+              wrapperClassName="w-44"
               value={activeBranchId}
               onChange={(e) => {
                 setBranchId(e.target.value);
@@ -210,19 +204,9 @@ export function ActionFeedPage() {
                 </option>
               ))}
             </Select>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            isLoading={feedQuery.isFetching}
-            onClick={() => void feedQuery.refetch()}
-          >
-            {!feedQuery.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-            تحديث
-          </Button>
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {banner ? (
         <div
@@ -286,18 +270,18 @@ export function ActionFeedPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="warning">بانتظار قرار: {feedQuery.data.counts.pending}</Badge>
-              <Badge variant="info">تمت المراجعة: {feedQuery.data.counts.reviewed}</Badge>
-              <Badge variant="success">مقبول: {feedQuery.data.counts.accepted}</Badge>
-              <Badge variant="neutral">
-                مخفي مؤقتًا: {feedQuery.data.suppressed_cooldown_count}
-              </Badge>
+              <span className="text-[var(--color-text-secondary)]">
+                تمت المراجعة: {feedQuery.data.counts.reviewed}، مقبول: {feedQuery.data.counts.accepted}، مخفي مؤقتًا:{" "}
+                {feedQuery.data.suppressed_cooldown_count}
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 aria-label="تصفية حسب الحالة"
+                wrapperClassName="w-36"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-8 text-xs"
+                className="h-9 text-xs"
               >
                 <option value="">كل الحالات</option>
                 <option value="PENDING">بانتظار قرار</option>
@@ -310,9 +294,10 @@ export function ActionFeedPage() {
               </Select>
               <Select
                 aria-label="تصفية حسب النوع"
+                wrapperClassName="w-44"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-8 text-xs"
+                className="h-9 text-xs"
               >
                 <option value="">كل الأنواع</option>
                 {Object.entries(DECISION_TYPE_LABELS_AR).map(([code, label]) => (
@@ -361,10 +346,6 @@ export function ActionFeedPage() {
                             <Badge variant={statusMeta.variant} dot>
                               {statusMeta.labelAr}
                             </Badge>
-                            <Badge variant="neutral">{priority_label_ar(item.priority_score)}</Badge>
-                            {item.engine_type === "RULES_FIRST_V1" || item.decision_type === "PROMO_RECOMMENDATION" ? (
-                              <Badge variant="info">توصية تشغيلية</Badge>
-                            ) : null}
                             {item.guardrail_status ? (
                               <Badge variant={item.guardrail_status === "MARGIN_SAFE" ? "success" : "warning"}>
                                 {item.guardrail_status === "MARGIN_SAFE"
@@ -373,7 +354,7 @@ export function ActionFeedPage() {
                               </Badge>
                             ) : null}
                           </div>
-                          <h2 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
+                          <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
                             {item.title_ar}
                           </h2>
                           {item.supported_partners?.length || item.unsupported_partners?.length ? (
@@ -389,7 +370,7 @@ export function ActionFeedPage() {
                         </div>
                         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)]">
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          {age_label_ar(item.age_hours)}
+                          {priority_label_ar(item.priority_score)}، {age_label_ar(item.age_hours)}
                         </span>
                       </div>
 

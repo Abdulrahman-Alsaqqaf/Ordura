@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page_header";
 import {
   AlertCircle,
   AlertTriangle,
@@ -150,15 +151,10 @@ export function OrdersListPage() {
 
   return (
     <div className="space-y-5">
-      {/* Minimal Page Header: title & concise description only */}
-      <header className="space-y-1">
-        <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-          الطلبات
-        </h1>
-        <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-          كل طلبات المطعم من تطبيقات التوصيل في مكان واحد. قبول الطلبات وتجهيزها يتم من شاشة الكاشير.
-        </p>
-      </header>
+      <PageHeader
+        title="الطلبات"
+        description="كل طلبات المطعم من تطبيقات التوصيل في مكان واحد. قبول الطلبات وتجهيزها يتم من شاشة الكاشير."
+      />
 
       {/* Zero-Branch Supervisor Notice */}
       {isZeroBranchSupervisor ? (

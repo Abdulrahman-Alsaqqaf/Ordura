@@ -1,9 +1,10 @@
-import { Building2, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { PageHeader } from "@/components/layout/page_header";
+import { SectionTabs } from "@/components/layout/section_tabs";
+import { BRANCH_SECTION_TABS } from "@/features/restaurant/branch_section_tabs";
+import { Building2 } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
 import type { BranchSummaryDTO } from "@/api/api_types";
@@ -63,7 +64,7 @@ function BranchCard({ branch }: { readonly branch: BranchSummaryDTO }) {
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-[var(--color-bg-subtle)]">
                       <div
-                        className="h-full rounded-full bg-[var(--color-action-primary)]"
+                        className="animate-ordura-grow h-full rounded-full bg-[var(--color-action-primary)]"
                         style={{ width: `${Math.min(100, Math.max(0, partner.share_pct))}%` }}
                       />
                     </div>
@@ -90,35 +91,14 @@ export function BranchesPage() {
 
   return (
     <div className="space-y-5">
-      <nav aria-label="أقسام الفروع والتطبيقات" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
-        <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
-          الفروع
-        </span>
-        <Link to="/integrations" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
-          تطبيقات التوصيل
-        </Link>
-      </nav>
+      <SectionTabs label="أقسام الفروع والتطبيقات" tabs={BRANCH_SECTION_TABS} />
 
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            الفروع
-          </h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            أداء كل فرع في تطبيقات التوصيل خلال آخر 30 يوماً.
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          isLoading={branchesQuery.isFetching}
-          onClick={() => void branchesQuery.refetch()}
-        >
-          {!branchesQuery.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-          تحديث
-        </Button>
-      </header>
+      <PageHeader
+        title="الفروع"
+        description="أداء كل فرع في تطبيقات التوصيل خلال آخر 30 يوماً."
+        isRefreshing={branchesQuery.isFetching}
+        onRefresh={() => void branchesQuery.refetch()}
+      />
 
       <section aria-label="قائمة الفروع">
         {branchesQuery.isPending ? (

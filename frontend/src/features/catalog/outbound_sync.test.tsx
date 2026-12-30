@@ -212,7 +212,7 @@ describe("ORDURA S6 Outbound Catalog Synchronization UI", () => {
     expect(screen.getAllByText("وصل وتأكد").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("غير مربوط").length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
+    await user.click(await screen.findByRole("button", { name: /إعادة المحاولة/i }));
     await waitFor(() => expect(retrySpy).toHaveBeenCalledWith("ev-failed"));
 
     await user.click(screen.getByRole("button", { name: /قارن مع التطبيقات الآن/i }));
@@ -259,7 +259,7 @@ describe("ORDURA S6 Outbound Catalog Synchronization UI", () => {
     vi.spyOn(client, "list_reconciliation_runs").mockResolvedValue([]);
 
     render_sync(client);
-    await screen.findByText(/outage/i);
+    await screen.findByText(/حدث عطل في التطبيق/);
     expect(screen.queryByRole("button", { name: /إعادة المحاولة/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /قارن مع التطبيقات الآن/i })).not.toBeInTheDocument();
   });

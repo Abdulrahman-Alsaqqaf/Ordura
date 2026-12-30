@@ -133,6 +133,120 @@
   animation: ordura-scale-in var(--primitive-duration-normal) var(--primitive-ease-standard);
 }
 
+@keyframes ordura-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ordura-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ordura-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* The menu drawer lives on the right edge and the order panel on the left one (RTL). */
+@keyframes ordura-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ordura-drawer-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ordura-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+@keyframes ordura-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes ordura-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-ordura-menu {
+  animation: ordura-menu-in var(--primitive-duration-fast) var(--primitive-ease-standard);
+}
+
+.animate-ordura-toast {
+  animation: ordura-toast-in var(--primitive-duration-normal) var(--primitive-ease-standard);
+}
+
+.animate-ordura-overlay {
+  animation: ordura-fade-in var(--primitive-duration-normal) var(--primitive-ease-standard);
+}
+
+.animate-ordura-drawer {
+  animation: ordura-drawer-in 240ms var(--primitive-ease-standard);
+}
+
+.animate-ordura-overlay[data-state="closed"] {
+  animation: ordura-fade-out var(--primitive-duration-normal) var(--primitive-ease-standard) forwards;
+}
+
+.animate-ordura-drawer[data-state="closed"] {
+  animation: ordura-drawer-out var(--primitive-duration-normal) var(--primitive-ease-standard) forwards;
+}
+
+.animate-ordura-panel {
+  animation: ordura-panel-in 220ms var(--primitive-ease-standard);
+}
+
+/* Bars start from the right edge, where Arabic reading starts. */
+.animate-ordura-grow {
+  transform-origin: right;
+  animation: ordura-grow 480ms var(--primitive-ease-standard) backwards;
+}
+
+/* Needs pathLength={1} on the path. */
+.animate-ordura-draw {
+  animation: ordura-draw 700ms var(--primitive-ease-standard) backwards;
+}
+
+/* Cashier board: only the tickets move, the rest of the screen stays still and clickable. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

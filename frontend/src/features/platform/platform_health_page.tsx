@@ -1,10 +1,10 @@
+import { PageHeader } from "@/components/layout/page_header";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity } from "lucide-react";
 import { is_api_error } from "@/api/api_error";
 import { use_api_client } from "@/app/api_client_context";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -28,24 +28,13 @@ export function PlatformHealthPage() {
 
   return (
     <div className="grid min-w-0 gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-border-default)] pb-4">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold text-[var(--color-text-primary)]">صحة النظام</h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            فحص مباشر لعمل خادم المنصة وقاعدة البيانات.
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          isLoading={healthQuery.isFetching}
-          onClick={() => void healthQuery.refetch()}
-        >
-          {!healthQuery.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-          إعادة الفحص
-        </Button>
-      </header>
+      <PageHeader
+        title="صحة النظام"
+        description="فحص مباشر لعمل خادم المنصة وقاعدة البيانات."
+        isRefreshing={healthQuery.isFetching}
+        onRefresh={() => void healthQuery.refetch()}
+        refreshLabel="إعادة الفحص"
+      />
 
       <section className="rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-5">
         {healthQuery.isError ? (

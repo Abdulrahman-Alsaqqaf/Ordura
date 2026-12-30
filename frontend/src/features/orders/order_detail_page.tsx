@@ -250,7 +250,7 @@ export function OrderDetailPage() {
       <header className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] pb-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="m-0 text-xl font-bold leading-snug text-[var(--color-text-primary)]">
+            <h1 className="m-0 text-2xl font-bold leading-snug text-[var(--color-text-primary)]">
               تفاصيل الطلب{" "}
               <span className="ltr-isolate font-mono text-[var(--color-text-brand)]">
                 {display_order_reference(order.external_order_id)}

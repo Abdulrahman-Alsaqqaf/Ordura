@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/cn";
 import { format_money, restaurant_amount } from "@/lib/format_money";
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
+import { use_view_transition_value } from "@/lib/use_view_transition_value";
 
 const MAX_TICKET_LINES = 3;
 
@@ -118,6 +119,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
     <article
       aria-label={`طلب ${item.external_order_id}`}
       data-testid={`ticket-${item.order_id}`}
+      style={{ viewTransitionName: `ticket-${item.order_id}` }}
       className={cn(
         "@container relative rounded-[var(--primitive-radius-md)] border bg-[var(--color-bg-surface)] shadow-[var(--elevation-raised)]",
         isOpen
@@ -229,7 +231,7 @@ export interface CashierOrderBoardProps {
 
 /** The three steps of a delivery order side by side. Phones show one step at a time. */
 export function CashierOrderBoard({
-  items,
+  items: latestItems,
   openOrderId,
   newOrderIds,
   busyOrderIds,
@@ -239,6 +241,11 @@ export function CashierOrderBoard({
   onAction,
 }: CashierOrderBoardProps) {
   const nowMs = use_now_ms();
+  // An order that changes step travels to its new lane instead of jumping there.
+  const items = use_view_transition_value(
+    latestItems,
+    latestItems.map((item) => `${item.order_id}:${item.operational_status}`).join(),
+  );
   const [phoneLane, setPhoneLane] = useState<BoardLane["id"]>("new");
   const lanes = BOARD_LANES.map((lane) => ({
     ...lane,
@@ -255,7 +262,7 @@ export function CashierOrderBoard({
             aria-pressed={phoneLane === lane.id}
             onClick={() => setPhoneLane(lane.id)}
             className={cn(
-              "flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-[var(--primitive-radius-md)] border text-sm font-semibold",
+              "flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-[var(--primitive-radius-md)] border text-sm font-semibold transition-colors",
               phoneLane === lane.id
                 ? "border-[var(--color-action-primary)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
                 : "border-transparent text-[var(--color-text-secondary)]",

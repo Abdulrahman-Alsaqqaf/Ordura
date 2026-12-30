@@ -1,14 +1,16 @@
+import { PageHeader } from "@/components/layout/page_header";
+import { SectionTabs } from "@/components/layout/section_tabs";
+import { SYNC_SECTION_TABS } from "@/features/catalog/sync_section_tabs";
+import { sync_error_ar } from "@/features/catalog/sync_error_text";
 import {
   Activity,
   AlertCircle,
   CheckCircle2,
   GitCompare,
-  RefreshCw,
   RotateCcw,
   ShieldAlert,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import type { OutboundSyncStatus, PartnerSyncStateDTO } from "@/api/outbound_sync_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -122,31 +124,23 @@ export function OutboundSyncPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
+    <div className="space-y-5">
       {canSeeMappings ? (
-        <nav aria-label="أقسام المزامنة وربط الأصناف" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
-          <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
-            حالة المزامنة
-          </span>
-          <Link to="/catalog/mappings" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
-            ربط الأصناف
-          </Link>
-        </nav>
+        <SectionTabs label="أقسام المزامنة وربط الأصناف" tabs={SYNC_SECTION_TABS} />
       ) : null}
 
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
-            <Activity className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            المزامنة مع تطبيقات التوصيل
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            كل تعديل على الأصناف والأسعار والعروض وحالات الطلبات يصل إلى التطبيقات تلقائياً، ويظهر هنا
-            إن أكّد التطبيق استلامه.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canManagePrices ? (
+      <PageHeader
+        title="المزامنة مع تطبيقات التوصيل"
+        description="كل تعديل على الأصناف والأسعار والعروض وحالات الطلبات يصل إلى التطبيقات تلقائياً، ويظهر هنا إن أكّد التطبيق استلامه."
+        isRefreshing={eventsQuery.isFetching}
+        onRefresh={() => {
+          void eventsQuery.refetch();
+          void statesQuery.refetch();
+          void breakersQuery.refetch();
+          void runsQuery.refetch();
+        }}
+        actions={
+          canManagePrices ? (
             <Button
               type="button"
               variant="outline"
@@ -157,24 +151,9 @@ export function OutboundSyncPage() {
               <GitCompare className="h-4 w-4" aria-hidden="true" />
               قارن مع التطبيقات الآن
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            isLoading={eventsQuery.isFetching}
-            onClick={() => {
-              void eventsQuery.refetch();
-              void statesQuery.refetch();
-              void breakersQuery.refetch();
-              void runsQuery.refetch();
-            }}
-          >
-            {!eventsQuery.isFetching ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
-            تحديث
-          </Button>
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {banner ? (
         <div
@@ -275,8 +254,8 @@ export function OutboundSyncPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-start text-xs">
-              <thead>
+            <table className="w-full border-collapse text-start text-xs max-md:block">
+              <thead className="max-md:sr-only">
                 <tr className="border-b border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
                   <th className="px-3 py-2 text-start">التحديث</th>
                   <th className="px-3 py-2 text-start">الحالة</th>
@@ -284,7 +263,7 @@ export function OutboundSyncPage() {
                   <th className="px-3 py-2 text-start">إجراء</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-border-subtle)]">
+              <tbody className="divide-y divide-[var(--color-border-subtle)] max-md:block">
                 {events.map((ev) => {
                   const meta = SYNC_STATUS_META[ev.sync_status] ?? {
                     labelAr: ev.sync_status,
@@ -306,7 +285,10 @@ export function OutboundSyncPage() {
                     (ev.sync_status === "FAILED" || ev.sync_status === "RETRYING") &&
                     canRetryEvent(ev.operation, ev.entity_type);
                   return (
-                    <tr key={ev.id}>
+                    <tr
+                      key={ev.id}
+                      className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-start max-md:py-1.5 max-md:[&>td]:py-1 max-md:[&>td]:align-middle"
+                    >
                       <td className="px-3 py-2.5">
                         <p className="m-0 font-semibold text-[var(--color-text-primary)]">
                           {itemNames.has(ev.entity_id)
@@ -329,11 +311,11 @@ export function OutboundSyncPage() {
                           </span>
                         ) : ev.last_error_message ? (
                           <span className="text-[var(--color-status-danger-fg)]">
-                            {ev.last_error_message}
+                            {sync_error_ar(ev.last_error_message)}
                             {` (المحاولة ${ev.attempt_count} من ${ev.max_attempts})`}
                           </span>
                         ) : (
-                          <span className="text-[var(--color-text-muted)]">—</span>
+                          <span className="text-[var(--color-text-muted)] max-md:hidden">—</span>
                         )}
                       </td>
                       <td className="px-3 py-2.5">
@@ -353,7 +335,7 @@ export function OutboundSyncPage() {
                             اربط الصنف أولاً
                           </span>
                         ) : (
-                          <span className="text-[var(--color-text-muted)]">—</span>
+                          <span className="text-[var(--color-text-muted)] max-md:hidden">—</span>
                         )}
                       </td>
                     </tr>
@@ -404,7 +386,7 @@ export function OutboundSyncPage() {
                   {r.error_message ? (
                     <p className="m-0 flex items-center gap-1 text-[11px] text-[var(--color-status-danger-fg)]">
                       <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {r.error_message}
+                      {sync_error_ar(r.error_message)}
                     </p>
                   ) : null}
                 </div>

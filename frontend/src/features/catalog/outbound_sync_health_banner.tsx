@@ -8,7 +8,7 @@ import {
 import { cn } from "@/lib/cn";
 
 export interface OutboundSyncHealthBannerProps {
-  /** Uses slightly tighter outer padding when mounted inside the horizontal Cashier shell. */
+  /** One slim line for the cashier, where orders need the space. */
   readonly compact?: boolean;
   /** Poll interval in ms (defaults to 20s to avoid overloading hosted free-tier connections). */
   readonly refetchIntervalMs?: number | false;
@@ -74,13 +74,36 @@ export function OutboundSyncHealthBanner({
     );
   }
 
+  if (compact) {
+    return (
+      <div
+        role="alert"
+        data-testid="outbound-sync-health-banner"
+        className={cn(
+          "flex items-center gap-2 px-4 py-2 text-xs sm:px-5 sm:text-sm",
+          hasCriticalOutage
+            ? "bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]"
+            : "bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)]",
+        )}
+      >
+        <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+        <p className="m-0 min-w-0 flex-1">
+          <span className="font-semibold">{summaryParts.join("، و")}</span>
+          <span className="hidden lg:inline"> ({affectedPartnerNames.join("، ")}). استقبال الطلبات يعمل كالمعتاد.</span>
+        </p>
+        <Link to="/catalog/sync" className="shrink-0 font-semibold text-current underline underline-offset-4">
+          فتح صفحة المزامنة
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div
       role="alert"
       data-testid="outbound-sync-health-banner"
       className={cn(
         "flex flex-wrap items-center justify-between gap-3 rounded-[var(--comp-card-radius)] border px-4 py-3 text-xs sm:text-sm",
-        compact ? "mx-4 mt-3 sm:mx-5" : "",
         hasCriticalOutage
           ? "border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]"
           : "border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)]",

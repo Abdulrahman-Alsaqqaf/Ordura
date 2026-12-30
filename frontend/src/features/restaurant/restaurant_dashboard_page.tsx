@@ -178,7 +178,7 @@ export function RestaurantDashboardPage() {
     <div className="space-y-4">
       {/* Single-Row Compact Header & Filters */}
       <header className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-        <h1 className="m-0 text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+        <h1 className="m-0 text-2xl leading-tight font-bold text-[var(--color-text-primary)]">
           نظرة عامة
         </h1>
 
@@ -282,14 +282,14 @@ export function RestaurantDashboardPage() {
       {/* Row 1: 4 Balanced KPI Cards from full-dataset `/api/v1/orders/summary` */}
       <section
         aria-label="ملخص المؤشرات التشغيلية"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)]">
+        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
               طلبات {periodLabel}
             </p>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
+            <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
@@ -300,7 +300,7 @@ export function RestaurantDashboardPage() {
           ) : (
             <p
               data-testid="kpi-total-orders"
-              className="m-0 mt-3 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]"
+              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-primary)]"
             >
               {(summary?.period_orders_count ?? 0).toLocaleString("en-US")}
             </p>
@@ -310,8 +310,8 @@ export function RestaurantDashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)]">
-          <div className="flex items-center justify-between gap-2">
+        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
+          <div className="flex items-center justify-between gap-2 sm:min-h-8">
             <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)]">
               <span
                 aria-hidden="true"
@@ -319,7 +319,6 @@ export function RestaurantDashboardPage() {
               />
               الطلبات النشطة الآن
             </p>
-            <Badge variant="success">مباشر</Badge>
           </div>
           {summaryQuery.isPending ? (
             <Skeleton className="mt-3 h-8 w-16" />
@@ -328,7 +327,7 @@ export function RestaurantDashboardPage() {
           ) : (
             <p
               data-testid="kpi-active-orders"
-              className="m-0 mt-3 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-text-brand)]"
+              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-brand)]"
             >
               {(summary?.active_orders_count ?? 0).toLocaleString("en-US")}
             </p>
@@ -338,12 +337,12 @@ export function RestaurantDashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)]">
+        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
               مبيعات {periodLabel}
             </p>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
+            <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
               <Wallet className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
@@ -354,7 +353,7 @@ export function RestaurantDashboardPage() {
           ) : (
             <p
               data-testid="kpi-period-revenue"
-              className="m-0 mt-3 text-2xl font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]"
+              className="m-0 mt-2 text-lg font-bold tracking-tight whitespace-nowrap sm:mt-3 sm:text-2xl tabular-nums text-[var(--color-text-primary)]"
             >
               {format_money(
                 days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer,
@@ -381,7 +380,7 @@ export function RestaurantDashboardPage() {
 
         <Link
           to={syncIssueCount > 0 && totalAttention === 0 ? "/catalog/sync" : "/actions"}
-          className="group block rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)] transition-colors hover:border-[var(--color-border-brand)]"
+          className="group block rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] transition-colors hover:border-[var(--color-border-brand)]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
@@ -389,7 +388,7 @@ export function RestaurantDashboardPage() {
             </p>
             <span
               className={
-                "inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] " +
+                "hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] " +
                 (totalAttention + syncIssueCount > 0
                   ? "bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)]"
                   : "bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]")
@@ -405,7 +404,7 @@ export function RestaurantDashboardPage() {
           ) : (
             <p
               data-testid="kpi-attention-count"
-              className="m-0 mt-3 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]"
+              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-primary)]"
             >
               {(totalAttention + syncIssueCount).toLocaleString("en-US")}
             </p>
@@ -431,7 +430,7 @@ export function RestaurantDashboardPage() {
           <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
             <section
               aria-label="حركة الطلبات"
-              className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)] sm:p-6"
+              className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] sm:p-6"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
@@ -588,7 +587,7 @@ export function RestaurantDashboardPage() {
             {/* Operational Daily Summary & Action Feed Card */}
             <section
               aria-label="ملخص اليوم والقرارات"
-              className="flex flex-col rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)] sm:p-6"
+              className="flex flex-col rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] sm:p-6"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
@@ -599,7 +598,7 @@ export function RestaurantDashboardPage() {
                     متابعة سريعة للعمليات والتوصيات المفتوحة
                   </p>
                 </div>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
+                <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
                   <Inbox className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>

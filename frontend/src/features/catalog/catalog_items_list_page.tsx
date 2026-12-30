@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page_header";
 import {
   AlertCircle,
   BookOpen,
@@ -15,6 +16,7 @@ import type { MenuItemDTO } from "@/api/api_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Button } from "@/components/ui/button";
+import { ViewSwitch } from "@/components/ui/view_switch";
 import { Card, CardFooter } from "@/components/ui/card";
 import { use_auth } from "@/features/auth/auth_context";
 import { can_write_catalog } from "@/features/auth/role_utils";
@@ -58,6 +60,7 @@ export function CatalogItemsListPage() {
     [searchParams],
   );
 
+  const [cards, setCards] = useState(false);
   const [searchInput, setSearchInput] = useState(filters.search);
 
   // Write modal state (`RESTAURANT_ADMIN` only)
@@ -185,30 +188,18 @@ export function CatalogItemsListPage() {
 
   return (
     <div className="space-y-5">
-      {/* Minimal Page Header: title, short description, single primary CTA */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            قائمة الأصناف
-          </h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            كل ما يبيعه المطعم وسعره. أي تعديل هنا يصل إلى تطبيقات التوصيل المربوطة.
-            {isCatalogReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}
-          </p>
-        </div>
-
-        {canWrite ? (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={openCreateDialog}
-            className="self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            إضافة صنف جديد
-          </Button>
-        ) : null}
-      </header>
+      <PageHeader
+        title="قائمة الأصناف"
+        description={`كل ما يبيعه المطعم وسعره. أي تعديل هنا يصل إلى تطبيقات التوصيل المربوطة.${isCatalogReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}`}
+        actions={
+          canWrite ? (
+            <Button variant="primary" size="sm" onClick={openCreateDialog}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              إضافة صنف جديد
+            </Button>
+          ) : null
+        }
+      />
 
       {/* Mutation Success Feedback Banner */}
       {feedbackBanner ? (
@@ -264,18 +255,21 @@ export function CatalogItemsListPage() {
               </span>
             ) : null}
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            isLoading={catalogQuery.isFetching}
-            onClick={() => void catalogQuery.refetch()}
-            className="text-[var(--color-text-secondary)]"
-          >
-            {!catalogQuery.isFetching ? (
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : null}
-            {catalogQuery.isFetching ? "جارٍ التحديث..." : "تحديث"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              isLoading={catalogQuery.isFetching}
+              onClick={() => void catalogQuery.refetch()}
+              className="text-[var(--color-text-secondary)]"
+            >
+              {!catalogQuery.isFetching ? (
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : null}
+              {catalogQuery.isFetching ? "جارٍ التحديث..." : "تحديث"}
+            </Button>
+            <ViewSwitch cards={cards} onChange={setCards} className="hidden lg:inline-flex" />
+          </div>
         </div>
 
         {/* Placeholder data indicator while updated filter/page query is in flight */}
@@ -380,6 +374,7 @@ export function CatalogItemsListPage() {
             </div>
           ) : (
             <CatalogItemsTable
+              cards={cards}
               embedded
               items={catalogQuery.data.items}
               pricing={pricing}

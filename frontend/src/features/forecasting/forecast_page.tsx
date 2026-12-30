@@ -94,7 +94,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{analytics ? "تحليل الطلبات" : "التنبؤ بالطلب"}</h1>
+            <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">{analytics ? "تحليل الطلبات" : "التنبؤ بالطلب"}</h1>
             <Badge variant="info" data-testid="synthetic-history-badge">
               السجل التاريخي للمطعم
             </Badge>

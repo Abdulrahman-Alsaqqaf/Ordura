@@ -23,6 +23,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { use_api_client, use_runtime_env } from "@/app/api_client_context";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
+import { ActiveMarker } from "@/components/layout/active_marker";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { AccountMenu } from "@/components/layout/account_menu";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,7 @@ import {
 import { trainingBranchId } from "@/features/forecasting/connected_history";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
+import { use_page_motion } from "@/lib/use_page_motion";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "ordura_sidebar_collapsed";
 
@@ -150,6 +152,8 @@ export function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     read_sidebar_collapsed(),
   );
+  const mainRef = useRef<HTMLElement>(null);
+  use_page_motion(mainRef);
   const openMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeMenuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -283,13 +287,15 @@ export function AppShell() {
             end={item.end}
             aria-label={isCompactRail ? item.labelAr : undefined}
             aria-current={active ? "page" : undefined}
+            // A page opened from a sibling link (e.g. /analytics) is not an exact match for NavLink.
+            data-active-link={active || undefined}
             className={cn(
               "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-[13px] font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
               isCompactRail
                 ? "mx-auto h-9 w-9 justify-center"
                 : "min-h-8 pointer-coarse:min-h-10 justify-between gap-2 px-2.5 py-1.5",
               active
-                ? "bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)] font-semibold"
+                ? "text-[var(--color-text-brand)] font-semibold"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]",
             )}
           >
@@ -408,7 +414,7 @@ export function AppShell() {
         <nav
           aria-label={isMobileDrawer ? "التنقل الرئيسي للجوال" : "التنقل الرئيسي"}
           className={cn(
-            "flex-1 py-2.5",
+            "relative isolate flex-1 py-2.5",
             isCompactRail ? "space-y-1.5 overflow-visible px-2" : "space-y-3 overflow-y-auto px-2.5",
           )}
         >
@@ -428,6 +434,11 @@ export function AppShell() {
               )}
             </>
           )}
+          <ActiveMarker
+            id={isMobileDrawer ? "restaurant-drawer" : "restaurant"}
+            layoutKey={isCompactRail ? "rail" : "full"}
+            className="rounded-[var(--primitive-radius-lg)] bg-[var(--color-bg-brand-subtle)]"
+          />
         </nav>
 
         {/* Subtle Brand Footer inside Sidebar */}
@@ -473,7 +484,7 @@ export function AppShell() {
       {/* Mobile Drawer */}
       <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[var(--primitive-z-overlay)] bg-[var(--color-bg-overlay)] lg:hidden" />
+          <Dialog.Overlay className="animate-ordura-overlay fixed inset-0 z-[var(--primitive-z-overlay)] bg-[var(--color-bg-overlay)] lg:hidden" />
           <Dialog.Content
             id="mobile-nav-drawer"
             dir="rtl"
@@ -490,7 +501,7 @@ export function AppShell() {
                 trigger.focus();
               }
             }}
-            className="fixed inset-y-0 start-0 z-[var(--primitive-z-modal)] flex h-full w-72 max-w-[85vw] flex-col border-e border-[var(--color-border-default)] bg-[var(--color-bg-sidebar)] shadow-[var(--elevation-popover)] focus:outline-none lg:hidden"
+            className="animate-ordura-drawer fixed inset-y-0 start-0 z-[var(--primitive-z-modal)] flex h-full w-72 max-w-[85vw] flex-col border-e border-[var(--color-border-default)] bg-[var(--color-bg-sidebar)] shadow-[var(--elevation-popover)] focus:outline-none lg:hidden"
           >
             <Dialog.Title className="sr-only">القائمة الجانبية للجوال</Dialog.Title>
             <Dialog.Description className="sr-only">
@@ -587,6 +598,7 @@ export function AppShell() {
         </header>
 
         <main
+          ref={mainRef}
           id="main-content"
           tabIndex={-1}
           className="mx-auto w-full max-w-[var(--comp-layout-max-width)] flex-1 px-4 py-6 outline-none sm:px-6"

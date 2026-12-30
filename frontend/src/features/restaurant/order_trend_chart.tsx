@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { OrderTrendPointDTO } from "@/api/api_types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format_money } from "@/lib/format_money";
@@ -18,6 +18,19 @@ function short_bucket_label(label: string, days: number): string {
     return `${match[2]}/${match[1]}`;
   }
   return label;
+}
+
+const PHONE_QUERY = "(width < 40rem)";
+
+function use_is_phone(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia?.(PHONE_QUERY);
+      query?.addEventListener?.("change", notify);
+      return () => query?.removeEventListener?.("change", notify);
+    },
+    () => window.matchMedia?.(PHONE_QUERY)?.matches ?? false,
+  );
 }
 
 /** Current hour in Yemen (UTC+3, no DST). */
@@ -49,7 +62,8 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
   const today = days > 1 ? data[data.length - 1] : undefined;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const chartWidth = 640;
+  // Narrower drawing on phones, so the curve fills the card and the labels stay readable.
+  const chartWidth = use_is_phone() ? 340 : 640;
   const chartHeight = 220;
   const padTop = 18;
   const padBottom = 30;
@@ -184,9 +198,11 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
             );
           })}
 
-          <path d={areaPath} fill={`url(#${gradId})`} />
+          <path d={areaPath} className="animate-ordura-fade-in" fill={`url(#${gradId})`} />
           <path
             d={linePath}
+            pathLength={1}
+            className="animate-ordura-draw"
             fill="none"
             stroke="var(--color-action-primary)"
             strokeWidth="2.5"

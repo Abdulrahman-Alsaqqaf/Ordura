@@ -98,3 +98,9 @@ describe("published Sanaa demo data", () => {
     );
   });
 });
+
+it("shows no simulation wording in restaurant menus", () => {
+  for (const item of sanaa_demo_catalog.flatMap(restaurant => restaurant.items)) {
+    expect(`${item.sku} ${item.name} ${item.category}`).not.toMatch(/DEMO|تجريبي/);
+  }
+});

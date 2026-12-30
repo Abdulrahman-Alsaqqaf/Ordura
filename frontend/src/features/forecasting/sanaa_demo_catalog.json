@@ -142,18 +142,18 @@
         "id": "81d17f4b-8039-571d-ad53-072fc33675da"
       },
       {
-        "sku": "DEMO-PAIR-0",
+        "sku": "COMBO-1",
         "name": "برجريتزا + زنجر",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 4300,
-        "id": "54f99f98-d5ac-55b4-aa39-4f226c1d9b29"
+        "id": "c7ca0f97-120e-5ae8-b7da-906864e09510"
       },
       {
-        "sku": "DEMO-PAIR-1",
+        "sku": "COMBO-2",
         "name": "بيتزا رانش + بروست قطعتين",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 4000,
-        "id": "e302a0b8-ff9f-57dc-bf54-dd5834283410"
+        "id": "2760ae67-0946-543f-9ffb-b9e0ee212488"
       }
     ],
     "tenantId": "ade160ff-cfb5-53b1-8159-4eff65a886ad",
@@ -243,18 +243,18 @@
         "id": "089a1bd9-744f-5384-a79d-9f75765ba77e"
       },
       {
-        "sku": "DEMO-PAIR-0",
+        "sku": "COMBO-1",
         "name": "نصف زربيان دجاج + نصف دجاج محمر تندوري",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 3400,
-        "id": "35f5f160-320e-5396-abfc-e74db8dc5c36"
+        "id": "c0ed369e-af4d-5f0c-9d69-6feab4a2b31b"
       },
       {
-        "sku": "DEMO-PAIR-1",
+        "sku": "COMBO-2",
         "name": "زربيان لحم + فتة بر",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 4900,
-        "id": "c3fafdf4-3b53-527c-b1c2-139602c39805"
+        "id": "8b2f026d-b953-5e8e-af35-ee4098d0d3d7"
       }
     ],
     "tenantId": "6b13fd87-f688-5ddf-85b4-b28c53de4c43",
@@ -297,18 +297,18 @@
         "id": "4bc699a6-fe71-5d69-a6e9-acbe5f2f973f"
       },
       {
-        "sku": "DEMO-PAIR-0",
+        "sku": "COMBO-1",
         "name": "شاورما عربي كبير + شاورما عربي وسط",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 1500,
-        "id": "6db70e33-7b91-5c67-b066-11a6b968ae50"
+        "id": "f626a5b8-0a8d-5f4f-83d8-ce76771437aa"
       },
       {
-        "sku": "DEMO-PAIR-1",
+        "sku": "COMBO-2",
         "name": "شاورما عربي كبير بالجبن + تورتيلا فاهيتا",
-        "category": "باقات تجريبية",
+        "category": "وجبات مشتركة",
         "price_yer": 2800,
-        "id": "6bdf05c6-69c1-5ba7-94b9-60696058fd10"
+        "id": "30818d60-a3b4-51b0-8b3d-70e99d986f02"
       }
     ],
     "tenantId": "ee9b4337-1bfb-5079-9c8a-005478e005fb",

@@ -1539,7 +1539,7 @@
         },
         {
           "name": "برجريتزا + زنجر",
-          "sku": "DEMO-PAIR-0",
+          "sku": "COMBO-1",
           "model": "YemenCalendarRidge",
           "category": "UNDERPERFORMER",
           "daily": [
@@ -1567,7 +1567,7 @@
         },
         {
           "name": "بيتزا رانش + بروست قطعتين",
-          "sku": "DEMO-PAIR-1",
+          "sku": "COMBO-2",
           "model": "YemenCalendarRidge",
           "category": "UNDERPERFORMER",
           "daily": [
@@ -2581,7 +2581,7 @@
         },
         {
           "name": "نصف زربيان دجاج + نصف دجاج محمر تندوري",
-          "sku": "DEMO-PAIR-0",
+          "sku": "COMBO-1",
           "model": "YemenCalendarRidge",
           "category": "HIGH_TICKET_NICHE",
           "daily": [
@@ -2609,7 +2609,7 @@
         },
         {
           "name": "زربيان لحم + فتة بر",
-          "sku": "DEMO-PAIR-1",
+          "sku": "COMBO-2",
           "model": "YemenCalendarRidge",
           "category": "UNDERPERFORMER",
           "daily": [
@@ -3102,7 +3102,7 @@
       "insights": [
         {
           "name": "شاورما عربي كبير + شاورما عربي وسط",
-          "sku": "DEMO-PAIR-0",
+          "sku": "COMBO-1",
           "model": "YemenCalendarRidge",
           "category": "UNDERPERFORMER",
           "daily": [
@@ -3130,7 +3130,7 @@
         },
         {
           "name": "شاورما عربي كبير بالجبن + تورتيلا فاهيتا",
-          "sku": "DEMO-PAIR-1",
+          "sku": "COMBO-2",
           "model": "YemenCalendarRidge",
           "category": "UNDERPERFORMER",
           "daily": [

@@ -268,7 +268,7 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
     });
 
     const { unmount } = render_at("/catalog/promotions", client);
-    expect(await screen.findByText("عرض نهاية الأسبوع")).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: /عرض نهاية الأسبوع/ })).toBeInTheDocument();
     expect(screen.queryByText(/Baseline|Asia\/Aden|UTC/)).not.toBeInTheDocument();
     unmount();
 

@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/layout/page_header";
 import { AlertCircle, CheckCircle2, Percent, Plus, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { is_api_error } from "@/api/api_error";
 import type { PromoGuardrailPreviewResponse } from "@/api/api_types";
 import type { PromotionDiscountType } from "@/api/catalog_s5_types";
@@ -15,6 +16,7 @@ import { ModalDialog } from "@/components/ui/modal_dialog";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { use_auth } from "@/features/auth/auth_context";
 import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
 import {
   use_items_pricing_query,
@@ -22,6 +24,7 @@ import {
   use_promotions_query,
 } from "@/features/catalog/use_catalog_s5_queries";
 import { SYNC_STATUS_META } from "@/features/catalog/use_outbound_sync_queries";
+import { PromoImpactPanel } from "./promo_impact_panel";
 import { use_active_integrations_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
@@ -264,6 +267,8 @@ export function PromotionsPage() {
         )}
       </section>
 
+      <PromoImpact />
+
       <ModalDialog
         open={open}
         onOpenChange={setOpen}
@@ -412,6 +417,34 @@ export function PromotionsPage() {
           </div>
         </div>
       </ModalDialog>
+    </div>
+  );
+}
+
+/** The measured result of each offer, for one branch. Not for the cashier. */
+function PromoImpact() {
+  const { user } = use_auth();
+  const client = use_api_client();
+  const [selected, setSelected] = useState("");
+  const enabled = user?.role === "RESTAURANT_ADMIN" || user?.role === "BRANCH_SUPERVISOR";
+  const branches = useQuery({
+    queryKey: ["insight-branches", user?.tenant_id, user?.id, user?.role, user?.assigned_branch_ids],
+    queryFn: ({ signal }) => client.list_branches({ signal }),
+    enabled,
+  });
+  const active = branches.data?.filter(
+    (b) => b.is_active && (user?.role === "RESTAURANT_ADMIN" || user?.assigned_branch_ids?.includes(b.id)),
+  ) ?? [];
+  const branch = active.find((b) => b.id === selected) ?? active[0];
+  if (!enabled || !branch) return null;
+  return (
+    <div className="space-y-3">
+      {active.length > 1 ? (
+        <Select aria-label="فرع قياس العرض" wrapperClassName="w-44" className="h-9 text-xs" value={branch.id} onChange={(e) => setSelected(e.target.value)}>
+          {active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </Select>
+      ) : null}
+      <PromoImpactPanel key={branch.id} branchId={branch.id} />
     </div>
   );
 }

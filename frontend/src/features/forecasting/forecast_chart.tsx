@@ -114,7 +114,7 @@ export function ForecastChart({ points }: { readonly points: readonly ForecastCh
               <path d={band} fill="var(--color-action-accent)" opacity="0.2" />
             </>
           ) : null}
-          <path d={line(actual)} fill="none" stroke="var(--color-action-primary)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={line(actual)} pathLength={1} className="animate-ordura-draw" fill="none" stroke="var(--color-action-primary)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
           <path d={line(points.map((p, i) => [i, p.predicted] as const))} fill="none" stroke="var(--color-action-accent)" strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" />
           {ticks.map((i) => (
             <text key={i} x={x(i)} y={H - 8} textAnchor={i === points.length - 1 ? "end" : "middle"} fontSize="12" fill="var(--color-text-muted)">

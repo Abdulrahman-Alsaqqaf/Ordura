@@ -448,6 +448,21 @@
   background: var(--color-bg-subtle);
 }
 
+/* Forecast: the picked day, and the dishes to prepare for it. */
+.forecast-dishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 1.25rem 1rem;
+}
+
+.forecast-bar {
+  transform-origin: right;
+}
+
+.forecast-day-button:hover {
+  background: color-mix(in srgb, var(--color-action-primary) 5%, transparent);
+}
+
 /* Decision centre: one mark for each order, dish or update. */
 .decision-units {
   display: grid;
@@ -705,6 +720,20 @@
     transition: transform 140ms ease-out;
   }
 
+  .forecast-pick {
+    transition: transform 320ms var(--primitive-ease-standard);
+  }
+
+  .forecast-dot {
+    transition: r 240ms var(--primitive-ease-standard), fill 240ms;
+  }
+
+  .forecast-bar {
+    animation: ordura-grow 650ms var(--primitive-ease-standard) backwards;
+    transition: width 500ms var(--primitive-ease-standard);
+  }
+
+  .forecast-dishes li,
   .top-dishes li {
     animation: ordura-scale-in 260ms var(--primitive-ease-standard) backwards;
   }

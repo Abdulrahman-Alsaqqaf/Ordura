@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Lock, Percent, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { is_api_error } from "@/api/api_error";
 import { use_api_client } from "@/app/api_client_context";
-import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,14 +17,7 @@ export interface PromoImpactPanelProps {
   readonly isDemoMode?: boolean;
 }
 
-/**
- * Lazy 5th tab inside **Forecast & Performance** (`/forecasting` & `/analytics`):
- * **«أثر العروض»** (`IE-PRO-005`, `Slice M3`).
- * - Compares actual `HANDED_TO_COURIER` performance against the immutable
- *   `Frozen Pre-Promo Baseline` stored in `promotion_baseline_snapshots`.
- * - Strictly non-causal disclosure (estimated uplift, NO A/B testing).
- * - Isolated error handling mentioning `Migration 017` if unapplied.
- */
+/** What an offer changed, next to the usual weeks before it. An estimate, never a proven cause. */
 function format_impact_disclaimer(text: string): string {
   return text.includes("بلا اختبارات A/B")
     ? "تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا."
@@ -72,14 +64,14 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
       setBanner({
         tone: "success",
         text: snap.already_frozen
-          ? "لقطة خط الأساس مجمّدة مسبقًا ولا يُعاد حسابها أو تعديلها."
-          : "تم تجميد لقطة التوقع الأساسي قبل العرض بنجاح وحفظها بشكل غير قابل للتعديل.",
+          ? "معدل ما قبل العرض محفوظ من قبل، ولا يتغير."
+          : "حُفظ معدل ما قبل العرض، وسنقارن به.",
       });
     },
     onError: (err) => {
       setBanner({
         tone: "error",
-        text: is_api_error(err) ? err.detail || "تعذّر تجميد لقطة خط الأساس." : "تعذّر تجميد لقطة خط الأساس.",
+        text: is_api_error(err) ? err.detail || "تعذّر حفظ معدل ما قبل العرض." : "تعذّر حفظ معدل ما قبل العرض.",
       });
     },
   });
@@ -103,20 +95,13 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
     );
   }
 
-  if (promos.length === 0) {
-    return (
-      <EmptyState
-        icon={<Percent className="h-6 w-6" aria-hidden="true" />}
-        title="لا توجد عروض مسجّلة لقياس أثرها"
-        description="أنشئ عرضًا من شاشة العروض ثم جمّد لقطة التوقع الأساسي قبل بدء الحملة."
-      />
-    );
-  }
+  if (promos.length === 0) return null;
 
   const impact = impactQuery.data;
 
   return (
-    <div className="space-y-4" data-testid="promo-impact-panel">
+    <section className="space-y-4" data-testid="promo-impact-panel">
+      <h2 className="m-0 text-base font-bold">ماذا غيّر العرض؟</h2>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -182,7 +167,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
               <div className="space-y-1">
                 <CardTitle className="text-base">{impact.promotion_title_ar}</CardTitle>
                 <CardDescription className="text-xs">
-                  نافذة العرض: {format_datetime_ar(impact.campaign_starts_at)} ←{" "}
+                  من {format_datetime_ar(impact.campaign_starts_at)} إلى{" "}
                   {format_datetime_ar(impact.campaign_ends_at)}
                   {impact.is_campaign_ongoing ? " (جارية، أرقام جزئية)" : ""}
                 </CardDescription>
@@ -198,10 +183,10 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                 dot
               >
                 {impact.baseline_status === "OK"
-                  ? "لقطة مجمّدة صالحة"
+                  ? "المقارنة جاهزة"
                   : impact.baseline_status === "INSUFFICIENT_DATA"
                     ? "بيانات غير كافية"
-                    : "لم تُجمّد اللقطة بعد"}
+                    : "لم تبدأ المقارنة"}
               </Badge>
             </div>
           </CardHeader>
@@ -216,7 +201,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
             {impact.baseline_status === "BASELINE_NOT_FROZEN" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] p-3">
                 <p className="m-0 text-[var(--color-text-secondary)]">
-                  لم تُحفظ قراءة ما قبل العرض بعد للمقارنة.
+                  احفظ معدل المبيعات قبل العرض لنقارن به.
                 </p>
                 {isAdmin ? (
                   <Button
@@ -227,7 +212,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     onClick={() => freezeMutation.mutate()}
                   >
                     {!freezeMutation.isPending ? <Lock className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                    تجميد لقطة خط الأساس قبل العرض
+                    احفظ المعدل
                   </Button>
                 ) : null}
               </div>
@@ -235,7 +220,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] p-3">
-                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الطلبات (الفعلي مقابل المجمّد)</p>
+                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الطلبات، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_orders_handed_over ?? 0} /{" "}
                       {impact.baseline_snapshot?.baseline_orders_expected ?? "0.000"}
@@ -246,7 +231,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     </p>
                   </div>
                   <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] p-3">
-                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الإيراد (ر.ي دون رسوم التوصيل)</p>
+                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">المبيعات بالريال، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_revenue_yer ?? "0.000"} /{" "}
                       {impact.baseline_snapshot?.baseline_revenue_yer_expected ?? "0.000"}
@@ -257,7 +242,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     </p>
                   </div>
                   <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] p-3">
-                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الوحدات المباعة</p>
+                    <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الوحدات المباعة، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_units_sold ?? 0} /{" "}
                       {impact.baseline_snapshot?.baseline_units_expected ?? "0.000"}
@@ -273,8 +258,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
                     <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                      لقطة غير قابلة للتعديل، النموذج:{" "}
-                      <bdi dir="ltr">{impact.baseline_snapshot.baseline_model}</bdi>، تجمّدت في{" "}
+                      حُفظ المعدل السابق في{" "}
                       {format_datetime_ar(impact.baseline_snapshot.frozen_at)}
                     </span>
                   </div>
@@ -290,6 +274,6 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
           </CardContent>
         </Card>
       ) : null}
-    </div>
+    </section>
   );
 }

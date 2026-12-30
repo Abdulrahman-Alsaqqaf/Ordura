@@ -113,7 +113,7 @@ function resolve_header_breadcrumb(pathname: string): {
   if (pathname === "/catalog/promotions") return { group: "القائمة والأسعار", page: "العروض" };
   if (pathname === "/catalog/sync") return { group: "القائمة والأسعار", page: "حالة المزامنة" };
   if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الشركاء" };
-  if (pathname === "/forecasting" || pathname === "/analytics") {
+  if (pathname.startsWith("/forecasting")) {
     return { group: "التحليلات", page: "التوقعات والأداء" };
   }
   if (pathname === "/branches") return { group: "المالية والإدارة", page: "الفروع" };
@@ -128,9 +128,6 @@ function is_item_route_active(pathname: string, itemTo: string): boolean {
   }
   if (itemTo === "/branches") {
     return pathname === "/branches" || pathname === "/integrations";
-  }
-  if (itemTo === "/forecasting") {
-    return pathname === "/forecasting" || pathname === "/analytics";
   }
   return pathname === itemTo || (itemTo !== "/" && pathname.startsWith(`${itemTo}/`));
 }
@@ -282,7 +279,7 @@ export function AppShell() {
             end={item.end}
             aria-label={isCompactRail ? item.labelAr : undefined}
             aria-current={active ? "page" : undefined}
-            // A page opened from a sibling link (e.g. /analytics) is not an exact match for NavLink.
+            // A page opened from a sibling link (e.g. /catalog/mappings) is not an exact match for NavLink.
             data-active-link={active || undefined}
             className={cn(
               "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-sm font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-rail-bg)]",

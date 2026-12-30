@@ -86,6 +86,10 @@ from backend.app.services.unit_economics_service import (
     UnitEconomicsService,
     default_unit_economics_service,
 )
+from backend.app.services.promo_intelligence_service import (
+    PromoIntelligenceService,
+    default_promo_intelligence_service,
+)
 
 INSUFFICIENT_DATA_AR = "لا توجد بيانات كافية"
 ALLOWED_READ_ROLES: frozenset[str] = frozenset({"RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"})
@@ -272,6 +276,8 @@ def _to_item_dto(
     target_route = str(payload.get("target_route") or "/forecasting")
     created_utc = _ensure_utc(row.created_at) if row.created_at is not None else now
     age_hours = max(0.0, round((now - created_utc).total_seconds() / 3600.0, 1))
+    sup_partners = payload.get("supported_partners")
+    unsup_partners = payload.get("unsupported_partners")
     return ActionFeedItemDTO(
         id=row.id,
         branch_id=row.branch_id,
@@ -298,6 +304,17 @@ def _to_item_dto(
         created_at=created_utc,
         updated_at=_ensure_utc(row.updated_at) if row.updated_at is not None else created_utc,
         last_acted_at=row.last_acted_at,
+        engine_type=str(payload["engine_type"]) if payload.get("engine_type") else None,
+        guardrail_status=str(payload["guardrail_status"]) if payload.get("guardrail_status") else None,
+        rule_code=str(payload["rule_code"]) if payload.get("rule_code") else None,
+        suggested_discount_pct=(
+            str(payload["suggested_discount_value"])
+            if payload.get("suggested_discount_value") is not None
+            else None
+        ),
+        supported_partners=[str(x) for x in sup_partners] if isinstance(sup_partners, list) else None,
+        unsupported_partners=[str(x) for x in unsup_partners] if isinstance(unsup_partners, list) else None,
+        requires_human_approval=bool(payload.get("requires_human_approval", True)),
     )
 
 
@@ -311,11 +328,13 @@ class ActionFeedService:
         unit_economics: UnitEconomicsService = default_unit_economics_service,
         mapping_health: CatalogMappingHealthService = default_catalog_mapping_health_service,
         daypart_service: DaypartForecastService = default_daypart_forecast_service,
+        promo_intelligence: PromoIntelligenceService = default_promo_intelligence_service,
     ) -> None:
         self._store = decision_store
         self._ue = unit_economics
         self._mh = mapping_health
         self._dp = daypart_service
+        self._promo = promo_intelligence
 
     async def _assert_branch_access(
         self,
@@ -851,6 +870,12 @@ class ActionFeedService:
                         },
                     )
                 )
+
+        # (f) Rules-First v1 promotional recommendations guarded by Margin Guardrail & Capability Matrix (M3)
+        promo_signals = await self._promo.build_rules_first_promo_signals(
+            db, principal=principal, branch_id=branch_id, now=now_utc
+        )
+        signals.extend(promo_signals)
 
         # Upsert all signals through DecisionStoreService (enforces Feedback Cooldown 14-30d)
         suppressed_count = 0

@@ -89,6 +89,14 @@ class ActionFeedItemDTO(BaseModel):
     created_at: datetime
     updated_at: datetime
     last_acted_at: Optional[datetime] = None
+    # M3 optional read-only promo recommendation metadata (zero PII, zero auto-mutation)
+    engine_type: Optional[str] = None
+    guardrail_status: Optional[str] = None
+    rule_code: Optional[str] = None
+    suggested_discount_pct: Optional[str] = None
+    supported_partners: Optional[list[str]] = None
+    unsupported_partners: Optional[list[str]] = None
+    requires_human_approval: bool = True
 
     @field_serializer("priority_score")
     def _ser_score(self, v: Decimal) -> str:

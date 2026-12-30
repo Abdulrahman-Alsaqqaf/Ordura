@@ -251,9 +251,31 @@
             ],
             "title": "Dismiss Reason"
           },
+          "engine_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Type"
+          },
           "expected_impact_ar": {
             "title": "Expected Impact Ar",
             "type": "string"
+          },
+          "guardrail_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail Status"
           },
           "id": {
             "format": "uuid",
@@ -292,6 +314,22 @@
             "title": "Reason Ar",
             "type": "string"
           },
+          "requires_human_approval": {
+            "default": true,
+            "title": "Requires Human Approval",
+            "type": "boolean"
+          },
+          "rule_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Code"
+          },
           "snoozed_until": {
             "anyOf": [
               {
@@ -321,9 +359,34 @@
             "title": "Status",
             "type": "string"
           },
+          "suggested_discount_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Discount Pct"
+          },
           "summary_ar": {
             "title": "Summary Ar",
             "type": "string"
+          },
+          "supported_partners": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supported Partners"
           },
           "target_entity_id": {
             "anyOf": [
@@ -355,6 +418,20 @@
           "title_ar": {
             "title": "Title Ar",
             "type": "string"
+          },
+          "unsupported_partners": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unsupported Partners"
           },
           "updated_at": {
             "format": "date-time",
@@ -1937,6 +2014,45 @@
         "title": "CurrentUserResponse",
         "type": "object"
       },
+      "DailyBaselinePointDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "date_local": {
+            "title": "Date Local",
+            "type": "string"
+          },
+          "expected_orders": {
+            "title": "Expected Orders",
+            "type": "string"
+          },
+          "expected_revenue_yer": {
+            "title": "Expected Revenue Yer",
+            "type": "string"
+          },
+          "expected_units": {
+            "title": "Expected Units",
+            "type": "string"
+          },
+          "sample_days": {
+            "title": "Sample Days",
+            "type": "integer"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date_local",
+          "weekday",
+          "expected_orders",
+          "expected_revenue_yer",
+          "expected_units",
+          "sample_days"
+        ],
+        "title": "DailyBaselinePointDTO",
+        "type": "object"
+      },
       "DatabaseHealth": {
         "properties": {
           "connected": {
@@ -2684,6 +2800,197 @@
           "confidence_level"
         ],
         "title": "ForecastEvaluationSummaryDTO",
+        "type": "object"
+      },
+      "FreezeBaselineRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "integration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integration Id"
+          },
+          "menu_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Menu Item Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "branch_id"
+        ],
+        "title": "FreezeBaselineRequest",
+        "type": "object"
+      },
+      "FrozenBaselineSnapshotDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "already_frozen": {
+            "default": false,
+            "title": "Already Frozen",
+            "type": "boolean"
+          },
+          "baseline_model": {
+            "title": "Baseline Model",
+            "type": "string"
+          },
+          "baseline_orders_expected": {
+            "title": "Baseline Orders Expected",
+            "type": "string"
+          },
+          "baseline_revenue_yer_expected": {
+            "title": "Baseline Revenue Yer Expected",
+            "type": "string"
+          },
+          "baseline_units_expected": {
+            "title": "Baseline Units Expected",
+            "type": "string"
+          },
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "campaign_ends_at": {
+            "format": "date-time",
+            "title": "Campaign Ends At",
+            "type": "string"
+          },
+          "campaign_starts_at": {
+            "format": "date-time",
+            "title": "Campaign Starts At",
+            "type": "string"
+          },
+          "confidence_status": {
+            "enum": [
+              "OK",
+              "INSUFFICIENT_DATA"
+            ],
+            "title": "Confidence Status",
+            "type": "string"
+          },
+          "daily_baseline": {
+            "items": {
+              "$ref": "#/components/schemas/DailyBaselinePointDTO"
+            },
+            "title": "Daily Baseline",
+            "type": "array"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "frozen_at": {
+            "format": "date-time",
+            "title": "Frozen At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "integration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integration Id"
+          },
+          "menu_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Menu Item Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "prior_weeks_reference": {
+            "additionalProperties": true,
+            "title": "Prior Weeks Reference",
+            "type": "object"
+          },
+          "promotion_id": {
+            "format": "uuid",
+            "title": "Promotion Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "promotion_id",
+          "baseline_model",
+          "campaign_starts_at",
+          "campaign_ends_at",
+          "frozen_at",
+          "baseline_orders_expected",
+          "baseline_revenue_yer_expected",
+          "baseline_units_expected",
+          "prior_weeks_reference",
+          "daily_baseline",
+          "confidence_status"
+        ],
+        "title": "FrozenBaselineSnapshotDTO",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -5967,6 +6274,51 @@
         "title": "PartnerMappingUpdateRequest",
         "type": "object"
       },
+      "PartnerPromoCapabilityDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "capability_supported": {
+            "title": "Capability Supported",
+            "type": "boolean"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "promotions_mode": {
+            "title": "Promotions Mode",
+            "type": "string"
+          },
+          "reason_ar": {
+            "title": "Reason Ar",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "supports_scheduled_promos": {
+            "title": "Supports Scheduled Promos",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "integration_id",
+          "source_code",
+          "source_name",
+          "promotions_mode",
+          "supports_scheduled_promos",
+          "capability_supported",
+          "reason_ar"
+        ],
+        "title": "PartnerPromoCapabilityDTO",
+        "type": "object"
+      },
       "PartnerScorecardRowDTO": {
         "additionalProperties": false,
         "properties": {
@@ -6372,6 +6724,355 @@
         "title": "PriceOverrideSuggestionDTO",
         "type": "object"
       },
+      "PromoGuardrailLineDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "allocated_commission_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocated Commission Yer"
+          },
+          "canonical_name_ar": {
+            "title": "Canonical Name Ar",
+            "type": "string"
+          },
+          "capability_supported": {
+            "title": "Capability Supported",
+            "type": "boolean"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "commission_source": {
+            "title": "Commission Source",
+            "type": "string"
+          },
+          "cost_source": {
+            "title": "Cost Source",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "discount_amount_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Amount Yer"
+          },
+          "discounted_price_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discounted Price Yer"
+          },
+          "effective_price_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Price Yer"
+          },
+          "estimated_cost_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Yer"
+          },
+          "guardrail_status": {
+            "enum": [
+              "MARGIN_SAFE",
+              "BLOCKED_NEGATIVE_MARGIN",
+              "REVIEW_REQUIRED_MISSING_DATA"
+            ],
+            "title": "Guardrail Status",
+            "type": "string"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "internal_sku": {
+            "title": "Internal Sku",
+            "type": "string"
+          },
+          "menu_item_id": {
+            "format": "uuid",
+            "title": "Menu Item Id",
+            "type": "string"
+          },
+          "missing_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Inputs",
+            "type": "array"
+          },
+          "post_discount_contribution_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Discount Contribution Yer"
+          },
+          "post_discount_margin_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Discount Margin Pct"
+          },
+          "reason_ar": {
+            "title": "Reason Ar",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "menu_item_id",
+          "internal_sku",
+          "canonical_name_ar",
+          "integration_id",
+          "source_code",
+          "source_name",
+          "currency",
+          "effective_price_yer",
+          "discount_amount_yer",
+          "discounted_price_yer",
+          "cost_source",
+          "commission_source",
+          "guardrail_status",
+          "capability_supported",
+          "missing_inputs",
+          "reason_ar"
+        ],
+        "title": "PromoGuardrailLineDTO",
+        "type": "object"
+      },
+      "PromoGuardrailPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "YER",
+            "title": "Currency"
+          },
+          "discount_type": {
+            "enum": [
+              "PERCENTAGE",
+              "FIXED_AMOUNT"
+            ],
+            "title": "Discount Type",
+            "type": "string"
+          },
+          "discount_value": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Discount Value"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "integration_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Integration Ids",
+            "type": "array"
+          },
+          "item_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "discount_type",
+          "discount_value",
+          "item_ids",
+          "integration_ids"
+        ],
+        "title": "PromoGuardrailPreviewRequest",
+        "type": "object"
+      },
+      "PromoGuardrailPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_count": {
+            "title": "Blocked Count",
+            "type": "integer"
+          },
+          "conservative_assumption_ar": {
+            "default": "يُعامل الخصم تحفظيًا كأنه على حساب المطعم لغرض حاجز أمان الهامش فقط، دون تعديل عقد التسوية أو حسم الجهة المتحملة للخصم تجاريًا.",
+            "title": "Conservative Assumption Ar",
+            "type": "string"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "guardrail_status": {
+            "enum": [
+              "MARGIN_SAFE",
+              "BLOCKED_NEGATIVE_MARGIN",
+              "REVIEW_REQUIRED_MISSING_DATA"
+            ],
+            "title": "Guardrail Status",
+            "type": "string"
+          },
+          "has_unsupported_partner": {
+            "title": "Has Unsupported Partner",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PromoGuardrailLineDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "partner_capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerPromoCapabilityDTO"
+            },
+            "title": "Partner Capabilities",
+            "type": "array"
+          },
+          "requires_human_approval": {
+            "default": true,
+            "title": "Requires Human Approval",
+            "type": "boolean"
+          },
+          "review_required_count": {
+            "title": "Review Required Count",
+            "type": "integer"
+          },
+          "safe_count": {
+            "title": "Safe Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "guardrail_status",
+          "has_unsupported_partner",
+          "safe_count",
+          "blocked_count",
+          "review_required_count",
+          "partner_capabilities",
+          "items",
+          "evaluated_at"
+        ],
+        "title": "PromoGuardrailPreviewResponse",
+        "type": "object"
+      },
       "PromotionDTO": {
         "additionalProperties": false,
         "properties": {
@@ -6502,6 +7203,211 @@
           "updated_at"
         ],
         "title": "PromotionDTO",
+        "type": "object"
+      },
+      "PromotionImpactResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_orders_handed_over": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Orders Handed Over"
+          },
+          "actual_revenue_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Revenue Yer"
+          },
+          "actual_units_sold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Units Sold"
+          },
+          "baseline_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrozenBaselineSnapshotDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline_status": {
+            "enum": [
+              "OK",
+              "INSUFFICIENT_DATA",
+              "BASELINE_NOT_FROZEN"
+            ],
+            "title": "Baseline Status",
+            "type": "string"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "campaign_ends_at": {
+            "format": "date-time",
+            "title": "Campaign Ends At",
+            "type": "string"
+          },
+          "campaign_starts_at": {
+            "format": "date-time",
+            "title": "Campaign Starts At",
+            "type": "string"
+          },
+          "causal_disclaimer_ar": {
+            "default": "زيادة مقدرة وليست أثرًا سببيًا مؤكدًا (بلا اختبارات A/B)؛ تعتمد المقارنة على لقطة التوقع الأساسي المجمّدة قبل العرض.",
+            "title": "Causal Disclaimer Ar",
+            "type": "string"
+          },
+          "comparison_through_utc": {
+            "format": "date-time",
+            "title": "Comparison Through Utc",
+            "type": "string"
+          },
+          "estimated_orders_uplift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Orders Uplift"
+          },
+          "estimated_orders_uplift_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Orders Uplift Pct"
+          },
+          "estimated_revenue_uplift_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Revenue Uplift Pct"
+          },
+          "estimated_revenue_uplift_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Revenue Uplift Yer"
+          },
+          "estimated_units_uplift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Units Uplift"
+          },
+          "estimated_units_uplift_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Units Uplift Pct"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "is_campaign_ongoing": {
+            "title": "Is Campaign Ongoing",
+            "type": "boolean"
+          },
+          "limitations_ar": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations Ar",
+            "type": "array"
+          },
+          "prior_weeks_comparison": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Weeks Comparison"
+          },
+          "promotion_id": {
+            "format": "uuid",
+            "title": "Promotion Id",
+            "type": "string"
+          },
+          "promotion_title_ar": {
+            "title": "Promotion Title Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "promotion_id",
+          "promotion_title_ar",
+          "baseline_status",
+          "limitations_ar",
+          "campaign_starts_at",
+          "campaign_ends_at",
+          "comparison_through_utc",
+          "is_campaign_ongoing",
+          "evaluated_at"
+        ],
+        "title": "PromotionImpactResponse",
         "type": "object"
       },
       "ReceiptResponse": {
@@ -12224,6 +13130,61 @@
         ]
       }
     },
+    "/api/v1/promotions/guardrail-preview": {
+      "post": {
+        "operationId": "preview_promotion_guardrail_api_v1_promotions_guardrail_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoGuardrailPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoGuardrailPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch."
+          },
+          "404": {
+            "description": "Referenced items or integrations not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview conservative margin guardrail and partner capability matrix before creating a promotion",
+        "tags": [
+          "Promotions Intelligence"
+        ]
+      }
+    },
     "/api/v1/promotions/{promotion_id}": {
       "patch": {
         "operationId": "update_promotion_api_v1_promotions__promotion_id__patch",
@@ -12279,6 +13240,147 @@
         "summary": "Update Promotion",
         "tags": [
           "Promotions"
+        ]
+      }
+    },
+    "/api/v1/promotions/{promotion_id}/freeze-baseline": {
+      "post": {
+        "operationId": "freeze_promotion_baseline_api_v1_promotions__promotion_id__freeze_baseline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "promotion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Promotion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreezeBaselineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrozenBaselineSnapshotDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (requires RESTAURANT_ADMIN)."
+          },
+          "404": {
+            "description": "Promotion not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Capture immutable Frozen Pre-Promo Baseline snapshot (idempotent, RESTAURANT_ADMIN only)",
+        "tags": [
+          "Promotions Intelligence"
+        ]
+      }
+    },
+    "/api/v1/promotions/{promotion_id}/impact": {
+      "get": {
+        "operationId": "get_promotion_impact_api_v1_promotions__promotion_id__impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "promotion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Promotion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Branch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionImpactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch."
+          },
+          "404": {
+            "description": "Promotion not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Evaluate estimated campaign impact (Actual vs Frozen Pre-Promo Baseline, non-causal)",
+        "tags": [
+          "Promotions Intelligence"
         ]
       }
     },

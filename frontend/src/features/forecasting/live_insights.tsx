@@ -21,12 +21,16 @@ import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel"
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
 
+const PromoImpactPanel = lazy(() =>
+  import("@/features/forecasting/promo_impact_panel").then((m) => ({ default: m.PromoImpactPanel })),
+);
+
 const labels: Record<string, string> = {
   STAR: "رائج وعالي القيمة", TRAFFIC_DRIVER: "كثير الطلب", HIGH_TICKET_NICHE: "مرتفع القيمة وأقل طلبًا",
   UNDERPERFORMER: "منخفض الأداء", INSUFFICIENT_DATA: "بيانات غير كافية",
 };
 
-type InsightsTabId = "forecast" | "dayparts" | "scorecard" | "mapping";
+type InsightsTabId = "forecast" | "dayparts" | "scorecard" | "mapping" | "promo_impact";
 
 const TrainingHistory = lazy(() => import("./forecast_page").then(m => ({ default: m.ForecastPage })));
 
@@ -105,6 +109,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     { id: "dayparts", label: "فترات العمل والقنوات" },
     { id: "scorecard", label: "أداء الشركاء والمستحقات" },
     { id: "mapping", label: "صحة ربط الكتالوج" },
+    { id: "promo_impact", label: "أثر العروض" },
   ];
 
   return <div className="space-y-4">
@@ -185,6 +190,10 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
       <PartnerScorecardPanel branchId={branch.id} includeTraining={combinedRequested} />
     ) : activeTab === "mapping" ? (
       <MappingHealthPanel branchId={branch.id} />
+    ) : activeTab === "promo_impact" ? (
+      <Suspense fallback={<p role="status">جارٍ تحميل أثر العروض…</p>}>
+        <PromoImpactPanel branchId={branch.id} />
+      </Suspense>
     ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
       <ForecastQualityCard
         evaluation={data.evaluation}

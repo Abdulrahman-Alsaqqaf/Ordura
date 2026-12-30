@@ -13,6 +13,8 @@ import type {
   CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
   ForecastEvaluationSummaryDTO,
+  FreezeBaselineRequest,
+  FrozenBaselineSnapshotDTO,
   HealthResponse,
   ItemUnitEconomicsDTO,
   LoginRequest,
@@ -31,6 +33,9 @@ import type {
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
+  PromoGuardrailPreviewRequest,
+  PromoGuardrailPreviewResponse,
+  PromotionImpactResponse,
   TokenResponse,
   TrustedStoreDTO,
   UnitEconomicsOverviewResponse,
@@ -165,6 +170,18 @@ export interface OrduraApiClient {
     decisionId: string,
     payload: ActOnDecisionRequest,
   ): Promise<ActOnDecisionResponse>;
+  preview_promo_guardrail?(
+    payload: PromoGuardrailPreviewRequest,
+  ): Promise<PromoGuardrailPreviewResponse>;
+  freeze_promo_baseline?(
+    promotionId: string,
+    payload: FreezeBaselineRequest,
+  ): Promise<FrozenBaselineSnapshotDTO>;
+  get_promo_impact?(
+    promotionId: string,
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<PromotionImpactResponse>;
   get_unit_economics_overview?(
     params?: UnitEconomicsQueryParams,
     options?: RequestControlOptions,

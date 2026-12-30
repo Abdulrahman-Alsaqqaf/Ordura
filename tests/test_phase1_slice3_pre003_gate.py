@@ -339,9 +339,10 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
         "decision_items",
         "decision_audit_events",
     }
-    assert registered_tables - rev_014_expected_tables == rev_016_added_tables
-    assert registered_tables == (rev_014_expected_tables | rev_016_added_tables)
-    assert len(registered_tables) == 49
+    rev_017_added_tables = {"promotion_baseline_snapshots"}
+    assert registered_tables - rev_014_expected_tables == (rev_016_added_tables | rev_017_added_tables)
+    assert registered_tables == (rev_014_expected_tables | rev_016_added_tables | rev_017_added_tables)
+    assert len(registered_tables) == 50
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18

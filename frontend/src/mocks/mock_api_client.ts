@@ -22,6 +22,8 @@ import type {
   CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
   DecisionAuditEventDTO,
+  FreezeBaselineRequest,
+  FrozenBaselineSnapshotDTO,
   HealthResponse,
   ItemPartnerContributionDTO,
   ItemUnitEconomicsDTO,
@@ -43,6 +45,10 @@ import type {
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
   PriceOverrideSuggestionDTO,
+  PromoGuardrailLineDTO,
+  PromoGuardrailPreviewRequest,
+  PromoGuardrailPreviewResponse,
+  PromotionImpactResponse,
   TokenResponse,
   TrustedStoreDTO,
   UnitEconomicsOverviewResponse,
@@ -2545,14 +2551,71 @@ export class MockApiClient implements OrduraApiClient {
     return { menu_item_id: menuItemId, base_price: "0.000", currency: "YER", force_override: p.force_override, applied_count: 0, skipped_locked_count: 0, skipped_unmapped_count: 0, dry_run: false, targets: [] };
   }
   async list_catalog_audit_events(): Promise<readonly CatalogAuditEventDTO[]> { return []; }
-  async list_promotions(): Promise<readonly PromotionDTO[]> { return []; }
+  private mockPromotions: Array<PromotionDTO & { tenantId: string }> = [];
+
+  async list_promotions(): Promise<readonly PromotionDTO[]> {
+    const user = this.require_restaurant_user("/api/v1/promotions");
+    return clone_value(
+      this.mockPromotions
+        .filter((p) => p.tenantId === user.tenant_id)
+        .map(({ tenantId: _t, ...dto }) => dto),
+    );
+  }
   async create_promotion(p: CreatePromotionRequest): Promise<PromotionDTO> {
+    const user = this.require_restaurant_user("/api/v1/promotions");
     const now = new Date().toISOString();
-    return { id: `promo-${Date.now()}`, title_ar: p.title_ar, title_en: p.title_en ?? null, description_ar: p.description_ar ?? null, discount_type: p.discount_type, discount_value: p.discount_value, currency: p.currency ?? null, starts_at: p.starts_at, ends_at: p.ends_at, is_active: p.is_active ?? true, version: 1, item_ids: p.item_ids, integration_ids: p.integration_ids, sync_status: "LOCAL_SAVED", created_at: now, updated_at: now };
+    const dto: PromotionDTO = {
+      id: `promo-${Date.now()}-${this.mockPromotions.length}`,
+      title_ar: p.title_ar,
+      title_en: p.title_en ?? null,
+      description_ar: p.description_ar ?? null,
+      discount_type: p.discount_type,
+      discount_value: p.discount_value,
+      currency: p.currency ?? null,
+      starts_at: p.starts_at,
+      ends_at: p.ends_at,
+      is_active: p.is_active ?? true,
+      version: 1,
+      item_ids: p.item_ids,
+      integration_ids: p.integration_ids,
+      sync_status: "LOCAL_SAVED",
+      created_at: now,
+      updated_at: now,
+    };
+    if (user.tenant_id) {
+      this.mockPromotions.unshift({ tenantId: user.tenant_id, ...dto });
+    }
+    return clone_value(dto);
   }
   async update_promotion(id: string, p: UpdatePromotionRequest): Promise<PromotionDTO> {
+    const user = this.require_restaurant_user(`/api/v1/promotions/${id}`);
     const now = new Date().toISOString();
-    return { id, title_ar: p.title_ar ?? "عرض", title_en: p.title_en ?? null, description_ar: p.description_ar ?? null, discount_type: p.discount_type ?? "PERCENTAGE", discount_value: p.discount_value ?? "10.000", currency: p.currency ?? null, starts_at: p.starts_at ?? now, ends_at: p.ends_at ?? now, is_active: p.is_active ?? true, version: 2, item_ids: p.item_ids ?? [], integration_ids: p.integration_ids ?? [], sync_status: "LOCAL_SAVED", created_at: now, updated_at: now };
+    const existingIdx = this.mockPromotions.findIndex(
+      (r) => r.tenantId === user.tenant_id && r.id === id,
+    );
+    const prev = existingIdx >= 0 ? this.mockPromotions[existingIdx] : undefined;
+    const dto: PromotionDTO = {
+      id,
+      title_ar: p.title_ar ?? prev?.title_ar ?? "عرض",
+      title_en: p.title_en ?? prev?.title_en ?? null,
+      description_ar: p.description_ar ?? prev?.description_ar ?? null,
+      discount_type: p.discount_type ?? prev?.discount_type ?? "PERCENTAGE",
+      discount_value: p.discount_value ?? prev?.discount_value ?? "10.000",
+      currency: p.currency ?? prev?.currency ?? null,
+      starts_at: p.starts_at ?? prev?.starts_at ?? now,
+      ends_at: p.ends_at ?? prev?.ends_at ?? now,
+      is_active: p.is_active ?? prev?.is_active ?? true,
+      version: (prev?.version ?? 1) + 1,
+      item_ids: p.item_ids ?? prev?.item_ids ?? [],
+      integration_ids: p.integration_ids ?? prev?.integration_ids ?? [],
+      sync_status: "LOCAL_SAVED",
+      created_at: prev?.created_at ?? now,
+      updated_at: now,
+    };
+    if (existingIdx >= 0 && user.tenant_id) {
+      this.mockPromotions[existingIdx] = { tenantId: user.tenant_id, ...dto };
+    }
+    return clone_value(dto);
   }
   async list_users(): Promise<readonly UserSummaryDTO[]> { return []; }
   async create_user(p: CreateUserRequest): Promise<UserSummaryDTO> {
@@ -3458,7 +3521,11 @@ export class MockApiClient implements OrduraApiClient {
       role === "RESTAURANT_ADMIN"
         ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
         : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
-    const baseItems: Array<Omit<ActionFeedItemDTO, "branch_id" | "allowed_actions" | "created_at" | "updated_at">> = [
+    const baseItems: Array<
+      Omit<ActionFeedItemDTO, "branch_id" | "allowed_actions" | "created_at" | "updated_at" | "requires_human_approval"> & {
+        requires_human_approval?: boolean;
+      }
+    > = [
       {
         id: `d1000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "NEGATIVE_MARGIN",
@@ -3551,6 +3618,36 @@ export class MockApiClient implements OrduraApiClient {
         age_hours: 0.5,
         last_acted_at: null,
       },
+      {
+        id: `d5000000-0000-4000-8000-${branchId.slice(-12)}`,
+        decision_type: "PROMO_RECOMMENDATION",
+        source_type: "RULES_FIRST_V1",
+        status: "PENDING",
+        priority_score: "73.50",
+        title_ar: "توصية عرض (RULES_FIRST_V1): صنف تراجع طلبه",
+        summary_ar: "توصية عرض ترويجي تجريبي 10% [قواعد تشغيلية Rules-First — وليست ML؛ تتطلب موافقة بشرية قبل النشر.]",
+        reason_ar: "اجتاز الصنف حاجز الهامش التحفظي لدى وصّلي؛ لا يُنشر أي عرض تلقائيًا.",
+        expected_impact_ar: "مراجعة العرض يدويًا وتجميد لقطة خط الأساس قبل الإطلاق.",
+        target_route: "/catalog/promotions",
+        target_entity_type: "MENU_ITEM",
+        target_entity_id: null,
+        integration_id: null,
+        data_freshness_at: nowIso,
+        dismiss_reason: null,
+        dismiss_note: null,
+        cooldown_days: null,
+        cooldown_until: null,
+        snoozed_until: null,
+        age_hours: 1.5,
+        last_acted_at: null,
+        engine_type: "RULES_FIRST_V1",
+        guardrail_status: "MARGIN_SAFE",
+        rule_code: "R1_DECLINING_RECOVERY_PROMO",
+        suggested_discount_pct: "10.000",
+        supported_partners: ["وصّلي"],
+        unsupported_partners: ["لقمة"],
+        requires_human_approval: true,
+      },
     ];
     for (const item of baseItems) {
       this.mockDecisionItems.set(`${prefix}${item.id}`, {
@@ -3560,6 +3657,7 @@ export class MockApiClient implements OrduraApiClient {
         created_at: nowIso,
         updated_at: nowIso,
         ...item,
+        requires_human_approval: item.requires_human_approval ?? true,
       });
     }
   }
@@ -3762,5 +3860,313 @@ export class MockApiClient implements OrduraApiClient {
     this.mockDecisionAudit.set(decisionId, trail);
     const { tenantId: _t, ...itemDto } = updated;
     return clone_value({ item: itemDto, audit_event: audit });
+  }
+
+  /* M3 Margin-Safe Promotions & Frozen Baseline in-memory mock store (isolated demo mode only) */
+  private mockFrozenBaselines = new Map<string, FrozenBaselineSnapshotDTO & { tenantId: string }>();
+
+  async preview_promo_guardrail(
+    payload: PromoGuardrailPreviewRequest,
+  ): Promise<PromoGuardrailPreviewResponse> {
+    const endpoint = "/api/v1/promotions/guardrail-preview";
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role === "CASHIER" || !user.tenant_id) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Promotions intelligence is restricted to RESTAURANT_ADMIN and BRANCH_SUPERVISOR.",
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const isScheduled = Boolean(
+      payload.starts_at && Date.parse(payload.starts_at) > Date.now() + 5 * 60_000,
+    );
+    const ints = this.dataset.integrations
+      .filter((e) => e.tenantId === user.tenant_id && payload.integration_ids.includes(e.integration.integration_id))
+      .map((e) => e.integration);
+    const items = (this.dataset.pricing ?? [])
+      .filter((r) => r.tenantId === user.tenant_id && payload.item_ids.includes(r.item.id))
+      .map((r) => r.item);
+    if (ints.length === 0 || items.length === 0) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint, detail: "Items or integrations not found." });
+    }
+
+    const caps = ints.map((integ) => {
+      const isPartnerA = integ.source_code === "mock_partner_a";
+      const isPartnerB = integ.source_code === "mock_partner_b";
+      const mode = isPartnerA ? "NATIVE_PROMO_API" : isPartnerB ? "PRICE_OVERRIDE_FALLBACK" : "UNSUPPORTED";
+      const sched = isPartnerA;
+      const supported = mode !== "UNSUPPORTED" && (!isScheduled || sched);
+      return {
+        integration_id: integ.integration_id,
+        source_code: integ.source_code,
+        source_name: integ.source_name,
+        promotions_mode: mode,
+        supports_scheduled_promos: sched,
+        capability_supported: supported,
+        reason_ar: supported
+          ? `الشريك ${integ.source_name} يدعم التمرير عبر ${mode}. لا يُعلن SYNCED قبل ACK فعلي.`
+          : `الشريك ${integ.source_name} يعمل بوضع ${mode} ولا يدعم العروض المجدولة مسبقًا.`,
+      };
+    });
+
+    const discVal = BigInt(Math.round(Number(payload.discount_value) * 1000));
+    const lines: PromoGuardrailLineDTO[] = [];
+    let safeCnt = 0;
+    let blockedCnt = 0;
+    let reviewCnt = 0;
+
+    for (const item of items) {
+      const ie = this.mockItemEconomics.get(`${user.tenant_id}:${item.id}`);
+      const cm = item.category_id ? this.mockCategoryMargins.get(`${user.tenant_id}:${item.category_id}`) : undefined;
+      for (const integ of ints) {
+        const cap = caps.find((c) => c.integration_id === integ.integration_id)!;
+        const pp = item.partner_prices.find((p) => p.integration_id === integ.integration_id);
+        const priceMicro = this.toMicro(pp?.override_price ?? item.base_price);
+        const discMicro =
+          payload.discount_type === "PERCENTAGE"
+            ? (priceMicro * discVal) / 100000n
+            : discVal;
+        const discPriceMicro = priceMicro > discMicro ? priceMicro - discMicro : 0n;
+        const term = this.mockCommissionTerms.find(
+          (t) => t.tenantId === user.tenant_id && t.integration_id === integ.integration_id,
+        );
+        const commBp = term ? this.rateToBp(term.commission_rate) : null;
+        let costMicro: bigint | null = null;
+        let costSource = "UNAVAILABLE";
+        if (ie?.estimated_cost_yer != null) {
+          costMicro = this.toMicro(ie.estimated_cost_yer);
+          costSource = "ITEM_COST";
+        } else if (ie?.margin_override_pct != null) {
+          const mBp = this.pctToBp(ie.margin_override_pct);
+          costMicro = (priceMicro * (10000n - mBp) + 5000n) / 10000n;
+          costSource = "ITEM_MARGIN_OVERRIDE";
+        } else if (cm) {
+          const mBp = this.pctToBp(cm.default_margin_pct);
+          costMicro = (priceMicro * (10000n - mBp) + 5000n) / 10000n;
+          costSource = "CATEGORY_DEFAULT_MARGIN";
+        }
+        const missing: string[] = [];
+        if (costMicro === null) missing.push("COST_OR_MARGIN");
+        if (commBp === null) missing.push("PARTNER_COMMISSION");
+        if (missing.length > 0 || costMicro === null || commBp === null) {
+          reviewCnt += 1;
+          lines.push({
+            menu_item_id: item.id,
+            internal_sku: item.internal_sku,
+            canonical_name_ar: item.canonical_name_ar,
+            integration_id: integ.integration_id,
+            source_code: integ.source_code,
+            source_name: integ.source_name,
+            currency: item.currency,
+            effective_price_yer: this.fromMicro(priceMicro),
+            discount_amount_yer: this.fromMicro(discMicro),
+            discounted_price_yer: this.fromMicro(discPriceMicro),
+            estimated_cost_yer: costMicro !== null ? this.fromMicro(costMicro) : null,
+            cost_source: costSource,
+            commission_rate: term?.commission_rate ?? null,
+            commission_source: term ? "COMMISSION_TERMS" : "UNAVAILABLE",
+            allocated_commission_yer: null,
+            post_discount_contribution_yer: null,
+            post_discount_margin_pct: null,
+            guardrail_status: "REVIEW_REQUIRED_MISSING_DATA",
+            capability_supported: cap.capability_supported,
+            missing_inputs: missing,
+            reason_ar: `يتطلب مراجعة لعدم اكتمال مدخلات الهامش (${missing.join("، ")}) — لا يُفترض أن الخصم آمن تلقائيًا.`,
+          });
+        } else {
+          const commMicro = (priceMicro * commBp + 5000n) / 10000n;
+          const contribMicro = discPriceMicro - commMicro - costMicro;
+          const status = contribMicro <= 0n ? "BLOCKED_NEGATIVE_MARGIN" : "MARGIN_SAFE";
+          if (status === "BLOCKED_NEGATIVE_MARGIN") blockedCnt += 1;
+          else safeCnt += 1;
+          const pctBp = discPriceMicro > 0n ? (contribMicro * 10000n) / discPriceMicro : null;
+          lines.push({
+            menu_item_id: item.id,
+            internal_sku: item.internal_sku,
+            canonical_name_ar: item.canonical_name_ar,
+            integration_id: integ.integration_id,
+            source_code: integ.source_code,
+            source_name: integ.source_name,
+            currency: item.currency,
+            effective_price_yer: this.fromMicro(priceMicro),
+            discount_amount_yer: this.fromMicro(discMicro),
+            discounted_price_yer: this.fromMicro(discPriceMicro),
+            estimated_cost_yer: this.fromMicro(costMicro),
+            cost_source: costSource,
+            commission_rate: term!.commission_rate,
+            commission_source: "COMMISSION_TERMS",
+            allocated_commission_yer: this.fromMicro(commMicro),
+            post_discount_contribution_yer: this.fromMicro(contribMicro),
+            post_discount_margin_pct: pctBp !== null ? this.formatBpAsPct(pctBp) : null,
+            guardrail_status: status,
+            capability_supported: cap.capability_supported,
+            missing_inputs: [],
+            reason_ar:
+              status === "BLOCKED_NEGATIVE_MARGIN"
+                ? "محجوب: المساهمة التقديرية بعد الخصم سالبة أو صفرية وفق الافتراض التحفظي."
+                : "آمن وفق الافتراض التحفظي لتحمّل الخصم.",
+          });
+        }
+      }
+    }
+
+    const overall =
+      blockedCnt > 0
+        ? "BLOCKED_NEGATIVE_MARGIN"
+        : reviewCnt > 0
+          ? "REVIEW_REQUIRED_MISSING_DATA"
+          : lines.length > 0
+            ? "MARGIN_SAFE"
+            : "REVIEW_REQUIRED_MISSING_DATA";
+
+    return clone_value({
+      guardrail_status: overall,
+      has_unsupported_partner: caps.some((c) => !c.capability_supported),
+      safe_count: safeCnt,
+      blocked_count: blockedCnt,
+      review_required_count: reviewCnt,
+      requires_human_approval: true,
+      conservative_assumption_ar:
+        "يُعامل الخصم تحفظيًا كأنه على حساب المطعم لغرض حاجز أمان الهامش فقط، دون تعديل عقد التسوية أو حسم الجهة المتحملة للخصم تجاريًا.",
+      partner_capabilities: caps,
+      items: lines,
+      evaluated_at: nowIso,
+    });
+  }
+
+  async freeze_promo_baseline(
+    promotionId: string,
+    payload: FreezeBaselineRequest,
+  ): Promise<FrozenBaselineSnapshotDTO> {
+    const endpoint = `/api/v1/promotions/${promotionId}/freeze-baseline`;
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role !== "RESTAURANT_ADMIN" || !user.tenant_id) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "RESTAURANT_ADMIN required." });
+    }
+    const existing = this.mockFrozenBaselines.get(`${user.tenant_id}:${promotionId}`);
+    if (existing) {
+      const { tenantId: _t, ...dto } = existing;
+      return clone_value({ ...dto, already_frozen: true });
+    }
+    const promo = this.mockPromotions.find(
+      (p) => p.tenantId === user.tenant_id && p.id === promotionId,
+    );
+    if (!promo) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint, detail: "Promotion not found." });
+    }
+    const nowIso = new Date().toISOString();
+    const rec: FrozenBaselineSnapshotDTO & { tenantId: string } = {
+      tenantId: user.tenant_id,
+      id: `pbs-${promotionId.slice(-8)}`,
+      branch_id: payload.branch_id,
+      promotion_id: promotionId,
+      integration_id: payload.integration_id ?? null,
+      menu_item_id: payload.menu_item_id ?? null,
+      baseline_model: "SeasonalNaive(7)",
+      campaign_starts_at: promo.starts_at,
+      campaign_ends_at: promo.ends_at,
+      frozen_at: nowIso,
+      baseline_orders_expected: "40.000",
+      baseline_revenue_yer_expected: "180000.000",
+      baseline_units_expected: "65.000",
+      prior_weeks_reference: {
+        lookback_days: 56,
+        observed_prior_days: 56,
+        prior_daily_avg_orders: "5.714",
+        prior_daily_avg_revenue_yer: "25714.286",
+        prior_daily_avg_units: "9.286",
+      },
+      daily_baseline: [],
+      data_freshness_at: nowIso,
+      confidence_status: "OK",
+      notes: payload.notes ?? null,
+      already_frozen: false,
+    };
+    this.mockFrozenBaselines.set(`${user.tenant_id}:${promotionId}`, rec);
+    const { tenantId: _t, ...dto } = rec;
+    return clone_value(dto);
+  }
+
+  async get_promo_impact(
+    promotionId: string,
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<PromotionImpactResponse> {
+    assert_not_aborted(options?.signal);
+    const endpoint = `/api/v1/promotions/${promotionId}/impact`;
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role === "CASHIER" || !user.tenant_id) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Forbidden." });
+    }
+    const promo = this.mockPromotions.find(
+      (p) => p.tenantId === user.tenant_id && p.id === promotionId,
+    );
+    if (!promo) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint, detail: "Promotion not found." });
+    }
+    const snap = this.mockFrozenBaselines.get(`${user.tenant_id}:${promotionId}`);
+    const nowIso = new Date().toISOString();
+    const ongoing = Date.now() < Date.parse(promo.ends_at);
+    const baseDisclaimer =
+      "زيادة مقدرة وليست أثرًا سببيًا مؤكدًا (بلا اختبارات A/B)؛ تعتمد المقارنة على لقطة التوقع الأساسي المجمّدة قبل العرض.";
+    if (!snap) {
+      return clone_value({
+        promotion_id: promotionId,
+        promotion_title_ar: promo.title_ar,
+        branch_id: branchId ?? null,
+        baseline_status: "BASELINE_NOT_FROZEN",
+        causal_disclaimer_ar: baseDisclaimer,
+        limitations_ar: [
+          baseDisclaimer,
+          "لم تُجمّد لقطة التوقع الأساسي قبل هذا العرض بعد؛ لا يمكن قياس الأثر دون خط أساس مجمّد.",
+        ],
+        campaign_starts_at: promo.starts_at,
+        campaign_ends_at: promo.ends_at,
+        comparison_through_utc: nowIso,
+        is_campaign_ongoing: ongoing,
+        baseline_snapshot: null,
+        actual_orders_handed_over: null,
+        actual_revenue_yer: null,
+        actual_units_sold: null,
+        estimated_orders_uplift: null,
+        estimated_orders_uplift_pct: null,
+        estimated_revenue_uplift_yer: null,
+        estimated_revenue_uplift_pct: null,
+        estimated_units_uplift: null,
+        estimated_units_uplift_pct: null,
+        prior_weeks_comparison: null,
+        evaluated_at: nowIso,
+      });
+    }
+    const { tenantId: _t, ...snapDto } = snap;
+    return clone_value({
+      promotion_id: promotionId,
+      promotion_title_ar: promo.title_ar,
+      branch_id: snap.branch_id,
+      baseline_status: "OK",
+      causal_disclaimer_ar: baseDisclaimer,
+      limitations_ar: [
+        baseDisclaimer,
+        "قد تتأثر المقارنة بعوامل موسمية أو خارجية غير ممثّلة في التوقع الأساسي.",
+      ],
+      campaign_starts_at: promo.starts_at,
+      campaign_ends_at: promo.ends_at,
+      comparison_through_utc: nowIso,
+      is_campaign_ongoing: ongoing,
+      baseline_snapshot: { ...snapDto, already_frozen: true },
+      actual_orders_handed_over: 48,
+      actual_revenue_yer: "212000.000",
+      actual_units_sold: 77,
+      estimated_orders_uplift: "8.000",
+      estimated_orders_uplift_pct: "20.00",
+      estimated_revenue_uplift_yer: "32000.000",
+      estimated_revenue_uplift_pct: "17.78",
+      estimated_units_uplift: "12.000",
+      estimated_units_uplift_pct: "18.46",
+      prior_weeks_comparison: snap.prior_weeks_reference,
+      evaluated_at: nowIso,
+    });
   }
 }

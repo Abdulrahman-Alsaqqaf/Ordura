@@ -935,6 +935,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/promotions/guardrail-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview conservative margin guardrail and partner capability matrix before creating a promotion */
+        post: operations["preview_promotion_guardrail_api_v1_promotions_guardrail_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/promotions/{promotion_id}": {
         parameters: {
             query?: never;
@@ -950,6 +967,40 @@ export interface paths {
         head?: never;
         /** Update Promotion */
         patch: operations["update_promotion_api_v1_promotions__promotion_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/promotions/{promotion_id}/freeze-baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture immutable Frozen Pre-Promo Baseline snapshot (idempotent, RESTAURANT_ADMIN only) */
+        post: operations["freeze_promotion_baseline_api_v1_promotions__promotion_id__freeze_baseline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promotions/{promotion_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate estimated campaign impact (Actual vs Frozen Pre-Promo Baseline, non-causal) */
+        get: operations["get_promotion_impact_api_v1_promotions__promotion_id__impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/settlements": {
@@ -1287,8 +1338,12 @@ export interface components {
             dismiss_note?: string | null;
             /** Dismiss Reason */
             dismiss_reason?: ("WEAK_MARGIN" | "PARTNER_UNSUPPORTED" | "NOT_SUITABLE" | "ALREADY_PLANNED" | "INSUFFICIENT_DATA" | "OTHER") | null;
+            /** Engine Type */
+            engine_type?: string | null;
             /** Expected Impact Ar */
             expected_impact_ar: string;
+            /** Guardrail Status */
+            guardrail_status?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1302,6 +1357,13 @@ export interface components {
             priority_score: string;
             /** Reason Ar */
             reason_ar: string;
+            /**
+             * Requires Human Approval
+             * @default true
+             */
+            requires_human_approval: boolean;
+            /** Rule Code */
+            rule_code?: string | null;
             /** Snoozed Until */
             snoozed_until?: string | null;
             /** Source Type */
@@ -1311,8 +1373,12 @@ export interface components {
              * @enum {string}
              */
             status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
+            /** Suggested Discount Pct */
+            suggested_discount_pct?: string | null;
             /** Summary Ar */
             summary_ar: string;
+            /** Supported Partners */
+            supported_partners?: string[] | null;
             /** Target Entity Id */
             target_entity_id?: string | null;
             /** Target Entity Type */
@@ -1321,6 +1387,8 @@ export interface components {
             target_route: string;
             /** Title Ar */
             title_ar: string;
+            /** Unsupported Partners */
+            unsupported_partners?: string[] | null;
             /**
              * Updated At
              * Format: date-time
@@ -1988,6 +2056,21 @@ export interface components {
              */
             tenant_name?: string | null;
         };
+        /** DailyBaselinePointDTO */
+        DailyBaselinePointDTO: {
+            /** Date Local */
+            date_local: string;
+            /** Expected Orders */
+            expected_orders: string;
+            /** Expected Revenue Yer */
+            expected_revenue_yer: string;
+            /** Expected Units */
+            expected_units: string;
+            /** Sample Days */
+            sample_days: number;
+            /** Weekday */
+            weekday: number;
+        };
         /** DatabaseHealth */
         DatabaseHealth: {
             /** Connected */
@@ -2244,6 +2327,85 @@ export interface components {
             wape?: number | null;
             /** Winning Model */
             winning_model: string;
+        };
+        /** FreezeBaselineRequest */
+        FreezeBaselineRequest: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Integration Id */
+            integration_id?: string | null;
+            /** Menu Item Id */
+            menu_item_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** FrozenBaselineSnapshotDTO */
+        FrozenBaselineSnapshotDTO: {
+            /**
+             * Already Frozen
+             * @default false
+             */
+            already_frozen: boolean;
+            /** Baseline Model */
+            baseline_model: string;
+            /** Baseline Orders Expected */
+            baseline_orders_expected: string;
+            /** Baseline Revenue Yer Expected */
+            baseline_revenue_yer_expected: string;
+            /** Baseline Units Expected */
+            baseline_units_expected: string;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /**
+             * Campaign Ends At
+             * Format: date-time
+             */
+            campaign_ends_at: string;
+            /**
+             * Campaign Starts At
+             * Format: date-time
+             */
+            campaign_starts_at: string;
+            /**
+             * Confidence Status
+             * @enum {string}
+             */
+            confidence_status: "OK" | "INSUFFICIENT_DATA";
+            /** Daily Baseline */
+            daily_baseline: components["schemas"]["DailyBaselinePointDTO"][];
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Frozen At
+             * Format: date-time
+             */
+            frozen_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Integration Id */
+            integration_id?: string | null;
+            /** Menu Item Id */
+            menu_item_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Prior Weeks Reference */
+            prior_weeks_reference: {
+                [key: string]: unknown;
+            };
+            /**
+             * Promotion Id
+             * Format: uuid
+             */
+            promotion_id: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3549,6 +3711,26 @@ export interface components {
              */
             menu_item_id?: string;
         };
+        /** PartnerPromoCapabilityDTO */
+        PartnerPromoCapabilityDTO: {
+            /** Capability Supported */
+            capability_supported: boolean;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Promotions Mode */
+            promotions_mode: string;
+            /** Reason Ar */
+            reason_ar: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /** Supports Scheduled Promos */
+            supports_scheduled_promos: boolean;
+        };
         /** PartnerScorecardRowDTO */
         PartnerScorecardRowDTO: {
             /** Aov Yer */
@@ -3695,6 +3877,120 @@ export interface components {
              */
             target_route: string;
         };
+        /** PromoGuardrailLineDTO */
+        PromoGuardrailLineDTO: {
+            /** Allocated Commission Yer */
+            allocated_commission_yer?: string | null;
+            /** Canonical Name Ar */
+            canonical_name_ar: string;
+            /** Capability Supported */
+            capability_supported: boolean;
+            /** Commission Rate */
+            commission_rate?: string | null;
+            /** Commission Source */
+            commission_source: string;
+            /** Cost Source */
+            cost_source: string;
+            /** Currency */
+            currency: string;
+            /** Discount Amount Yer */
+            discount_amount_yer: string | null;
+            /** Discounted Price Yer */
+            discounted_price_yer: string | null;
+            /** Effective Price Yer */
+            effective_price_yer: string | null;
+            /** Estimated Cost Yer */
+            estimated_cost_yer?: string | null;
+            /**
+             * Guardrail Status
+             * @enum {string}
+             */
+            guardrail_status: "MARGIN_SAFE" | "BLOCKED_NEGATIVE_MARGIN" | "REVIEW_REQUIRED_MISSING_DATA";
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Internal Sku */
+            internal_sku: string;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Missing Inputs */
+            missing_inputs: string[];
+            /** Post Discount Contribution Yer */
+            post_discount_contribution_yer?: string | null;
+            /** Post Discount Margin Pct */
+            post_discount_margin_pct?: string | null;
+            /** Reason Ar */
+            reason_ar: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** PromoGuardrailPreviewRequest */
+        PromoGuardrailPreviewRequest: {
+            /** Branch Id */
+            branch_id?: string | null;
+            /**
+             * Currency
+             * @default YER
+             */
+            currency: string | null;
+            /**
+             * Discount Type
+             * @enum {string}
+             */
+            discount_type: "PERCENTAGE" | "FIXED_AMOUNT";
+            /** Discount Value */
+            discount_value: number | string;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Integration Ids */
+            integration_ids: string[];
+            /** Item Ids */
+            item_ids: string[];
+            /** Starts At */
+            starts_at?: string | null;
+        };
+        /** PromoGuardrailPreviewResponse */
+        PromoGuardrailPreviewResponse: {
+            /** Blocked Count */
+            blocked_count: number;
+            /**
+             * Conservative Assumption Ar
+             * @default يُعامل الخصم تحفظيًا كأنه على حساب المطعم لغرض حاجز أمان الهامش فقط، دون تعديل عقد التسوية أو حسم الجهة المتحملة للخصم تجاريًا.
+             */
+            conservative_assumption_ar: string;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /**
+             * Guardrail Status
+             * @enum {string}
+             */
+            guardrail_status: "MARGIN_SAFE" | "BLOCKED_NEGATIVE_MARGIN" | "REVIEW_REQUIRED_MISSING_DATA";
+            /** Has Unsupported Partner */
+            has_unsupported_partner: boolean;
+            /** Items */
+            items: components["schemas"]["PromoGuardrailLineDTO"][];
+            /** Partner Capabilities */
+            partner_capabilities: components["schemas"]["PartnerPromoCapabilityDTO"][];
+            /**
+             * Requires Human Approval
+             * @default true
+             */
+            requires_human_approval: boolean;
+            /** Review Required Count */
+            review_required_count: number;
+            /** Safe Count */
+            safe_count: number;
+        };
         /** PromotionDTO */
         PromotionDTO: {
             /**
@@ -3751,6 +4047,75 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        /** PromotionImpactResponse */
+        PromotionImpactResponse: {
+            /** Actual Orders Handed Over */
+            actual_orders_handed_over?: number | null;
+            /** Actual Revenue Yer */
+            actual_revenue_yer?: string | null;
+            /** Actual Units Sold */
+            actual_units_sold?: number | null;
+            baseline_snapshot?: components["schemas"]["FrozenBaselineSnapshotDTO"] | null;
+            /**
+             * Baseline Status
+             * @enum {string}
+             */
+            baseline_status: "OK" | "INSUFFICIENT_DATA" | "BASELINE_NOT_FROZEN";
+            /** Branch Id */
+            branch_id?: string | null;
+            /**
+             * Campaign Ends At
+             * Format: date-time
+             */
+            campaign_ends_at: string;
+            /**
+             * Campaign Starts At
+             * Format: date-time
+             */
+            campaign_starts_at: string;
+            /**
+             * Causal Disclaimer Ar
+             * @default زيادة مقدرة وليست أثرًا سببيًا مؤكدًا (بلا اختبارات A/B)؛ تعتمد المقارنة على لقطة التوقع الأساسي المجمّدة قبل العرض.
+             */
+            causal_disclaimer_ar: string;
+            /**
+             * Comparison Through Utc
+             * Format: date-time
+             */
+            comparison_through_utc: string;
+            /** Estimated Orders Uplift */
+            estimated_orders_uplift?: string | null;
+            /** Estimated Orders Uplift Pct */
+            estimated_orders_uplift_pct?: string | null;
+            /** Estimated Revenue Uplift Pct */
+            estimated_revenue_uplift_pct?: string | null;
+            /** Estimated Revenue Uplift Yer */
+            estimated_revenue_uplift_yer?: string | null;
+            /** Estimated Units Uplift */
+            estimated_units_uplift?: string | null;
+            /** Estimated Units Uplift Pct */
+            estimated_units_uplift_pct?: string | null;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /** Is Campaign Ongoing */
+            is_campaign_ongoing: boolean;
+            /** Limitations Ar */
+            limitations_ar: string[];
+            /** Prior Weeks Comparison */
+            prior_weeks_comparison?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Promotion Id
+             * Format: uuid
+             */
+            promotion_id: string;
+            /** Promotion Title Ar */
+            promotion_title_ar: string;
         };
         /**
          * ReceiptResponse
@@ -6645,6 +7010,60 @@ export interface operations {
             };
         };
     };
+    preview_promotion_guardrail_api_v1_promotions_guardrail_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoGuardrailPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoGuardrailPreviewResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Referenced items or integrations not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_promotion_api_v1_promotions__promotion_id__patch: {
         parameters: {
             query?: never;
@@ -6668,6 +7087,116 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PromotionDTO"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    freeze_promotion_baseline_api_v1_promotions__promotion_id__freeze_baseline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeBaselineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrozenBaselineSnapshotDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (requires RESTAURANT_ADMIN). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Promotion not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_promotion_impact_api_v1_promotions__promotion_id__impact_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionImpactResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Promotion not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

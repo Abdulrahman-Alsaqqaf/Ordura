@@ -372,3 +372,110 @@ class DecisionAuditEvent(Base):
             text("created_at DESC"),
         ),
     )
+
+
+BASELINE_CONFIDENCE_STATUSES_SQL = "('OK', 'INSUFFICIENT_DATA')"
+
+
+class PromotionBaselineSnapshot(Base):
+    """
+    Immutable frozen pre-promo baseline snapshot (`IE-PRO-005`, `Migration 017`, Slice M3).
+    Captured once per `(tenant_id, promotion_id)` strictly BEFORE/AT campaign start so
+    post-launch impact comparisons NEVER recalculate or pollute the baseline.
+    """
+
+    __tablename__ = "promotion_baseline_snapshots"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    promotion_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    integration_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    menu_item_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    baseline_model: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="SeasonalNaive(7)",
+        server_default=text("'SeasonalNaive(7)'"),
+    )
+    campaign_starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    campaign_ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    frozen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    frozen_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    baseline_orders_expected: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    baseline_revenue_yer_expected: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    baseline_units_expected: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    prior_weeks_reference_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    daily_baseline_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    data_freshness_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    confidence_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "branch_id"],
+            ["branches.tenant_id", "branches.id"],
+            name="fk_pbs_branch",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "promotion_id"],
+            ["promotions.tenant_id", "promotions.id"],
+            name="fk_pbs_promotion",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "integration_id"],
+            ["integrations.tenant_id", "integrations.id"],
+            name="fk_pbs_integration",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "menu_item_id"],
+            ["menu_items.tenant_id", "menu_items.id"],
+            name="fk_pbs_menu_item",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "frozen_by_user_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_pbs_frozen_by_user",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("tenant_id", "promotion_id", name="uq_pbs_tenant_promotion"),
+        CheckConstraint("btrim(baseline_model) <> ''", name="ck_pbs_baseline_model_nonempty"),
+        CheckConstraint("campaign_ends_at > campaign_starts_at", name="ck_pbs_campaign_window"),
+        CheckConstraint("baseline_orders_expected >= 0", name="ck_pbs_orders_nonneg"),
+        CheckConstraint("baseline_revenue_yer_expected >= 0", name="ck_pbs_revenue_nonneg"),
+        CheckConstraint("baseline_units_expected >= 0", name="ck_pbs_units_nonneg"),
+        CheckConstraint(
+            "jsonb_typeof(prior_weeks_reference_json) = 'object'",
+            name="ck_pbs_prior_weeks_object",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(daily_baseline_json) = 'array'",
+            name="ck_pbs_daily_baseline_array",
+        ),
+        CheckConstraint(
+            f"confidence_status IN {BASELINE_CONFIDENCE_STATUSES_SQL}",
+            name="ck_pbs_confidence_status",
+        ),
+        Index(
+            "idx_pbs_tenant_branch_frozen",
+            "tenant_id",
+            "branch_id",
+            text("frozen_at DESC"),
+        ),
+    )

@@ -156,6 +156,11 @@ REV_016_ADDED_TABLES: frozenset[str] = frozenset(
 )
 REV_016_CURRENT_TABLES: frozenset[str] = REV_014_CURRENT_TABLES | REV_016_ADDED_TABLES
 REV_016_EXPECTED_FUNCTION_COUNT: int = 27
+# Forward Slice M3 Migration 017
+REV_017_ID = "a3b45f661717"
+REV_017_ADDED_TABLES: frozenset[str] = frozenset({"promotion_baseline_snapshots"})
+REV_017_CURRENT_TABLES: frozenset[str] = REV_016_CURRENT_TABLES | REV_017_ADDED_TABLES
+REV_017_EXPECTED_FUNCTION_COUNT: int = 28
 
 
 def test_mapper_configuration_integrity():
@@ -236,13 +241,16 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert len(REV_012_CURRENT_TABLES) == 42
     assert REV_012_EXPECTED_FUNCTION_COUNT == 26
 
-    # 9. Historical S7.1/014 baseline (44 tables / 26 functions) & current M2a REV_016 (49 tables / 27 functions)
+    # 9. Historical S7.1/014 (44 tables), M2a REV_016 (49 tables / 27 functions) & current M3 REV_017 (50 tables / 28 functions)
     assert REV_014_CURRENT_TABLES.issubset(registered_tables)
     assert len(REV_014_CURRENT_TABLES) == 44
-    assert REV_016_ADDED_TABLES.isdisjoint(REV_014_CURRENT_TABLES)
-    assert registered_tables == REV_016_CURRENT_TABLES
-    assert len(registered_tables) == 49
+    assert REV_016_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_016_CURRENT_TABLES) == 49
     assert REV_016_EXPECTED_FUNCTION_COUNT == 27
+    assert REV_017_ADDED_TABLES.isdisjoint(REV_016_CURRENT_TABLES)
+    assert registered_tables == REV_017_CURRENT_TABLES
+    assert len(registered_tables) == 50
+    assert REV_017_EXPECTED_FUNCTION_COUNT == 28
 
 
 def test_tenants_table_structure():

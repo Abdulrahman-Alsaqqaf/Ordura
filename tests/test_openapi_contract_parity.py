@@ -54,9 +54,9 @@ def test_committed_openapi_snapshot_matches_live_fastapi_zero_drift() -> None:
         if method.lower() in http_methods
     )
     registered = extract_registered_routes(fastapi_app)
-    assert snapshot_ops == registered.openapi_total == 74
+    assert snapshot_ops == registered.openapi_total == 77
     assert len(registered.operational_routes) == 2
-    assert len(registered.functional_routes) == 72
+    assert len(registered.functional_routes) == 75
 
     # Historical v2.3.0 snapshot remains preserved
     assert (REPO_ROOT / "frontend" / "openapi" / "ordura_api_v2.3.0.json").is_file()
@@ -105,7 +105,7 @@ def test_openapi_drift_detected_on_crlf_and_write_is_deterministic(tmp_path: Pat
     ops_a, schemas_a = write_openapi_snapshot(fastapi_app, snapshot_path=out_a)
     ops_b, schemas_b = write_openapi_snapshot(fastapi_app, snapshot_path=out_b)
     assert (ops_a, schemas_a) == (ops_b, schemas_b)
-    assert ops_a == 74
+    assert ops_a == 77
 
     bytes_a = out_a.read_bytes()
     bytes_b = out_b.read_bytes()

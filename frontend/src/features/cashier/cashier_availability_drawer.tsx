@@ -186,8 +186,8 @@ export function CashierAvailabilityDrawer({
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
           <span>
-            الأصناف النشطة: <strong>{activeItems.length}</strong> · متاح:{" "}
-            <strong className="text-[var(--color-status-success-fg)]">{availableCount}</strong> · نافد:{" "}
+            الأصناف النشطة: <strong>{activeItems.length}</strong>، متاح:{" "}
+            <strong className="text-[var(--color-status-success-fg)]">{availableCount}</strong>، نافد:{" "}
             <strong className="text-[var(--color-status-danger-fg)]">{unavailableCount}</strong>
           </span>
           <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -321,9 +321,9 @@ export function CashierAvailabilityDrawer({
                         </Badge>
                       </div>
                       <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                        {item.category ? `${item.category} · ` : ""}
+                        {item.category ? `${item.category}، ` : ""}
                         <span className="ltr-isolate font-mono">{item.internal_sku}</span>
-                        {" · "}
+                        {"، "}
                         <span className="tabular-nums font-semibold">
                           {format_money(item.base_price, { currency: item.currency })}
                         </span>

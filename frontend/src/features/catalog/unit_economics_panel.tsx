@@ -459,7 +459,7 @@ export function UnitEconomicsPanel({
               تنبيهات الهامش السالب والضعيف ({data.alerts.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              اقتراحات قراءة فقط لمراجعة التسعير المخصص للشريك يدويًا — لا يُعدّل أي سعر تلقائيًا.
+              اقتراحات قراءة فقط لمراجعة التسعير المخصص للشريك يدويًا. لا يُعدّل أي سعر تلقائيًا.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
@@ -478,8 +478,8 @@ export function UnitEconomicsPanel({
                   <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
                     السعر الحالي: {format_money(alert.current_price_yer, { currency: "YER", fractionDigits: 3 })}
                     {alert.suggested_price_yer
-                      ? ` · المقترح (هامش ${alert.target_margin_pct}%): ${format_money(alert.suggested_price_yer, { currency: "YER", fractionDigits: 3 })}`
-                      : " · أدخل تكلفة الصنف المباشرة لحساب سعر مقترح دقيق"}
+                      ? `، المقترح (هامش ${alert.target_margin_pct}%): ${format_money(alert.suggested_price_yer, { currency: "YER", fractionDigits: 3 })}`
+                      : ". أدخل تكلفة الصنف المباشرة لحساب سعر مقترح دقيق"}
                   </p>
                 </div>
                 <Button
@@ -717,7 +717,7 @@ export function UnitEconomicsPanel({
         </div>
       ) : (
         <p className="m-0 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">
-          وضع القراءة فقط لمشرف الفرع — تعديل التكاليف والهوامش وشروط العمولات متاح لمدير المطعم فقط.
+          وضع القراءة فقط لمشرف الفرع. تعديل التكاليف والهوامش وشروط العمولات متاح لمدير المطعم فقط.
         </p>
       )}
 

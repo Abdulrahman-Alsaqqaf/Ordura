@@ -450,7 +450,7 @@ export function PartnerMappingsTable({
                     <td className="px-3.5 py-3 align-middle text-end whitespace-nowrap">
                       <DropdownMenu>
                         <DropdownMenuTrigger
-                          aria-label={`إجراءات الربط ${mappingKeyLabel} — ${mapping.source_name}`}
+                          aria-label={`إجراءات الربط ${mappingKeyLabel}، ${mapping.source_name}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--comp-button-radius)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
                         >
                           <MoreVertical className="h-4 w-4" aria-hidden="true" />
@@ -464,7 +464,7 @@ export function PartnerMappingsTable({
                         >
                           {onEditMapping ? (
                             <DropdownMenuItem
-                              aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel} — ${mapping.source_name}`}
+                              aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel}، ${mapping.source_name}`}
                               onClick={() => onEditMapping(mapping)}
                             >
                               <Pencil
@@ -479,8 +479,8 @@ export function PartnerMappingsTable({
                             <DropdownMenuItem
                               aria-label={
                                 mapping.is_active
-                                  ? `إيقاف الربط ${mappingKeyLabel} — ${mapping.source_name}`
-                                  : `إعادة تفعيل الربط ${mappingKeyLabel} — ${mapping.source_name}`
+                                  ? `إيقاف الربط ${mappingKeyLabel}، ${mapping.source_name}`
+                                  : `إعادة تفعيل الربط ${mappingKeyLabel}، ${mapping.source_name}`
                               }
                               onClick={() => onToggleMapping(mapping)}
                             >
@@ -631,7 +631,7 @@ export function PartnerMappingsTable({
                       variant="outline"
                       size="sm"
                       onClick={() => onEditMapping(mapping)}
-                      aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel} — ${mapping.source_name}`}
+                      aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel}، ${mapping.source_name}`}
                       className="min-h-[38px] flex-1"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -646,8 +646,8 @@ export function PartnerMappingsTable({
                       onClick={() => onToggleMapping(mapping)}
                       aria-label={
                         mapping.is_active
-                          ? `إيقاف الربط ${mappingKeyLabel} — ${mapping.source_name}`
-                          : `إعادة تفعيل الربط ${mappingKeyLabel} — ${mapping.source_name}`
+                          ? `إيقاف الربط ${mappingKeyLabel}، ${mapping.source_name}`
+                          : `إعادة تفعيل الربط ${mappingKeyLabel}، ${mapping.source_name}`
                       }
                       className="min-h-[38px]"
                     >
@@ -725,7 +725,7 @@ export function PartnerMappingsPagination({
         {isOutOfRange ? (
           <>
             الصفحة <strong className="text-[var(--color-text-primary)]">{page}</strong> خارج نطاق
-            النتائج · إجمالي الصفحات المتاحة{" "}
+            النتائج، وإجمالي الصفحات المتاحة{" "}
             <strong className="text-[var(--color-text-primary)]">{effectiveTotalPages}</strong>{" "}
             لإجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong> ربط
           </>
@@ -734,7 +734,7 @@ export function PartnerMappingsPagination({
             لا توجد عناصر معروضة في الصفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من{" "}
             <strong className="text-[var(--color-text-primary)]">{effectiveTotalPages}</strong>
-            {" · "}إجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong>{" "}
+            {"، "}إجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong>{" "}
             ربط
           </>
         ) : (
@@ -744,7 +744,7 @@ export function PartnerMappingsPagination({
               {startItem}–{computedEnd}
             </strong>{" "}
             من إجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong> ربط
-            {" · "}صفحة{" "}
+            {"، "}صفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من{" "}
             <strong className="text-[var(--color-text-primary)]">{effectiveTotalPages}</strong>
           </>

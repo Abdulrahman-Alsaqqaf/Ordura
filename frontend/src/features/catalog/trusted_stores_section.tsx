@@ -199,7 +199,7 @@ export function TrustedStoresSection({
 
               {!isLoading && !isError ? (
                 <span className="text-xs font-normal tabular-nums text-[var(--color-text-secondary)]">
-                  {stores.length} متجر · {eligibleCount} مؤهل للربط
+                  {stores.length} متجر، {eligibleCount} مؤهل للربط
                 </span>
               ) : isLoading ? (
                 <span className="inline-flex items-center gap-1 text-xs font-normal text-[var(--color-text-muted)]">
@@ -484,10 +484,10 @@ export function TrustedStoresSection({
                               aria-pressed={isSelected}
                               aria-label={
                                 isSelected && onClearStoreFilter
-                                  ? `إلغاء تصفية المتجر ${store.external_store_id} — ${store.source_name}`
+                                  ? `إلغاء تصفية المتجر ${store.external_store_id}، ${store.source_name}`
                                   : isSelected
-                                    ? `متجر محدد ${store.external_store_id} — ${store.source_name}`
-                                    : `تصفية الروابط للمتجر ${store.external_store_id} — ${store.source_name}`
+                                    ? `متجر محدد ${store.external_store_id}، ${store.source_name}`
+                                    : `تصفية الروابط للمتجر ${store.external_store_id}، ${store.source_name}`
                               }
                               onClick={() => {
                                 if (isSelected && onClearStoreFilter) {
@@ -511,7 +511,7 @@ export function TrustedStoresSection({
                             <Button
                               variant="primary"
                               size="sm"
-                              aria-label={`إضافة ربط للمتجر ${store.external_store_id} — ${store.source_name}`}
+                              aria-label={`إضافة ربط للمتجر ${store.external_store_id}، ${store.source_name}`}
                               onClick={() => onCreateMappingForStore?.(store)}
                               className="min-h-[36px] whitespace-nowrap"
                             >
@@ -531,7 +531,7 @@ export function TrustedStoresSection({
                       >
                         <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
-                          التكامل غير نشط حالياً (معلومة فقط) — إنشاء وتعديل الروابط متاح ما دام
+                          التكامل غير نشط حالياً (معلومة فقط). إنشاء وتعديل الروابط متاح ما دام
                           المتجر والفرع نشطَين.
                         </span>
                       </p>

@@ -190,6 +190,16 @@
   }
 }
 
+@keyframes ordura-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.animate-ordura-rise {
+  animation: ordura-rise 420ms var(--primitive-ease-standard) backwards;
+}
+
 .animate-ordura-menu {
   animation: ordura-menu-in var(--primitive-duration-fast) var(--primitive-ease-standard);
 }
@@ -247,7 +257,8 @@
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.tabular-nums {
+.tabular-nums,
+.font-mono {
   font-variant-numeric: tabular-nums;
 }
 

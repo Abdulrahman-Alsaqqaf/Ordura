@@ -269,11 +269,8 @@ export function OrderDetailPage() {
               <PartnerMonogram code={order.source_code} name={order.source_name} size="sm" />
               {order.source_name}
             </span>
-            <span aria-hidden="true" className="text-[var(--color-text-muted)]">·</span>
             <span>{order.branch_name}</span>
-            <span aria-hidden="true" className="text-[var(--color-text-muted)]">·</span>
             <span className="tabular-nums">{order.items_count} أصناف</span>
-            <span aria-hidden="true" className="text-[var(--color-text-muted)]">·</span>
             <span className="text-[var(--color-text-muted)]">للقراءة فقط</span>
           </p>
         </div>
@@ -409,7 +406,7 @@ export function OrderDetailPage() {
                     </span>
                     {order.source_version != null ? (
                       <span className="ltr-isolate font-mono whitespace-nowrap">
-                        {` · v${order.source_version}`}
+                        {`، v${order.source_version}`}
                       </span>
                     ) : null}
                   </dd>

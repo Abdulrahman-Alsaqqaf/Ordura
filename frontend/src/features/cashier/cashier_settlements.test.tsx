@@ -265,7 +265,7 @@ it("keeps approved balances separate and ages them at midnight in Yemen", () => 
     {...row, integration_id: "other"}, {...row, currency: "USD"}]);
   expect(groups).toHaveLength(3);
   expect(groups[0]).toMatchObject({paid: 12001n, remaining: 5009n, next: period_end});
-  expect(due_label(period_end, Date.parse(period_end)-1)).toContain("2026-12-31 · اليوم");
+  expect(due_label(period_end, Date.parse(period_end)-1)).toContain("2026-12-31، اليوم");
   expect(due_label(period_end, Date.parse(period_end))).toContain("متأخر منذ 1 يوم");
 });
 

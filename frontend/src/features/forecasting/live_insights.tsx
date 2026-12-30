@@ -63,7 +63,7 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
         data-testid="invalid-source-fallback-notice"
         className="rounded-md border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3 py-2 text-xs text-[var(--color-status-warning-fg)]"
       >
-        قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج السجل التاريخي.
+        قيمة مصدر البيانات في الرابط غير معروفة. تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج السجل التاريخي.
       </p>
     ) : null}
     {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} sourceControl={sourceControl} /> :
@@ -165,7 +165,7 @@ function OperationalInsights({ analytics, combined = false, sourceControl }: {
                     ? "مبيعات الكاشير المتصلة"
                     : windowOverlapsArchive
                       ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${archive_window().start}–${archive_window().end} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
-                      : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق السجل التاريخي)",
+                      : "اختيار المصدر: السجل المشترك (بيانات حية فقط، نافذة التقرير خارج نطاق السجل التاريخي)",
                   categoryLabels: labels,
                   items: data.items,
                 }),
@@ -253,12 +253,12 @@ function OperationalInsights({ analytics, combined = false, sourceControl }: {
             data-testid="combined-reconciliation-notice"
             className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
           >
-            سجل مشترك: نافذة التقرير الحالية خارج نطاق السجل التاريخي — النتائج من المبيعات الحية فقط بتوقيت اليمن.
+            سجل مشترك: نافذة التقرير الحالية خارج نطاق السجل التاريخي. النتائج من المبيعات الحية فقط بتوقيت اليمن.
           </p>
         )
       ) : null}
       <p data-testid="item-insights-orders-summary">
-        آخر 180 يومًا حتى <bdi>{data.through}</bdi> · {data.orders}{" "}
+        آخر 180 يومًا حتى <bdi>{data.through}</bdi>، {data.orders}{" "}
         {combinedRequested && windowOverlapsArchive
           ? "طلبًا في نتائج التقرير (وفق أهلية المصدر المختار)."
           : "طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج."}
@@ -272,13 +272,13 @@ function OperationalInsights({ analytics, combined = false, sourceControl }: {
               <Badge variant="warning">بيانات غير كافية</Badge>
             ) : item.wape !== null && item.wape !== undefined && item.mae !== null && item.mae !== undefined ? (
               <Badge variant="neutral">
-                MAE {item.mae.toFixed(2)} · WAPE {(item.wape * 100).toFixed(1)}٪
+                MAE {item.mae.toFixed(2)}، WAPE {(item.wape * 100).toFixed(1)}٪
               </Badge>
             ) : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p>{labels[item.category]} · {item.sold} وحدة. آخر 30 يومًا {item.recent} مقابل {item.prior} في الشهر السابق.</p>
+          <p>{labels[item.category]}، {item.sold} وحدة. آخر 30 يومًا {item.recent} مقابل {item.prior} في الشهر السابق.</p>
           {item.insufficient_data_reason ? (
             <p className="text-xs text-[var(--color-status-warning-fg)]">{item.insufficient_data_reason}</p>
           ) : null}

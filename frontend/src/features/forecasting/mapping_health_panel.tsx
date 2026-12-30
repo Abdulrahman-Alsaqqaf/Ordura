@@ -132,7 +132,7 @@ export function MappingHealthPanel({ branchId }: MappingHealthPanelProps) {
               <CardHeader className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">
-                    {ch.partner_name} · {ch.branch_name}
+                    {ch.partner_name}، {ch.branch_name}
                   </CardTitle>
                   <Badge variant={isHealthy ? "success" : "warning"}>
                     {isHealthy ? "مكتمل الربط" : `${ch.unmapped_items_count} غير مربوط (${unmappedPct}٪)`}
@@ -151,7 +151,7 @@ export function MappingHealthPanel({ branchId }: MappingHealthPanelProps) {
                   />
                 </div>
                 <p className="m-0 text-xs tabular-nums text-[var(--color-text-secondary)]">
-                  نسبة التغطية: {mappedPct}٪ · نسبة غير المربوط: {unmappedPct}٪
+                  نسبة التغطية: {mappedPct}٪، نسبة غير المربوط: {unmappedPct}٪
                 </p>
               </CardContent>
             </Card>
@@ -164,7 +164,7 @@ export function MappingHealthPanel({ branchId }: MappingHealthPanelProps) {
           <CardContent className="flex items-center gap-3 p-5 text-sm text-[var(--color-status-success-fg)]">
             <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
             <p className="m-0 font-semibold">
-              جميع الأصناف النشطة المستهدفة مربوطة بالكامل مع شركات التوصيل — 0 أصناف غير مربوطة.
+              جميع الأصناف النشطة المستهدفة مربوطة بالكامل مع شركات التوصيل، والباقي 0 أصناف غير مربوطة.
             </p>
           </CardContent>
         </Card>
@@ -175,7 +175,7 @@ export function MappingHealthPanel({ branchId }: MappingHealthPanelProps) {
               الأصناف المطلوب ربطها ({allUnmapped.length})
             </CardTitle>
             <CardDescription>
-              عرض للقراءة فقط — استخدم زر «الانتقال لربط الأصناف» لفتح شاشة ربط الشركاء وإتمام الربط.
+              عرض للقراءة فقط. استخدم زر «الانتقال لربط الأصناف» لفتح شاشة ربط الشركاء وإتمام الربط.
             </CardDescription>
           </CardHeader>
           <CardContent>

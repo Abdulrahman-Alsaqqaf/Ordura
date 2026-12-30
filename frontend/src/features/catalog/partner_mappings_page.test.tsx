@@ -238,7 +238,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
         canWrite={true}
       />,
     );
-    expect(screen.getByText(/4 متجر · 2 مؤهل للربط/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 متجر، 2 مؤهل للربط/i)).toBeInTheDocument();
   });
 
   it("distinguishes store, branch, and integration activity: allows create when integration is inactive, blocks when store or branch is inactive, and hides write controls for BRANCH_SUPERVISOR", async () => {
@@ -264,14 +264,14 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
 
     // Store with active store + active branch + ACTIVE integration -> eligible & Create button enabled
     const createActiveA = screen.getByRole("button", {
-      name: /إضافة ربط للمتجر STORE-ALP-A-01 — تطبيق وصّلي/i,
+      name: /إضافة ربط للمتجر STORE-ALP-A-01، تطبيق وصّلي/i,
     });
     await user.click(createActiveA);
     expect(onCreateMappingForStore).toHaveBeenCalledWith(SAMPLE_STORES[0]);
 
     // Store with active store + active branch + INACTIVE integration -> STILL eligible & Create allowed
     const createInactiveIntegrationB = screen.getByRole("button", {
-      name: /إضافة ربط للمتجر STORE-ALP-B-01 — تطبيق لقمة/i,
+      name: /إضافة ربط للمتجر STORE-ALP-B-01، تطبيق لقمة/i,
     });
     expect(screen.getByText(/التكامل: غير نشط \(معلوماتي\)/i)).toBeInTheDocument();
     await user.click(createInactiveIntegrationB);
@@ -460,10 +460,10 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     await user.click(storesToggle);
 
     const filterBBtn = await screen.findByRole("button", {
-      name: `تصفية الروابط للمتجر ${sharedStoreId} — تطبيق لقمة`,
+      name: `تصفية الروابط للمتجر ${sharedStoreId}، تطبيق لقمة`,
     });
     const filterABtn = screen.getByRole("button", {
-      name: `تصفية الروابط للمتجر ${sharedStoreId} — تطبيق وصّلي`,
+      name: `تصفية الروابط للمتجر ${sharedStoreId}، تطبيق وصّلي`,
     });
 
     await user.click(filterBBtn);
@@ -477,7 +477,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
 
     expect(
       await screen.findByRole("button", {
-        name: `إلغاء تصفية المتجر ${sharedStoreId} — تطبيق لقمة`,
+        name: `إلغاء تصفية المتجر ${sharedStoreId}، تطبيق لقمة`,
       }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(filterABtn).toHaveAttribute("aria-pressed", "false");
@@ -727,7 +727,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     view.unmount();
 
     // 2. NORMALIZED_NAME create: sends verbatim raw_item_name with ZERO Arabic fuzzy mutation
-    const verbatimRawArabic = "  أَرزٌ بُخَارِيّ — مِـي\u200cن إكسترا ة ه ى ي  ";
+    const verbatimRawArabic = "  أَرزٌ بُخَارِيّ، مِـي\u200cن إكسترا ة ه ى ي  ";
     const onSuccessName = vi.fn();
 
     render(
@@ -1416,7 +1416,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     await user.click(storesToggle);
     await user.click(
       await screen.findByRole("button", {
-        name: /إضافة ربط للمتجر STORE-ALP-A-01 — تطبيق وصّلي/i,
+        name: /إضافة ربط للمتجر STORE-ALP-A-01، تطبيق وصّلي/i,
       }),
     );
     const createDialog = await screen.findByRole("dialog");
@@ -1446,12 +1446,12 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     // 2. Edit from table row opens U3 via single `⋮` actions menu & updates item while preserving URL filters
     await user.click(
       within(tableAfterCreate).getByRole("button", {
-        name: /إجراءات الربط 0077-PAGE — تطبيق وصّلي/i,
+        name: /إجراءات الربط 0077-PAGE، تطبيق وصّلي/i,
       }),
     );
     await user.click(
       await screen.findByRole("menuitem", {
-        name: /تعديل الصنف الموحّد للربط 0077-PAGE — تطبيق وصّلي/i,
+        name: /تعديل الصنف الموحّد للربط 0077-PAGE، تطبيق وصّلي/i,
       }),
     );
     const editDialog = await screen.findByRole("dialog");
@@ -1687,7 +1687,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     await user.click(
       await screen.findByRole(
         "button",
-        { name: /إضافة ربط للمتجر STORE-ALP-A-01 — تطبيق وصّلي/i },
+        { name: /إضافة ربط للمتجر STORE-ALP-A-01، تطبيق وصّلي/i },
         { timeout: 5000 },
       ),
     );
@@ -1711,12 +1711,12 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     const alphaTable = await screen.findByRole("table");
     await user.click(
       within(alphaTable).getByRole("button", {
-        name: /إجراءات الربط 0088-ALPHA — تطبيق وصّلي/i,
+        name: /إجراءات الربط 0088-ALPHA، تطبيق وصّلي/i,
       }),
     );
     await user.click(
       await screen.findByRole("menuitem", {
-        name: /تعديل الصنف الموحّد للربط 0088-ALPHA — تطبيق وصّلي/i,
+        name: /تعديل الصنف الموحّد للربط 0088-ALPHA، تطبيق وصّلي/i,
       }),
     );
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

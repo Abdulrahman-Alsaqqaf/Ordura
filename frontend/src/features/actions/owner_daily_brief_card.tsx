@@ -1,66 +1,56 @@
-import { Clock, Newspaper, Sparkles } from "lucide-react";
 import type { OwnerDailyBriefDTO } from "@/api/api_types";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
+
+type BriefLine = OwnerDailyBriefDTO["lines"][number];
+
+/** The next decision is often the same sentence as the top alert, and nobody needs it twice. */
+export function distinct_brief_lines(lines: readonly BriefLine[]): readonly BriefLine[] {
+  return lines.filter((line, index) => lines.findIndex((other) => other.text_ar === line.text_ar) === index);
+}
+
+/** The brief as a short list: what it is about on the right, the sentence beside it. */
+export function BriefLines({ lines, className }: { readonly lines: readonly BriefLine[]; readonly className?: string }) {
+  return (
+    <dl className={cn("m-0 divide-y divide-[var(--color-border-subtle)] text-sm leading-relaxed", className)}>
+      {distinct_brief_lines(lines).map((line) => (
+        <div key={line.key} className="grid gap-x-4 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[7.5rem_1fr]">
+          <dt className="text-[var(--color-text-secondary)]">{line.label_ar}</dt>
+          <dd
+            className={cn(
+              "m-0",
+              line.is_insufficient_data
+                ? "text-[var(--color-text-secondary)]"
+                : "font-medium text-[var(--color-text-primary)]",
+            )}
+          >
+            {line.text_ar}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export interface OwnerDailyBriefCardProps {
   readonly brief: OwnerDailyBriefDTO;
 }
 
-/**
- * Deterministic 4-line Arabic Owner Daily Brief (`IE-BRIEF-001/002`):
- * Generated strictly from SQL/rules templates (ZERO LLM, ZERO PII).
- */
+/** Daily brief built from fixed templates and real totals (`IE-BRIEF-001/002`). */
 export function OwnerDailyBriefCard({ brief }: OwnerDailyBriefCardProps) {
   return (
-    <Card
+    <section
       data-testid="owner-daily-brief-card"
-      className="border-[var(--color-border-brand)] bg-[var(--color-bg-surface)]"
+      aria-label="موجز اليوم"
+      className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-4 sm:p-5"
     >
-      <CardHeader className="pb-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Newspaper className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-              موجز المالك اليومي — {brief.branch_name}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              مرجع أمس بتوقيت صنعاء ({brief.timezone}):{" "}
-              <span className="ltr-isolate font-mono">{brief.reference_date_local}</span>
-              {" · "}
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" aria-hidden="true" />
-                حداثة البيانات:{" "}
-                {brief.data_freshness_at ? format_datetime_ar(brief.data_freshness_at) : "غير متاحة"}
-              </span>
-            </CardDescription>
-          </div>
-          <Badge variant="brand">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            ملخص يومي تلقائي
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-        {brief.lines.map((line) => (
-          <div
-            key={line.key}
-            className={cn(
-              "rounded-[var(--primitive-radius-sm)] border p-3 text-xs leading-relaxed",
-              line.is_insufficient_data
-                ? "border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]"
-                : "border-[var(--color-border-default)] bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]",
-            )}
-          >
-            <p className="m-0 mb-1 text-[11px] font-bold text-[var(--color-text-brand)]">
-              {line.label_ar}
-            </p>
-            <p className="m-0">{line.text_ar}</p>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">موجز {brief.branch_name}</h2>
+        <p className="m-0 text-xs text-[var(--color-text-secondary)]">
+          {brief.data_freshness_at ? `آخر طلب وصل ${format_datetime_ar(brief.data_freshness_at)}` : "لا طلبات بعد"}
+        </p>
+      </div>
+      <BriefLines lines={brief.lines} />
+    </section>
   );
 }

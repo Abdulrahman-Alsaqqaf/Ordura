@@ -149,7 +149,7 @@ export function PartnerScorecardPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
               <Scale className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-              أداء الشركاء التجاري وعمر المستحقات — {data.branch_name}
+              أداء الشركاء التجاري وعمر المستحقات في {data.branch_name}
             </h2>
             <Badge
               variant={showTrainingNotice ? "info" : "success"}
@@ -160,7 +160,7 @@ export function PartnerScorecardPanel({
           </div>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
             الفترة: <bdi dir="ltr">{data.window_start}</bdi> ← <bdi dir="ltr">{data.window_end}</bdi>{" "}
-            (توقيت اليمن · آخر تحديث {format_datetime_ar(data.generated_at)})
+            (توقيت اليمن، آخر تحديث {format_datetime_ar(data.generated_at)})
           </p>
         </div>
 
@@ -214,7 +214,7 @@ export function PartnerScorecardPanel({
                   </Badge>
                 </div>
                 <CardDescription>
-                  الطلبات المؤهلة: <strong className="tabular-nums">{partner.eligible_orders_count}</strong> · الملغاة:{" "}
+                  الطلبات المؤهلة: <strong className="tabular-nums">{partner.eligible_orders_count}</strong>، الملغاة:{" "}
                   <strong className="tabular-nums">{partner.cancelled_orders_count}</strong>
                 </CardDescription>
               </CardHeader>
@@ -359,7 +359,7 @@ export function PartnerScorecardPanel({
                         {ag.open_settlements_count}
                         {ag.open_settlements_count > 0 ? (
                           <span className="block text-[11px] text-[var(--color-text-muted)]">
-                            مسودة {ag.draft_settlements_count} · معتمدة {ag.approved_settlements_count} · جزئية {ag.partially_paid_settlements_count}
+                            مسودة {ag.draft_settlements_count}، معتمدة {ag.approved_settlements_count}، جزئية {ag.partially_paid_settlements_count}
                           </span>
                         ) : null}
                       </td>

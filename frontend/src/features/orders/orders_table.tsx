@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Eye,
   Package,
   Store,
 } from "lucide-react";
@@ -154,7 +153,7 @@ export function OrdersTable({
                           <Link
                             to={detailHref}
                             state={{ returnSearch }}
-                            className="ltr-isolate inline-flex items-center rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)]/70 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-text-brand)] transition-colors hover:bg-[var(--color-bg-brand-subtle)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] whitespace-nowrap"
+                            className="ltr-isolate inline-flex items-center font-mono text-xs font-semibold text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] whitespace-nowrap"
                           >
                             {display_order_reference(order.external_order_id)}
                           </Link>
@@ -220,7 +219,6 @@ export function OrdersTable({
                         state={{ returnSearch }}
                         aria-label={`عرض تفاصيل الطلب ${display_order_reference(order.external_order_id)}`}
                       >
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         عرض
                       </Link>
                     </Button>
@@ -250,7 +248,7 @@ export function OrdersTable({
                     <Link
                       to={detailHref}
                       state={{ returnSearch }}
-                      className="ltr-isolate inline-flex max-w-full items-center truncate rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)]/75 px-2 py-0.5 font-mono text-sm font-semibold text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                      className="ltr-isolate inline-flex max-w-full items-center truncate font-mono text-sm font-semibold text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
                     >
                       {display_order_reference(order.external_order_id)}
                     </Link>
@@ -336,7 +334,6 @@ export function OrdersTable({
                     state={{ returnSearch }}
                     aria-label={`عرض تفاصيل الطلب ${display_order_reference(order.external_order_id)}`}
                   >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
                     عرض التفاصيل
                   </Link>
                 </Button>
@@ -398,7 +395,7 @@ export function OrdersPagination({
               {startItem}–{endItem}
             </strong>{" "}
             من <strong className="text-[var(--color-text-primary)]">{total.toLocaleString("en-US")}</strong>
-            {" · "}
+            {"، "}
             <span>{`صفحة ${page} من ${effectiveTotalPages}`}</span>
           </>
         )}

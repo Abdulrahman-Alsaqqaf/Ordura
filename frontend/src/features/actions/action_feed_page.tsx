@@ -2,12 +2,9 @@ import { PageHeader } from "@/components/layout/page_header";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  ArrowUpLeft,
   CheckCircle2,
-  Clock,
   Inbox,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -266,15 +263,18 @@ export function ActionFeedPage() {
         <>
           <OwnerDailyBriefCard brief={feedQuery.data.owner_daily_brief} />
 
-          {/* Counts & Filters */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="warning">بانتظار قرار: {feedQuery.data.counts.pending}</Badge>
-              <span className="text-[var(--color-text-secondary)]">
-                تمت المراجعة: {feedQuery.data.counts.reviewed}، مقبول: {feedQuery.data.counts.accepted}، مخفي مؤقتًا:{" "}
-                {feedQuery.data.suppressed_cooldown_count}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0 text-sm text-[var(--color-text-secondary)]">
+              <strong className="text-base text-[var(--color-text-primary)]">
+                بانتظار قرار: {feedQuery.data.counts.pending}
+              </strong>
+              <span className="ms-3">
+                راجعت {feedQuery.data.counts.reviewed}، وقبلت {feedQuery.data.counts.accepted}
+                {feedQuery.data.suppressed_cooldown_count > 0
+                  ? `، ومخفي مؤقتًا ${feedQuery.data.suppressed_cooldown_count}`
+                  : ""}
               </span>
-            </div>
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 aria-label="تصفية حسب الحالة"
@@ -311,12 +311,12 @@ export function ActionFeedPage() {
 
           {feedQuery.data.items.length === 0 ? (
             <EmptyState
-              icon={<Sparkles className="h-6 w-6" aria-hidden="true" />}
-              title="لا توجد بطاقات قرار مطابقة"
-              description="لا توجد تنبيهات أو توصيات مفتوحة حاليًا ضمن المرشحات المختارة."
+              icon={<Inbox className="h-6 w-6" aria-hidden="true" />}
+              title="لا شيء ينتظر قرارك"
+              description="غيّر الحالة أو النوع لعرض القرارات السابقة."
             />
           ) : (
-            <div className="space-y-3">
+            <ul className="m-0 list-none divide-y divide-[var(--color-border-default)] rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-0">
               {feedQuery.data.items.map((item) => {
                 const statusMeta = DECISION_STATUS_META[item.status] ?? {
                   labelAr: item.status,
@@ -324,84 +324,61 @@ export function ActionFeedPage() {
                 };
                 const routeLabel = TARGET_ROUTE_LABELS_AR[item.target_route] ?? "فتح الشاشة المرتبطة";
                 return (
-                  <Card
-                    key={item.id}
-                    data-testid={`decision-card-${item.decision_type}`}
-                    className={cn(
-                      item.decision_type === "NEGATIVE_MARGIN" &&
-                        item.status === "PENDING" &&
-                        "border-[var(--color-status-danger-border)]",
-                      item.decision_type === "SILENT_OUT_OF_STOCK" &&
-                        item.status === "PENDING" &&
-                        "border-[var(--color-status-warning-border)]",
-                    )}
-                  >
-                    <CardContent className="space-y-3 p-4 text-xs">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant={item.decision_type === "NEGATIVE_MARGIN" ? "danger" : "brand"}>
-                              {DECISION_TYPE_LABELS_AR[item.decision_type] ?? item.decision_type}
-                            </Badge>
-                            <Badge variant={statusMeta.variant} dot>
-                              {statusMeta.labelAr}
-                            </Badge>
-                            {item.guardrail_status ? (
-                              <Badge variant={item.guardrail_status === "MARGIN_SAFE" ? "success" : "warning"}>
-                                {item.guardrail_status === "MARGIN_SAFE"
-                                  ? "هامش آمن تحفظيًا"
-                                  : "يتطلب مراجعة الهامش"}
-                              </Badge>
-                            ) : null}
-                          </div>
+                  <li key={item.id} data-testid={`decision-card-${item.decision_type}`} className="space-y-3 p-4 sm:p-5">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
                             {item.title_ar}
                           </h2>
-                          {item.supported_partners?.length || item.unsupported_partners?.length ? (
-                            <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                              {item.supported_partners?.length
-                                ? `شركاء مدعومون: ${item.supported_partners.join("، ")}`
-                                : ""}
-                              {item.unsupported_partners?.length
-                                ? ` · قدرات غير مدعومة للجدولة: ${item.unsupported_partners.join("، ")}`
-                                : ""}
-                            </p>
+                          <span className="text-xs text-[var(--color-text-secondary)]">
+                            {priority_label_ar(item.priority_score)}، {age_label_ar(item.age_hours)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-text-secondary)]">
+                          <span className={cn(item.decision_type === "NEGATIVE_MARGIN" && "font-semibold text-[var(--color-status-danger-fg)]")}>
+                            {DECISION_TYPE_LABELS_AR[item.decision_type] ?? item.decision_type}
+                          </span>
+                          <Badge variant={statusMeta.variant} dot>
+                            {statusMeta.labelAr}
+                          </Badge>
+                          {item.guardrail_status ? (
+                            <Badge variant={item.guardrail_status === "MARGIN_SAFE" ? "success" : "warning"} dot>
+                              {item.guardrail_status === "MARGIN_SAFE" ? "الربح محفوظ" : "راجع الربح أولًا"}
+                            </Badge>
                           ) : null}
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)]">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          {priority_label_ar(item.priority_score)}، {age_label_ar(item.age_hours)}
-                        </span>
                       </div>
 
-                      <p className="m-0 leading-relaxed text-[var(--color-text-primary)]">
-                        {item.summary_ar}
-                      </p>
-
-                      <div className="grid grid-cols-1 gap-2 rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-subtle)] p-2.5 md:grid-cols-2">
-                        <div>
-                          <span className="font-bold text-[var(--color-text-secondary)]">السبب: </span>
-                          <span>{item.reason_ar}</span>
-                        </div>
-                        <div>
-                          <span className="font-bold text-[var(--color-text-secondary)]">الأثر المتوقع: </span>
-                          <span>{item.expected_impact_ar}</span>
-                        </div>
+                      <div className="max-w-[75ch] space-y-1 text-sm leading-relaxed">
+                        <p className="m-0 text-[var(--color-text-primary)]">
+                          {item.summary_ar}
+                          {item.reason_ar !== item.summary_ar ? ` ${item.reason_ar}` : ""}
+                        </p>
+                        <p className="m-0 font-medium text-[var(--color-text-primary)]">{item.expected_impact_ar}</p>
+                        {item.supported_partners?.length ? (
+                          <p className="m-0 text-[var(--color-text-secondary)]">
+                            يُطبّق في: {item.supported_partners.join("، ")}
+                          </p>
+                        ) : null}
+                        {item.unsupported_partners?.length ? (
+                          <p className="m-0 text-[var(--color-text-secondary)]">
+                            لا يدعم الجدولة: {item.unsupported_partners.join("، ")}
+                          </p>
+                        ) : null}
                       </div>
 
                       {item.cooldown_until ? (
                         <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                          في فترة تهدئة حتى {format_datetime_ar(item.cooldown_until)} ({item.cooldown_days} يومًا).
+                          لن يتكرر قبل {format_datetime_ar(item.cooldown_until)} ({item.cooldown_days} يومًا).
                         </p>
                       ) : null}
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <Link
                           to={item.target_route}
-                          className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-brand)] hover:underline"
+                          className="text-sm font-semibold text-[var(--color-text-brand)] hover:underline"
                         >
                           {routeLabel}
-                          <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -431,7 +408,7 @@ export function ActionFeedPage() {
                             <Button
                               type="button"
                               size="sm"
-                              variant="outline"
+                              variant="ghost"
                               disabled={actMutation.isPending}
                               onClick={() => {
                                 setDialogItem(item);
@@ -445,7 +422,7 @@ export function ActionFeedPage() {
                             <Button
                               type="button"
                               size="sm"
-                              variant="destructive"
+                              variant="ghost"
                               disabled={actMutation.isPending}
                               onClick={() => {
                                 setDialogItem(item);
@@ -468,11 +445,10 @@ export function ActionFeedPage() {
                           ) : null}
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </>
       ) : null}

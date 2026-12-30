@@ -190,11 +190,18 @@ async def _run_isolated_subsignal(
         return default
 
 
-def _fmt_num(value: float) -> str:
-    rounded = round(value, 1)
-    if rounded.is_integer():
-        return str(int(rounded))
-    return f"{rounded:.1f}"
+def _orders_ar(count: int) -> str:
+    """Arabic counted noun: طلب واحد، طلبان، 3 طلبات، 18 طلبًا، 100 طلب."""
+    if count == 0:
+        return "لا طلبات"
+    if count == 1:
+        return "طلب واحد"
+    if count == 2:
+        return "طلبان"
+    tail = count % 100
+    if 3 <= tail <= 10:
+        return f"{count} طلبات"
+    return f"{count} طلبًا" if tail >= 11 else f"{count} طلب"
 
 
 def _allowed_actions_for_role(role: str) -> list[AllowedDecisionAction]:
@@ -232,13 +239,13 @@ def build_owner_daily_brief(
             diff_pct = ((yesterday_orders_count - baseline_avg) / baseline_avg) * 100.0
             trend_word = "أعلى" if diff_pct >= 0 else "أقل"
             line1_text = (
-                f"{yesterday_orders_count} طلبًا مكتملًا ({reference_date_local.isoformat()})، "
-                f"{trend_word} بنسبة {abs(diff_pct):.1f}% من المعتاد ({_fmt_num(baseline_avg)} طلب)."
+                f"{_orders_ar(yesterday_orders_count)}، {trend_word} {abs(diff_pct):.0f}% "
+                f"من المعتاد في مثل هذا اليوم ({round(baseline_avg)})."
+                if abs(diff_pct) >= 1
+                else f"{_orders_ar(yesterday_orders_count)}، كالمعتاد في مثل هذا اليوم."
             )
         else:
-            line1_text = (
-                f"{yesterday_orders_count} طلبًا مكتملًا ({reference_date_local.isoformat()})."
-            )
+            line1_text = f"{_orders_ar(yesterday_orders_count)}."
         line1_insuff = False
 
     # 2. Top open financial or operational alert
@@ -278,10 +285,10 @@ def build_owner_daily_brief(
             peak_window, peak_daily_avg = max(ok_windows, key=lambda pair: pair[1])
     if peak_window is not None and peak_daily_avg is not None:
         top_names = "، ".join(it.name for it in peak_window.top_items[:3])
-        items_clause = f" — أبرز الأصناف: {top_names}" if top_names else ""
+        items_clause = f". جهّز لها: {top_names}" if top_names else ""
         line3_text = (
-            f"فترة «{peak_window.label_ar}» ({peak_window.window_label_local}) "
-            f"بمتوسط {_fmt_num(peak_daily_avg)} طلب{items_clause}."
+            f"{peak_window.label_ar} ({peak_window.window_label_local})، "
+            f"نحو {_orders_ar(max(1, round(peak_daily_avg)))}{items_clause}."
         )
         line3_insuff = False
     else:
@@ -313,25 +320,25 @@ def build_owner_daily_brief(
         lines=[
             OwnerDailyBriefLineDTO(
                 key="YESTERDAY_PERFORMANCE",
-                label_ar="أداء أمس",
+                label_ar="أمس",
                 text_ar=line1_text,
                 is_insufficient_data=line1_insuff,
             ),
             OwnerDailyBriefLineDTO(
                 key="TOP_ALERT",
-                label_ar="أهم تنبيه",
+                label_ar="انتبه إلى",
                 text_ar=line2_text,
                 is_insufficient_data=line2_insuff,
             ),
             OwnerDailyBriefLineDTO(
                 key="TODAY_PEAK",
-                label_ar="الذروة المتوقعة",
+                label_ar="أكثر وقت زحمة اليوم",
                 text_ar=line3_text,
                 is_insufficient_data=line3_insuff,
             ),
             OwnerDailyBriefLineDTO(
                 key="TOP_DECISION",
-                label_ar="القرار القادم",
+                label_ar="ينتظر قرارك",
                 text_ar=line4_text,
                 is_insufficient_data=line4_insuff,
             ),
@@ -619,7 +626,7 @@ class ActionFeedService:
                         ),
                         summary_ar=anom.explanation_ar,
                         reason_ar=anom.explanation_ar,
-                        expected_impact_ar="مراجعة أسباب التغير غير المعتاد تساعد في ضبط التجهيز والقنوات مبكرًا.",
+                        expected_impact_ar="راجع السبب مبكرًا واضبط التجهيز على الطلب الفعلي.",
                         target_route="/forecasting",
                         target_entity_type="BRANCH",
                         target_entity_id=branch_id,
@@ -890,7 +897,7 @@ class ActionFeedService:
                 for it in peak.top_items[:3]:
                     it_avg = _forecast_daily_avg(it, horizon_days)
                     top_item_labels.append(
-                        f"{it.name} (~{_fmt_num(it_avg)})" if it_avg is not None else it.name
+                        f"{it.name} (نحو {max(1, round(it_avg))})" if it_avg is not None else it.name
                     )
                     top_item_entries.append(
                         {"name_ar": it.name, "expected_daily_qty": it_avg}
@@ -908,16 +915,15 @@ class ActionFeedService:
                             int(round(peak_avg)),
                         ),
                         priority_score=58.0,
-                        title_ar=f"استعداد لذروة «{peak.label_ar}» ({peak.window_label_local})",
+                        title_ar=f"استعد لزحمة {peak.label_ar} ({peak.window_label_local})",
                         summary_ar=(
-                            f"الطلب المتوقع يوميًا خلال الفترة {_fmt_num(peak_avg)} طلبًا"
-                            + (f" — أبرز الأصناف: {top_items_text}." if top_items_text else ".")
+                            f"المتوقع نحو {_orders_ar(max(1, round(peak_avg)))} في هذه الفترة"
+                            + (f"، وأكثرها: {top_items_text}." if top_items_text else ".")
                         ),
                         reason_ar=(
-                            f"استنادًا إلى السجل التاريخي لآخر "
-                            f"{daypart_report.history_days} يومًا بتوقيت اليمن."
+                            f"حسب طلبات آخر {daypart_report.history_days} يومًا."
                         ),
-                        expected_impact_ar="يساعد في التركيز على الأصناف الأعلى طلبًا خلال نافذة الذروة.",
+                        expected_impact_ar="جهّز هذه الأصناف قبل بداية الفترة.",
                         target_route="/forecasting",
                         target_entity_type="BRANCH",
                         target_entity_id=branch_id,
@@ -958,7 +964,7 @@ class ActionFeedService:
                     else "هامش ضعيف يحتاج مراجعة سعر الشريك",
                     summary_ar=alert.reason_ar,
                     reason_ar=alert.reason_ar,
-                    expected_impact_ar="مراجعة السعر المخصص يدويًا قد تحمي مساهمة الصنف الصافية دون تعديل تلقائي.",
+                    expected_impact_ar="راجع السعر في هذا التطبيق، ولن يتغير إلا إذا غيّرته أنت.",
                     target_route="/catalog/pricing",
                     target_entity_type="MENU_ITEM",
                     target_entity_id=alert.menu_item_id,
@@ -1000,13 +1006,13 @@ class ActionFeedService:
                         priority_score=min(
                             82.0, round(60.0 + min(22.0, ch.unmapped_items_count * 2.5), 2)
                         ),
-                        title_ar=f"أصناف نشطة غير مربوطة لدى {ch.partner_name} ({ch.unmapped_items_count})",
+                        title_ar=f"أصناف غير مربوطة في {ch.partner_name} ({ch.unmapped_items_count})",
                         summary_ar=(
-                            f"يوجد {ch.unmapped_items_count} من أصل {ch.targeted_active_items_count} "
-                            f"صنفًا نشطًا غير مربوط لدى {ch.partner_name}."
+                            f"غير المربوط {ch.unmapped_items_count} من أصل {ch.targeted_active_items_count} "
+                            f"من أصنافك في {ch.partner_name}."
                         ),
-                        reason_ar="الفجوة في الربط تمنع دقة المزامنة وتصنيف الطلبات حسب الصنف.",
-                        expected_impact_ar="استكمال الربط يرفع تغطية الكتالوج ويمنع أخطاء التوقعات.",
+                        reason_ar="الصنف غير المربوط لا يصل سعره ولا توفره إلى التطبيق.",
+                        expected_impact_ar="اربط هذه الأصناف حتى تصل تعديلاتك إليها.",
                         target_route="/catalog/mappings",
                         target_entity_type="INTEGRATION",
                         target_entity_id=ch.partner_integration_id,

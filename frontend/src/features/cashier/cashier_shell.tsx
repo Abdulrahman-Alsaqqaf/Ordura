@@ -125,7 +125,7 @@ export function CashierShell() {
                 {user?.tenant_name ?? "مطعم"}
               </p>
               <p className="m-0 truncate text-[11px] text-[var(--color-rail-muted)]">
-                كاشير التوصيل · {get_role_label_ar(user?.role)}
+                كاشير التوصيل، {get_role_label_ar(user?.role)}
               </p>
             </div>
           </div>

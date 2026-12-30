@@ -269,14 +269,7 @@ export function AppShell() {
     items: readonly ShellNavItem[],
     isCompactRail: boolean,
   ) => (
-    <div className="space-y-0.5">
-      {isCompactRail ? (
-        <div role="separator" className="mx-2 my-1.5 h-px bg-[var(--color-border-subtle)]" />
-      ) : (
-        <p className="m-0 px-2.5 pb-0.5 text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)]">
-          {titleAr}
-        </p>
-      )}
+    <div role="group" aria-label={titleAr} className="space-y-0.5 [&+&]:border-t [&+&]:border-[var(--color-rail-border)] [&+&]:pt-3">
       {items.map((item) => {
         const Icon = item.icon;
         const active = is_item_route_active(location.pathname, item.to);
@@ -290,13 +283,13 @@ export function AppShell() {
             // A page opened from a sibling link (e.g. /analytics) is not an exact match for NavLink.
             data-active-link={active || undefined}
             className={cn(
-              "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-[13px] font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
+              "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-sm font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-rail-bg)]",
               isCompactRail
                 ? "mx-auto h-9 w-9 justify-center"
                 : "min-h-8 pointer-coarse:min-h-10 justify-between gap-2 px-2.5 py-1.5",
               active
-                ? "text-[var(--color-text-brand)] font-semibold"
-                : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]",
+                ? "text-[var(--color-rail-active-fg)] font-semibold"
+                : "text-[var(--color-rail-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-fg)]",
             )}
           >
             <span
@@ -308,14 +301,14 @@ export function AppShell() {
               <Icon
                 className={cn(
                   "h-[1.0625rem] w-[1.0625rem] shrink-0",
-                  active ? "text-[var(--color-text-brand)]" : "text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)]",
+                  active ? "text-[var(--color-rail-highlight)]" : "text-current",
                 )}
                 aria-hidden="true"
               />
               {!isCompactRail ? <span className="truncate">{item.labelAr}</span> : null}
             </span>
             {!isCompactRail && item.badgeCount && item.badgeCount > 0 ? (
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--color-bg-surface)] px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--color-text-brand)] border border-[var(--color-border-brand)]">
+              <span className="inline-flex min-w-5 items-center justify-center rounded-[var(--primitive-radius-sm)] bg-[var(--color-rail-highlight)] px-1 text-xs font-bold tabular-nums text-[var(--primitive-navy-950)]">
                 {item.badgeCount}
               </span>
             ) : null}
@@ -343,7 +336,7 @@ export function AppShell() {
         {/* Brand Header + Iconic Collapse Toggle at the Top Edge */}
         <div
           className={cn(
-            "flex h-[var(--comp-layout-header-height)] shrink-0 items-center border-b border-[var(--color-border-subtle)]",
+            "flex h-[var(--comp-layout-header-height)] shrink-0 items-center border-b border-[var(--color-rail-border)]",
             isCompactRail ? "justify-center px-2" : "justify-between gap-2 px-3.5",
           )}
         >
@@ -355,7 +348,7 @@ export function AppShell() {
                   onClick={toggleSidebarCollapsed}
                   aria-expanded="false"
                   aria-label="توسيع القائمة الجانبية"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-rail-muted)] transition-colors hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-fg)]"
                 >
                   <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -364,7 +357,7 @@ export function AppShell() {
               <>
                 <RestaurantLogoBadge name={user?.tenant_name} size="md" />
                 <div className="min-w-0 leading-tight">
-                  <p className="m-0 truncate text-sm font-bold text-[var(--color-text-primary)]">
+                  <p className="m-0 truncate text-[15px] font-bold text-[var(--color-rail-fg)]">
                     {user?.tenant_name ?? env.appTitle}
                   </p>
                   {currentBranchLabel ? (
@@ -372,8 +365,8 @@ export function AppShell() {
                       className={cn(
                         "m-0 truncate text-[11px] font-medium",
                         isSupervisor && assignedBranchCount === 0
-                          ? "text-[var(--color-status-warning-fg)]"
-                          : "text-[var(--color-text-muted)]",
+                          ? "text-[var(--color-rail-highlight)]"
+                          : "text-[var(--color-rail-muted)]",
                       )}
                     >
                       {currentBranchLabel}
@@ -391,7 +384,7 @@ export function AppShell() {
               aria-expanded="true"
               aria-label="طي القائمة الجانبية"
               title="طي القائمة الجانبية"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-rail-muted)] transition-colors hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
             >
               <PanelRightClose className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -403,7 +396,7 @@ export function AppShell() {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="إغلاق القائمة الجانبية"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] lg:hidden"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-rail-muted)] transition-colors hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-fg)] lg:hidden"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -415,7 +408,7 @@ export function AppShell() {
           aria-label={isMobileDrawer ? "التنقل الرئيسي للجوال" : "التنقل الرئيسي"}
           className={cn(
             "relative isolate flex-1 py-2.5",
-            isCompactRail ? "space-y-1.5 overflow-visible px-2" : "space-y-3 overflow-y-auto px-2.5",
+            isCompactRail ? "space-y-3 overflow-visible px-2" : "space-y-3 overflow-y-auto px-2.5",
           )}
         >
           {user?.role === "CASHIER" ? (
@@ -437,16 +430,16 @@ export function AppShell() {
           <ActiveMarker
             id={isMobileDrawer ? "restaurant-drawer" : "restaurant"}
             layoutKey={isCompactRail ? "rail" : "full"}
-            className="rounded-[var(--primitive-radius-lg)] bg-[var(--color-bg-brand-subtle)]"
+            className="rounded-[var(--primitive-radius-lg)] bg-[var(--color-rail-active-bg)]"
           />
         </nav>
 
         {/* Subtle Brand Footer inside Sidebar */}
         {!isCompactRail ? (
-          <div className="shrink-0 border-t border-[var(--color-border-subtle)] px-3.5 py-2.5">
-            <div className="flex items-center gap-2 opacity-80">
+          <div className="shrink-0 border-t border-[var(--color-rail-border)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2">
               <OrduraLogo variant="app-mark" size="sm" product="restaurant" decorative />
-              <span className="ltr-isolate font-sans text-xs font-semibold tracking-wider text-[var(--color-text-muted)]">
+              <span className="ltr-isolate font-sans text-xs font-semibold text-[var(--color-rail-muted)]">
                 ORDURA
               </span>
             </div>
@@ -474,7 +467,7 @@ export function AppShell() {
         aria-label="القائمة الجانبية"
         data-collapsed={sidebarCollapsed ? "true" : "false"}
         className={cn(
-          "hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:flex-col border-e border-[var(--color-border-default)] bg-[var(--color-bg-sidebar)] transition-[width] duration-[var(--primitive-duration-normal)] ease-[var(--primitive-ease-standard)]",
+          "hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:flex-col border-e border-[var(--color-rail-border)] bg-[var(--color-rail-bg)] transition-[width] duration-[var(--primitive-duration-normal)] ease-[var(--primitive-ease-standard)]",
           sidebarCollapsed ? "lg:w-[4.25rem]" : "lg:w-[var(--comp-layout-sidebar-width)]",
         )}
       >
@@ -501,7 +494,7 @@ export function AppShell() {
                 trigger.focus();
               }
             }}
-            className="animate-ordura-drawer fixed inset-y-0 start-0 z-[var(--primitive-z-modal)] flex h-full w-72 max-w-[85vw] flex-col border-e border-[var(--color-border-default)] bg-[var(--color-bg-sidebar)] shadow-[var(--elevation-popover)] focus:outline-none lg:hidden"
+            className="animate-ordura-drawer fixed inset-y-0 start-0 z-[var(--primitive-z-modal)] flex h-full w-72 max-w-[85vw] flex-col border-e border-[var(--color-rail-border)] bg-[var(--color-rail-bg)] shadow-[var(--elevation-popover)] focus:outline-none lg:hidden"
           >
             <Dialog.Title className="sr-only">القائمة الجانبية للجوال</Dialog.Title>
             <Dialog.Description className="sr-only">
@@ -514,7 +507,7 @@ export function AppShell() {
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-border-default)] bg-[var(--color-bg-surface)]/95 backdrop-blur-sm">
+        <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
           <div className="flex h-[var(--comp-layout-header-height)] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             {/* Start Side: Mobile Menu + Restaurant Logo, Name & Current Branch Badge */}
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -567,7 +560,7 @@ export function AppShell() {
                   to={bellTarget}
                   aria-label={bellLabel}
                   title={bellLabel}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-[var(--primitive-radius-md)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
                 >
                   <Bell className="h-4 w-4" aria-hidden="true" />
                   {syncIssueCount > 0 || pendingDecisionsCount > 0 ? (
@@ -605,7 +598,7 @@ export function AppShell() {
         >
           {import.meta.env.BASE_URL === "/demo/" && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] px-3.5 py-2 text-xs">
-              <span>وضع المعاينة · التعديلات مؤقتة ولا تؤثر على البيانات الحية</span>
+              <span>وضع المعاينة: التعديلات مؤقتة ولا تؤثر على البيانات الحية</span>
               <a href="/" className="font-semibold text-[var(--color-text-brand)] underline">
                 العودة إلى المنصة المتصلة
               </a>

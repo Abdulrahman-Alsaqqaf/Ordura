@@ -163,7 +163,7 @@ export function ForecastQualityCard({
           <div className="mt-3 space-y-3">
             <p className="m-0 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
               تقييم خارج العينة عبر 3 نوافذ متدرجة مقارنةً بخط الأساس الإلزامي{" "}
-              <bdi dir="ltr">{evaluation.baseline_model}</bdi> — يُستخدم مقياس WAPE بدلًا من MAPE لتفادي تشوّه أيام الطلب الصفري.
+              <bdi dir="ltr">{evaluation.baseline_model}</bdi>. يُستخدم مقياس WAPE بدلًا من MAPE لتفادي تشوّه أيام الطلب الصفري.
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3">

@@ -1,6 +1,6 @@
 import { display_order_reference } from "@/lib/order_reference";
 import { restaurant_amount } from "@/lib/format_money";
-import { Building2, Clock, Eye, Package } from "lucide-react";
+import { Building2, Clock, Package } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { OrderSummaryDTO } from "@/api/api_types";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
@@ -57,7 +57,7 @@ export function OrdersCardGrid({
                     <Link
                       to={detailHref}
                       state={{ returnSearch }}
-                      className="ltr-isolate inline-flex max-w-full items-center truncate rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)]/75 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-text-brand)] transition-colors hover:bg-[var(--color-bg-brand-subtle)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] whitespace-nowrap"
+                      className="ltr-isolate inline-flex max-w-full items-center truncate font-mono text-xs font-semibold text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] whitespace-nowrap"
                     >
                       {display_order_reference(order.external_order_id)}
                     </Link>
@@ -138,7 +138,6 @@ export function OrdersCardGrid({
                 state={{ returnSearch }}
                 aria-label={`عرض تفاصيل الطلب ${display_order_reference(order.external_order_id)}`}
               >
-                <Eye className="h-4 w-4" aria-hidden="true" />
                 عرض التفاصيل
               </Link>
             </Button>

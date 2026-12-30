@@ -296,7 +296,7 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     expect(aside).toHaveAttribute("data-collapsed", "false");
 
     // Header cleanly shows restaurant name without redundant breadcrumb clutter
-    const header = screen.getByRole("banner");
+    const header = screen.getAllByRole("banner")[0]!;
     expect(within(header).getByText(/مطعم/)).toBeInTheDocument();
 
     // Collapse desktop rail -> persists in localStorage

@@ -71,6 +71,29 @@ export type ChannelComparisonSectionDTO = components["schemas"]["ChannelComparis
 export type BranchDaypartInsightsResponse =
   components["schemas"]["BranchDaypartInsightsResponse"];
 
+/* M2a Unit Economics, Commission Terms & Margin Protection */
+export type UpsertItemUnitEconomicsRequest =
+  components["schemas"]["UpsertItemUnitEconomicsRequest"];
+export type ItemUnitEconomicsDTO = components["schemas"]["ItemUnitEconomicsDTO"];
+export type UpsertCategoryMarginDefaultRequest =
+  components["schemas"]["UpsertCategoryMarginDefaultRequest"];
+export type CategoryMarginDefaultDTO =
+  components["schemas"]["CategoryMarginDefaultDTO"];
+export type CreatePartnerCommissionTermRequest =
+  components["schemas"]["CreatePartnerCommissionTermRequest"];
+export type PartnerCommissionTermDTO =
+  components["schemas"]["PartnerCommissionTermDTO"];
+export type PriceOverrideSuggestionDTO =
+  components["schemas"]["PriceOverrideSuggestionDTO"];
+export type ItemPartnerContributionDTO =
+  components["schemas"]["ItemPartnerContributionDTO"];
+export type UnitEconomicsSummaryDTO =
+  components["schemas"]["UnitEconomicsSummaryDTO"];
+export type UnitEconomicsPartnerSummaryDTO =
+  components["schemas"]["UnitEconomicsPartnerSummaryDTO"];
+export type UnitEconomicsOverviewResponse =
+  components["schemas"]["UnitEconomicsOverviewResponse"];
+
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<
   paths["/api/v1/orders"]["get"]["parameters"]["query"]

@@ -6,9 +6,12 @@ import type {
   CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
+  CategoryMarginDefaultDTO,
+  CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
   ForecastEvaluationSummaryDTO,
   HealthResponse,
+  ItemUnitEconomicsDTO,
   LoginRequest,
   LogoutResponse,
   MenuItemCreateRequest,
@@ -21,11 +24,15 @@ import type {
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
   PartnerCommercialScorecardResponse,
+  PartnerCommissionTermDTO,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
   TokenResponse,
   TrustedStoreDTO,
+  UnitEconomicsOverviewResponse,
+  UpsertCategoryMarginDefaultRequest,
+  UpsertItemUnitEconomicsRequest,
 } from "./api_types";
 import type {
   EffectivePermissionsResponse,
@@ -134,7 +141,27 @@ export interface DaypartInsightsQueryParams {
   readonly include_training?: boolean;
 }
 
+export interface UnitEconomicsQueryParams {
+  readonly branch_id?: string;
+  readonly as_of?: string;
+}
+
 export interface OrduraApiClient {
+  get_unit_economics_overview?(
+    params?: UnitEconomicsQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<UnitEconomicsOverviewResponse>;
+  upsert_item_unit_economics?(
+    menuItemId: string,
+    payload: UpsertItemUnitEconomicsRequest,
+  ): Promise<ItemUnitEconomicsDTO>;
+  upsert_category_margin_default?(
+    categoryId: string,
+    payload: UpsertCategoryMarginDefaultRequest,
+  ): Promise<CategoryMarginDefaultDTO>;
+  create_commission_term?(
+    payload: CreatePartnerCommissionTermRequest,
+  ): Promise<PartnerCommissionTermDTO>;
   get_item_insights?(branch: string, options?: RequestControlOptions, includeTraining?: boolean): Promise<ItemInsights>;
   get_catalog_mapping_health?(
     branchId?: string,

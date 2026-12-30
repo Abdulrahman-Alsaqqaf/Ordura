@@ -995,7 +995,7 @@ async def test_slice3_def05_releaser_fairness_beyond_200_and_401_keys_no_starvat
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "alembic"))
     script_dir = ScriptDirectory.from_config(alembic_cfg)
     heads = script_dir.get_heads()
-    assert len(heads) == 1 and heads[0] in {"b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212", "c9d01b221313", "d0e12c331414", "e1f23d441515"}
+    assert len(heads) == 1 and heads[0] in {"b2c3d4e5f606", "c3d4e5f60707", "d4e5f6070808", "e5f607080909", "f6a708091010", "a7b809101111", "b8c90a111212", "c9d01b221313", "d0e12c331414", "e1f23d441515", "f2a34e551616"}
 
 
 # =============================================================================
@@ -1752,6 +1752,7 @@ async def test_slice3_def07_dev_bootstrap_guards_dry_run_multistage_and_frozen_i
         "2026_12_26_0007-c9d01b221313_013_order_status_outbox_and_catalog_metadata.py",
         "2026_12_29_0001-d0e12c331414_014_settlement_agreements.py",
         "2026_12_29_0002-e1f23d441515_015_hardening_trigger_search_paths.py",
+        "2026_12_30_0001-f2a34e551616_016_unit_economics_and_decision_store.py",
     }
     assert frozen_names.issubset(actual_migration_files)
     assert actual_migration_files - frozen_names == authorized_s1_s2_migrations, (

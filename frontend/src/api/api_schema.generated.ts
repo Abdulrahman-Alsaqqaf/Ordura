@@ -1039,6 +1039,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/unit-economics/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or update default estimated margin percentage for a menu category */
+        put: operations["upsert_category_margin_default_api_v1_unit_economics_categories__category_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-economics/commission-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an effective-dated partner commission term and calculation basis */
+        post: operations["create_partner_commission_term_api_v1_unit_economics_commission_terms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-economics/items/{menu_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or update estimated unit cost or margin override for a menu item */
+        put: operations["upsert_item_unit_economics_api_v1_unit_economics_items__menu_item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-economics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get estimated unit economics, commission terms, and margin alerts */
+        get: operations["get_unit_economics_overview_api_v1_unit_economics_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -1472,6 +1540,30 @@ export interface components {
             /** Total Unmapped Pairs */
             total_unmapped_pairs: number;
         };
+        /** CategoryMarginDefaultDTO */
+        CategoryMarginDefaultDTO: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Category Name Ar */
+            category_name_ar: string;
+            /** Default Margin Pct */
+            default_margin_pct: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ChannelComparisonSectionDTO */
         ChannelComparisonSectionDTO: {
             /** Active Partners Count */
@@ -1549,6 +1641,31 @@ export interface components {
              * @default 0
              */
             sort_order: number;
+        };
+        /** CreatePartnerCommissionTermRequest */
+        CreatePartnerCommissionTermRequest: {
+            /**
+             * Calculation Basis
+             * @default RESTAURANT_SALES_EXCL_DELIVERY
+             * @enum {string}
+             */
+            calculation_basis: "RESTAURANT_SALES_EXCL_DELIVERY" | "GROSS_INCLUDING_DELIVERY" | "NET_AFTER_MERCHANT_DISCOUNT";
+            /** Commission Rate */
+            commission_rate: number | string;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to?: string | null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Notes */
+            notes?: string | null;
         };
         /** CreatePromotionRequest */
         CreatePromotionRequest: {
@@ -1968,6 +2085,113 @@ export interface components {
             wape?: number | null;
             /** Winning Model */
             winning_model: string;
+        };
+        /** ItemPartnerContributionDTO */
+        ItemPartnerContributionDTO: {
+            /**
+             * Alert Level
+             * @enum {string}
+             */
+            alert_level: "NEGATIVE_MARGIN" | "WEAK_MARGIN" | "HEALTHY" | "UNAVAILABLE";
+            /** Allocated Partner Commission Yer */
+            allocated_partner_commission_yer?: string | null;
+            /** Calculation Basis */
+            calculation_basis?: ("RESTAURANT_SALES_EXCL_DELIVERY" | "GROSS_INCLUDING_DELIVERY" | "NET_AFTER_MERCHANT_DISCOUNT") | null;
+            /** Canonical Name Ar */
+            canonical_name_ar: string;
+            /** Category Id */
+            category_id?: string | null;
+            /** Category Name Ar */
+            category_name_ar?: string | null;
+            /** Commission Rate */
+            commission_rate?: string | null;
+            /** Commission Rate Pct */
+            commission_rate_pct?: string | null;
+            /**
+             * Commission Source
+             * @enum {string}
+             */
+            commission_source: "COMMISSION_TERMS" | "SETTLEMENT_AGREEMENT_FALLBACK" | "UNAVAILABLE";
+            /**
+             * Cost Source
+             * @enum {string}
+             */
+            cost_source: "ITEM_COST" | "ITEM_MARGIN_OVERRIDE" | "CATEGORY_DEFAULT_MARGIN" | "UNAVAILABLE";
+            /** Currency */
+            currency: string;
+            /** Eligible Item Price Yer */
+            eligible_item_price_yer: string | null;
+            /** Estimated Contribution Yer */
+            estimated_contribution_yer?: string | null;
+            /** Estimated Cost Yer */
+            estimated_cost_yer?: string | null;
+            /**
+             * Estimation Status
+             * @enum {string}
+             */
+            estimation_status: "ESTIMATED" | "UNAVAILABLE";
+            /** Formula Summary */
+            formula_summary: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Internal Sku */
+            internal_sku: string;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Merchant Discount Share Yer */
+            merchant_discount_share_yer: string | null;
+            /** Missing Inputs */
+            missing_inputs: string[];
+            /** Net Margin Pct */
+            net_margin_pct?: string | null;
+            price_override_suggestion?: components["schemas"]["PriceOverrideSuggestionDTO"] | null;
+            /**
+             * Price Source
+             * @enum {string}
+             */
+            price_source: "PARTNER_OVERRIDE" | "BASE_PRICE";
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** ItemUnitEconomicsDTO */
+        ItemUnitEconomicsDTO: {
+            /** Canonical Name Ar */
+            canonical_name_ar: string;
+            /** Category Id */
+            category_id?: string | null;
+            /** Category Name Ar */
+            category_name_ar?: string | null;
+            /** Estimated Cost Yer */
+            estimated_cost_yer?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Sku */
+            internal_sku: string;
+            /** Margin Override Pct */
+            margin_override_pct?: string | null;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * LoginRequest
@@ -2889,6 +3113,51 @@ export interface components {
             /** Window Start */
             window_start: string;
         };
+        /** PartnerCommissionTermDTO */
+        PartnerCommissionTermDTO: {
+            /**
+             * Calculation Basis
+             * @enum {string}
+             */
+            calculation_basis: "RESTAURANT_SALES_EXCL_DELIVERY" | "GROSS_INCLUDING_DELIVERY" | "NET_AFTER_MERCHANT_DISCOUNT";
+            /** Commission Rate */
+            commission_rate: string;
+            /** Commission Rate Pct */
+            commission_rate_pct: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * PartnerMappingCreateRequest
          * @description Request contract for `POST /api/v1/catalog/mappings` (`P3-BP-2`, Option A).
@@ -3132,6 +3401,37 @@ export interface components {
             description_ar: string;
             /** Key */
             key: string;
+        };
+        /** PriceOverrideSuggestionDTO */
+        PriceOverrideSuggestionDTO: {
+            /**
+             * Alert Level
+             * @enum {string}
+             */
+            alert_level: "NEGATIVE_MARGIN" | "WEAK_MARGIN";
+            /** Current Price Yer */
+            current_price_yer: string | null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Reason Ar */
+            reason_ar: string;
+            /** Suggested Price Yer */
+            suggested_price_yer?: string | null;
+            /** Target Margin Pct */
+            target_margin_pct: string;
+            /**
+             * Target Route
+             * @default /catalog/pricing
+             */
+            target_route: string;
         };
         /** PromotionDTO */
         PromotionDTO: {
@@ -3698,6 +3998,76 @@ export interface components {
             /** Source Name */
             source_name: string;
         };
+        /** UnitEconomicsOverviewResponse */
+        UnitEconomicsOverviewResponse: {
+            /** Alerts */
+            alerts: components["schemas"]["PriceOverrideSuggestionDTO"][];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Branch Id */
+            branch_id?: string | null;
+            /** Category Margin Defaults */
+            category_margin_defaults: components["schemas"]["CategoryMarginDefaultDTO"][];
+            /** Commission Terms */
+            commission_terms: components["schemas"]["PartnerCommissionTermDTO"][];
+            /** Contributions */
+            contributions: components["schemas"]["ItemPartnerContributionDTO"][];
+            /**
+             * Disclaimer Ar
+             * @default تقديرية لمساعدة القرار وليست ربحًا محاسبيًا نهائيًا. تُستبعد رسوم التوصيل دائمًا من مبيعات المطعم، ولا يُفترض تحمل أي خصم ترويجي غير مسجل.
+             */
+            disclaimer_ar: string;
+            /** Item Unit Economics */
+            item_unit_economics: components["schemas"]["ItemUnitEconomicsDTO"][];
+            /** Partners */
+            partners: components["schemas"]["UnitEconomicsPartnerSummaryDTO"][];
+            summary: components["schemas"]["UnitEconomicsSummaryDTO"];
+            /** Target Margin Pct */
+            target_margin_pct: string;
+            /** Weak Margin Threshold Pct */
+            weak_margin_threshold_pct: string;
+        };
+        /** UnitEconomicsPartnerSummaryDTO */
+        UnitEconomicsPartnerSummaryDTO: {
+            /** Calculation Basis */
+            calculation_basis?: ("RESTAURANT_SALES_EXCL_DELIVERY" | "GROSS_INCLUDING_DELIVERY" | "NET_AFTER_MERCHANT_DISCOUNT") | null;
+            /**
+             * Commission Source
+             * @enum {string}
+             */
+            commission_source: "COMMISSION_TERMS" | "SETTLEMENT_AGREEMENT_FALLBACK" | "UNAVAILABLE";
+            /** Effective Commission Rate */
+            effective_commission_rate?: string | null;
+            /** Effective Commission Rate Pct */
+            effective_commission_rate_pct?: string | null;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** UnitEconomicsSummaryDTO */
+        UnitEconomicsSummaryDTO: {
+            /** Estimated Pairs */
+            estimated_pairs: number;
+            /** Healthy Count */
+            healthy_count: number;
+            /** Negative Margin Count */
+            negative_margin_count: number;
+            /** Total Pairs */
+            total_pairs: number;
+            /** Unavailable Pairs */
+            unavailable_pairs: number;
+            /** Weak Margin Count */
+            weak_margin_count: number;
+        };
         /** UnmappedCatalogItemDTO */
         UnmappedCatalogItemDTO: {
             /**
@@ -3837,6 +4207,22 @@ export interface components {
             phone?: string | null;
             /** Role */
             role?: ("RESTAURANT_ADMIN" | "BRANCH_SUPERVISOR" | "CASHIER") | null;
+        };
+        /** UpsertCategoryMarginDefaultRequest */
+        UpsertCategoryMarginDefaultRequest: {
+            /** Default Margin Pct */
+            default_margin_pct: number | string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** UpsertItemUnitEconomicsRequest */
+        UpsertItemUnitEconomicsRequest: {
+            /** Estimated Cost Yer */
+            estimated_cost_yer?: number | string | null;
+            /** Margin Override Pct */
+            margin_override_pct?: number | string | null;
+            /** Notes */
+            notes?: string | null;
         };
         /** UpsertPartnerPriceRequest */
         UpsertPartnerPriceRequest: {
@@ -6210,6 +6596,219 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SettlementMutationResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_category_margin_default_api_v1_unit_economics_categories__category_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertCategoryMarginDefaultRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryMarginDefaultDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restricted strictly to RESTAURANT_ADMIN. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Menu category not found within tenant scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid default margin percentage. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_partner_commission_term_api_v1_unit_economics_commission_terms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePartnerCommissionTermRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCommissionTermDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restricted strictly to RESTAURANT_ADMIN. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Partner integration not found within tenant scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Overlapping or duplicate effective window. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid commission rate, timezone, or window. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upsert_item_unit_economics_api_v1_unit_economics_items__menu_item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                menu_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertItemUnitEconomicsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemUnitEconomicsDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restricted strictly to RESTAURANT_ADMIN. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Menu item not found within tenant scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid cost or margin override input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_unit_economics_overview_api_v1_unit_economics_overview_get: {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitEconomicsOverviewResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

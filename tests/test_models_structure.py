@@ -141,6 +141,21 @@ REV_013_ID = "c9d01b221313"
 REV_013_ADDED_TABLES: frozenset[str] = frozenset({"menu_item_display_metadata"})
 REV_013_CURRENT_TABLES: frozenset[str] = REV_012_CURRENT_TABLES | REV_013_ADDED_TABLES
 REV_013_EXPECTED_FUNCTION_COUNT: int = 26
+# Forward Migrations 014, 015 & Slice M2a Migration 016
+REV_014_ADDED_TABLES: frozenset[str] = frozenset({"settlement_agreements"})
+REV_014_CURRENT_TABLES: frozenset[str] = REV_013_CURRENT_TABLES | REV_014_ADDED_TABLES
+REV_016_ID = "f2a34e551616"
+REV_016_ADDED_TABLES: frozenset[str] = frozenset(
+    {
+        "partner_commission_terms",
+        "category_margin_defaults",
+        "item_unit_economics",
+        "decision_items",
+        "decision_audit_events",
+    }
+)
+REV_016_CURRENT_TABLES: frozenset[str] = REV_014_CURRENT_TABLES | REV_016_ADDED_TABLES
+REV_016_EXPECTED_FUNCTION_COUNT: int = 27
 
 
 def test_mapper_configuration_integrity():
@@ -221,11 +236,13 @@ def test_all_eighteen_mvp_models_registered_in_metadata():
     assert len(REV_012_CURRENT_TABLES) == 42
     assert REV_012_EXPECTED_FUNCTION_COUNT == 26
 
-    # 9. Current S7.1 Remediation REV_013 ORM metadata baseline (43 tables / 26 functions)
-    assert registered_tables - REV_013_CURRENT_TABLES == {"settlement_agreements"}
-    assert registered_tables == REV_013_CURRENT_TABLES | {"settlement_agreements"}
-    assert len(registered_tables) == 44
-    assert REV_013_EXPECTED_FUNCTION_COUNT == 26
+    # 9. Historical S7.1/014 baseline (44 tables / 26 functions) & current M2a REV_016 (49 tables / 27 functions)
+    assert REV_014_CURRENT_TABLES.issubset(registered_tables)
+    assert len(REV_014_CURRENT_TABLES) == 44
+    assert REV_016_ADDED_TABLES.isdisjoint(REV_014_CURRENT_TABLES)
+    assert registered_tables == REV_016_CURRENT_TABLES
+    assert len(registered_tables) == 49
+    assert REV_016_EXPECTED_FUNCTION_COUNT == 27
 
 
 def test_tenants_table_structure():

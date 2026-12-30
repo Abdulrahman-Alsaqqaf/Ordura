@@ -8,8 +8,11 @@ import type {
   CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
+  CategoryMarginDefaultDTO,
+  CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
   HealthResponse,
+  ItemUnitEconomicsDTO,
   LoginRequest,
   LogoutResponse,
   MenuItemCreateRequest,
@@ -22,11 +25,15 @@ import type {
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
   PartnerCommercialScorecardResponse,
+  PartnerCommissionTermDTO,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
   TokenResponse,
   TrustedStoreDTO,
+  UnitEconomicsOverviewResponse,
+  UpsertCategoryMarginDefaultRequest,
+  UpsertItemUnitEconomicsRequest,
 } from "./api_types";
 import type {
   EffectivePermissionsResponse,
@@ -195,6 +202,49 @@ export class LiveApiClient implements OrduraApiClient {
       },
       signal: options?.signal,
     });
+  }
+
+  get_unit_economics_overview(
+    params?: import("./api_client").UnitEconomicsQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<UnitEconomicsOverviewResponse> {
+    const query: Record<string, string> = {};
+    if (params?.branch_id) query.branch_id = params.branch_id;
+    if (params?.as_of) query.as_of = params.as_of;
+    return this.http.request<UnitEconomicsOverviewResponse>("/api/v1/unit-economics/overview", {
+      method: "GET",
+      query: Object.keys(query).length > 0 ? query : undefined,
+      signal: options?.signal,
+    });
+  }
+
+  upsert_item_unit_economics(
+    menuItemId: string,
+    payload: UpsertItemUnitEconomicsRequest,
+  ): Promise<ItemUnitEconomicsDTO> {
+    return this.http.request<ItemUnitEconomicsDTO>(
+      `/api/v1/unit-economics/items/${encodeURIComponent(menuItemId)}`,
+      { method: "PUT", body: payload },
+    );
+  }
+
+  upsert_category_margin_default(
+    categoryId: string,
+    payload: UpsertCategoryMarginDefaultRequest,
+  ): Promise<CategoryMarginDefaultDTO> {
+    return this.http.request<CategoryMarginDefaultDTO>(
+      `/api/v1/unit-economics/categories/${encodeURIComponent(categoryId)}`,
+      { method: "PUT", body: payload },
+    );
+  }
+
+  create_commission_term(
+    payload: CreatePartnerCommissionTermRequest,
+  ): Promise<PartnerCommissionTermDTO> {
+    return this.http.request<PartnerCommissionTermDTO>(
+      "/api/v1/unit-economics/commission-terms",
+      { method: "POST", body: payload },
+    );
   }
 
   list_branches(options?: RequestControlOptions): Promise<BranchSummaryDTO[]> {

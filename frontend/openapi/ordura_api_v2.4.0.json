@@ -791,6 +791,54 @@
         "title": "CatalogMappingHealthResponse",
         "type": "object"
       },
+      "CategoryMarginDefaultDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "category_name_ar": {
+            "title": "Category Name Ar",
+            "type": "string"
+          },
+          "default_margin_pct": {
+            "title": "Default Margin Pct",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category_id",
+          "category_name_ar",
+          "default_margin_pct",
+          "updated_at"
+        ],
+        "title": "CategoryMarginDefaultDTO",
+        "type": "object"
+      },
       "ChannelComparisonSectionDTO": {
         "additionalProperties": false,
         "properties": {
@@ -1012,6 +1060,75 @@
           "name_ar"
         ],
         "title": "CreateMenuCategoryRequest",
+        "type": "object"
+      },
+      "CreatePartnerCommissionTermRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "calculation_basis": {
+            "default": "RESTAURANT_SALES_EXCL_DELIVERY",
+            "enum": [
+              "RESTAURANT_SALES_EXCL_DELIVERY",
+              "GROSS_INCLUDING_DELIVERY",
+              "NET_AFTER_MERCHANT_DISCOUNT"
+            ],
+            "title": "Calculation Basis",
+            "type": "string"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "effective_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective To"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "integration_id",
+          "commission_rate",
+          "effective_from"
+        ],
+        "title": "CreatePartnerCommissionTermRequest",
         "type": "object"
       },
       "CreatePromotionRequest": {
@@ -2171,6 +2288,347 @@
           "confidence_level"
         ],
         "title": "ItemInsightDTO",
+        "type": "object"
+      },
+      "ItemPartnerContributionDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_level": {
+            "enum": [
+              "NEGATIVE_MARGIN",
+              "WEAK_MARGIN",
+              "HEALTHY",
+              "UNAVAILABLE"
+            ],
+            "title": "Alert Level",
+            "type": "string"
+          },
+          "allocated_partner_commission_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocated Partner Commission Yer"
+          },
+          "calculation_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RESTAURANT_SALES_EXCL_DELIVERY",
+                  "GROSS_INCLUDING_DELIVERY",
+                  "NET_AFTER_MERCHANT_DISCOUNT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculation Basis"
+          },
+          "canonical_name_ar": {
+            "title": "Canonical Name Ar",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_name_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name Ar"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "commission_rate_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate Pct"
+          },
+          "commission_source": {
+            "enum": [
+              "COMMISSION_TERMS",
+              "SETTLEMENT_AGREEMENT_FALLBACK",
+              "UNAVAILABLE"
+            ],
+            "title": "Commission Source",
+            "type": "string"
+          },
+          "cost_source": {
+            "enum": [
+              "ITEM_COST",
+              "ITEM_MARGIN_OVERRIDE",
+              "CATEGORY_DEFAULT_MARGIN",
+              "UNAVAILABLE"
+            ],
+            "title": "Cost Source",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "eligible_item_price_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible Item Price Yer"
+          },
+          "estimated_contribution_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Contribution Yer"
+          },
+          "estimated_cost_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Yer"
+          },
+          "estimation_status": {
+            "enum": [
+              "ESTIMATED",
+              "UNAVAILABLE"
+            ],
+            "title": "Estimation Status",
+            "type": "string"
+          },
+          "formula_summary": {
+            "title": "Formula Summary",
+            "type": "string"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "internal_sku": {
+            "title": "Internal Sku",
+            "type": "string"
+          },
+          "menu_item_id": {
+            "format": "uuid",
+            "title": "Menu Item Id",
+            "type": "string"
+          },
+          "merchant_discount_share_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merchant Discount Share Yer"
+          },
+          "missing_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Inputs",
+            "type": "array"
+          },
+          "net_margin_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Margin Pct"
+          },
+          "price_override_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOverrideSuggestionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_source": {
+            "enum": [
+              "PARTNER_OVERRIDE",
+              "BASE_PRICE"
+            ],
+            "title": "Price Source",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "menu_item_id",
+          "internal_sku",
+          "canonical_name_ar",
+          "integration_id",
+          "source_code",
+          "source_name",
+          "currency",
+          "eligible_item_price_yer",
+          "price_source",
+          "merchant_discount_share_yer",
+          "cost_source",
+          "commission_source",
+          "estimation_status",
+          "missing_inputs",
+          "alert_level",
+          "formula_summary"
+        ],
+        "title": "ItemPartnerContributionDTO",
+        "type": "object"
+      },
+      "ItemUnitEconomicsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "canonical_name_ar": {
+            "title": "Canonical Name Ar",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_name_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name Ar"
+          },
+          "estimated_cost_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Yer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal_sku": {
+            "title": "Internal Sku",
+            "type": "string"
+          },
+          "margin_override_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Override Pct"
+          },
+          "menu_item_id": {
+            "format": "uuid",
+            "title": "Menu Item Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "menu_item_id",
+          "internal_sku",
+          "canonical_name_ar",
+          "updated_at"
+        ],
+        "title": "ItemUnitEconomicsDTO",
         "type": "object"
       },
       "LoginRequest": {
@@ -4532,6 +4990,98 @@
         "title": "PartnerCommercialScorecardResponse",
         "type": "object"
       },
+      "PartnerCommissionTermDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "calculation_basis": {
+            "enum": [
+              "RESTAURANT_SALES_EXCL_DELIVERY",
+              "GROSS_INCLUDING_DELIVERY",
+              "NET_AFTER_MERCHANT_DISCOUNT"
+            ],
+            "title": "Calculation Basis",
+            "type": "string"
+          },
+          "commission_rate": {
+            "title": "Commission Rate",
+            "type": "string"
+          },
+          "commission_rate_pct": {
+            "title": "Commission Rate Pct",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "effective_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective To"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "integration_id",
+          "source_code",
+          "source_name",
+          "commission_rate",
+          "commission_rate_pct",
+          "calculation_basis",
+          "effective_from",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PartnerCommissionTermDTO",
+        "type": "object"
+      },
       "PartnerMappingCreateRequest": {
         "additionalProperties": false,
         "description": "Request contract for `POST /api/v1/catalog/mappings` (`P3-BP-2`, Option A).\n\n- Enforces `OAD-01` key normalization & strict `match_method` coupling:\n  * `match_method = \"EXTERNAL_ID\"`: requires valid `external_item_id` normalized via\n    `normalize_optional_external_item_id()` and requires `raw_item_name = None`.\n  * `match_method = \"NORMALIZED_NAME\"`: requires `external_item_id = None` and valid\n    `raw_item_name` whose deterministic key is computed via `normalize_catalog_item_name()`.\n- Forbids `tenant_id`, `id`, `normalized_name_key`, `created_at`, `updated_at`, or any extra field.",
@@ -5081,6 +5631,74 @@
           "description_ar"
         ],
         "title": "PermissionDefinitionDTO",
+        "type": "object"
+      },
+      "PriceOverrideSuggestionDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_level": {
+            "enum": [
+              "NEGATIVE_MARGIN",
+              "WEAK_MARGIN"
+            ],
+            "title": "Alert Level",
+            "type": "string"
+          },
+          "current_price_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price Yer"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "menu_item_id": {
+            "format": "uuid",
+            "title": "Menu Item Id",
+            "type": "string"
+          },
+          "reason_ar": {
+            "title": "Reason Ar",
+            "type": "string"
+          },
+          "suggested_price_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Price Yer"
+          },
+          "target_margin_pct": {
+            "title": "Target Margin Pct",
+            "type": "string"
+          },
+          "target_route": {
+            "default": "/catalog/pricing",
+            "title": "Target Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "menu_item_id",
+          "integration_id",
+          "alert_level",
+          "current_price_yer",
+          "target_margin_pct",
+          "reason_ar"
+        ],
+        "title": "PriceOverrideSuggestionDTO",
         "type": "object"
       },
       "PromotionDTO": {
@@ -6374,6 +6992,212 @@
         "title": "TrustedStoreDTO",
         "type": "object"
       },
+      "UnitEconomicsOverviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOverrideSuggestionDTO"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "category_margin_defaults": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMarginDefaultDTO"
+            },
+            "title": "Category Margin Defaults",
+            "type": "array"
+          },
+          "commission_terms": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerCommissionTermDTO"
+            },
+            "title": "Commission Terms",
+            "type": "array"
+          },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/ItemPartnerContributionDTO"
+            },
+            "title": "Contributions",
+            "type": "array"
+          },
+          "disclaimer_ar": {
+            "default": "تقديرية لمساعدة القرار وليست ربحًا محاسبيًا نهائيًا. تُستبعد رسوم التوصيل دائمًا من مبيعات المطعم، ولا يُفترض تحمل أي خصم ترويجي غير مسجل.",
+            "title": "Disclaimer Ar",
+            "type": "string"
+          },
+          "item_unit_economics": {
+            "items": {
+              "$ref": "#/components/schemas/ItemUnitEconomicsDTO"
+            },
+            "title": "Item Unit Economics",
+            "type": "array"
+          },
+          "partners": {
+            "items": {
+              "$ref": "#/components/schemas/UnitEconomicsPartnerSummaryDTO"
+            },
+            "title": "Partners",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/UnitEconomicsSummaryDTO"
+          },
+          "target_margin_pct": {
+            "title": "Target Margin Pct",
+            "type": "string"
+          },
+          "weak_margin_threshold_pct": {
+            "title": "Weak Margin Threshold Pct",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "weak_margin_threshold_pct",
+          "target_margin_pct",
+          "summary",
+          "partners",
+          "commission_terms",
+          "category_margin_defaults",
+          "item_unit_economics",
+          "contributions",
+          "alerts"
+        ],
+        "title": "UnitEconomicsOverviewResponse",
+        "type": "object"
+      },
+      "UnitEconomicsPartnerSummaryDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "calculation_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RESTAURANT_SALES_EXCL_DELIVERY",
+                  "GROSS_INCLUDING_DELIVERY",
+                  "NET_AFTER_MERCHANT_DISCOUNT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculation Basis"
+          },
+          "commission_source": {
+            "enum": [
+              "COMMISSION_TERMS",
+              "SETTLEMENT_AGREEMENT_FALLBACK",
+              "UNAVAILABLE"
+            ],
+            "title": "Commission Source",
+            "type": "string"
+          },
+          "effective_commission_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Commission Rate"
+          },
+          "effective_commission_rate_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Commission Rate Pct"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "integration_id",
+          "source_code",
+          "source_name",
+          "commission_source"
+        ],
+        "title": "UnitEconomicsPartnerSummaryDTO",
+        "type": "object"
+      },
+      "UnitEconomicsSummaryDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_pairs": {
+            "title": "Estimated Pairs",
+            "type": "integer"
+          },
+          "healthy_count": {
+            "title": "Healthy Count",
+            "type": "integer"
+          },
+          "negative_margin_count": {
+            "title": "Negative Margin Count",
+            "type": "integer"
+          },
+          "total_pairs": {
+            "title": "Total Pairs",
+            "type": "integer"
+          },
+          "unavailable_pairs": {
+            "title": "Unavailable Pairs",
+            "type": "integer"
+          },
+          "weak_margin_count": {
+            "title": "Weak Margin Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_pairs",
+          "estimated_pairs",
+          "unavailable_pairs",
+          "negative_margin_count",
+          "weak_margin_count",
+          "healthy_count"
+        ],
+        "title": "UnitEconomicsSummaryDTO",
+        "type": "object"
+      },
       "UnmappedCatalogItemDTO": {
         "additionalProperties": false,
         "properties": {
@@ -6889,6 +7713,91 @@
           }
         },
         "title": "UpdateUserRequest",
+        "type": "object"
+      },
+      "UpsertCategoryMarginDefaultRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "default_margin_pct": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Margin Pct"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "default_margin_pct"
+        ],
+        "title": "UpsertCategoryMarginDefaultRequest",
+        "type": "object"
+      },
+      "UpsertItemUnitEconomicsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_cost_yer": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Yer"
+          },
+          "margin_override_pct": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Override Pct"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "UpsertItemUnitEconomicsRequest",
         "type": "object"
       },
       "UpsertPartnerPriceRequest": {
@@ -11106,6 +12015,255 @@
         "summary": "Record a partial or full payment against an APPROVED/PARTIALLY_PAID settlement",
         "tags": [
           "Settlements"
+        ]
+      }
+    },
+    "/api/v1/unit-economics/categories/{category_id}": {
+      "put": {
+        "operationId": "upsert_category_margin_default_api_v1_unit_economics_categories__category_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCategoryMarginDefaultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryMarginDefaultDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Restricted strictly to RESTAURANT_ADMIN."
+          },
+          "404": {
+            "description": "Menu category not found within tenant scope."
+          },
+          "422": {
+            "description": "Invalid default margin percentage."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set or update default estimated margin percentage for a menu category",
+        "tags": [
+          "Unit Economics"
+        ]
+      }
+    },
+    "/api/v1/unit-economics/commission-terms": {
+      "post": {
+        "operationId": "create_partner_commission_term_api_v1_unit_economics_commission_terms_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePartnerCommissionTermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerCommissionTermDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Restricted strictly to RESTAURANT_ADMIN."
+          },
+          "404": {
+            "description": "Partner integration not found within tenant scope."
+          },
+          "409": {
+            "description": "Overlapping or duplicate effective window."
+          },
+          "422": {
+            "description": "Invalid commission rate, timezone, or window."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create an effective-dated partner commission term and calculation basis",
+        "tags": [
+          "Unit Economics"
+        ]
+      }
+    },
+    "/api/v1/unit-economics/items/{menu_item_id}": {
+      "put": {
+        "operationId": "upsert_item_unit_economics_api_v1_unit_economics_items__menu_item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "menu_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Menu Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertItemUnitEconomicsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemUnitEconomicsDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Restricted strictly to RESTAURANT_ADMIN."
+          },
+          "404": {
+            "description": "Menu item not found within tenant scope."
+          },
+          "422": {
+            "description": "Invalid cost or margin override input."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set or update estimated unit cost or margin override for a menu item",
+        "tags": [
+          "Unit Economics"
+        ]
+      }
+    },
+    "/api/v1/unit-economics/overview": {
+      "get": {
+        "operationId": "get_unit_economics_overview_api_v1_unit_economics_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Branch Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitEconomicsOverviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get estimated unit economics, commission terms, and margin alerts",
+        "tags": [
+          "Unit Economics"
         ]
       }
     },

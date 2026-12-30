@@ -9,11 +9,12 @@ import {
   Tag,
   Unlock,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type {
   BulkApplyPriceResponse,
   MenuItemPartnerPriceDTO,
 } from "@/api/catalog_s5_types";
+import { use_auth } from "@/features/auth/auth_context";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
@@ -39,12 +40,22 @@ import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
 
+const UnitEconomicsPanel = lazy(() =>
+  import("@/features/catalog/unit_economics_panel").then((mod) => ({
+    default: mod.UnitEconomicsPanel,
+  })),
+);
+
 /**
  * **ORDURA S5 — Centralized Catalog Pricing, Categories, Partner Overrides & Availability**
  * - Strictly manages LOCAL desired state (`LOCAL_SAVED` / `UNMAPPED`).
  * - Outbound `Outbox/Retry` and external `Synced` confirmation belong strictly to `S6`.
  */
 export function CatalogPricingPage() {
+  const { user } = use_auth();
+  const canViewUnitEconomics =
+    user?.role === "RESTAURANT_ADMIN" || user?.role === "BRANCH_SUPERVISOR";
+  const [activeTab, setActiveTab] = useState<"pricing" | "economics">("pricing");
   const categoriesQuery = use_categories_query();
   const pricingQuery = use_items_pricing_query();
   const permsQuery = use_my_permissions_query(undefined);
@@ -284,6 +295,63 @@ export function CatalogPricingPage() {
         </div>
       </header>
 
+      {canViewUnitEconomics ? (
+        <div
+          role="tablist"
+          aria-label="أقسام الأسعار واقتصاديات الوحدة"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1 w-fit"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "pricing"}
+            onClick={() => setActiveTab("pricing")}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+              activeTab === "pricing"
+                ? "bg-[var(--color-bg-surface)] text-[var(--color-text-brand)] shadow-sm"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]",
+            )}
+          >
+            الأسعار والتوفر
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "economics"}
+            onClick={() => setActiveTab("economics")}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+              activeTab === "economics"
+                ? "bg-[var(--color-bg-surface)] text-[var(--color-text-brand)] shadow-sm"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]",
+            )}
+          >
+            اقتصاديات الوحدة والهوامش
+          </button>
+        </div>
+      ) : null}
+
+      {activeTab === "economics" && canViewUnitEconomics ? (
+        <Suspense
+          fallback={
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-44 w-full" />
+            </div>
+          }
+        >
+          <UnitEconomicsPanel
+            items={items}
+            categories={categories}
+            onReviewPriceOverride={(menuItemId) => {
+              setSelectedItemId(menuItemId);
+              setActiveTab("pricing");
+            }}
+          />
+        </Suspense>
+      ) : (
+      <>
       {banner ? (
         <div
           role={banner.tone === "error" ? "alert" : "status"}
@@ -796,6 +864,8 @@ export function CatalogPricingPage() {
           ) : null}
         </div>
       </ModalDialog>
+      </>
+      )}
     </div>
   );
 }

@@ -326,11 +326,22 @@ def test_slice1_mappers_zero_warnings_and_exact_18_tables():
     assert rev_012_expected_tables.issubset(registered_tables)
     assert len(rev_012_expected_tables) == 42
 
-    # 9. Current REV_013 ORM metadata baseline (43 tables: +S7.1 catalog display metadata)
+    # 9. Historical REV_014 baseline (44 tables) & current REV_016 ORM metadata baseline (49 tables: +M2a)
     rev_013_added_tables = {"menu_item_display_metadata", "settlement_agreements"}
-    assert registered_tables - rev_012_expected_tables == rev_013_added_tables
-    assert registered_tables == (rev_012_expected_tables | rev_013_added_tables)
-    assert len(registered_tables) == 44
+    rev_014_expected_tables = rev_012_expected_tables | rev_013_added_tables
+    assert rev_014_expected_tables.issubset(registered_tables)
+    assert len(rev_014_expected_tables) == 44
+
+    rev_016_added_tables = {
+        "partner_commission_terms",
+        "category_margin_defaults",
+        "item_unit_economics",
+        "decision_items",
+        "decision_audit_events",
+    }
+    assert registered_tables - rev_014_expected_tables == rev_016_added_tables
+    assert registered_tables == (rev_014_expected_tables | rev_016_added_tables)
+    assert len(registered_tables) == 49
 
     # Exact physical column counts (REV_003 + REV_004 + REV_005 + REV_006)
     assert len(Base.metadata.tables["raw_events"].c) == 18

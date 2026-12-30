@@ -14,6 +14,7 @@ from backend.app.api.v1.outbound_sync import router as outbound_sync_router
 from backend.app.api.v1.permissions import router as permissions_router
 from backend.app.api.v1.promotions import router as promotions_router
 from backend.app.api.v1.settlements import router as settlements_router
+from backend.app.api.v1.unit_economics import router as unit_economics_router
 from backend.app.api.v1.users import router as users_router
 
 from backend.app.api.v1.item_insights import router as insights_router
@@ -38,4 +39,5 @@ api_router.include_router(
 api_router.include_router(catalog_s5_router, prefix="/catalog", tags=["Catalog Pricing & Categories"])
 api_router.include_router(outbound_sync_router, prefix="/catalog", tags=["Outbound Catalog Sync"])
 api_router.include_router(promotions_router, prefix="/promotions", tags=["Promotions"])
+api_router.include_router(unit_economics_router, prefix="/unit-economics", tags=["Unit Economics"])
 api_router.include_router(users_router, prefix="/users", tags=["Users"])

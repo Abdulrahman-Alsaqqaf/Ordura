@@ -1071,9 +1071,8 @@ class ActionFeedService:
                             f"المتوقع نحو {_orders_ar(max(1, round(peak_avg)))} في هذه الفترة"
                             + (f"، وأكثرها: {top_items_text}." if top_items_text else ".")
                         ),
-                        reason_ar=(
-                            f"حسب طلبات آخر {daypart_report.history_days} يومًا."
-                        ),
+                        # SeasonalNaive(7) repeats the last week, so its daily average is that week's.
+                        reason_ar="الأرقام متوسط اليوم الواحد في آخر 7 أيام.",
                         expected_impact_ar="جهّز هذه الأصناف قبل بداية الفترة.",
                         target_route="/forecasting",
                         target_entity_type="BRANCH",

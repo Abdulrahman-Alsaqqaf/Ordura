@@ -3799,7 +3799,7 @@ export class MockApiClient implements OrduraApiClient {
         priority_score: "58.00",
         title_ar: "استعد لزحمة الغداء",
         summary_ar: "المتوقع نحو 28 طلبًا في هذه الفترة.",
-        reason_ar: "حسب طلبات آخر 180 يومًا.",
+        reason_ar: "الأرقام متوسط اليوم الواحد في آخر 7 أيام.",
         expected_impact_ar: "جهّز هذه الأصناف قبل بداية الفترة.",
         target_route: "/forecasting",
         target_entity_type: "BRANCH",

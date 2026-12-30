@@ -448,6 +448,214 @@
   background: var(--color-bg-subtle);
 }
 
+/* Decision centre: one mark for each order, dish or update. */
+.decision-units {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 1.125rem);
+  gap: 0.3125rem;
+  max-width: 21rem;
+}
+
+.decision-units i {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--color-action-primary);
+  transition: background-color 300ms var(--primitive-ease-standard);
+}
+
+.decision-units i[data-look="marked"] {
+  background: var(--ordura-accent-500);
+}
+
+.decision-units i[data-look="empty"] {
+  background: none;
+  border: 1.5px dashed var(--color-border-control);
+}
+
+.decision-bar {
+  height: 100%;
+  transform-origin: right;
+  background: var(--color-action-primary);
+}
+
+.decision-bar[data-marked] {
+  background: var(--ordura-accent-500);
+}
+
+.decision-flow {
+  position: relative;
+  height: 0.5rem;
+  overflow: hidden;
+  background: linear-gradient(var(--color-border-default), var(--color-border-default)) center / 100% 2px no-repeat;
+}
+
+.decision-flow[data-stopped] {
+  background: repeating-linear-gradient(to left, var(--color-status-danger-fg) 0 6px, transparent 6px 12px) center / 100%
+    2px no-repeat;
+}
+
+.decision-flow i {
+  position: absolute;
+  inset: 0;
+}
+
+.decision-flow i::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--color-action-primary);
+}
+
+.decision-day {
+  position: relative;
+  height: 1.25rem;
+  background: repeating-linear-gradient(
+    to left,
+    var(--color-border-default) 0 1px,
+    var(--color-bg-subtle) 1px calc(100% / 24)
+  );
+}
+
+.decision-day span {
+  position: absolute;
+  inset-block: 0;
+  background: var(--ordura-accent-500);
+  transform-origin: right;
+}
+
+.decision-day i {
+  position: absolute;
+  inset-block: -0.3125rem;
+  width: 2px;
+  background: var(--color-text-primary);
+}
+
+.decision-day b {
+  position: absolute;
+  bottom: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  font-size: 0.6875rem;
+  font-style: normal;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.decision-progress {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.decision-progress i {
+  flex: 1;
+  height: 0.375rem;
+  background: linear-gradient(var(--color-action-primary), var(--color-action-primary)) right / 0% 100% no-repeat
+    var(--color-border-default);
+  transition: background-size 600ms var(--primitive-ease-standard);
+}
+
+.decision-progress i[data-done] {
+  background-size: 100% 100%;
+}
+
+.decision-marker {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  background: var(--color-bg-brand-subtle);
+  border-inline-start: 3px solid var(--color-action-primary);
+}
+
+.decision-queue li + li {
+  box-shadow: inset 0 1px var(--color-border-default);
+}
+
+.decision-queue li {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.decision-queue li > button {
+  min-height: 0;
+}
+
+.decision-outcome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  background: color-mix(in srgb, var(--comp-card-bg) 94%, transparent);
+}
+
+.decision-outcome p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.decision-outcome svg,
+.decision-done {
+  width: 5rem;
+  fill: none;
+  stroke: var(--color-action-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.decision-outcome path,
+.decision-done path {
+  stroke: var(--ordura-accent-500);
+  stroke-width: 5;
+}
+
+@keyframes decision-unit {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(0.4);
+  }
+}
+
+@keyframes decision-travel {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes decision-stopped {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes decision-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-1.75rem);
+  }
+}
+
+@keyframes decision-leave {
+  to {
+    opacity: 0;
+    transform: translateX(2.5rem);
+  }
+}
+
+@keyframes decision-row-leave {
+  to {
+    grid-template-rows: 0fr;
+    height: 0;
+    opacity: 0;
+  }
+}
+
 @keyframes ordura-order-arrived {
   from {
     background-color: color-mix(in srgb, var(--ordura-accent-500) 26%, transparent);
@@ -507,6 +715,68 @@
 
   a:hover > .top-dish-photo img {
     scale: 1.05;
+  }
+
+  .decision-units i {
+    animation: decision-unit 320ms var(--primitive-ease-standard) backwards;
+  }
+
+  .decision-bar,
+  .decision-day span {
+    animation: ordura-grow 700ms var(--primitive-ease-standard) 150ms backwards;
+  }
+
+  .decision-day i {
+    animation: ordura-fade-in 300ms var(--primitive-ease-standard) 700ms backwards;
+  }
+
+  .decision-flow i {
+    animation: decision-travel 2.8s linear infinite;
+  }
+
+  .decision-flow[data-stopped] {
+    animation: decision-stopped 1.8s ease-in-out infinite;
+  }
+
+  .decision-dish {
+    animation: ordura-scale-in 300ms var(--primitive-ease-standard) var(--at, 0ms) backwards;
+  }
+
+  .decision-options {
+    animation: ordura-scale-in 200ms var(--primitive-ease-standard);
+  }
+
+  .decision-marker {
+    transition: transform 320ms var(--primitive-ease-standard);
+  }
+
+  .decision-stage {
+    animation: decision-enter 360ms var(--primitive-ease-standard);
+  }
+
+  /* 1050ms in all, LEAVE_MS in action_feed_page.tsx. */
+  .decision-stage[data-leaving] {
+    animation: decision-leave 280ms ease-in 770ms forwards;
+  }
+
+  .decision-queue li[data-leaving] {
+    overflow: hidden;
+    height: 4.5rem;
+    animation: decision-row-leave 280ms var(--primitive-ease-standard) 770ms forwards;
+  }
+
+  .decision-outcome {
+    animation: ordura-fade-in 160ms ease-out;
+  }
+
+  .decision-outcome circle,
+  .decision-done circle {
+    animation: ordura-draw 420ms var(--primitive-ease-standard) backwards;
+  }
+
+  .decision-outcome path,
+  .decision-done path {
+    animation: ordura-draw 260ms ease-out 380ms backwards;
   }
 
   .recent-orders tbody tr[data-arrived] {

@@ -31,6 +31,7 @@ DismissReasonLiteral = Literal[
     "OTHER",
 ]
 AllowedDecisionAction = Literal[
+    "PENDING",
     "REVIEWED",
     "ACCEPTED",
     "DISMISSED",
@@ -85,6 +86,37 @@ class OwnerDailyBriefDTO(BaseModel):
     alert_ar: Optional[str] = None
 
 
+class DecisionDishDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    quantity: Optional[float] = None
+
+
+class DecisionEvidenceDTO(BaseModel):
+    """
+    The numbers behind a decision, so the page can draw them instead of quoting a sentence.
+    `current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[
+        "ORDERS", "PARTNER_STOPPED", "CANCELLATIONS", "ACCEPTANCE", "UNSENT", "DISH_STOPPED", "PRICE", "UNLINKED",
+        "PEAK", "DISCOUNT",
+    ]
+    current: Optional[float] = None
+    usual: Optional[float] = None
+    total: Optional[float] = None
+    others: Optional[float] = None
+    partner_name: Optional[str] = None
+    partner_code: Optional[str] = None
+    dishes: list[DecisionDishDTO] = Field(default_factory=list)
+    start_hour: Optional[int] = None
+    end_hour: Optional[int] = None
+    oldest_minutes: Optional[int] = None
+
+
 class ActionFeedItemDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -121,6 +153,7 @@ class ActionFeedItemDTO(BaseModel):
     supported_partners: Optional[list[str]] = None
     unsupported_partners: Optional[list[str]] = None
     requires_human_approval: bool = True
+    evidence: Optional[DecisionEvidenceDTO] = None
 
     @field_serializer("priority_score")
     def _ser_score(self, v: Decimal) -> str:

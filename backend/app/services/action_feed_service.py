@@ -28,6 +28,7 @@ import uuid
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from backend.app.ml.daypart_forecasting import (
     DAYPART_SPECS,
@@ -51,6 +52,8 @@ from backend.app.schemas.action_feed import (
     ActOnDecisionResponse,
     AllowedDecisionAction,
     DecisionAuditEventDTO,
+    DecisionDishDTO,
+    DecisionEvidenceDTO,
     OwnerBriefPeakDTO,
     OwnerBriefYesterdayDTO,
     OwnerDailyBriefDTO,
@@ -107,7 +110,17 @@ ALLOWED_READ_ROLES: frozenset[str] = frozenset({"RESTAURANT_ADMIN", "BRANCH_SUPE
 CANCELLED_OPS_STATUSES: frozenset[str] = frozenset({"CANCELLED_EXCEPTION", "REJECTED"})
 DAYPART_LABEL_BY_CODE: dict[str, str] = {spec.code: spec.label_ar for spec in DAYPART_SPECS}
 
+# Signals that describe the state of things right now. Once the check no longer finds one, it is over.
+LIVE_STATE_DECISION_TYPES: frozenset[str] = frozenset({"DEMAND_ANOMALY"})
+LIVE_STATE_SOURCES: frozenset[str] = frozenset({"OUTBOX_MONITOR"})
+# Any other signal is dropped a day after it was last seen.
+OPEN_SIGNAL_MAX_AGE = timedelta(hours=24)
+MAX_MARGIN_SIGNALS = 10
+GOOD_NEWS_MAX_PRIORITY = 55.0
+
+# PENDING puts a decision back on the list, to undo a tap.
 ADMIN_ACTIONS: list[AllowedDecisionAction] = [
+    "PENDING",
     "REVIEWED",
     "ACCEPTED",
     "DISMISSED",
@@ -116,6 +129,7 @@ ADMIN_ACTIONS: list[AllowedDecisionAction] = [
     "FALSE_ALARM",
 ]
 SUPERVISOR_ACTIONS: list[AllowedDecisionAction] = [
+    "PENDING",
     "REVIEWED",
     "DISMISSED",
     "SNOOZED",
@@ -210,6 +224,104 @@ def _allowed_actions_for_role(role: str) -> list[AllowedDecisionAction]:
     if role == "RESTAURANT_ADMIN":
         return list(ADMIN_ACTIONS)
     return list(SUPERVISOR_ACTIONS)
+
+
+def is_outdated_signal(
+    row: DecisionItem, *, seen_ids: set[uuid.UUID], checked_sources: frozenset[str], now: datetime
+) -> bool:
+    """An undecided item whose cause is gone, such as updates that have since reached the apps."""
+    if row.status != "PENDING" or row.id in seen_ids:
+        return False
+    if row.decision_type in LIVE_STATE_DECISION_TYPES or row.source_type in checked_sources:
+        return True
+    return row.updated_at is not None and now - _ensure_utc(row.updated_at) >= OPEN_SIGNAL_MAX_AGE
+
+
+def _number(value: Any) -> Optional[float]:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_decision_evidence(
+    row: DecisionItem,
+    *,
+    partner: Optional[tuple[str, str]] = None,
+    dish_name: Optional[str] = None,
+) -> Optional[DecisionEvidenceDTO]:
+    """Reads the stored numbers of a signal. Returns nothing when they are not there."""
+    payload = row.payload_json if isinstance(row.payload_json, dict) else {}
+    indicator = payload.get("indicator")
+    dishes = [DecisionDishDTO(name=dish_name)] if dish_name else []
+    values: Optional[dict[str, Any]] = None
+
+    if row.decision_type == "DEMAND_ANOMALY":
+        values = {"kind": "ORDERS", "current": payload.get("orders"), "usual": payload.get("baseline_mean")}
+    elif indicator == "PARTNER_FLOW_STALL":
+        values = {
+            "kind": "PARTNER_STOPPED",
+            "current": 0,
+            "usual": payload.get("baseline_avg_orders"),
+            "others": payload.get("other_branch_orders"),
+        }
+    elif indicator == "CANCELLATION_SPIKE":
+        values = {
+            "kind": "CANCELLATIONS",
+            "current": payload.get("current_rate_pct"),
+            "usual": payload.get("baseline_mean_pct"),
+        }
+    elif indicator == "ACCEPTANCE_LATENCY_SPIKE":
+        current, usual = _number(payload.get("current_avg_sec")), _number(payload.get("baseline_mean_sec"))
+        if current is not None and usual is not None:
+            values = {"kind": "ACCEPTANCE", "current": round(current / 60, 1), "usual": round(usual / 60, 1)}
+    elif indicator == "OUTBOX_BACKLOG":
+        values = {
+            "kind": "UNSENT",
+            "current": (_number(payload.get("failed_count")) or 0) + (_number(payload.get("delayed_count")) or 0),
+            "oldest_minutes": payload.get("oldest_age_minutes"),
+        }
+    elif row.decision_type == "SILENT_OUT_OF_STOCK":
+        values = {
+            "kind": "DISH_STOPPED",
+            "current": 0,
+            "usual": payload.get("baseline_avg_qty"),
+            "others": payload.get("other_partner_item_qty"),
+        }
+    elif row.decision_type in ("NEGATIVE_MARGIN", "WEAK_MARGIN"):
+        values = {
+            "kind": "PRICE",
+            "current": payload.get("current_price_yer"),
+            "total": payload.get("suggested_price_yer"),
+        }
+    elif row.decision_type == "MAPPING_GAP":
+        values = {"kind": "UNLINKED", "current": payload.get("unmapped_count"), "total": payload.get("targeted_count")}
+    elif row.decision_type == "PEAK_READINESS":
+        dishes = [
+            DecisionDishDTO(name=str(entry["name_ar"]), quantity=_number(entry.get("expected_daily_qty")))
+            for entry in payload.get("top_items") or []
+            if isinstance(entry, dict) and entry.get("name_ar")
+        ]
+        values = {
+            "kind": "PEAK",
+            "current": payload.get("expected_daily_orders"),
+            "start_hour": payload.get("start_hour"),
+            "end_hour": payload.get("end_hour"),
+        }
+    elif row.decision_type == "PROMO_RECOMMENDATION":
+        values = {"kind": "DISCOUNT", "current": payload.get("suggested_discount_value")}
+
+    if values is None or _number(values.get("current")) is None:
+        return None
+    for key in ("current", "usual", "total", "others"):
+        if key in values:
+            values[key] = _number(values[key])
+    return DecisionEvidenceDTO(
+        **values,
+        partner_name=partner[0] if partner else None,
+        partner_code=partner[1] if partner else None,
+        dishes=dishes,
+    )
 
 
 def build_owner_daily_brief(
@@ -368,6 +480,8 @@ def _to_item_dto(
     role: str,
     now: datetime,
     data_freshness_at: Optional[datetime],
+    partner: Optional[tuple[str, str]] = None,
+    dish_name: Optional[str] = None,
 ) -> ActionFeedItemDTO:
     payload = row.payload_json if isinstance(row.payload_json, dict) else {}
     reason_ar = str(payload.get("reason_ar") or row.summary_ar)
@@ -417,6 +531,7 @@ def _to_item_dto(
         supported_partners=[str(x) for x in sup_partners] if isinstance(sup_partners, list) else None,
         unsupported_partners=[str(x) for x in unsup_partners] if isinstance(unsup_partners, list) else None,
         requires_human_approval=bool(payload.get("requires_human_approval", True)),
+        evidence=build_decision_evidence(row, partner=partner, dish_name=dish_name),
     )
 
 
@@ -634,11 +749,16 @@ class ActionFeedService:
                         evidence_hash=compute_evidence_hash(
                             "branch_anom", branch_id, yesterday_local.isoformat(), anom.direction, yesterday_orders
                         ),
-                        priority_score=anom.severity_score,
-                        title_ar=(
-                            f"ارتفاع شاذ في طلبات أمس ({yesterday_orders} طلبًا)"
+                        # A good day is worth knowing, not more urgent than an app that stopped sending orders.
+                        priority_score=(
+                            min(anom.severity_score, GOOD_NEWS_MAX_PRIORITY)
                             if anom.direction == "SPIKE"
-                            else f"هبوط شاذ في طلبات أمس ({yesterday_orders} طلبًا)"
+                            else anom.severity_score
+                        ),
+                        title_ar=(
+                            "طلبات أمس أكثر من المعتاد"
+                            if anom.direction == "SPIKE"
+                            else "طلبات أمس أقل من المعتاد"
                         ),
                         summary_ar=anom.explanation_ar,
                         reason_ar=anom.explanation_ar,
@@ -647,6 +767,7 @@ class ActionFeedService:
                         target_entity_type="BRANCH",
                         target_entity_id=branch_id,
                         payload_json={
+                            "orders": yesterday_orders,
                             "direction": anom.direction,
                             "method": anom.method_triggered,
                             "z_score": anom.z_score,
@@ -699,6 +820,19 @@ class ActionFeedService:
 
         # IE-AN-002 #3: Outbox delayed/failed summary (ZERO technical payload details)
         delay_cutoff = now - timedelta(minutes=OUTBOX_DELAY_MINUTES)
+        # A failed update that a newer one replaced can neither be sent again nor matters any more.
+        newer = aliased(OutboundSyncEvent)
+        replaced = (
+            select(newer.id)
+            .where(
+                newer.tenant_id == OutboundSyncEvent.tenant_id,
+                newer.integration_id == OutboundSyncEvent.integration_id,
+                newer.entity_type == OutboundSyncEvent.entity_type,
+                newer.entity_id == OutboundSyncEvent.entity_id,
+                newer.catalog_version > OutboundSyncEvent.catalog_version,
+            )
+            .exists()
+        )
         outbox_rows = (
             await db.execute(
                 select(OutboundSyncEvent.sync_status, OutboundSyncEvent.created_at).where(
@@ -708,6 +842,7 @@ class ActionFeedService:
                         OutboundSyncEvent.branch_id.is_(None),
                     ),
                     OutboundSyncEvent.sync_status.in_(["FAILED", "RETRYING", "PENDING"]),
+                    ~replaced,
                 )
             )
         ).all()
@@ -931,7 +1066,7 @@ class ActionFeedService:
                             int(round(peak_avg)),
                         ),
                         priority_score=58.0,
-                        title_ar=f"استعد لزحمة {peak.label_ar} ({peak.window_label_local})",
+                        title_ar=f"استعد لزحمة {peak.label_ar}",
                         summary_ar=(
                             f"المتوقع نحو {_orders_ar(max(1, round(peak_avg)))} في هذه الفترة"
                             + (f"، وأكثرها: {top_items_text}." if top_items_text else ".")
@@ -945,6 +1080,8 @@ class ActionFeedService:
                         target_entity_id=branch_id,
                         payload_json={
                             "daypart_code": peak.daypart_code,
+                            "start_hour": peak.start_hour_local,
+                            "end_hour": (peak.end_hour_local + 1) % 24,
                             "expected_daily_orders": round(peak_avg, 2),
                             "top_items": top_item_entries,
                         },
@@ -960,8 +1097,13 @@ class ActionFeedService:
             ),
             None,
         )
-        for alert in (ue_overview.alerts[:10] if ue_overview is not None else ()):
+        names_by_pair = {
+            (c.menu_item_id, c.integration_id): (c.canonical_name_ar, c.source_name)
+            for c in (ue_overview.contributions if ue_overview is not None else ())
+        }
+        for alert in (ue_overview.alerts[:MAX_MARGIN_SIGNALS] if ue_overview is not None else ()):
             is_neg = alert.alert_level == "NEGATIVE_MARGIN"
+            dish, app = names_by_pair.get((alert.menu_item_id, alert.integration_id), ("هذا الصنف", "التطبيق"))
             signals.append(
                 DetectedActionSignal(
                     decision_type="NEGATIVE_MARGIN" if is_neg else "WEAK_MARGIN",
@@ -975,10 +1117,12 @@ class ActionFeedService:
                         str(alert.current_price_yer),
                     ),
                     priority_score=88.0 if is_neg else 71.0,
-                    title_ar="هامش سالب يحتاج مراجعة سعر الشريك"
-                    if is_neg
-                    else "هامش ضعيف يحتاج مراجعة سعر الشريك",
-                    summary_ar=alert.reason_ar,
+                    title_ar=f"{dish} يُباع بخسارة في {app}" if is_neg else f"ربح {dish} قليل في {app}",
+                    summary_ar=(
+                        "السعر الحالي لا يغطي تكلفة الصنف وعمولة التطبيق."
+                        if is_neg
+                        else "يبقى لك ربح قليل بعد تكلفة الصنف وعمولة التطبيق."
+                    ),
                     reason_ar=alert.reason_ar,
                     expected_impact_ar="راجع السعر في هذا التطبيق، ولن يتغير إلا إذا غيّرته أنت.",
                     target_route="/catalog/pricing",
@@ -1060,6 +1204,7 @@ class ActionFeedService:
 
         # Upsert all signals through DecisionStoreService (enforces Feedback Cooldown 14-30d)
         suppressed_count = 0
+        seen_ids: set[uuid.UUID] = set()
         for sig in signals:
             enriched_payload = dict(sig.payload_json or {})
             enriched_payload["reason_ar"] = sig.reason_ar
@@ -1083,8 +1228,16 @@ class ActionFeedService:
                 payload_json=enriched_payload,
                 now=now_utc,
             )
+            seen_ids.add(outcome.item.id)
             if outcome.outcome in ("SUPPRESSED_COOLDOWN", "SUPPRESSED_SNOOZED"):
                 suppressed_count += 1
+
+        # A source that failed to load says nothing about whether its problems are over.
+        checked_sources = set(LIVE_STATE_SOURCES)
+        if ue_overview is not None and len(ue_overview.alerts) <= MAX_MARGIN_SIGNALS:
+            checked_sources.add("UNIT_ECONOMICS")
+        if mh_report is not None:
+            checked_sources.add("CATALOG_MAPPING_HEALTH")
 
         # Load authoritative branch decision items
         all_rows = (
@@ -1097,12 +1250,51 @@ class ActionFeedService:
                 .order_by(DecisionItem.priority_score.desc(), DecisionItem.updated_at.desc())
             )
         ).all()
+        all_rows = [
+            r
+            for r in all_rows
+            if not is_outdated_signal(
+                r, seen_ids=seen_ids, checked_sources=frozenset(checked_sources), now=now_utc
+            )
+        ]
+
+        async def _load_names() -> tuple[dict[uuid.UUID, tuple[str, str]], dict[uuid.UUID, str]]:
+            partner_ids = {r.integration_id for r in all_rows if r.integration_id is not None}
+            dish_ids = {
+                r.target_entity_id
+                for r in all_rows
+                if r.target_entity_type == "MENU_ITEM" and r.target_entity_id is not None
+            }
+            partner_rows = (
+                await db.execute(
+                    select(Integration.id, DeliveryPartner.name, DeliveryPartner.code)
+                    .join(DeliveryPartner, DeliveryPartner.id == Integration.source_id)
+                    .where(Integration.tenant_id == principal.tenant_id, Integration.id.in_(partner_ids))
+                )
+            ).all()
+            dish_rows = (
+                await db.execute(
+                    select(MenuItem.id, MenuItem.canonical_name_ar).where(
+                        MenuItem.tenant_id == principal.tenant_id, MenuItem.id.in_(dish_ids)
+                    )
+                )
+            ).all()
+            return {r[0]: (r[1], r[2]) for r in partner_rows}, {r[0]: r[1] for r in dish_rows}
+
+        partner_names, dish_names = await _run_isolated_subsignal(db, "decision_names", _load_names, ({}, {}))
 
         freshness = order_freshness or _parse_optional_utc(
             daypart_report.data_freshness_at if daypart_report is not None else None
         )
         all_dtos = [
-            _to_item_dto(r, role=principal.role, now=now_utc, data_freshness_at=freshness)
+            _to_item_dto(
+                r,
+                role=principal.role,
+                now=now_utc,
+                data_freshness_at=freshness,
+                partner=partner_names.get(r.integration_id) if r.integration_id is not None else None,
+                dish_name=dish_names.get(r.target_entity_id) if r.target_entity_id is not None else None,
+            )
             for r in all_rows
         ]
 

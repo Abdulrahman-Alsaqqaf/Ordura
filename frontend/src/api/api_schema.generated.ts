@@ -1379,7 +1379,7 @@ export interface components {
              * To Status
              * @enum {string}
              */
-            to_status: "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
+            to_status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
         };
         /** ActOnDecisionResponse */
         ActOnDecisionResponse: {
@@ -1412,7 +1412,7 @@ export interface components {
             /** Age Hours */
             age_hours: number;
             /** Allowed Actions */
-            allowed_actions: ("REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM")[];
+            allowed_actions: ("PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM")[];
             /**
              * Branch Id
              * Format: uuid
@@ -1437,6 +1437,7 @@ export interface components {
             dismiss_reason?: ("WEAK_MARGIN" | "PARTNER_UNSUPPORTED" | "NOT_SUITABLE" | "ALREADY_PLANNED" | "INSUFFICIENT_DATA" | "OTHER") | null;
             /** Engine Type */
             engine_type?: string | null;
+            evidence?: components["schemas"]["DecisionEvidenceDTO"] | null;
             /** Expected Impact Ar */
             expected_impact_ar: string;
             /** Guardrail Status */
@@ -2312,6 +2313,45 @@ export interface components {
              * @enum {string}
              */
             to_status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
+        };
+        /** DecisionDishDTO */
+        DecisionDishDTO: {
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity?: number | null;
+        };
+        /**
+         * DecisionEvidenceDTO
+         * @description The numbers behind a decision, so the page can draw them instead of quoting a sentence.
+         *     `current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.
+         */
+        DecisionEvidenceDTO: {
+            /** Current */
+            current?: number | null;
+            /** Dishes */
+            dishes?: components["schemas"]["DecisionDishDTO"][];
+            /** End Hour */
+            end_hour?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ORDERS" | "PARTNER_STOPPED" | "CANCELLATIONS" | "ACCEPTANCE" | "UNSENT" | "DISH_STOPPED" | "PRICE" | "UNLINKED" | "PEAK" | "DISCOUNT";
+            /** Oldest Minutes */
+            oldest_minutes?: number | null;
+            /** Others */
+            others?: number | null;
+            /** Partner Code */
+            partner_code?: string | null;
+            /** Partner Name */
+            partner_name?: string | null;
+            /** Start Hour */
+            start_hour?: number | null;
+            /** Total */
+            total?: number | null;
+            /** Usual */
+            usual?: number | null;
         };
         /**
          * DemandEffectDTO

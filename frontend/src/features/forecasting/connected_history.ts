@@ -9,34 +9,8 @@ const trainingScopes = new Map<string, { readonly slug: string; readonly branchI
   ["4b0d91b7-d91c-4278-bf20-d77c83dba08d", { slug: "sanaa-downtown", branchId: "6491de63-a612-436f-a7e6-95cc27ee8c23" }],
 ]);
 
-export type InsightsDataSource = "combined" | "training" | "connected";
-
-/** First and last dates of the simulated operation in `backend/app/data/sanaa_operations.json`. */
+/** First date of the simulated operation in `backend/app/data/sanaa_operations.json`. */
 export const ARCHIVE_FIRST_DAY = "2026-07-02";
-export const ARCHIVE_LAST_DAY = "2027-06-30";
-
-const DAY_MS = 86_400_000;
-const YEMEN_OFFSET_MS = 3 * 3_600_000;
-
-function shift_days(iso: string, days: number): string {
-  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** Same rule as `archive_date_bounds()` in the API: at most 180 complete days, ending yesterday in Yemen. */
-export function archive_window(nowMs = Date.now()): { readonly start: string; readonly end: string } {
-  const yesterday = new Date(nowMs + YEMEN_OFFSET_MS - DAY_MS).toISOString().slice(0, 10);
-  const end = yesterday < ARCHIVE_LAST_DAY ? yesterday : ARCHIVE_LAST_DAY;
-  const start = shift_days(end, -179);
-  return { start: start > ARCHIVE_FIRST_DAY ? start : ARCHIVE_FIRST_DAY, end };
-}
-
-/** Whether the 180-day window ending on `throughIsoDate` includes any archive day. Invalid dates give `false`. */
-export function does_180d_window_overlap_synthetic_archive(throughIsoDate: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(throughIsoDate) || Number.isNaN(Date.parse(`${throughIsoDate}T00:00:00Z`))) {
-    return false;
-  }
-  return shift_days(throughIsoDate, -179) <= ARCHIVE_LAST_DAY && throughIsoDate >= ARCHIVE_FIRST_DAY;
-}
 
 export function trainingSlug(user?: { tenant_id?: string | null; role: string } | null) {
   return user?.role === "RESTAURANT_ADMIN" && user.tenant_id
@@ -48,24 +22,4 @@ export function trainingBranchId(user?: { tenant_id?: string | null; role: strin
   return user?.role === "RESTAURANT_ADMIN" && user.tenant_id
     ? trainingScopes.get(user.tenant_id)?.branchId
     : undefined;
-}
-
-/**
- * Validates the `?source=` query parameter explicitly:
- * - Omitted (`null` or empty): keeps `"combined"` as default for scoped training admins.
- * - Valid explicit values (`"combined" | "training" | "connected"`): preserved verbatim.
- * - Any unknown URL value: fails closed to `"connected"` so unrecognized URL parameters
- *   never silently enable synthetic training overlay.
- */
-export function resolve_insights_data_source(rawSource: string | null): {
-  readonly source: InsightsDataSource;
-  readonly invalidSourceRequested: boolean;
-} {
-  if (rawSource === null || rawSource === "") {
-    return { source: "combined", invalidSourceRequested: false };
-  }
-  if (rawSource === "combined" || rawSource === "training" || rawSource === "connected") {
-    return { source: rawSource, invalidSourceRequested: false };
-  }
-  return { source: "connected", invalidSourceRequested: true };
 }

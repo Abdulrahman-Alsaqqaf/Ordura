@@ -13,31 +13,26 @@ import { use_auth } from "@/features/auth";
 import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
 import { MOCK_DEV_PASSWORD } from "@/mocks/mock_credentials";
+import { create_sanaa_demo_dataset } from "@/mocks/sanaa_seed";
 import { MOCK_IDS } from "@/mocks/seed_fixtures";
 import { sanaa_demo_catalog } from "@/features/forecasting/sanaa_demo_catalog";
 
 it("keeps the Castle admin on its own menu in forecasts and analytics", async () => {
   const castle = sanaa_demo_catalog.find(r => r.slug === "sanaa-castle")!;
-  const client = new MockApiClient();
   const admin = {
     id: "99999999-1111-4111-8111-111111111101", role: "RESTAURANT_ADMIN" as const,
     tenant_id: castle.tenantId, tenant_name: castle.name, assigned_branch_ids: [],
     email: "castle@ordura.example", full_name: "مدير القلعة", is_active: true,
   };
-  vi.spyOn(client, "bootstrap_session").mockResolvedValue(admin);
+  const client = new MockApiClient({ dataset: create_sanaa_demo_dataset(), initialUser: admin });
   const { router } = render_f1_app({ apiClient: client, initialEntries: ["/forecasting"] });
   for (const path of ["/forecasting", "/analytics"]) {
     if (path === "/analytics") await act(async () => { await router.navigate(path); });
-    const selector = await screen.findByRole("combobox", { name: "الصنف" });
-    expect(Array.from((selector as HTMLSelectElement).options, option => option.value))
-      .toEqual(castle.items.map(item => item.sku));
+    expect((await screen.findAllByText(castle.items[0]!.name))[0]).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "الفرع" })).not.toBeInTheDocument();
     for (const other of sanaa_demo_catalog.filter(r => r !== castle)) {
       expect(document.body.textContent).not.toContain(other.name);
     }
-    await userEvent.selectOptions(selector, castle.items[1]!.sku);
-    expect(screen.getByText(/توصية العرض/)).toBeInTheDocument();
-    expect(screen.getByText(/طريقة توقع الصنف/)).toBeInTheDocument();
   }
 });
 
@@ -186,13 +181,13 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التوقعات والأداء/i }));
-    expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
+    expect(await screen.findByText("لا يكفي السجل للتوقع بعد")).toBeInTheDocument();
     expect(screen.queryByText(/الشيباني جولدن/)).not.toBeInTheDocument();
 
-    // Direct navigation to /analytics remains active even though duplicate sidebar item is hidden
+    // The old /analytics address opens the performance view
     await router.navigate("/analytics");
-    expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
-    expect(screen.queryByText(/قيمة الأصناف المطلوبة/)).not.toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/forecasting/performance"));
+    expect(await screen.findByText("لا توجد مبيعات مسجلة لأصناف هذا الفرع بعد.")).toBeInTheDocument();
 
     // Restaurant Admin visiting /platform sees ForbiddenScreen (403)
     await router.navigate("/platform");

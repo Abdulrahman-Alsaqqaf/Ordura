@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/layout/page_header";
 import { SectionTabs } from "@/components/layout/section_tabs";
 import { SYNC_SECTION_TABS } from "@/features/catalog/sync_section_tabs";
+import { UnmappedItemsNotice } from "@/features/catalog/unmapped_items_notice";
 import { CheckCircle2, Info, Plus, RefreshCw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -361,6 +362,8 @@ export function PartnerMappingsPage() {
           </Button>
         </div>
       ) : null}
+
+      <UnmappedItemsNotice />
 
       {/* Section 1: Trusted Delivery Partner Stores — visually distinct & independently isolated */}
       <TrustedStoresSection

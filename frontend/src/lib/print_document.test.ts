@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OrderDetailDTO } from "@/api/api_types";
 import {
-  build_insights_print_html,
+  build_preparation_print_html,
   build_order_detail_print_html,
   escape_print_html,
   open_and_print_html,
@@ -62,31 +62,29 @@ describe("print_document (on-demand browser Print/PDF)", () => {
     expect(html).toContain("&lt;b&gt;زربيان&lt;/b&gt;");
   });
 
-  it("builds XSS-safe analytics/forecasting report HTML", () => {
-    const html = build_insights_print_html({
-      title: "تحليل الأصناف",
+  it("builds an XSS-safe preparation list with one column for each day", () => {
+    const html = build_preparation_print_html({
       branchName: "فرع <سعوان>",
-      through: "2026-12-28",
-      orders: 42,
-      sourceLabel: "السجل المشترك (تدريب + متصل)",
-      categoryLabels: { STAR: "رائج وعالي القيمة" },
-      items: [
-        {
-          sku: "BROAST-1",
-          name: "بروست دجاج",
-          category: "STAR",
-          sold: 120,
-          recent: 45,
-          prior: 30,
-          daily: [1, 2, 3, 2, 1, 3, 2],
-          advice: "<script>bad()</script>",
-        },
-      ],
+      days: [{ date: "2026-12-31", expected: 26 }, { date: "2027-01-01", expected: 29 }],
+      items: [{ name: "<script>bad()</script>", daily: [10.6, 14.2] }, { name: "نادر", daily: [] }],
     });
     expect(html).toContain("فرع &lt;سعوان&gt;");
-    expect(html).toContain("14 وحدة (7 أيام)");
     expect(html).not.toContain("<script>bad()</script>");
-    expect(html).toContain("&lt;script&gt;bad()&lt;/script&gt;");
+    expect(html).toContain('<td class="num">11</td><td class="num">14</td>');
+    expect(html).toContain('<td class="num">26</td><td class="num">29</td>');
+    expect(html).not.toContain("نادر");
+  });
+
+  it("writes the report into the new window instead of printing the page", () => {
+    const popup = { opener: window, document: { open: vi.fn(), write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() };
+    // As browsers do: with "noopener" the caller gets no window back.
+    const openSpy = vi.spyOn(window, "open").mockImplementation((_url, _target, features) =>
+      features?.includes("noopener") ? null : (popup as unknown as Window));
+    expect(open_and_print_html("<html>تقرير</html>")).toBe(true);
+    expect(popup.document.write).toHaveBeenCalledWith("<html>تقرير</html>");
+    expect(popup.print).toHaveBeenCalledTimes(1);
+    expect(popup.opener).toBeNull();
+    openSpy.mockRestore();
   });
 
   it("falls back to window.print() when popup is blocked", () => {

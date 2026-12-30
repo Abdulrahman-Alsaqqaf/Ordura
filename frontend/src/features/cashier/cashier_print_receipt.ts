@@ -13,6 +13,7 @@ import { OPERATIONAL_STATUS_META } from "@/features/cashier/order_ops_constants"
 import { format_order_item_option_safe } from "@/features/orders/order_items_table";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
+import { open_and_print_html } from "@/lib/print_document";
 
 export type ReceiptTemplateKind =
   | "KITCHEN_TICKET"
@@ -145,15 +146,5 @@ export function print_order_receipt(
     return false;
   }
   const html = build_receipt_html(ops, detail, template);
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=560,height=780");
-  if (!popup) {
-    window.print();
-    return false;
-  }
-  popup.document.open();
-  popup.document.write(html);
-  popup.document.close();
-  popup.focus();
-  popup.print();
-  return true;
+  return open_and_print_html(html, 560);
 }

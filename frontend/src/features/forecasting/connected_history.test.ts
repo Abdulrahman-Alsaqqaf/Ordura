@@ -1,10 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  does_180d_window_overlap_synthetic_archive,
-  resolve_insights_data_source,
   ARCHIVE_FIRST_DAY,
-  ARCHIVE_LAST_DAY,
-  archive_window,
   trainingBranchId,
   trainingSlug,
 } from "./connected_history";
@@ -27,44 +23,7 @@ it("scopes each connected manager to the matching training restaurant and branch
   expect(trainingBranchId({ tenant_id: "unknown", role: "RESTAURANT_ADMIN" })).toBeUndefined();
 });
 
-it("validates ?source= explicitly and never lets unknown URL values activate combined mode", () => {
-  expect(resolve_insights_data_source(null)).toEqual({
-    source: "combined",
-    invalidSourceRequested: false,
-  });
-  expect(resolve_insights_data_source("combined")).toEqual({
-    source: "combined",
-    invalidSourceRequested: false,
-  });
-  expect(resolve_insights_data_source("training")).toEqual({
-    source: "training",
-    invalidSourceRequested: false,
-  });
-  expect(resolve_insights_data_source("connected")).toEqual({
-    source: "connected",
-    invalidSourceRequested: false,
-  });
-  expect(resolve_insights_data_source("unexpected_source")).toEqual({
-    source: "connected",
-    invalidSourceRequested: true,
-  });
-});
-
-it("shows the last 180 complete Yemen days of the archive", () => {
+it("starts the demo history on the first simulated day", () => {
   expect(demo_forecast.branches[0]!.history).toHaveLength(180);
   expect(ARCHIVE_FIRST_DAY).toBe(demo_forecast.startDate);
-  expect(archive_window(Date.parse("2026-12-29T09:00:00Z"))).toEqual({ start: "2026-07-02", end: "2026-12-28" });
-  // 21:30 UTC is already the next day in Yemen.
-  expect(archive_window(Date.parse("2026-12-29T21:30:00Z")).end).toBe("2026-12-29");
-  expect(archive_window(Date.parse("2027-09-01T09:00:00Z")).end).toBe(ARCHIVE_LAST_DAY);
-});
-
-it("accurately checks whether the 180-day Yemen window intersects the synthetic archive", () => {
-  expect(does_180d_window_overlap_synthetic_archive("2026-07-02")).toBe(true);
-  expect(does_180d_window_overlap_synthetic_archive("2027-12-26")).toBe(true);
-  expect(does_180d_window_overlap_synthetic_archive("2026-07-01")).toBe(false);
-  expect(does_180d_window_overlap_synthetic_archive("2027-12-27")).toBe(false);
-
-  // Invalid date fails closed
-  expect(does_180d_window_overlap_synthetic_archive("not-a-date")).toBe(false);
 });

@@ -90,9 +90,8 @@ const ActionFeedPage = lazy(() =>
     default: mod.ActionFeedPage,
   })),
 );
-const ForecastPage = lazy(() => __ORDURA_ENABLE_MOCK__
-  ? import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage }))
-  : import("@/features/forecasting/live_insights").then((mod) => ({ default: mod.LiveInsights })),
+const ForecastPage = lazy(() =>
+  import("@/features/forecasting/forecast_page").then((mod) => ({ default: mod.ForecastPage })),
 );
 
 const CashierShell = lazy(() =>
@@ -364,11 +363,13 @@ export function create_app_routes(): RouteObject[] {
                 },
                 {
                   path: "/analytics",
-                  element: with_route_suspense(<ForecastPage analytics />),
+                  element: <Navigate to="/forecasting/performance" replace />,
                 },
                 {
                   path: "/forecasting",
                   element: with_route_suspense(<ForecastPage />),
+                  // One page: the branch and the loaded numbers stay when the view changes.
+                  children: [{ index: true, element: null }, { path: "performance", element: null }, { path: "accuracy", element: null }],
                 },
               ],
             },

@@ -5,25 +5,10 @@ import { format_order_item_option_safe } from "@/features/orders/order_items_tab
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money, restaurant_amount } from "@/lib/format_money";
 
-export interface InsightPrintItem {
-  readonly sku: string;
-  readonly name: string;
-  readonly category: string;
-  readonly sold: number;
-  readonly recent: number;
-  readonly prior: number;
-  readonly daily: readonly number[];
-  readonly advice?: string | null;
-}
-
-export interface InsightPrintReport {
-  readonly title: string;
+export interface PreparationPrintReport {
   readonly branchName: string;
-  readonly through: string;
-  readonly orders: number;
-  readonly sourceLabel: string;
-  readonly categoryLabels: Readonly<Record<string, string>>;
-  readonly items: readonly InsightPrintItem[];
+  readonly days: readonly { readonly date: string; readonly expected: number }[];
+  readonly items: readonly { readonly name: string; readonly daily: readonly number[] }[];
 }
 
 export function escape_print_html(value: string): string {
@@ -125,58 +110,39 @@ export function build_order_detail_print_html(
   return wrap_a4_document(`تفاصيل الطلب ${display_order_reference(order.external_order_id)}`, body);
 }
 
-export function build_insights_print_html(report: InsightPrintReport): string {
-  const rowsHtml = report.items
-    .map((item) => {
-      const cat = report.categoryLabels[item.category] ?? item.category;
-      const weekSum = item.daily.reduce((acc, q) => acc + q, 0);
-      const forecastText = item.daily.length > 0 ? `${weekSum} وحدة (7 أيام)` : "غير كافٍ";
-      return `<tr>
-        <td><strong>${escape_print_html(item.name)}</strong><div class="opt mono">${escape_print_html(item.sku)}</div></td>
-        <td>${escape_print_html(cat)}</td>
-        <td class="num">${escape_print_html(String(item.sold))}</td>
-        <td class="num">${escape_print_html(String(item.recent))} / ${escape_print_html(String(item.prior))}</td>
-        <td class="num">${escape_print_html(forecastText)}</td>
-        <td>${escape_print_html(item.advice || "لا توجد توصية حالياً.")}</td>
-      </tr>`;
-    })
-    .join("");
+const PRINT_DAY = new Intl.DateTimeFormat("ar-YE-u-nu-latn", { weekday: "long", day: "numeric", month: "numeric", timeZone: "UTC" });
 
+/** One sheet for the kitchen: how many of each dish to expect on each of the coming days. */
+export function build_preparation_print_html({ branchName, days, items }: PreparationPrintReport): string {
+  const cells = (values: readonly (number | undefined)[]) =>
+    values.map((v) => `<td class="num">${v === undefined ? "" : Math.round(v)}</td>`).join("");
+  const rows = items
+    .filter((item) => item.daily.length > 0)
+    .map((item) => `<tr><td><strong>${escape_print_html(item.name)}</strong></td>${cells(days.map((_, i) => item.daily[i]))}</tr>`)
+    .join("");
   const body = `
-    <h1>ORDURA — ${escape_print_html(report.title)}</h1>
-    <div class="meta">
-      <div>الفرع: <strong>${escape_print_html(report.branchName)}</strong>، مصدر البيانات: <strong>${escape_print_html(report.sourceLabel)}</strong></div>
-      <div>نافذة 180 يوماً حتى: <span class="mono">${escape_print_html(report.through)}</span>، إجمالي الطلبات المسلّمة: <strong>${escape_print_html(String(report.orders))}</strong></div>
-    </div>
-    <div class="note">تعتمد هذه التوقعات على المبيعات المسلّمة للمندوب وغير الملغاة المرتبطة بأصناف نشطة في الكتالوج، وتصدر يدوياً من المتصفح عند الطلب.</div>
-    <h2>ملخص الأصناف والتوقعات والتوصيات</h2>
+    <h1>قائمة التجهيز</h1>
+    <div class="meta"><div>الفرع: <strong>${escape_print_html(branchName)}</strong></div></div>
+    <div class="note">كميات متوقعة، وقد تزيد أو تنقص عن الفعلي.</div>
     <table>
-      <thead>
-        <tr>
-          <th>الصنف</th>
-          <th>التصنيف</th>
-          <th class="num">الإجمالي</th>
-          <th class="num">30 يوم / السابق</th>
-          <th class="num">توقع 7 أيام</th>
-          <th>التوصية</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml || '<tr><td colspan="6">لا توجد بيانات أصناف مرتبطة حالياً.</td></tr>'}</tbody>
+      <thead><tr><th>الصنف</th>${days.map((d) => `<th class="num">${escape_print_html(PRINT_DAY.format(Date.parse(d.date)))}</th>`).join("")}</tr></thead>
+      <tbody>${rows}<tr><td>عدد الطلبات</td>${cells(days.map((d) => d.expected))}</tr></tbody>
     </table>
   `;
-
-  return wrap_a4_document(`${report.title} — ${report.branchName}`, body);
+  return wrap_a4_document(`قائمة التجهيز، ${branchName}`, body);
 }
 
-export function open_and_print_html(html: string): boolean {
+/** Without "noopener": with it the browser hands back no window, and the page itself is printed instead of the report. */
+export function open_and_print_html(html: string, width = 900): boolean {
   if (typeof window === "undefined") {
     return false;
   }
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=900,height=780");
+  const popup = window.open("", "_blank", `width=${width},height=780`);
   if (!popup) {
     window.print();
     return false;
   }
+  popup.opener = null;
   popup.document.open();
   popup.document.write(html);
   popup.document.close();

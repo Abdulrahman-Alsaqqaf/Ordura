@@ -5,6 +5,7 @@ import {
   toYemenLocalDate,
   YEMEN_DAYPARTS,
 } from "@/features/forecasting/demand_profile";
+import { demo_forecast } from "@/features/forecasting/demo_forecast";
 import type { ActionFeedQueryParams, OrduraApiClient, RequestControlOptions } from "@/api/api_client";
 import { ApiError } from "@/api/api_error";
 import type {
@@ -2848,11 +2849,25 @@ export class MockApiClient implements OrduraApiClient {
     _includeTraining = false,
   ): Promise<import("@/api/api_client").ItemInsights> {
     if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const tenantId = this.require_restaurant_user("/api/v1/insights/items").tenant_id;
+    const archive = demo_forecast.branches.find((b) => b.tenantId === tenantId);
+    const yemenDay = (offset: number) => new Date(Date.now() + 3 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
     return {
-      through: new Date().toISOString().slice(0, 10),
-      orders: 0,
+      through: yemenDay(-1),
+      orders: archive?.history.reduce((sum, count) => sum + count, 0) ?? 0,
       data_freshness_at: null,
-      items: [],
+      items: (archive?.insights ?? []) as import("@/api/api_client").ItemInsights["items"],
+      // No backtest here, so the page says the forecast was not tested rather than showing a made-up score.
+      orders_forecast: archive
+        ? {
+            model: archive.model,
+            is_machine_learning: archive.model === "YemenCalendarRidge",
+            wape: 0, baseline_model: "SeasonalNaive(7)", baseline_wape: 0, evaluated_days: 0,
+            days: archive.forecast.map((expected, i) => ({
+              date: yemenDay(i), expected, low: Math.round(expected * 0.75), high: Math.round(expected * 1.25),
+            })),
+          }
+        : null,
     };
   }
 

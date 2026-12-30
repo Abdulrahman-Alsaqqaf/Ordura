@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/api_error";
 import { AppProviders } from "@/app/app_providers";
-import { PromoImpactPanel } from "@/features/forecasting/promo_impact_panel";
+import { PromoImpactPanel } from "@/features/catalog/promo_impact_panel";
 import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
 import { MOCK_IDS } from "@/mocks/seed_fixtures";
@@ -58,20 +58,19 @@ describe("PromoImpactPanel (Slice M3)", () => {
     expect(screen.getByTestId("promo-causal-disclaimer")).toHaveTextContent(
       /تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا/,
     );
-    expect(screen.getByText(/لم تُجمّد اللقطة بعد/)).toBeInTheDocument();
-    expect(screen.getByText(/لم تُحفظ قراءة ما قبل العرض بعد للمقارنة/)).toBeInTheDocument();
+    expect(screen.getByText(/لم تبدأ المقارنة/)).toBeInTheDocument();
+    expect(screen.getByText(/احفظ معدل المبيعات قبل العرض لنقارن به/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /تجميد لقطة خط الأساس قبل العرض/ }));
+    await user.click(screen.getByRole("button", { name: /احفظ المعدل/ }));
 
     await waitFor(() => {
       expect(freezeSpy).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
-      expect(screen.getByText(/لقطة مجمّدة صالحة/)).toBeInTheDocument();
+      expect(screen.getByText(/المقارنة جاهزة/)).toBeInTheDocument();
     });
     expect(screen.getByText(/48 \/ 40\.000/)).toBeInTheDocument();
     expect(screen.getByText(/212000\.000 \/ 180000\.000/)).toBeInTheDocument();
-    expect(screen.getByText(/SeasonalNaive\(7\)/)).toBeInTheDocument();
   });
 
   it("hides freeze action from BRANCH_SUPERVISOR", async () => {
@@ -118,7 +117,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
       expect(screen.getByTestId("promo-impact-panel")).toBeInTheDocument();
     });
     expect(
-      screen.queryByRole("button", { name: /تجميد لقطة خط الأساس قبل العرض/ }),
+      screen.queryByRole("button", { name: /احفظ المعدل/ }),
     ).not.toBeInTheDocument();
   });
 

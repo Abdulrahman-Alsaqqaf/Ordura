@@ -14,6 +14,7 @@ import type { BadgeProps } from "@/components/ui/badge";
 import { extract_error_detail } from "@/features/cashier/order_ops_constants";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
+import { open_and_print_html } from "@/lib/print_document";
 
 export const SETTLEMENT_STATUS_META: Readonly<
   Record<
@@ -271,17 +272,7 @@ export function print_settlement_statement(
 ): boolean {
   if (typeof window === "undefined") return false;
   const html = build_settlement_statement_html(settlement, labels);
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=900,height=760");
-  if (!popup) {
-    window.print();
-    return false;
-  }
-  popup.document.open();
-  popup.document.write(html);
-  popup.document.close();
-  popup.focus();
-  popup.print();
-  return true;
+  return open_and_print_html(html);
 }
 
 // Yemen local calendar. Settlement periods have an exclusive upper bound.

@@ -7,7 +7,7 @@ export interface SectionTabsProps {
   readonly tabs: ReadonlyArray<{ readonly to: string; readonly labelAr: string }>;
 }
 
-/** Links between two sibling pages, with an underline that slides to the open one. */
+/** Links between sibling pages, with an underline that slides to the open one. */
 export function SectionTabs({ label, tabs }: SectionTabsProps) {
   return (
     <nav aria-label={label} className="relative flex items-center gap-1 border-b border-[var(--color-border-default)]">
@@ -15,6 +15,7 @@ export function SectionTabs({ label, tabs }: SectionTabsProps) {
         <NavLink
           key={tab.to}
           to={tab.to}
+          end
           className={({ isActive }) =>
             cn(
               "px-3.5 py-2 text-sm transition-colors",

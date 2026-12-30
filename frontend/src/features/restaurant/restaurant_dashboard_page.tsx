@@ -47,6 +47,12 @@ const PERIOD_OPTIONS = [
 
 const RECENT_ORDERS_PAGE_SIZE = 10;
 
+function open_recommendations_label(count: number): string {
+  if (count === 1) return "توصية مفتوحة";
+  if (count === 2) return "توصيتان مفتوحتان";
+  return count <= 10 ? `${count} توصيات مفتوحة` : `${count} توصية مفتوحة`;
+}
+
 /**
  * **ORDURA Restaurant** Luxury Bento Dashboard (`/dashboard`).
  * Powered strictly by real backend aggregates (`GET /api/v1/orders/summary` across ALL 4,218+
@@ -133,9 +139,12 @@ export function RestaurantDashboardPage() {
   const failedEventsCount = (failedEventsQuery.data ?? []).length;
   const syncIssueCount = openBreakersCount + failedEventsCount;
 
-  const selectedPartner = summary?.partner_counts?.find(
-    (p) => p.source_code === selectedSourceCode,
-  );
+  // A partner without orders in the period leaves the breakdown, but its filter stays active.
+  const selectedPartnerName =
+    summary?.partner_counts?.find((p) => p.source_code === selectedSourceCode)?.source_name ??
+    recentOrders.find((o) => o.source_code === selectedSourceCode)?.source_name ??
+    "شركة محددة";
+  const periodLabel = PERIOD_OPTIONS.find((opt) => opt.value === days)!.label;
   const hasMetadataError = branchesQuery.isError || integrationsQuery.isError;
   const isRefreshing =
     summaryQuery.isFetching ||
@@ -153,6 +162,12 @@ export function RestaurantDashboardPage() {
 
   const pendingDecisionsCount = actionFeedQuery.data?.counts.pending ?? 0;
   const totalAttention = (summary?.attention_count ?? 0) + pendingDecisionsCount;
+  const orderAttentionCount = summary?.attention_count ?? 0;
+  const attentionParts = [
+    pendingDecisionsCount > 0 ? open_recommendations_label(pendingDecisionsCount) : null,
+    orderAttentionCount > 0 ? `طلبات للمراجعة: ${orderAttentionCount}` : null,
+    syncIssueCount > 0 ? `مزامنة: ${syncIssueCount}` : null,
+  ].filter((part) => part !== null);
   const statusEntries = CANONICAL_ORDER_STATUSES.map((status) => ({
     status,
     count: summary?.status_counts?.[status] ?? 0,
@@ -272,7 +287,7 @@ export function RestaurantDashboardPage() {
         <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)]">
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              إجمالي الطلبات
+              طلبات {periodLabel}
             </p>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
@@ -287,11 +302,11 @@ export function RestaurantDashboardPage() {
               data-testid="kpi-total-orders"
               className="m-0 mt-3 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]"
             >
-              {(summary?.total_orders ?? 0).toLocaleString("en-US")}
+              {(summary?.period_orders_count ?? 0).toLocaleString("en-US")}
             </p>
           )}
           <p className="m-0 mt-1.5 text-xs text-[var(--color-text-muted)]">
-            جميع طلبات المطعم
+            {summary ? `${summary.total_orders.toLocaleString("en-US")} منذ بدء التشغيل` : "—"}
           </p>
         </div>
 
@@ -326,7 +341,7 @@ export function RestaurantDashboardPage() {
         <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)]">
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              {days === 1 ? "مبيعات اليوم" : `مبيعات آخر ${days} يومًا`}
+              مبيعات {periodLabel}
             </p>
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
               <Wallet className="h-4 w-4" aria-hidden="true" />
@@ -370,7 +385,7 @@ export function RestaurantDashboardPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              تنبيهات تحتاج مراجعة
+              بنود تحتاج مراجعتك
             </p>
             <span
               className={
@@ -396,13 +411,7 @@ export function RestaurantDashboardPage() {
             </p>
           )}
           <p className="m-0 mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--color-text-brand)]">
-            {pendingDecisionsCount > 0
-              ? pendingDecisionsCount === 1
-                ? "توصية مفتوحة"
-                : `${pendingDecisionsCount} تنبيهات مفتوحة`
-              : syncIssueCount > 0
-                ? `${syncIssueCount} تنبيه مزامنة`
-                : "الحالة مستقرة"}
+            {attentionParts.length > 0 ? attentionParts.join(" · ") : "الحالة مستقرة"}
             <ArrowLeft className="h-3 w-3 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
           </p>
         </Link>
@@ -430,7 +439,7 @@ export function RestaurantDashboardPage() {
                     حركة الطلبات
                   </h2>
                   <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    {days === 1 ? "توزيع ساعات اليوم بتوقيت اليمن" : `حجم الطلبات اليومي خلال آخر ${days} يومًا`}
+                    {days === 1 ? "توزيع ساعات اليوم بتوقيت اليمن" : `حجم الطلبات اليومي خلال ${periodLabel}`}
                   </p>
                 </div>
                 {statusEntries.length > 0 ? (
@@ -454,7 +463,8 @@ export function RestaurantDashboardPage() {
 
             <ChannelBreakdown
               partners={summary?.partner_counts ?? []}
-              totalOrders={summary?.total_orders ?? 0}
+              periodOrders={summary?.period_orders_count ?? 0}
+              periodLabel={periodLabel}
               loading={summaryQuery.isPending}
               selected={selectedSourceCode}
               onSelect={setSelectedSourceCode}
@@ -473,14 +483,14 @@ export function RestaurantDashboardPage() {
                   <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
                     أحدث الطلبات
                   </h2>
-                  {selectedPartner ? (
+                  {selectedSourceCode ? (
                     <button
                       type="button"
                       className="inline-flex min-h-7 cursor-pointer items-center rounded-full bg-[var(--color-bg-brand-subtle)] px-2.5 text-xs font-semibold text-[var(--color-text-brand)]"
                       aria-label="إلغاء تصفية الشركة"
                       onClick={() => setSelectedSourceCode(null)}
                     >
-                      {selectedPartner.source_name} ×
+                      {selectedPartnerName} ×
                     </button>
                   ) : null}
                 </div>
@@ -595,7 +605,7 @@ export function RestaurantDashboardPage() {
               </div>
 
               <div className="mt-4 flex-1 space-y-2.5 text-xs">
-                {actionFeedQuery.data?.owner_daily_brief.lines.slice(0, 3).map((line) => (
+                {actionFeedQuery.data?.owner_daily_brief.lines.map((line) => (
                   <div
                     key={line.key}
                     className="rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 p-3 leading-relaxed"

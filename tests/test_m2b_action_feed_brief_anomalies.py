@@ -352,6 +352,24 @@ def test_owner_daily_brief_deterministic_four_lines_zero_pii_and_insufficient_da
             assert forbidden not in line.text_ar.lower()
 
 
+def test_owner_daily_brief_states_no_alerts_plainly_when_data_is_available() -> None:
+    brief = build_owner_daily_brief(
+        branch_id=uuid.uuid4(),
+        branch_name="فرع حدة",
+        reference_date_local=datetime(2026, 12, 29).date(),
+        yesterday_orders_count=20,
+        yesterday_baseline_counts=[21.0] * 8,
+        open_items=[],
+        daypart_report=None,
+        data_freshness_at=None,
+        now=datetime(2026, 12, 30, 8, 0, tzinfo=timezone.utc),
+    )
+    lines = {line.key: line for line in brief.lines}
+    for key in ("TOP_ALERT", "TOP_DECISION"):
+        assert INSUFFICIENT_DATA_AR not in lines[key].text_ar
+        assert lines[key].is_insufficient_data is False
+
+
 def test_http_rbac_clear_rls_context_and_validation() -> None:
     bid = uuid.uuid4()
     did = uuid.uuid4()

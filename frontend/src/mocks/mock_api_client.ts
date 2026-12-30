@@ -990,15 +990,14 @@ export class MockApiClient implements OrduraApiClient {
     let periodMicro = 0n;
 
     for (const order of matching) {
-      statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
       if (order.status !== "DELIVERED" && order.status !== "CANCELLED") activeOrdersCount++;
       if (order.has_quality_warning || order.status_conflict) attentionCount++;
-      const existingPartner = partnerTotals.get(order.source_code);
-      if (existingPartner) existingPartner.count++;
-      else partnerTotals.set(order.source_code, { name: order.source_name, count: 1 });
-
       const localDate = toYemenLocalDate(order.placed_at);
       if (localDate >= periodStartIso && localDate <= todayLocal) {
+        statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1;
+        const existingPartner = partnerTotals.get(order.source_code);
+        if (existingPartner) existingPartner.count++;
+        else partnerTotals.set(order.source_code, { name: order.source_name, count: 1 });
         const netStr =
           order.status !== "CANCELLED" && order.currency === "YER"
             ? (restaurant_amount(order) ?? "0.000")
@@ -1028,7 +1027,7 @@ export class MockApiClient implements OrduraApiClient {
         source_code,
         source_name: info.name,
         order_count: info.count,
-        share_pct: totalOrders > 0 ? Math.round((info.count / totalOrders) * 1000) / 10 : 0,
+        share_pct: Math.round((info.count / periodOrdersCount) * 1000) / 10,
       }));
 
     const keys: string[] = [];
@@ -3882,7 +3881,7 @@ export class MockApiClient implements OrduraApiClient {
           {
             key: "TOP_ALERT",
             label_ar: "أهم تنبيه",
-            text_ar: topAlert ? `${topAlert.title_ar}.` : "لا توجد تنبيهات مالية/تشغيلية حرجة مفتوحة حاليًا.",
+            text_ar: topAlert ? `${topAlert.title_ar}.` : "لا توجد تنبيهات مالية أو تشغيلية حرجة.",
             is_insufficient_data: false,
           },
           {

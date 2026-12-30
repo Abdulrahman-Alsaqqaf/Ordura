@@ -78,21 +78,6 @@ class _FakeSummaryDB:
                     "attention_count": 2,
                 }
             )
-        if "group by orders.status" in sql:
-            return _FakeResult(
-                rows=[
-                    {"status": "DELIVERED", "cnt": 55},
-                    {"status": "PREPARING", "cnt": 7},
-                    {"status": "CANCELLED", "cnt": 3},
-                ]
-            )
-        if "group by delivery_partners.code" in sql:
-            return _FakeResult(
-                rows=[
-                    {"source_code": "mock_partner_a", "source_name": "وصّلي", "cnt": 40},
-                    {"source_code": "mock_partner_b", "source_name": "لقمة", "cnt": 25},
-                ]
-            )
         if "orders.placed_at" in sql:
             return _FakeResult(rows=self.period_rows)
         return _FakeResult(rows=[])
@@ -108,6 +93,8 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
             "currency": "YER",
             "total_amount": Decimal("4550.000"),
             "delivery_fee": Decimal("550.000"),
+            "source_code": "mock_partner_a",
+            "source_name": "وصّلي",
         },
         {
             "placed_at": now_utc - timedelta(hours=2),
@@ -115,6 +102,8 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
             "currency": "YER",
             "total_amount": Decimal("2550.000"),
             "delivery_fee": Decimal("550.000"),
+            "source_code": "mock_partner_b",
+            "source_name": "لقمة",
         },
         {
             "placed_at": now_utc - timedelta(days=3),
@@ -122,6 +111,8 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
             "currency": "YER",
             "total_amount": Decimal("6550.000"),
             "delivery_fee": Decimal("550.000"),
+            "source_code": "mock_partner_a",
+            "source_name": "وصّلي",
         },
     ]
     db = _FakeSummaryDB(period_rows=period_rows)
@@ -149,11 +140,13 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
     assert stats.today_revenue_yer == Decimal("4000.000")
     assert stats.period_orders_count == 3
     assert stats.period_revenue_yer == Decimal("10000.000")
-    assert stats.status_counts == {"DELIVERED": 55, "PREPARING": 7, "CANCELLED": 3}
-    assert len(stats.partner_counts) == 2
-    assert stats.partner_counts[0].source_code == "mock_partner_a"
-    assert stats.partner_counts[0].order_count == 40
-    assert stats.partner_counts[0].share_pct == 61.5
+    # Breakdowns describe the selected period (3 orders), not the all-time total (65).
+    assert stats.status_counts == {"DELIVERED": 2, "CANCELLED": 1}
+    assert [(p.source_code, p.order_count, p.share_pct) for p in stats.partner_counts] == [
+        ("mock_partner_a", 2, 66.7),
+        ("mock_partner_b", 1, 33.3),
+    ]
+    assert sum(p.order_count for p in stats.partner_counts) == stats.period_orders_count
     assert len(stats.trend_series) == 7
     assert stats.data_mode == "live"
 
@@ -199,6 +192,13 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
         placed_at=datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc),
         total_amount=5550,
     )
+    # Outside the 30-day window: counts toward the all-time total only.
+    old_sample = SimpleNamespace(
+        id=uuid.uuid4(),
+        source_code="mock_partner_b",
+        placed_at=datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc),
+        total_amount=5550,
+    )
     service = OrderQueryService()
     with (
         patch("backend.app.services.order_query_service._ensure_tenant_read_context", new=AsyncMock()),
@@ -208,7 +208,7 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
         ),
         patch(
             "backend.app.services.order_query_service.training.samples",
-            return_value={fake_sample.id: fake_sample},
+            return_value={fake_sample.id: fake_sample, old_sample.id: old_sample},
         ),
     ):
         stats = await service.get_order_summary(
@@ -216,8 +216,9 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
         )
 
     assert stats.data_mode == "combined_training"
-    assert stats.total_orders == 66
-    assert stats.status_counts["DELIVERED"] == 56
+    assert stats.total_orders == 67
+    assert stats.status_counts == {"DELIVERED": 1}
+    assert [(p.source_code, p.order_count) for p in stats.partner_counts] == [("mock_partner_a", 1)]
     assert stats.period_orders_count == 1
     assert stats.period_revenue_yer == Decimal("5000.000")
 

@@ -255,8 +255,12 @@ def build_owner_daily_brief(
         line2_text = f"{top_alert.title_ar}."
         line2_insuff = False
     else:
-        line2_text = f"{INSUFFICIENT_DATA_AR} أو لا توجد تنبيهات مالية/تشغيلية حرجة مفتوحة حاليًا."
         line2_insuff = yesterday_orders_count is None
+        line2_text = (
+            f"{INSUFFICIENT_DATA_AR} لتحديد التنبيهات."
+            if line2_insuff
+            else "لا توجد تنبيهات مالية أو تشغيلية حرجة."
+        )
 
     # 3. Today's expected peak window & top items (no inventory/HR suggestions)
     peak_window: Optional[DaypartForecastWindowDTO] = None
@@ -292,8 +296,12 @@ def build_owner_daily_brief(
         line4_text = f"{top_dec.title_ar}."
         line4_insuff = False
     else:
-        line4_text = f"{INSUFFICIENT_DATA_AR} أو لا توجد توصيات جديدة بانتظار قرار حاليًا."
-        line4_insuff = not open_items
+        line4_insuff = not open_items and yesterday_orders_count is None
+        line4_text = (
+            f"{INSUFFICIENT_DATA_AR} لاقتراح توصيات."
+            if line4_insuff
+            else "لا توجد توصيات جديدة بانتظار قرارك."
+        )
 
     return OwnerDailyBriefDTO(
         branch_id=branch_id,

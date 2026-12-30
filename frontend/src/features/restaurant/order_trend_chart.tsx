@@ -20,6 +20,24 @@ function short_bucket_label(label: string, days: number): string {
   return label;
 }
 
+/** Current hour in Yemen (UTC+3, no DST). */
+function yemen_hour_now(): number {
+  return (new Date().getUTCHours() + 3) % 24;
+}
+
+/**
+ * The series always ends with today, which is still in progress: drawing it (or the hours that
+ * have not happened yet) makes the curve look like sales collapsed.
+ */
+function completed_buckets(
+  data: readonly OrderTrendPointDTO[],
+  days: number,
+): readonly OrderTrendPointDTO[] {
+  if (days > 1) return data.slice(0, -1);
+  const lastWithOrders = data.reduce((last, d, i) => (d.orders_count > 0 ? i : last), -1);
+  return data.slice(0, Math.max(yemen_hour_now(), lastWithOrders) + 1);
+}
+
 /**
  * Clean, responsive, token-driven Emerald Area Chart (pure SVG, zero heavy chart deps).
  * Follows `ui-ux-pro-max` a11y rules: keyboard focusable points, interactive hover/focus tooltip,
@@ -27,6 +45,8 @@ function short_bucket_label(label: string, days: number): string {
  */
 export function OrderTrendChart({ data, loading = false, days }: OrderTrendChartProps) {
   const gradId = useId().replace(/:/g, "");
+  const visible = useMemo(() => completed_buckets(data, days), [data, days]);
+  const today = days > 1 ? data[data.length - 1] : undefined;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const chartWidth = 640;
@@ -39,7 +59,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
   const innerH = chartHeight - padTop - padBottom;
 
   const { maxVal, points, linePath, areaPath, tickIndices } = useMemo(() => {
-    const safe = data.length > 0 ? data : [{ bucket_label: "—", orders_count: 0, revenue_yer: "0.000" }];
+    const safe = visible.length > 0 ? visible : [{ bucket_label: "—", orders_count: 0, revenue_yer: "0.000" }];
     const peak = Math.max(...safe.map((d) => d.orders_count), 1);
     const roundedMax = peak <= 4 ? 4 : Math.ceil(peak / 4) * 4;
     const stepX = safe.length > 1 ? innerW / (safe.length - 1) : 0;
@@ -84,14 +104,14 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
       areaPath: area,
       tickIndices: Array.from(new Set(ticks)),
     };
-  }, [data, innerH, innerW]);
+  }, [visible, innerH, innerW]);
 
   if (loading) {
     return <Skeleton className="h-[220px] w-full rounded-[var(--primitive-radius-lg)]" />;
   }
 
   const totalInChart = data.reduce((sum, d) => sum + d.orders_count, 0);
-  const peakPoint = data.reduce<OrderTrendPointDTO | null>(
+  const peakPoint = visible.reduce<OrderTrendPointDTO | null>(
     (best, curr) => (!best || curr.orders_count > best.orders_count ? curr : best),
     null,
   );
@@ -125,7 +145,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           role="img"
-          aria-label={`منحنى حركة الطلبات خلال ${days === 1 ? "اليوم" : `آخر ${days} يومًا`} بإجمالي ${totalInChart} طلبًا${peakPoint ? `، وأعلى قيمة ${peakPoint.orders_count} طلبًا` : ""}`}
+          aria-label={`منحنى حركة الطلبات خلال ${days === 1 ? "اليوم" : (days === 7 ? "آخر 7 أيام" : `آخر ${days} يومًا`)} بإجمالي ${totalInChart} طلبًا${peakPoint ? `، وأعلى قيمة ${peakPoint.orders_count} طلبًا` : ""}`}
           className="h-[220px] w-full overflow-visible"
           onMouseLeave={() => setActiveIndex(null)}
         >
@@ -237,8 +257,14 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
         </svg>
       </div>
 
+      {today ? (
+        <p className="m-0 text-xs tabular-nums text-[var(--color-text-secondary)]">
+          {`اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} (لم يكتمل بعد)`}
+        </p>
+      ) : null}
+
       <p className="sr-only">
-        ملخص الحركة: إجمالي {totalInChart} طلبًا خلال {days === 1 ? "اليوم" : `آخر ${days} يومًا`}.
+        ملخص الحركة: إجمالي {totalInChart} طلبًا خلال {days === 1 ? "اليوم" : (days === 7 ? "آخر 7 أيام" : `آخر ${days} يومًا`)}.
         {peakPoint ? ` أعلى نقطة: ${peakPoint.orders_count} طلبًا في ${peakPoint.bucket_label}.` : ""}
       </p>
     </div>

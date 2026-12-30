@@ -14,7 +14,7 @@ import { useLocation } from "react-router-dom";
 import { z } from "zod";
 import { is_api_error } from "@/api/api_error";
 import { AUTH_ME_PATH } from "@/api/http_client";
-import { use_runtime_env } from "@/app/api_client_context";
+import { use_api_client, use_runtime_env } from "@/app/api_client_context";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { use_auth } from "@/features/auth/auth_context";
 import type { LoginRedirectState } from "@/features/auth/route_guards";
 import { BrandMotion } from "./brand_motion";
+import { PasswordRecovery } from "./password_recovery";
 import "./login.css";
 
 const SanaaDemoLogin = __ORDURA_ENABLE_MOCK__
@@ -64,9 +65,11 @@ function format_login_error_ar(error: unknown): string {
 /** Sign-in for restaurant staff and the platform team. */
 export function LoginPage() {
   const env = use_runtime_env();
+  const api = use_api_client();
   const { login, notice, clear_notice } = use_auth();
   const location = useLocation();
 
+  const [recovering, setRecovering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -86,6 +89,7 @@ export function LoginPage() {
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(login_form_schema),
@@ -119,14 +123,13 @@ export function LoginPage() {
       <div className="login-panel">
         <ThemeToggle className="login-theme" />
         <main className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
-          <div className="space-y-2">
-            <h1 className="m-0 text-[2rem] font-bold leading-snug text-[var(--color-text-primary)]">
-              تسجيل الدخول
-            </h1>
-            <p className="m-0 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              بالحساب الذي أعطاك إياه مدير المطعم.
-            </p>
-          </div>
+          {recovering ? (
+            <PasswordRecovery initialEmail={getValues("email")} onBack={() => setRecovering(false)} />
+          ) : (
+          <>
+          <h1 className="m-0 text-[2rem] font-bold leading-snug text-[var(--color-text-primary)]">
+            تسجيل الدخول
+          </h1>
 
           {activeNotice === "session_expired" && !submitError ? (
             <div
@@ -255,10 +258,13 @@ export function LoginPage() {
               {isSubmitting ? "جارٍ التحقق من البيانات..." : "تسجيل الدخول"}
             </Button>
           </form>
-          <p className="m-0 border-t border-[var(--color-border-default)] pt-5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-            <span className="block font-medium text-[var(--color-text-primary)]">نسيت كلمة المرور؟</span>
-            يعيد مدير المطعم تعيينها للكاشير، وإدارة المنصة لمدير المطعم.
-          </p>
+          {api.request_password_reset ? (
+            <Button type="button" variant="ghost" className="min-h-11 self-center" onClick={() => setRecovering(true)}>
+              نسيت كلمة المرور؟
+            </Button>
+          ) : null}
+          </>
+          )}
         </main>
       </div>
       <aside aria-label={`نبذة عن منصة ${env.appTitle}`} className="login-story">

@@ -28,6 +28,7 @@ import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { AccountMenu } from "@/components/layout/account_menu";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
+import { use_password_reset_requests } from "@/features/auth/password_reset_requests";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key } from "@/features/auth/role_utils";
 import {
@@ -192,6 +193,7 @@ export function AppShell() {
     staleTime: 60_000,
   });
 
+  const resetRequestsCount = use_password_reset_requests().data?.length ?? 0;
   const pendingDecisionsCount = actionFeedBadgeQuery.data?.counts.pending ?? 0;
   const openBreakersCount = (breakersQuery.data ?? []).filter(
     (cb) => cb.state === "OPEN" || cb.state === "HALF_OPEN",
@@ -421,7 +423,9 @@ export function AppShell() {
               {renderNavSection(
                 "المالية والإدارة",
                 user?.role === "RESTAURANT_ADMIN"
-                  ? FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS
+                  ? FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS.map((item) =>
+                      item.to === "/settings/users" ? { ...item, badgeCount: resetRequestsCount } : item,
+                    )
                   : FINANCE_ADMIN_BASE_NAV_ITEMS,
                 isCompactRail,
               )}

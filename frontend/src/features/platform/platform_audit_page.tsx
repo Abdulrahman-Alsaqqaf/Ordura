@@ -9,6 +9,8 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   USER_LOGIN_FAILED: "محاولة دخول فاشلة",
   USER_LOGOUT: "تسجيل خروج",
   PASSWORD_CHANGE: "تغيير كلمة المرور",
+  PASSWORD_RESET: "تعيين كلمة مرور جديدة",
+  PASSWORD_RESET_REQUESTED: "طلب استعادة كلمة المرور",
   USER_CREATED: "إضافة مستخدم",
   USER_UPDATED: "تعديل بيانات مستخدم",
   USER_BRANCHES_ASSIGNED: "تحديد فروع مستخدم",

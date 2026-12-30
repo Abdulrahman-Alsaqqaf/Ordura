@@ -177,6 +177,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/reset-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open password requests that the signed-in admin can answer
+         * @description Rows come through the caller's RLS context, then `can_reset_password` keeps the accounts they may answer.
+         */
+        get: operations["list_password_reset_requests_api_v1_auth_password_reset_requests_get"];
+        put?: never;
+        /**
+         * Ask the person in charge of the account for a new password
+         * @description Signed-out request. The answer is the same whether or not the account exists, and nothing about the
+         *     account changes: the request is an audit event that `GET /password/reset-requests` shows to the
+         *     restaurant admin (or to the platform team, for a restaurant admin), who sets the new password.
+         */
+        post: operations["request_password_reset_api_v1_auth_password_reset_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -4170,6 +4196,52 @@ export interface components {
             /** Target Email */
             target_email?: string | null;
         };
+        /**
+         * PasswordResetRequestCreate
+         * @description Signed-out request for a new password.
+         */
+        PasswordResetRequestCreate: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /**
+         * PasswordResetRequestDTO
+         * @description An open request, shown only to the admin who may set that account's password.
+         */
+        PasswordResetRequestDTO: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Restaurant Name */
+            restaurant_name: string;
+            /** Role */
+            role: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * PasswordResetRequestReceipt
+         * @description Same answer for every email, so it never tells whether an account exists.
+         */
+        PasswordResetRequestReceipt: {
+            /**
+             * Received
+             * @default true
+             */
+            received: boolean;
+        };
         /** PermissionDefinitionDTO */
         PermissionDefinitionDTO: {
             /** Category */
@@ -5660,6 +5732,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: boolean;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_password_reset_requests_api_v1_auth_password_reset_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequestDTO"][];
+                };
+            };
+        };
+    };
+    request_password_reset_api_v1_auth_password_reset_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequestReceipt"];
                 };
             };
             /** @description Validation Error */

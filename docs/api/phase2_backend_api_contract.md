@@ -1,6 +1,6 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `81` total operations: `2` operational probes + `79` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `83` total operations: `2` operational probes + `81` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–017` (`a3b45f661717`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `79` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 79`) | `81` | Yes |
+| `functional_business_routes` | Functional Business APIs | `81` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 81`) | `83` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -68,7 +68,9 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/auth/login` | Authentication & Session | Email + Argon2id password (optional `Origin` check; rate-limited) | User-resolved via `ordura.auth_email` RLS | All active ORDURA users | Authenticate user, persist hashed session, set host-only `HttpOnly` refresh & CSRF cookies, return short-lived access JWT |
 | `POST` | `/api/v1/auth/refresh` | Authentication & Session | `ordura_refresh_token` HttpOnly cookie + strict `Origin` + Double-Submit CSRF (`ordura_csrf_token` + `X-CSRF-Token`) | Pre-tenant-context atomic rotation (`tenant_id` or `NULL` for Super Admin) | Active session owners (`RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `PLATFORM_SUPER_ADMIN`) | Atomically rotate refresh cookie with token reuse detection and mint a fresh short-lived access JWT |
 | `POST` | `/api/v1/auth/logout` | Authentication & Session | Strict `Origin` + Double-Submit CSRF when refresh cookie present (idempotent when absent) | Session-family scoped revocation | Active or already-revoked session owners | Revoke current refresh session family and clear both auth cookies |
-| `POST` | `/api/v1/auth/password` | Authentication & Session | Bearer JWT and current_password | Self or scoped target_email | Self, restaurant admin for own cashiers, platform admin for restaurant admins | Set new_password and invalidate prior tokens |
+| `POST` | `/api/v1/auth/password` | Authentication & Session | Bearer JWT and current_password | Self or scoped target_email | Self, restaurant admin for own cashiers and supervisors, platform admin for restaurant admins | Set new_password and invalidate prior tokens |
+| `POST` | `/api/v1/auth/password/reset-requests` | Authentication & Session | None (optional `Origin` check; rate-limited per account and IP) | User-resolved via `ordura.auth_email` RLS | Anyone signed out | Record a request for a new password in `security_audit_logs`; same `202` whether or not the account exists |
+| `GET` | `/api/v1/auth/password/reset-requests` | Authentication & Session | Bearer Access JWT | Caller's own tenant, or all tenants for Super Admin | `RESTAURANT_ADMIN` (own cashiers and supervisors), `PLATFORM_SUPER_ADMIN` (restaurant admins) | List open requests of the last 7 days (`PasswordResetRequestDTO`); one closes when the password changes or the person signs in |
 | `GET` | `/api/v1/auth/me` | Authentication & Session | Bearer Access JWT | Tenant-scoped RLS for restaurant roles (`tenant_name` resolved); Platform-scoped (`tenant_id=null`, `tenant_name=null`) for Super Admin | All active ORDURA users | Return authenticated user profile (`CurrentUserResponse`), `tenant_name`, and assigned branch IDs |
 | `POST` | `/api/v1/ingest/{source_code}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Server-bound `(tenant_id, integration_id)` under tenant RLS | Configured mock partner sender | Unified durable webhook intake (`ORDER_UPSERT` & `STATUS_CHANGE`) |
 | `GET` | `/api/v1/ingest/events/{raw_event_id}` | Partner Webhook Ingestion | `ORDURA-DEV-AUTH-v1` (non-prod only) | Owning `(tenant_id, integration_id)` under tenant RLS | Owning partner sender | Scoped raw event receipt & derived state lookup (`ReceiptResponse`) |

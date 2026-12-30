@@ -656,6 +656,9 @@ class OrderQueryService:
         """
         Computes exact SQL aggregates across ALL matching orders (never capped to a page sample)
         plus a bounded `Asia/Aden` trend series for `days` (`1..365`).
+
+        `total_orders`, `active_orders_count` and `attention_count` cover all time;
+        `status_counts` and `partner_counts` cover only the selected period.
         """
         _validate_principal_role(principal)
         if days < 1 or days > 365:
@@ -745,49 +748,24 @@ class OrderQueryService:
         active_orders_count = int(totals_row["active_orders_count"] or 0)
         attention_count = int(totals_row["attention_count"] or 0)
 
-        # 2. All-time status breakdown via SQL GROUP BY
-        status_stmt = (
-            select(Order.status.label("status"), func.count(Order.id).label("cnt"))
-            .where(*predicates)
-            .group_by(Order.status)
-        )
-        status_counts: dict[str, int] = {}
-        for row in (await db.execute(status_stmt)).mappings().all():
-            cnt = int(row["cnt"] or 0)
-            if cnt > 0:
-                status_counts[str(row["status"])] = cnt
-
-        # 3. All-time partner breakdown via SQL GROUP BY
-        partner_stmt = (
-            select(
-                DeliveryPartner.code.label("source_code"),
-                DeliveryPartner.name.label("source_name"),
-                func.count(Order.id).label("cnt"),
-            )
-            .select_from(Order)
-            .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
-            .where(*predicates)
-            .group_by(DeliveryPartner.code, DeliveryPartner.name)
-        )
-        partner_totals: dict[str, int] = defaultdict(int)
-        partner_names: dict[str, str] = {}
-        for row in (await db.execute(partner_stmt)).mappings().all():
-            code = str(row["source_code"])
-            partner_totals[code] += int(row["cnt"] or 0)
-            partner_names[code] = str(row["source_name"])
-
-        # 4. Period orders (`placed_at >= period_start_utc`) for Yemen-local revenue & trend curve
+        # 2. Period orders (`placed_at >= period_start_utc`) for Yemen-local revenue, trend curve,
+        # and the status/partner breakdowns, so every breakdown sums to `period_orders_count`.
         period_stmt = select(
             Order.placed_at.label("placed_at"),
             Order.status.label("status"),
             Order.currency.label("currency"),
             Order.total_amount.label("total_amount"),
             Order.delivery_fee.label("delivery_fee"),
-        ).where(
+            DeliveryPartner.code.label("source_code"),
+            DeliveryPartner.name.label("source_name"),
+        ).select_from(Order).join(DeliveryPartner, DeliveryPartner.id == Order.source_id).where(
             *predicates,
             Order.placed_at >= period_start_utc,
             Order.placed_at <= now_utc,
         )
+        status_counts: dict[str, int] = defaultdict(int)
+        partner_totals: dict[str, int] = defaultdict(int)
+        partner_names: dict[str, str] = {}
         bucket_orders: dict[str, int] = defaultdict(int)
         bucket_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
         today_orders_count = 0
@@ -807,6 +785,10 @@ class OrderQueryService:
             if local_date < period_start_local or local_date > today_local:
                 continue
             row_status = str(row["status"])
+            source_code = str(row["source_code"])
+            status_counts[row_status] += 1
+            partner_totals[source_code] += 1
+            partner_names[source_code] = str(row["source_name"])
             net_rev = _ZERO_MONEY
             if row_status != "CANCELLED" and str(row["currency"]).upper() == "YER":
                 gross = Decimal(str(row["total_amount"]))
@@ -822,7 +804,7 @@ class OrderQueryService:
                 today_orders_count += 1
                 today_revenue_yer += net_rev
 
-        # 5. Optional read-only training overlay (identical eligibility rules to `list_orders`)
+        # 3. Optional read-only training overlay (identical eligibility rules to `list_orders`)
         data_mode = "live"
         if include_training and principal.role == "RESTAURANT_ADMIN":
             scope = await training.scope(db, principal, branch_id)
@@ -833,11 +815,11 @@ class OrderQueryService:
                     partner_names.setdefault(code, str(partner_row.name))
                 for sample in training.samples(principal.tenant_id).values():
                     total_orders += 1
-                    status_counts["DELIVERED"] = status_counts.get("DELIVERED", 0) + 1
-                    partner_totals[sample.source_code] += 1
                     local_dt = sample.placed_at.astimezone(YEMEN_TIMEZONE)
                     local_date = local_dt.date()
                     if period_start_local <= local_date <= today_local:
+                        status_counts["DELIVERED"] += 1
+                        partner_totals[sample.source_code] += 1
                         sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))
                         key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
                         bucket_orders[key] += 1
@@ -853,7 +835,7 @@ class OrderQueryService:
                 source_code=code,
                 source_name=partner_names.get(code, code),
                 order_count=cnt,
-                share_pct=round((cnt / total_orders) * 100.0, 1) if total_orders > 0 else 0.0,
+                share_pct=round((cnt / period_orders_count) * 100.0, 1),
             )
             for code, cnt in sorted(partner_totals.items(), key=lambda kv: (-kv[1], kv[0]))
             if cnt > 0
@@ -883,7 +865,7 @@ class OrderQueryService:
             period_revenue_yer=period_revenue_yer.quantize(Decimal("0.001")),
             days=days,
             timezone="Asia/Aden",
-            status_counts=status_counts,
+            status_counts=dict(status_counts),
             partner_counts=partner_counts,
             trend_series=trend_series,
             data_mode=data_mode,

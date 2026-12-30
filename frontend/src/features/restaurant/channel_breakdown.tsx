@@ -6,7 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export interface ChannelBreakdownProps {
   readonly partners: readonly OrderPartnerCountDTO[];
-  readonly totalOrders: number;
+  /** Orders inside the selected period; partner shares are computed against this number. */
+  readonly periodOrders: number;
+  readonly periodLabel: string;
   readonly loading: boolean;
   readonly selected: string | null;
   readonly onSelect: (code: string | null) => void;
@@ -14,12 +16,13 @@ export interface ChannelBreakdownProps {
 }
 
 /**
- * Refined white luxury card displaying full-dataset partner shares (وصّلي / لقمة)
+ * Refined white luxury card displaying partner shares of the selected period (وصّلي / لقمة)
  * with Emerald progress bars and a calm outbound sync status footer linking to `/catalog/sync`.
  */
 export function ChannelBreakdown({
   partners,
-  totalOrders,
+  periodOrders,
+  periodLabel,
   loading,
   selected,
   onSelect,
@@ -36,7 +39,7 @@ export function ChannelBreakdown({
             قنوات التوصيل
           </h2>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            توزيع كامل الطلبات ({totalOrders.toLocaleString("en-US")}) · اضغط للتصفية
+            {`توزيع طلبات ${periodLabel} (${periodOrders.toLocaleString("en-US")}) · اضغط للتصفية`}
           </p>
         </div>
       </div>
@@ -49,7 +52,7 @@ export function ChannelBreakdown({
           </div>
         ) : partners.length === 0 ? (
           <p className="m-0 py-6 text-center text-sm text-[var(--color-text-muted)]">
-            لا توجد طلبات مسجّلة لعرض توزيع القنوات.
+            لا توجد طلبات في هذه الفترة.
           </p>
         ) : (
           partners.map((channel) => {

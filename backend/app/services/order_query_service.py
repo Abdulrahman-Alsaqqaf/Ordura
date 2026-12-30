@@ -773,6 +773,8 @@ class OrderQueryService:
         partner_totals: dict[str, int] = defaultdict(int)
         partner_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
         partner_names: dict[str, str] = {}
+        partner_bucket_orders: dict[tuple[str, str], int] = defaultdict(int)
+        partner_bucket_revenue: dict[tuple[str, str], Decimal] = defaultdict(lambda: _ZERO_MONEY)
         bucket_orders: dict[str, int] = defaultdict(int)
         bucket_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
         today_orders_count = 0
@@ -813,6 +815,8 @@ class OrderQueryService:
             key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
             bucket_orders[key] += 1
             bucket_revenue[key] += net_rev
+            partner_bucket_orders[source_code, key] += 1
+            partner_bucket_revenue[source_code, key] += net_rev
             period_orders_count += 1
             period_revenue_yer += net_rev
             if local_date == today_local:
@@ -847,23 +851,13 @@ class OrderQueryService:
                         key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
                         bucket_orders[key] += 1
                         bucket_revenue[key] += sample_rev
+                        partner_bucket_orders[sample.source_code, key] += 1
+                        partner_bucket_revenue[sample.source_code, key] += sample_rev
                         period_orders_count += 1
                         period_revenue_yer += sample_rev
                         if local_date == today_local:
                             today_orders_count += 1
                             today_revenue_yer += sample_rev
-
-        partner_counts = [
-            OrderPartnerCountDTO(
-                source_code=code,
-                source_name=partner_names.get(code, code),
-                order_count=cnt,
-                share_pct=round((cnt / period_orders_count) * 100.0, 1),
-                revenue_yer=partner_revenue[code].quantize(Decimal("0.001")),
-            )
-            for code, cnt in sorted(partner_totals.items(), key=lambda kv: (-kv[1], kv[0]))
-            if cnt > 0
-        ]
 
         if days == 1:
             keys = [f"{h:02d}:00" for h in range(24)]
@@ -877,6 +871,26 @@ class OrderQueryService:
                 revenue_yer=bucket_revenue.get(k, _ZERO_MONEY).quantize(Decimal("0.001")),
             )
             for k in keys
+        ]
+
+        partner_counts = [
+            OrderPartnerCountDTO(
+                source_code=code,
+                source_name=partner_names.get(code, code),
+                order_count=cnt,
+                share_pct=round((cnt / period_orders_count) * 100.0, 1),
+                revenue_yer=partner_revenue[code].quantize(Decimal("0.001")),
+                trend_series=[
+                    OrderTrendPointDTO(
+                        bucket_label=k,
+                        orders_count=partner_bucket_orders.get((code, k), 0),
+                        revenue_yer=partner_bucket_revenue.get((code, k), _ZERO_MONEY).quantize(Decimal("0.001")),
+                    )
+                    for k in keys
+                ],
+            )
+            for code, cnt in sorted(partner_totals.items(), key=lambda kv: (-kv[1], kv[0]))
+            if cnt > 0
         ]
 
         # A restaurant that joined midway has no full earlier period to be measured against.

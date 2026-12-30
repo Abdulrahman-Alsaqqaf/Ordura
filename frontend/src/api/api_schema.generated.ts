@@ -3329,6 +3329,8 @@ export interface components {
             source_code: string;
             /** Source Name */
             source_name: string;
+            /** Trend Series */
+            trend_series?: components["schemas"]["OrderTrendPointDTO"][];
         };
         /**
          * OrderStatusHistoryEntryDTO
@@ -3675,8 +3677,33 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * OwnerBriefPeakDTO
+         * @description Busiest expected window; hours are `Asia/Aden` and `end_hour` is exclusive.
+         */
+        OwnerBriefPeakDTO: {
+            /** Dishes */
+            dishes: string[];
+            /** End Hour */
+            end_hour: number;
+            /** Expected Orders */
+            expected_orders: number;
+            /** Label Ar */
+            label_ar: string;
+            /** Start Hour */
+            start_hour: number;
+        };
+        /** OwnerBriefYesterdayDTO */
+        OwnerBriefYesterdayDTO: {
+            /** Orders */
+            orders: number;
+            /** Usual Orders */
+            usual_orders: number;
+        };
         /** OwnerDailyBriefDTO */
         OwnerDailyBriefDTO: {
+            /** Alert Ar */
+            alert_ar?: string | null;
             /**
              * Branch Id
              * Format: uuid
@@ -3693,6 +3720,7 @@ export interface components {
             generated_at: string;
             /** Lines */
             lines: components["schemas"]["OwnerDailyBriefLineDTO"][];
+            peak?: components["schemas"]["OwnerBriefPeakDTO"] | null;
             /** Reference Date Local */
             reference_date_local: string;
             /**
@@ -3701,6 +3729,7 @@ export interface components {
              * @constant
              */
             timezone: "Asia/Aden";
+            yesterday?: components["schemas"]["OwnerBriefYesterdayDTO"] | null;
         };
         /** OwnerDailyBriefLineDTO */
         OwnerDailyBriefLineDTO: {

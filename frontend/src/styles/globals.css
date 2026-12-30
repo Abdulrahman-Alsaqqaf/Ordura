@@ -302,13 +302,136 @@
 
 }
 
+/* The orders line on the overview. */
+.trend-line {
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-grid {
+  stroke: var(--color-border-subtle);
+}
+
+.trend-axis {
+  fill: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.trend-value {
+  fill: var(--color-text-primary);
+  stroke: var(--comp-card-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.trend-area {
+  fill: color-mix(in srgb, var(--color-action-primary) 9%, transparent);
+}
+
+.trend-path,
+.trend-expected {
+  fill: none;
+  stroke: var(--color-action-primary);
+  stroke-width: 2.75px;
+  stroke-linecap: round;
+}
+
+.trend-expected {
+  stroke-width: 2px;
+  stroke-dasharray: 2 6;
+}
+
+.trend-mean {
+  stroke: var(--ordura-accent-500);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 5;
+}
+
+.trend-dot,
+.trend-hollow {
+  fill: var(--color-action-primary);
+  stroke: var(--comp-card-bg);
+  stroke-width: 2px;
+}
+
+.trend-hollow {
+  fill: var(--comp-card-bg);
+  stroke: var(--color-action-primary);
+}
+
+.trend-best {
+  fill: var(--ordura-accent-500);
+}
+
+/* The point that draws the line, seen only while it does. */
+.trend-pen {
+  fill: var(--ordura-accent-500);
+  stroke: var(--comp-card-bg);
+  stroke-width: 2px;
+  opacity: 0;
+}
+
+.trend-pulse {
+  fill: var(--color-action-primary);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.trend-mark {
+  transform-origin: 0 0;
+}
+
+@keyframes trend-pen {
+  from {
+    offset-distance: 0%;
+  }
+  from,
+  92% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes trend-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes trend-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+.trend-cursor {
+  stroke: var(--color-text-secondary);
+}
+
 /* Best selling dishes: a row of plates on a desk, a shelf to swipe on a phone. */
 .top-dishes {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(9rem, 1fr);
   gap: 1rem;
-  overflow-x: auto;
+  overflow: auto hidden; /* "auto" alone gives Windows a stray vertical bar during the entrance */
   scroll-snap-type: x proximity;
 }
 
@@ -339,8 +462,39 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .trend-bar {
-    transition: y 360ms var(--primitive-ease-standard), height 360ms var(--primitive-ease-standard);
+  /* 1500ms is DRAW_MS in order_trend_chart.tsx. */
+  .trend-path {
+    animation: ordura-draw 1500ms linear backwards;
+    transition: d 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-pen {
+    animation: trend-pen 1500ms linear;
+  }
+
+  .trend-area {
+    animation: ordura-fade-in 800ms var(--primitive-ease-standard) 1100ms backwards;
+    transition: d 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-late {
+    animation: ordura-fade-in 400ms var(--primitive-ease-standard) 1500ms backwards;
+  }
+
+  .trend-mark {
+    animation: trend-pop 420ms var(--primitive-ease-standard) backwards;
+  }
+
+  .trend-pulse {
+    animation: trend-pulse 2.4s ease-out 2.2s infinite;
+  }
+
+  .trend-glide {
+    transition: transform 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-follow {
+    transition: transform 140ms ease-out;
   }
 
   .top-dishes li {

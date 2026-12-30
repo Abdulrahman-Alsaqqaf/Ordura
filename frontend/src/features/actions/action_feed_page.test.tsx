@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -57,18 +57,16 @@ describe("ActionFeedPage (Slice M2b)", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("renders deterministic 4-line Owner Daily Brief, silent OOS disclaimer, and /catalog/sync link", async () => {
+  it("renders the short daily brief, silent OOS disclaimer, and /catalog/sync link", async () => {
     const client = make_client("RESTAURANT_ADMIN");
     render_action_feed(client);
 
     await waitFor(() => {
       expect(screen.getByTestId("owner-daily-brief-card")).toBeInTheDocument();
     });
-    expect(screen.getByText("أداء أمس")).toBeInTheDocument();
-    expect(screen.getByText("أهم تنبيه")).toBeInTheDocument();
-    expect(screen.getByText("الذروة المتوقعة")).toBeInTheDocument();
-    // The mock's next decision repeats the top alert, so the sentence is shown once.
-    expect(screen.queryByText("القرار القادم")).not.toBeInTheDocument();
+    const brief = within(screen.getByTestId("owner-daily-brief-card"));
+    expect(brief.getByText("من 12 ظهرًا إلى 4 عصرًا، نحو 28 طلبًا")).toBeVisible();
+    expect(brief.getByText("أمس: 42 طلبًا، كالمعتاد")).toBeVisible();
 
     expect(screen.getByTestId("decision-card-SILENT_OUT_OF_STOCK")).toBeInTheDocument();
     expect(screen.getAllByText(/احتمال مشكلة ظهور\/توفر\/ربط لدى الشريك/).length).toBeGreaterThan(0);

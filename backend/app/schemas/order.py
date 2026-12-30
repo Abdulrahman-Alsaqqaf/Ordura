@@ -470,6 +470,16 @@ PaginatedOrdersResponse = PaginatedResponse[OrderSummaryDTO]
 # =============================================================================
 
 
+class OrderTrendPointDTO(BaseModel):
+    """Single Yemen-local (`Asia/Aden`) bucket in `OrderSummaryStatsDTO.trend_series`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    bucket_label: str
+    orders_count: int = Field(..., ge=0)
+    revenue_yer: MoneyDecimal
+
+
 class OrderPartnerCountDTO(BaseModel):
     """Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`."""
 
@@ -480,16 +490,8 @@ class OrderPartnerCountDTO(BaseModel):
     order_count: int = Field(..., ge=0)
     share_pct: float = Field(..., ge=0.0, le=100.0)
     revenue_yer: Optional[MoneyDecimal] = None
-
-
-class OrderTrendPointDTO(BaseModel):
-    """Single Yemen-local (`Asia/Aden`) bucket in `OrderSummaryStatsDTO.trend_series`."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    bucket_label: str
-    orders_count: int = Field(..., ge=0)
-    revenue_yer: MoneyDecimal
+    # The same buckets as the overall series, for this company alone.
+    trend_series: list[OrderTrendPointDTO] = Field(default_factory=list)
 
 
 class OrderSummaryStatsDTO(BaseModel):

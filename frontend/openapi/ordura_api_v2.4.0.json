@@ -5213,6 +5213,13 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "trend_series": {
+            "items": {
+              "$ref": "#/components/schemas/OrderTrendPointDTO"
+            },
+            "title": "Trend Series",
+            "type": "array"
           }
         },
         "required": [
@@ -6039,9 +6046,77 @@
         "title": "OutboundSyncEventDTO",
         "type": "object"
       },
+      "OwnerBriefPeakDTO": {
+        "additionalProperties": false,
+        "description": "Busiest expected window; hours are `Asia/Aden` and `end_hour` is exclusive.",
+        "properties": {
+          "dishes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dishes",
+            "type": "array"
+          },
+          "end_hour": {
+            "title": "End Hour",
+            "type": "integer"
+          },
+          "expected_orders": {
+            "title": "Expected Orders",
+            "type": "integer"
+          },
+          "label_ar": {
+            "title": "Label Ar",
+            "type": "string"
+          },
+          "start_hour": {
+            "title": "Start Hour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label_ar",
+          "start_hour",
+          "end_hour",
+          "expected_orders",
+          "dishes"
+        ],
+        "title": "OwnerBriefPeakDTO",
+        "type": "object"
+      },
+      "OwnerBriefYesterdayDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "usual_orders": {
+            "title": "Usual Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orders",
+          "usual_orders"
+        ],
+        "title": "OwnerBriefYesterdayDTO",
+        "type": "object"
+      },
       "OwnerDailyBriefDTO": {
         "additionalProperties": false,
         "properties": {
+          "alert_ar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Ar"
+          },
           "branch_id": {
             "format": "uuid",
             "title": "Branch Id",
@@ -6075,6 +6150,16 @@
             "title": "Lines",
             "type": "array"
           },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerBriefPeakDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_date_local": {
             "title": "Reference Date Local",
             "type": "string"
@@ -6084,6 +6169,16 @@
             "default": "Asia/Aden",
             "title": "Timezone",
             "type": "string"
+          },
+          "yesterday": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerBriefYesterdayDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

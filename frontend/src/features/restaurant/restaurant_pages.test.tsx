@@ -107,8 +107,8 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     expect(screen.queryByText(/لا تشمل أوقات التحضير أو التقييمات أو التنبؤات/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/has_quality_warning/i)).not.toBeInTheDocument();
 
-    const table = await screen.findByRole("table", {}, { timeout: 5000 });
-    expect(within(table).getByText("MPA-2026-1001")).toBeInTheDocument();
+    const recent = within(screen.getByRole("region", { name: "أحدث الطلبات" }));
+    expect(within(await recent.findByRole("table")).getByText("MPA-2026-1001")).toBeInTheDocument();
   });
 
   it("scopes total orders and the channel split to the selected period", async () => {
@@ -132,6 +132,28 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     await waitFor(() => expect(screen.getByTestId("kpi-total-orders")).toHaveTextContent(/^150$/));
     expect(screen.getByText("مبيعات آخر 7 أيام")).toBeVisible();
     expect(screen.getByText(/150 طلبًا في آخر 7 أيام/)).toBeVisible();
+  });
+
+  it("draws one delivery company alone when the chart is filtered", async () => {
+    const client = make_client();
+    const day = (bucket_label: string, orders_count: number) => ({ bucket_label, orders_count, revenue_yer: "0.000" });
+    const line = (...counts: number[]) => counts.map((count, i) => day(`2026-12-${28 + i}`, count));
+    const partner = (source_code: string, source_name: string, trend_series: ReturnType<typeof line>) => ({
+      source_code, source_name, order_count: 10, share_pct: 50, trend_series,
+    });
+    vi.spyOn(client, "get_order_summary").mockResolvedValue({
+      ...sample_summary(),
+      days: 7,
+      partner_counts: [partner("mock_partner_a", "وصّلي", line(8, 12, 0)), partner("mock_partner_b", "لقمة", line(2, 4, 0))],
+      trend_series: line(10, 16, 0),
+    });
+    const user = userEvent.setup();
+    render_restaurant("/dashboard", client);
+    expect(await screen.findByText(/^المعدل 13 طلبًا في اليوم/)).toBeVisible();
+    await user.click(
+      within(screen.getByRole("group", { name: "شركة التوصيل في الرسم" })).getByRole("button", { name: "لقمة" }),
+    );
+    expect(screen.getByText(/^المعدل 3 طلبات في اليوم/)).toBeVisible();
   });
 
   it("names the open recommendation counted by the attention card", async () => {

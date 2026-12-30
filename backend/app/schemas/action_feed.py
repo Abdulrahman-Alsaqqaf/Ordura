@@ -49,6 +49,25 @@ class OwnerDailyBriefLineDTO(BaseModel):
     is_insufficient_data: bool = False
 
 
+class OwnerBriefYesterdayDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    orders: int
+    usual_orders: int
+
+
+class OwnerBriefPeakDTO(BaseModel):
+    """Busiest expected window; hours are `Asia/Aden` and `end_hour` is exclusive."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label_ar: str
+    start_hour: int
+    end_hour: int
+    expected_orders: int
+    dishes: list[str]
+
+
 class OwnerDailyBriefDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,6 +78,11 @@ class OwnerDailyBriefDTO(BaseModel):
     data_freshness_at: Optional[datetime] = None
     generated_at: datetime
     lines: list[OwnerDailyBriefLineDTO]
+    # The same facts as values, absent when there is not enough data.
+    yesterday: Optional[OwnerBriefYesterdayDTO] = None
+    peak: Optional[OwnerBriefPeakDTO] = None
+    # Never the demand anomaly: `yesterday` already says it.
+    alert_ar: Optional[str] = None
 
 
 class ActionFeedItemDTO(BaseModel):

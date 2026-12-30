@@ -920,3 +920,36 @@ async def test_get_action_feed_gracefully_isolates_subsignal_failures() -> None:
     assert len(resp.owner_daily_brief.lines) == 4
     peak_line = next(ln for ln in resp.owner_daily_brief.lines if ln.key == "TODAY_PEAK")
     assert peak_line.is_insufficient_data is True
+
+
+def test_owner_daily_brief_carries_the_facts_as_values() -> None:
+    window = SimpleNamespace(
+        status="OK",
+        label_ar="آخر الليل",
+        window_label_local="23:00–05:59",
+        start_hour_local=23,
+        end_hour_local=5,
+        horizon_forecast_total=98,
+        top_items=[SimpleNamespace(name=n) for n in ("زربيان", "فتة", "سلتة", "عصيد")],
+    )
+
+    def item(decision_type: str, title: str, score: int) -> SimpleNamespace:
+        return SimpleNamespace(status="PENDING", decision_type=decision_type, title_ar=title, priority_score=score)
+
+    brief = build_owner_daily_brief(
+        branch_id=uuid.uuid4(),
+        branch_name="فرع حدة",
+        reference_date_local=datetime(2026, 12, 29).date(),
+        yesterday_orders_count=31,
+        yesterday_baseline_counts=[24.0] * 8,
+        open_items=[item("DEMAND_ANOMALY", "ارتفاع أمس", 90), item("WEAK_MARGIN", "هامش ضعيف", 50)],
+        daypart_report=SimpleNamespace(horizon_days=7, dayparts=[window]),
+        data_freshness_at=None,
+        now=datetime(2026, 12, 30, 8, 0, tzinfo=timezone.utc),
+    )
+    assert brief.yesterday is not None and brief.peak is not None
+    assert (brief.yesterday.orders, brief.yesterday.usual_orders) == (31, 24)
+    assert (brief.peak.start_hour, brief.peak.end_hour, brief.peak.expected_orders) == (23, 6, 14)
+    assert brief.peak.dishes == ["زربيان", "فتة", "سلتة"]
+    # The jump in demand is already told by `yesterday`.
+    assert brief.alert_ar == "هامش ضعيف"

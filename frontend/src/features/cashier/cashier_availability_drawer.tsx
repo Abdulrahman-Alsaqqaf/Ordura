@@ -11,6 +11,7 @@ import type { MenuItemPartnerPriceDTO } from "@/api/catalog_s5_types";
 import type { PartnerSyncStateDTO } from "@/api/outbound_sync_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
+import { DishPhoto } from "@/components/brand/dish_photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -311,6 +312,7 @@ export function CashierAvailabilityDrawer({
                   )}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
+                    <DishPhoto name={item.canonical_name_ar} imageUrl={item.image_url} />
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">

@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { is_api_error } from "@/api/api_error";
 import type { MenuItemDTO } from "@/api/api_types";
+import { DishPhoto } from "@/components/brand/dish_photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -242,7 +243,8 @@ export function CatalogItemDetailPage() {
 
       {/* Clean Item Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
+        <DishPhoto name={item.canonical_name_ar} className="h-28 w-28" />
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="m-0 break-words text-2xl font-bold leading-snug text-[var(--color-text-primary)]">
               {item.canonical_name_ar}

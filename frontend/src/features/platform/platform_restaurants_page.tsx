@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import { useState } from "react";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
+import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { get_role_label_ar } from "@/features/auth/role_utils";
@@ -37,8 +38,9 @@ export function PlatformRestaurantsPage() {
               <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
                 {shown.map((restaurant) => (
                   <li key={restaurant.id} className={`${PLATFORM_CARD} grid content-start gap-4`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="m-0 min-w-0 text-base font-bold text-[var(--color-text-primary)]">
+                    <div className="flex items-center justify-between gap-3">
+                      <RestaurantLogoBadge name={restaurant.name} size="lg" className="h-14 w-14" />
+                      <h2 className="m-0 min-w-0 flex-1 text-base font-bold text-[var(--color-text-primary)]">
                         {restaurant.name}
                       </h2>
                       <Badge variant={restaurant.is_active ? "success" : "warning"} dot>

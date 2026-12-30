@@ -5186,6 +5186,20 @@
             "title": "Order Count",
             "type": "integer"
           },
+          "revenue_yer": {
+            "anyOf": [
+              {
+                "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+                "example": "95.500",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Yer"
+          },
           "share_pct": {
             "maximum": 100.0,
             "minimum": 0.0,
@@ -5522,6 +5536,33 @@
             "pattern": "^\\d{1,11}\\.\\d{3}$",
             "title": "Period Revenue Yer",
             "type": "string"
+          },
+          "previous_orders_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Orders in the equal stretch before the period, up to the same clock time. Null when history is too short.",
+            "title": "Previous Orders Count"
+          },
+          "previous_revenue_yer": {
+            "anyOf": [
+              {
+                "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+                "example": "95.500",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Revenue Yer"
           },
           "status_counts": {
             "additionalProperties": {

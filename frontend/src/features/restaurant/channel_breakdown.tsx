@@ -1,6 +1,7 @@
 import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { format_money } from "@/lib/format_money";
 import type { OrderPartnerCountDTO } from "@/api/api_types";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -85,6 +86,11 @@ export function ChannelBreakdown({
                       ({channel.share_pct}%)
                     </span>
                   </div>
+                  {channel.revenue_yer ? (
+                    <div className="text-xs leading-5 tabular-nums text-[var(--color-text-secondary)]">
+                      مبيعات {format_money(channel.revenue_yer, { currency: "YER" })}
+                    </div>
+                  ) : null}
                   <div className="h-1.5 overflow-hidden rounded-[1px] bg-[var(--color-bg-subtle)]">
                     <div
                       className="animate-ordura-grow h-full bg-[var(--color-action-primary)] motion-safe:transition-[width] motion-safe:duration-300"

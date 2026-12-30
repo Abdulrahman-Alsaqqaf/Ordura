@@ -2,11 +2,33 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import type { OrderTrendPointDTO } from "@/api/api_types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format_money } from "@/lib/format_money";
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 
 export interface OrderTrendChartProps {
   readonly data: readonly OrderTrendPointDTO[];
   readonly loading?: boolean;
   readonly days: number;
+  readonly metric?: TrendMetric;
+  /** Orders the forecast expects by the end of today. */
+  readonly expectedToday?: number | undefined;
+}
+
+export type TrendMetric = "orders" | "revenue";
+
+function metric_value(point: OrderTrendPointDTO, metric: TrendMetric): number {
+  return metric === "orders" ? point.orders_count : Number(point.revenue_yer);
+}
+
+/** A round top for the axis that splits into four even steps: 28, 44, 200,000. */
+function axis_max(peak: number): number {
+  if (peak <= 4) return 4;
+  const unit = peak <= 100 ? 1 : 10 ** (Math.floor(Math.log10(peak / 4)) - 1) * 5;
+  return Math.ceil(peak / 4 / unit) * 4 * unit;
+}
+
+/** 150,000 on the axis reads "150 ألف", which fits beside the bars. */
+function axis_label(value: number, metric: TrendMetric): string {
+  return metric === "revenue" && value >= 1000 ? `${(value / 1000).toLocaleString("en-US")} ألف` : value.toLocaleString("en-US");
 }
 
 function short_bucket_label(label: string, days: number): string {
@@ -57,7 +79,13 @@ function completed_buckets(
 }
 
 /** Orders per day (or per hour today) as plain SVG bars, with hover and keyboard readout. */
-export function OrderTrendChart({ data, loading = false, days }: OrderTrendChartProps) {
+export function OrderTrendChart({
+  data,
+  loading = false,
+  days,
+  metric = "orders",
+  expectedToday,
+}: OrderTrendChartProps) {
   const visible = useMemo(() => completed_buckets(data, days), [data, days]);
   const today = days > 1 ? data[data.length - 1] : undefined;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -67,19 +95,22 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
   const chartHeight = 220;
   const padTop = 18;
   const padBottom = 30;
-  const padStart = 40;
+  const padStart = 52;
   const padEnd = 16;
   const innerW = chartWidth - padStart - padEnd;
   const innerH = chartHeight - padTop - padBottom;
 
-  const { maxVal, points, barWidth, tickIndices } = useMemo(() => {
+  const expected = metric === "orders" && today ? expectedToday : undefined;
+  const { maxVal, points, barWidth, tickIndices, todayX, y_of } = useMemo(() => {
     const safe = visible.length > 0 ? visible : [{ bucket_label: "—", orders_count: 0, revenue_yer: "0.000" }];
-    const peak = Math.max(...safe.map((d) => d.orders_count), 1);
-    const roundedMax = peak <= 4 ? 4 : Math.ceil(peak / 4) * 4;
-    const slot = innerW / safe.length;
+    const todayValue = today ? metric_value(today, metric) : 0;
+    const roundedMax = axis_max(Math.max(...safe.map((d) => metric_value(d, metric)), todayValue, expected ?? 0, 1));
+    const y_of = (value: number) => padTop + innerH - (value / roundedMax) * innerH;
+    // Today keeps its own place after the finished days.
+    const slot = innerW / (safe.length + (today ? 1 : 0));
     const pts = safe.map((d, i) => ({
       x: padStart + slot * (i + 0.5),
-      y: padTop + innerH - (d.orders_count / roundedMax) * innerH,
+      y: y_of(metric_value(d, metric)),
       item: d,
     }));
 
@@ -98,8 +129,10 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
       points: pts,
       barWidth: Math.min(slot * 0.72, 44),
       tickIndices: Array.from(new Set(ticks)),
+      todayX: padStart + slot * (safe.length + 0.5),
+      y_of,
     };
-  }, [visible, innerH, innerW]);
+  }, [visible, innerH, innerW, metric, today, expected]);
 
   if (loading) {
     return <Skeleton className="h-[220px] w-full rounded-[var(--primitive-radius-lg)]" />;
@@ -129,12 +162,23 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
               {short_bucket_label(activePoint.item.bucket_label, days)}
             </p>
             <p className="m-0 font-bold tabular-nums text-[var(--color-text-primary)]">
-              {activePoint.item.orders_count.toLocaleString("en-US")} طلب
+              {count_ar(activePoint.item.orders_count, ORDER_FORMS)}
             </p>
             <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-brand)]">
               {format_money(activePoint.item.revenue_yer, { currency: "YER" })}
             </p>
           </div>
+        ) : null}
+
+        {days === 1 && totalInChart === 0 ? (
+          <p
+            dir="rtl"
+            className="absolute inset-x-0 top-[38%] m-0 text-center text-sm text-[var(--color-text-secondary)]"
+          >
+            {expectedToday
+              ? `لم يصل طلب اليوم بعد، ونتوقع نحو ${count_ar(expectedToday, ORDER_FORMS)}.`
+              : "لم يصل طلب اليوم بعد."}
+          </p>
         ) : null}
 
         <svg
@@ -165,7 +209,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
                   fontSize="10"
                   className="tabular-nums font-mono"
                 >
-                  {val}
+                  {axis_label(val, metric)}
                 </text>
               </g>
             );
@@ -179,7 +223,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
               width={barWidth}
               height={padTop + innerH - pt.y}
               rx="1.5"
-              className="animate-ordura-rise"
+              className="trend-bar animate-ordura-rise"
               style={{ transformOrigin: `0 ${padTop + innerH}px`, animationDelay: `${idx * 8}ms` }}
               fill={
                 days > 1 && is_friday(pt.item.bucket_label)
@@ -189,6 +233,36 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
               opacity={activeIndex === null || activeIndex === idx ? 1 : 0.45}
             />
           ))}
+
+          {today ? (
+            <g data-testid="today-bar">
+              {expected ? (
+                <rect
+                  x={todayX - barWidth / 2}
+                  y={y_of(expected)}
+                  width={barWidth}
+                  height={padTop + innerH - y_of(expected)}
+                  rx="1.5"
+                  fill="none"
+                  stroke="var(--color-action-primary)"
+                  strokeWidth="1.25"
+                  strokeDasharray="3 2.5"
+                  className="animate-ordura-fade-in"
+                />
+              ) : null}
+              <rect
+                x={todayX - barWidth / 2}
+                y={y_of(metric_value(today, metric))}
+                width={barWidth}
+                height={padTop + innerH - y_of(metric_value(today, metric))}
+                rx="1.5"
+                fill="var(--color-action-primary)"
+                opacity="0.55"
+                className="trend-bar animate-ordura-rise"
+                style={{ transformOrigin: `0 ${padTop + innerH}px`, animationDelay: "260ms" }}
+              />
+            </g>
+          ) : null}
 
           {tickIndices.map((idx) => {
             const pt = points[idx];
@@ -210,7 +284,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
 
           {/* Invisible hit zones for smooth hover & keyboard focus */}
           {points.map((pt, idx) => {
-            const zoneW = innerW / points.length;
+            const zoneW = innerW / (points.length + (today ? 1 : 0));
             return (
               <rect
                 key={`hit-${pt.item.bucket_label}-${idx}`}
@@ -233,7 +307,17 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
 
       {today ? (
         <p className="m-0 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
-          <span>{`اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} (لم يكتمل بعد)`}</span>
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-[2px] border border-dashed border-[var(--color-action-primary)]"
+            />
+            {metric === "revenue"
+              ? `اليوم حتى الآن: ${format_money(today.revenue_yer, { currency: "YER" })}`
+              : expected
+                ? `اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} من نحو ${count_ar(expected, ORDER_FORMS)} نتوقعها`
+                : `اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} (لم يكتمل بعد)`}
+          </span>
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className="size-2 rounded-[2px] bg-[var(--ordura-accent-500)]" />
             أيام الجمعة

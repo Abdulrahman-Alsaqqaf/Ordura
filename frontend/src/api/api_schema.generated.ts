@@ -3321,6 +3321,8 @@ export interface components {
         OrderPartnerCountDTO: {
             /** Order Count */
             order_count: number;
+            /** Revenue Yer */
+            revenue_yer?: string | null;
             /** Share Pct */
             share_pct: number;
             /** Source Code */
@@ -3482,6 +3484,13 @@ export interface components {
              * @example 95.500
              */
             period_revenue_yer: string;
+            /**
+             * Previous Orders Count
+             * @description Orders in the equal stretch before the period, up to the same clock time. Null when history is too short.
+             */
+            previous_orders_count?: number | null;
+            /** Previous Revenue Yer */
+            previous_revenue_yer?: string | null;
             /** Status Counts */
             status_counts?: {
                 [key: string]: number;

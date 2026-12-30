@@ -58,7 +58,8 @@ class _FakeResult:
 class _FakeSummaryDB:
     """Returns canned SQL responses for the 4 queries in `OrderQueryService.get_order_summary`."""
 
-    def __init__(self, *, branch_exists: bool = True, period_rows=None):
+    def __init__(self, *, branch_exists: bool = True, period_rows=None, first_order_at=None):
+        self.first_order_at = first_order_at
         self.branch_exists = branch_exists
         self.period_rows = period_rows or []
         self.executed: list[str] = []
@@ -76,6 +77,7 @@ class _FakeSummaryDB:
                     "total_orders": 65,
                     "active_orders_count": 7,
                     "attention_count": 2,
+                    "first_order_at": self.first_order_at,
                 }
             )
         if "orders.placed_at" in sql:
@@ -149,6 +151,38 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
     assert sum(p.order_count for p in stats.partner_counts) == stats.period_orders_count
     assert len(stats.trend_series) == 7
     assert stats.data_mode == "live"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_order_days_ago, expected", [(40, (1, Decimal("4000.000"))), (9, (None, None))])
+async def test_get_order_summary_compares_with_the_same_stretch_before(first_order_days_ago, expected):
+    now_utc = datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)
+
+    def row(placed_at):
+        return {
+            "placed_at": placed_at, "status": "DELIVERED", "currency": "YER",
+            "total_amount": Decimal("4550.000"), "delivery_fee": Decimal("550.000"),
+            "source_code": "mock_partner_a", "source_name": "وصّلي",
+        }
+
+    db = _FakeSummaryDB(
+        period_rows=[
+            row(now_utc - timedelta(hours=1)),
+            row(now_utc - timedelta(days=7, hours=1)),
+            # A week ago but later in the day than now: today has not reached that hour yet.
+            row(now_utc - timedelta(days=7) + timedelta(hours=2)),
+        ],
+        first_order_at=now_utc - timedelta(days=first_order_days_ago),
+    )
+    principal = TenantDashboardPrincipal(
+        user_id=USER_ID, tenant_id=TENANT_ID, role="RESTAURANT_ADMIN", email="admin@example.com"
+    )
+    with patch("backend.app.services.order_query_service._ensure_tenant_read_context", new=AsyncMock()):
+        stats = await OrderQueryService().get_order_summary(db, principal, branch_id=BRANCH_ID, days=7, now=now_utc)
+
+    assert (stats.previous_orders_count, stats.previous_revenue_yer) == expected
+    assert stats.period_orders_count == 1
+    assert [p.revenue_yer for p in stats.partner_counts] == [Decimal("4000.000")]
 
 
 @pytest.mark.asyncio

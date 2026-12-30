@@ -47,6 +47,7 @@ from backend.app.models.intelligence_models import (
     DecisionItem,
     ItemUnitEconomics,
     PartnerCommissionTerm,
+    PromotionBaselineSnapshot,
 )
 from backend.app.models.menu_models import (
     MenuItem,
@@ -150,4 +151,6 @@ __all__ = [
     "ItemUnitEconomics",
     "DecisionItem",
     "DecisionAuditEvent",
+    # Frozen Pre-Promo Baseline Snapshot (1 active — ORD-IE-REQ-001 v0.3 / Migration 017, Slice M3)
+    "PromotionBaselineSnapshot",
 ]

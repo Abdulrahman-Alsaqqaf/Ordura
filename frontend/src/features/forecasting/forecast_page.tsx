@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Download } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,10 @@ import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_car
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { demo_forecast } from "./demo_forecast";
+
+const PromoImpactPanel = lazy(() =>
+  import("@/features/forecasting/promo_impact_panel").then((m) => ({ default: m.PromoImpactPanel })),
+);
 import { use_runtime_env } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
 import { summarizeDay, YEMEN_DAYPARTS } from "./demand_profile";
@@ -46,7 +50,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
   const [days, setDays] = useState(180);
   const [sku, setSku] = useState("");
   const showM1DemoTabs = env.dataMode !== "live";
-  const [activeTab, setActiveTab] = useState<"forecast" | "dayparts" | "scorecard" | "mapping">("forecast");
+  const [activeTab, setActiveTab] = useState<"forecast" | "dayparts" | "scorecard" | "mapping" | "promo_impact">("forecast");
   const branchIndex = env.dataMode === "live"
     ? sanaa_demo_catalog.findIndex(r => r.slug === trainingSlug(user))
     : sanaa_demo_catalog.findIndex(r => r.tenantId === user?.tenant_id &&
@@ -115,6 +119,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
               { id: "dayparts", label: "فترات العمل والقنوات" },
               { id: "scorecard", label: "أداء الشركاء والمستحقات" },
               { id: "mapping", label: "صحة ربط الكتالوج" },
+              { id: "promo_impact", label: "أثر العروض" },
             ] as const
           ).map((tab) => {
             const isActive = activeTab === tab.id;
@@ -145,6 +150,10 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         <PartnerScorecardPanel branchId={restaurant.branchId} includeTraining isDemoMode />
       ) : showM1DemoTabs && activeTab === "mapping" ? (
         <MappingHealthPanel branchId={restaurant.branchId} />
+      ) : showM1DemoTabs && activeTab === "promo_impact" ? (
+        <Suspense fallback={<p role="status">جارٍ تحميل أثر العروض…</p>}>
+          <PromoImpactPanel branchId={restaurant.branchId} isDemoMode />
+        </Suspense>
       ) : (
         <>
       <ForecastQualityCard

@@ -39,6 +39,7 @@ const DECISION_TYPE_LABELS_AR: Record<string, string> = {
   WEAK_MARGIN: "هامش ضعيف",
   MAPPING_GAP: "فجوة ربط كتالوج",
   PEAK_READINESS: "استعداد للذروة",
+  PROMO_RECOMMENDATION: "توصية عرض (قواعدية)",
 };
 
 const DECISION_STATUS_META: Record<
@@ -62,6 +63,7 @@ const TARGET_ROUTE_LABELS_AR: Record<string, string> = {
   "/cashier": "فتح واجهة الكاشير",
   "/orders": "مراجعة الطلبات",
   "/integrations": "مراجعة القنوات النشطة",
+  "/catalog/promotions": "معاينة العرض والموافقة",
 };
 
 /**
@@ -341,10 +343,30 @@ export function ActionFeedPage() {
                               {statusMeta.labelAr}
                             </Badge>
                             <Badge variant="neutral">أولوية: {item.priority_score}</Badge>
+                            {item.engine_type === "RULES_FIRST_V1" || item.decision_type === "PROMO_RECOMMENDATION" ? (
+                              <Badge variant="info">قواعدية — Rules-First (ليست ML)</Badge>
+                            ) : null}
+                            {item.guardrail_status ? (
+                              <Badge variant={item.guardrail_status === "MARGIN_SAFE" ? "success" : "warning"}>
+                                {item.guardrail_status === "MARGIN_SAFE"
+                                  ? "هامش آمن تحفظيًا"
+                                  : "يتطلب مراجعة الهامش"}
+                              </Badge>
+                            ) : null}
                           </div>
                           <h2 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
                             {item.title_ar}
                           </h2>
+                          {item.supported_partners?.length || item.unsupported_partners?.length ? (
+                            <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+                              {item.supported_partners?.length
+                                ? `شركاء مدعومون: ${item.supported_partners.join("، ")}`
+                                : ""}
+                              {item.unsupported_partners?.length
+                                ? ` · قدرات غير مدعومة للجدولة: ${item.unsupported_partners.join("، ")}`
+                                : ""}
+                            </p>
+                          ) : null}
                         </div>
                         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)]">
                           <Clock className="h-3 w-3" aria-hidden="true" />

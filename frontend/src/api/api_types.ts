@@ -108,6 +108,24 @@ export type DecisionAuditEventDTO =
 export type ActOnDecisionResponse =
   components["schemas"]["ActOnDecisionResponse"];
 
+/* M3 Margin-Safe Promotions, Partner Capabilities & Frozen Baseline Impact */
+export type PromoGuardrailPreviewRequest =
+  components["schemas"]["PromoGuardrailPreviewRequest"];
+export type PartnerPromoCapabilityDTO =
+  components["schemas"]["PartnerPromoCapabilityDTO"];
+export type PromoGuardrailLineDTO =
+  components["schemas"]["PromoGuardrailLineDTO"];
+export type PromoGuardrailPreviewResponse =
+  components["schemas"]["PromoGuardrailPreviewResponse"];
+export type FreezeBaselineRequest =
+  components["schemas"]["FreezeBaselineRequest"];
+export type DailyBaselinePointDTO =
+  components["schemas"]["DailyBaselinePointDTO"];
+export type FrozenBaselineSnapshotDTO =
+  components["schemas"]["FrozenBaselineSnapshotDTO"];
+export type PromotionImpactResponse =
+  components["schemas"]["PromotionImpactResponse"];
+
 /* Operation Query Parameter Contracts */
 export type OrdersListQuery = NonNullable<
   paths["/api/v1/orders"]["get"]["parameters"]["query"]

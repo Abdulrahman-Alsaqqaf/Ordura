@@ -1,6 +1,9 @@
-import { AlertCircle, CheckCircle2, Percent, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Percent, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
+import { is_api_error } from "@/api/api_error";
+import type { PromoGuardrailPreviewResponse } from "@/api/api_types";
 import type { PromotionDiscountType } from "@/api/catalog_s5_types";
+import { use_api_client } from "@/app/api_client_context";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +37,7 @@ function default_iso_utc(daysOffset: number): string {
  * - External sync (`Outbox/Retry`) belongs strictly to `S6`.
  */
 export function PromotionsPage() {
+  const api = use_api_client();
   const promosQuery = use_promotions_query();
   const itemsQuery = use_items_pricing_query();
   const intsQuery = use_active_integrations_query();
@@ -54,7 +58,39 @@ export function PromotionsPage() {
   const [endsAt, setEndsAt] = useState(default_iso_utc(7));
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectedInts, setSelectedInts] = useState<string[]>([]);
+  const [guardrail, setGuardrail] = useState<PromoGuardrailPreviewResponse | null>(null);
+  const [guardrailError, setGuardrailError] = useState<string | null>(null);
+  const [isCheckingGuardrail, setIsCheckingGuardrail] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  const handleGuardrailPreview = async () => {
+    if (!api.preview_promo_guardrail) return;
+    if (selectedItems.length === 0 || selectedInts.length === 0) {
+      setGuardrailError("اختر صنفًا واحدًا وشريكًا واحدًا على الأقل لمعاينة حاجز الهامش.");
+      return;
+    }
+    setGuardrailError(null);
+    setIsCheckingGuardrail(true);
+    try {
+      const res = await api.preview_promo_guardrail({
+        discount_type: discountType,
+        discount_value: discountValue.trim(),
+        ...(discountType === "FIXED_AMOUNT" ? { currency: currency.trim().toUpperCase() } : { currency: "YER" }),
+        item_ids: selectedItems,
+        integration_ids: selectedInts,
+        starts_at: new Date(`${startsAt}Z`).toISOString(),
+        ends_at: new Date(`${endsAt}Z`).toISOString(),
+      });
+      setGuardrail(res);
+    } catch (err) {
+      setGuardrail(null);
+      setGuardrailError(
+        is_api_error(err) ? err.detail || "تعذّر حساب معاينة حاجز الهامش." : "تعذّر حساب معاينة حاجز الهامش.",
+      );
+    } finally {
+      setIsCheckingGuardrail(false);
+    }
+  };
 
   const { createPromotion, updatePromotion } = use_promotion_mutations();
   const items = itemsQuery.data ?? [];
@@ -84,6 +120,8 @@ export function PromotionsPage() {
       setDescAr("");
       setSelectedItems([]);
       setSelectedInts([]);
+      setGuardrail(null);
+      setGuardrailError(null);
       setBanner({
         tone: "success",
         text: "تم حفظ العرض وإدراجه في طابور المزامنة الصادرة للشركاء المستهدفين (Outbox).",
@@ -319,6 +357,61 @@ export function PromotionsPage() {
           <div className="space-y-1">
             <Label htmlFor="promo-desc">وصف إضافي</Label>
             <Textarea id="promo-desc" rows={2} value={descAr} onChange={(e) => setDescAr(e.target.value)} />
+          </div>
+          <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--color-text-primary)]">
+                فحص حاجز الهامش وقدرات الشركاء (قراءة فقط)
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={isCheckingGuardrail}
+                onClick={() => void handleGuardrailPreview()}
+              >
+                {!isCheckingGuardrail ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                معاينة حاجز الهامش
+              </Button>
+            </div>
+            <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+              تذكير: بعد حفظ العرض، جمّد لقطة خط الأساس قبل الإطلاق من تبويب «أثر العروض» في شاشة التنبؤ والأداء.
+            </p>
+            {guardrailError ? (
+              <p role="alert" className="m-0 text-[11px] font-medium text-[var(--color-status-danger-fg)]">
+                {guardrailError}
+              </p>
+            ) : null}
+            {guardrail ? (
+              <div className="space-y-1.5 text-[11px]" data-testid="promo-guardrail-result">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    variant={
+                      guardrail.guardrail_status === "MARGIN_SAFE"
+                        ? "success"
+                        : guardrail.guardrail_status === "BLOCKED_NEGATIVE_MARGIN"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {guardrail.guardrail_status === "MARGIN_SAFE"
+                      ? "آمن تحفظيًا"
+                      : guardrail.guardrail_status === "BLOCKED_NEGATIVE_MARGIN"
+                        ? "تحذير: هامش سالب"
+                        : "يتطلب مراجعة لغياب بيانات"}
+                  </Badge>
+                  <span>آمن: {guardrail.safe_count} · محجوب: {guardrail.blocked_count} · مراجعة: {guardrail.review_required_count}</span>
+                </div>
+                <p className="m-0 text-[var(--color-text-secondary)]">{guardrail.conservative_assumption_ar}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {guardrail.partner_capabilities.map((cap) => (
+                    <Badge key={cap.integration_id} variant={cap.capability_supported ? "neutral" : "warning"}>
+                      {cap.source_name}: {cap.promotions_mode}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </ModalDialog>

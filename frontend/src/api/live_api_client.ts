@@ -14,6 +14,8 @@ import type {
   CategoryMarginDefaultDTO,
   CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
+  FreezeBaselineRequest,
+  FrozenBaselineSnapshotDTO,
   HealthResponse,
   ItemUnitEconomicsDTO,
   LoginRequest,
@@ -32,6 +34,9 @@ import type {
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
+  PromoGuardrailPreviewRequest,
+  PromoGuardrailPreviewResponse,
+  PromotionImpactResponse,
   TokenResponse,
   TrustedStoreDTO,
   UnitEconomicsOverviewResponse,
@@ -712,6 +717,36 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<ActOnDecisionResponse>(
       `/api/v1/actions/${encodeURIComponent(decisionId)}/act`,
       { method: "POST", body: payload },
+    );
+  }
+
+  /* Slice 6 (M3) — Margin-Safe Promotions & Frozen Baseline Impact */
+  preview_promo_guardrail(
+    payload: PromoGuardrailPreviewRequest,
+  ): Promise<PromoGuardrailPreviewResponse> {
+    return this.http.request<PromoGuardrailPreviewResponse>(
+      "/api/v1/promotions/guardrail-preview",
+      { method: "POST", body: payload },
+    );
+  }
+  freeze_promo_baseline(
+    promotionId: string,
+    payload: FreezeBaselineRequest,
+  ): Promise<FrozenBaselineSnapshotDTO> {
+    return this.http.request<FrozenBaselineSnapshotDTO>(
+      `/api/v1/promotions/${encodeURIComponent(promotionId)}/freeze-baseline`,
+      { method: "POST", body: payload },
+    );
+  }
+  get_promo_impact(
+    promotionId: string,
+    branchId?: string,
+    options?: RequestControlOptions,
+  ): Promise<PromotionImpactResponse> {
+    const qs = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
+    return this.http.request<PromotionImpactResponse>(
+      `/api/v1/promotions/${encodeURIComponent(promotionId)}/impact${qs}`,
+      { signal: options?.signal },
     );
   }
 }

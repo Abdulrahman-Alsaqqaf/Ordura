@@ -1,8 +1,8 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `74` total operations: `2` operational probes + `72` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `77` total operations: `2` operational probes + `75` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
-> **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–016` (`f2a34e551616`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
+> **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–017` (`a3b45f661717`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
 > **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
 > **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `scripts/check_partner_contract_parity.py`
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `72` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 72`) | `74` | Yes |
+| `functional_business_routes` | Functional Business APIs | `75` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 75`) | `77` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -137,6 +137,9 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/unit-economics/commission-terms` | Unit Economics M2a (`IE-UE-001`) | Bearer Access JWT | Tenant-scoped RLS | `RESTAURANT_ADMIN` only (`403` for `BRANCH_SUPERVISOR`, `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Add effective-dated partner commission rate and calculation basis, auto-closing prior open term when non-overlapping |
 | `GET` | `/api/v1/actions/feed` | Action Feed M2b (`IE-REC-001..003`, `IE-BRIEF-001/002`, `IE-AN-001/002`, `IE-CAT-002`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Unified cooldown-gated Action Feed (anomalies, disruptions, silent OOS advisory, margins, mapping gaps, peak readiness) plus deterministic 4-line Arabic Owner Daily Brief (zero LLM, zero PII) |
 | `POST` | `/api/v1/actions/{decision_id}/act` | Action Feed M2b (`IE-REC-003`, `IE-FDB-001/002`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (limited actions; `403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Apply human decision transition (mandatory dismiss_reason + 14..30d cooldown on DISMISSED, future snoozed_until on SNOOZED) with append-only decision_audit_events and security audit log |
+| `POST` | `/api/v1/promotions/guardrail-preview` | Promotions Intelligence M3 (`IE-UE-004`, `IE-PRO-003/004`) | Bearer Access JWT | Tenant-scoped + optional branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Compute read-only Decimal margin guardrail (`MARGIN_SAFE`, `BLOCKED_NEGATIVE_MARGIN`, `REVIEW_REQUIRED_MISSING_DATA`) under conservative merchant-bearer assumption plus partner capability matrix check (zero DB write) |
+| `POST` | `/api/v1/promotions/{promotion_id}/freeze-baseline` | Promotions Intelligence M3 (`IE-PRO-005`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN` only (`403` for `BRANCH_SUPERVISOR`, `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Capture immutable Frozen Pre-Promo Baseline (`SeasonalNaive(7)`) once per promotion (idempotent, append-only) strictly using pre-campaign history |
+| `GET` | `/api/v1/promotions/{promotion_id}/impact` | Promotions Intelligence M3 (`IE-PRO-005`) | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, assigned `BRANCH_SUPERVISOR` (`403` for `CASHIER` & `PLATFORM_SUPER_ADMIN`) | Evaluate estimated (non-causal, no A/B) promotion uplift comparing actual `HANDED_TO_COURIER` orders against the immutable frozen baseline and prior weeks reference |
 <!-- API_INVENTORY:FUNCTIONAL:END -->
 
 ### 2.4 Documentation & OpenAPI Utility Routes (FastAPI Built-Ins — Excluded from Business Counts)

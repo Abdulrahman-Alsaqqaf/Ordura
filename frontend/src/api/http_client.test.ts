@@ -734,4 +734,52 @@ describe("HttpClient & TokenStore Security Contract", () => {
         err.retryAfterSeconds === 45,
     );
   });
+
+  it("preserves query parameters via options.query across get_action_feed and sibling LiveApiClient calls (regression for normalize_api_path query stripping)", async () => {
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      requestedUrls.push(String(input));
+      return json_response({});
+    });
+    const api = new LiveApiClient({
+      baseUrl: "",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const branchId = "17a07cc0-2bf1-4758-bf68-e5912b2a8958";
+    const entityId = "11111111-1111-4111-8111-111111111111";
+    const integrationId = "22222222-2222-4222-8222-222222222222";
+    const userId = "33333333-3333-4333-8333-333333333333";
+    const promoId = "44444444-4444-4444-8444-444444444444";
+
+    await api.get_action_feed({
+      branch_id: branchId,
+      status: "PENDING",
+      decision_type: "NEGATIVE_MARGIN",
+      include_training: true,
+    });
+    await api.list_sync_events({
+      integration_id: integrationId,
+      entity_id: entityId,
+      sync_status: "FAILED",
+      entity_type: "MENU_ITEM",
+      limit: 25,
+    });
+    await api.list_sync_states({
+      integration_id: integrationId,
+      entity_type: "MENU_ITEM",
+      entity_id: entityId,
+    });
+    await api.list_catalog_audit_events(entityId);
+    await api.get_user_permissions(userId, branchId);
+    await api.get_promo_impact(promoId, branchId);
+
+    expect(requestedUrls).toEqual([
+      `/api/v1/actions/feed?branch_id=${branchId}&status=PENDING&decision_type=NEGATIVE_MARGIN&include_training=true`,
+      `/api/v1/catalog/sync/events?integration_id=${integrationId}&entity_id=${entityId}&sync_status=FAILED&entity_type=MENU_ITEM&limit=25`,
+      `/api/v1/catalog/sync/states?integration_id=${integrationId}&entity_type=MENU_ITEM&entity_id=${entityId}`,
+      `/api/v1/catalog/audit-events?entity_id=${entityId}`,
+      `/api/v1/permissions/users/${userId}?branch_id=${branchId}`,
+      `/api/v1/promotions/${promoId}/impact?branch_id=${branchId}`,
+    ]);
+  });
 });

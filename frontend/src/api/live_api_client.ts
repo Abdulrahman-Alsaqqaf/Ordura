@@ -596,8 +596,10 @@ export class LiveApiClient implements OrduraApiClient {
     entityId?: string,
     options?: RequestControlOptions,
   ): Promise<readonly CatalogAuditEventDTO[]> {
-    const qs = entityId ? `?entity_id=${encodeURIComponent(entityId)}` : "";
-    return this.http.request<readonly CatalogAuditEventDTO[]>(`/api/v1/catalog/audit-events${qs}`, { signal: options?.signal });
+    return this.http.request<readonly CatalogAuditEventDTO[]>("/api/v1/catalog/audit-events", {
+      query: entityId ? { entity_id: entityId } : undefined,
+      signal: options?.signal,
+    });
   }
   list_promotions(options?: RequestControlOptions): Promise<readonly PromotionDTO[]> {
     return this.http.request<readonly PromotionDTO[]>("/api/v1/promotions", { signal: options?.signal });
@@ -629,8 +631,10 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<readonly PermissionDefinitionDTO[]>("/api/v1/permissions", { signal: options?.signal });
   }
   get_user_permissions(userId: string, branchId?: string, options?: RequestControlOptions): Promise<EffectivePermissionsResponse> {
-    const qs = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
-    return this.http.request<EffectivePermissionsResponse>(`/api/v1/permissions/users/${encodeURIComponent(userId)}${qs}`, { signal: options?.signal });
+    return this.http.request<EffectivePermissionsResponse>(
+      `/api/v1/permissions/users/${encodeURIComponent(userId)}`,
+      { query: branchId ? { branch_id: branchId } : undefined, signal: options?.signal },
+    );
   }
   upsert_user_permission(userId: string, payload: UpsertUserPermissionRequest): Promise<unknown> {
     return this.http.request(`/api/v1/permissions/users/${encodeURIComponent(userId)}`, { method: "PUT", body: payload });
@@ -650,16 +654,18 @@ export class LiveApiClient implements OrduraApiClient {
     },
     options?: RequestControlOptions,
   ): Promise<readonly OutboundSyncEventDTO[]> {
-    const params = new URLSearchParams();
-    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
-    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
-    if (filters?.sync_status) params.set("sync_status", filters.sync_status);
-    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
-    if (filters?.limit) params.set("limit", String(filters.limit));
-    const qs = params.toString();
     return this.http.request<readonly OutboundSyncEventDTO[]>(
-      `/api/v1/catalog/sync/events${qs ? `?${qs}` : ""}`,
-      { signal: options?.signal },
+      "/api/v1/catalog/sync/events",
+      {
+        query: {
+          ...(filters?.integration_id ? { integration_id: filters.integration_id } : {}),
+          ...(filters?.entity_id ? { entity_id: filters.entity_id } : {}),
+          ...(filters?.sync_status ? { sync_status: filters.sync_status } : {}),
+          ...(filters?.entity_type ? { entity_type: filters.entity_type } : {}),
+          ...(filters?.limit ? { limit: filters.limit } : {}),
+        },
+        signal: options?.signal,
+      },
     );
   }
   list_sync_states(
@@ -670,14 +676,16 @@ export class LiveApiClient implements OrduraApiClient {
     },
     options?: RequestControlOptions,
   ): Promise<readonly PartnerSyncStateDTO[]> {
-    const params = new URLSearchParams();
-    if (filters?.integration_id) params.set("integration_id", filters.integration_id);
-    if (filters?.entity_type) params.set("entity_type", filters.entity_type);
-    if (filters?.entity_id) params.set("entity_id", filters.entity_id);
-    const qs = params.toString();
     return this.http.request<readonly PartnerSyncStateDTO[]>(
-      `/api/v1/catalog/sync/states${qs ? `?${qs}` : ""}`,
-      { signal: options?.signal },
+      "/api/v1/catalog/sync/states",
+      {
+        query: {
+          ...(filters?.integration_id ? { integration_id: filters.integration_id } : {}),
+          ...(filters?.entity_type ? { entity_type: filters.entity_type } : {}),
+          ...(filters?.entity_id ? { entity_id: filters.entity_id } : {}),
+        },
+        signal: options?.signal,
+      },
     );
   }
   list_circuit_breakers(options?: RequestControlOptions): Promise<readonly PartnerCircuitBreakerDTO[]> {
@@ -721,15 +729,15 @@ export class LiveApiClient implements OrduraApiClient {
     params: ActionFeedQueryParams,
     options?: RequestControlOptions,
   ): Promise<ActionFeedResponse> {
-    const search = new URLSearchParams();
-    search.set("branch_id", params.branch_id);
-    if (params.status) search.set("status", params.status);
-    if (params.decision_type) search.set("decision_type", params.decision_type);
-    if (params.include_training) search.set("include_training", "true");
-    return this.http.request<ActionFeedResponse>(
-      `/api/v1/actions/feed?${search.toString()}`,
-      { signal: options?.signal },
-    );
+    return this.http.request<ActionFeedResponse>("/api/v1/actions/feed", {
+      query: {
+        branch_id: params.branch_id,
+        ...(params.status ? { status: params.status } : {}),
+        ...(params.decision_type ? { decision_type: params.decision_type } : {}),
+        ...(params.include_training ? { include_training: true } : {}),
+      },
+      signal: options?.signal,
+    });
   }
   act_on_decision(
     decisionId: string,
@@ -764,10 +772,9 @@ export class LiveApiClient implements OrduraApiClient {
     branchId?: string,
     options?: RequestControlOptions,
   ): Promise<PromotionImpactResponse> {
-    const qs = branchId ? `?branch_id=${encodeURIComponent(branchId)}` : "";
     return this.http.request<PromotionImpactResponse>(
-      `/api/v1/promotions/${encodeURIComponent(promotionId)}/impact${qs}`,
-      { signal: options?.signal },
+      `/api/v1/promotions/${encodeURIComponent(promotionId)}/impact`,
+      { query: branchId ? { branch_id: branchId } : undefined, signal: options?.signal },
     );
   }
 }

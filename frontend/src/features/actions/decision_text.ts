@@ -1,4 +1,6 @@
 import type { ActOnDecisionRequest, ActionFeedItemDTO } from "@/api/api_types";
+import { count_ar } from "@/lib/plural_ar";
+import { relative_time_ar } from "@/lib/relative_time";
 
 type ActionStatus = ActOnDecisionRequest["to_status"];
 
@@ -54,7 +56,7 @@ export function decision_sentences(item: ActionFeedItemDTO): { readonly what: st
     const reason = PROMO_REASONS.find(([rule]) => item.rule_code?.startsWith(rule))?.[1];
     return { what: reason ?? item.reason_ar, next: null };
   }
-  if (item.evidence?.kind === "PEAK") return { what: item.expected_impact_ar, next: null };
+  if (item.evidence?.kind === "PEAK") return { what: `${item.expected_impact_ar} ${item.reason_ar}`, next: null };
   // The figure already says the numbers of these two.
   if (item.evidence?.kind === "ORDERS" || item.evidence?.kind === "UNSENT") {
     return { what: item.expected_impact_ar, next: null };
@@ -132,4 +134,20 @@ export function is_today_in_sanaa(iso: string | null | undefined, now: number): 
 /** Hour of the day in Sanaa with its minutes as a fraction. */
 export function sanaa_hour(now: number): number {
   return ((now + ADEN_OFFSET_MS) / HOUR_MS) % 24;
+}
+
+const HOURS_LEFT = { one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة" };
+const MINUTES_LEFT = { one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة" };
+
+/** When a rush begins, or when any other alert appeared. The two must never read alike. */
+export function decision_time_ar(item: ActionFeedItemDTO, now: number): string {
+  const { kind, start_hour: start, end_hour: end } = item.evidence ?? {};
+  if (kind !== "PEAK" || start == null || end == null) return `ظهر ${relative_time_ar(item.created_at, now)}`;
+  const hour = sanaa_hour(now);
+  const length = (end - start + 24) % 24;
+  if ((hour - start + 24) % 24 < length) return "الزحمة الآن";
+  const left = (start - hour + 24) % 24;
+  return left < 1
+    ? `تبدأ بعد ${count_ar(Math.max(1, Math.round(left * 60)), MINUTES_LEFT)}`
+    : `تبدأ بعد نحو ${count_ar(Math.round(left), HOURS_LEFT)}`;
 }

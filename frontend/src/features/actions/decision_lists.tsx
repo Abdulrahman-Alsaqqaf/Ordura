@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { format_queue_time } from "@/lib/format_datetime";
 import { relative_time_ar } from "@/lib/relative_time";
-import { decision_wording, OUTCOME_AR } from "./decision_text";
+import { decision_time_ar, decision_wording, OUTCOME_AR } from "./decision_text";
 
 /** Row height in rem, also the step of the sliding marker. */
 const ROW = 4.5;
@@ -56,7 +56,7 @@ export function DecisionQueue({ items, activeId, leavingId, now, onSelect }: Que
                   <span>مستعجل</span>
                 </>
               ) : null}
-              <span>{relative_time_ar(item.created_at, now)}</span>
+              <span>{decision_time_ar(item, now)}</span>
             </span>
           </button>
         </li>

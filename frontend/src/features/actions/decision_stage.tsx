@@ -4,9 +4,8 @@ import { Link } from "react-router-dom";
 import type { ActOnDecisionRequest, ActionFeedItemDTO } from "@/api/api_types";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { relative_time_ar } from "@/lib/relative_time";
 import { DecisionFigure } from "./decision_figure";
-import { decision_sentences, decision_wording, decline_choices, OUTCOME_AR, reminder_choices } from "./decision_text";
+import { decision_sentences, decision_time_ar, decision_wording, decline_choices, OUTCOME_AR, reminder_choices } from "./decision_text";
 import type { ResendProgress } from "./use_resend_updates";
 
 export interface DecisionStageProps {
@@ -52,7 +51,7 @@ export function DecisionStage({
       <div className={cn("grid lg:min-h-96", figure && "lg:grid-cols-[1fr_1.1fr]")}>
         <div className="flex flex-col justify-center p-5 sm:p-7">
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            {wording.area}، {relative_time_ar(item.created_at, now)}
+            {wording.area}، {decision_time_ar(item, now)}
           </p>
           <h2
             id={`decision-${item.id}`}

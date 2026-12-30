@@ -479,6 +479,7 @@ class OrderPartnerCountDTO(BaseModel):
     source_name: str
     order_count: int = Field(..., ge=0)
     share_pct: float = Field(..., ge=0.0, le=100.0)
+    revenue_yer: Optional[MoneyDecimal] = None
 
 
 class OrderTrendPointDTO(BaseModel):
@@ -508,6 +509,12 @@ class OrderSummaryStatsDTO(BaseModel):
     today_revenue_yer: MoneyDecimal
     period_orders_count: int = Field(..., ge=0)
     period_revenue_yer: MoneyDecimal
+    previous_orders_count: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Orders in the equal stretch before the period, up to the same clock time. Null when history is too short.",
+    )
+    previous_revenue_yer: Optional[MoneyDecimal] = None
     days: int = Field(..., ge=1, le=365)
     timezone: str = "Asia/Aden"
     status_counts: dict[str, int] = Field(default_factory=dict)

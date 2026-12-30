@@ -36,12 +36,17 @@ export function use_active_integrations_query(enabled = true) {
  * Full-dataset read-only order KPIs, status/partner breakdown, and trend series
  * (`GET /api/v1/orders/summary`).
  */
-export function use_orders_summary_query(query: OrderSummaryQueryParams = {}, enabled = true) {
+export function use_orders_summary_query(
+  query: OrderSummaryQueryParams = {},
+  enabled = true,
+  refetchInterval: number | false = false,
+) {
   const apiClient = use_api_client();
   return useQuery({
     queryKey: orders_query_keys.summary(query as Record<string, unknown>),
     queryFn: ({ signal }) => apiClient.get_order_summary!(query, { signal }),
     placeholderData: keepPreviousData,
+    refetchInterval,
     enabled: enabled && Boolean(apiClient.get_order_summary),
   });
 }
@@ -49,12 +54,13 @@ export function use_orders_summary_query(query: OrderSummaryQueryParams = {}, en
 /**
  * Paginated canonical orders read-only query (`GET /api/v1/orders`).
  */
-export function use_orders_list_query(query: OrdersListQuery, enabled = true) {
+export function use_orders_list_query(query: OrdersListQuery, enabled = true, refetchInterval: number | false = false) {
   const apiClient = use_api_client();
   return useQuery({
     queryKey: orders_query_keys.list(query as Record<string, unknown>),
     queryFn: ({ signal }) => apiClient.list_orders(query, { signal }),
     placeholderData: keepPreviousData,
+    refetchInterval,
     enabled,
   });
 }

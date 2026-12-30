@@ -675,6 +675,9 @@ class OrderQueryService:
         period_start_utc = datetime.combine(
             period_start_local, datetime.min.time(), YEMEN_TIMEZONE
         ).astimezone(timezone.utc)
+        # The equal stretch before the period, stopped at the same clock time so far today.
+        window = timedelta(days=days)
+        previous_start_utc, previous_end_utc = period_start_utc - window, now_utc - window
 
         def _empty_series() -> list[OrderTrendPointDTO]:
             if days == 1:
@@ -742,14 +745,17 @@ class OrderQueryService:
                 ),
                 0,
             ).label("attention_count"),
+            func.min(Order.placed_at).label("first_order_at"),
         ).where(*predicates)
         totals_row = (await db.execute(totals_stmt)).mappings().one()
         total_orders = int(totals_row["total_orders"] or 0)
         active_orders_count = int(totals_row["active_orders_count"] or 0)
         attention_count = int(totals_row["attention_count"] or 0)
+        first_order_at = totals_row.get("first_order_at")
 
         # 2. Period orders (`placed_at >= period_start_utc`) for Yemen-local revenue, trend curve,
         # and the status/partner breakdowns, so every breakdown sums to `period_orders_count`.
+        # The previous period is read with it, only for the two comparison totals.
         period_stmt = select(
             Order.placed_at.label("placed_at"),
             Order.status.label("status"),
@@ -760,11 +766,12 @@ class OrderQueryService:
             DeliveryPartner.name.label("source_name"),
         ).select_from(Order).join(DeliveryPartner, DeliveryPartner.id == Order.source_id).where(
             *predicates,
-            Order.placed_at >= period_start_utc,
+            Order.placed_at >= previous_start_utc,
             Order.placed_at <= now_utc,
         )
         status_counts: dict[str, int] = defaultdict(int)
         partner_totals: dict[str, int] = defaultdict(int)
+        partner_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
         partner_names: dict[str, str] = {}
         bucket_orders: dict[str, int] = defaultdict(int)
         bucket_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
@@ -772,6 +779,8 @@ class OrderQueryService:
         today_revenue_yer = _ZERO_MONEY
         period_orders_count = 0
         period_revenue_yer = _ZERO_MONEY
+        previous_orders_count = 0
+        previous_revenue_yer = _ZERO_MONEY
 
         for row in (await db.execute(period_stmt)).mappings().all():
             placed_raw = row["placed_at"]
@@ -782,18 +791,24 @@ class OrderQueryService:
             )
             local_dt = placed_utc.astimezone(YEMEN_TIMEZONE)
             local_date = local_dt.date()
-            if local_date < period_start_local or local_date > today_local:
+            if local_date > today_local:
                 continue
             row_status = str(row["status"])
-            source_code = str(row["source_code"])
-            status_counts[row_status] += 1
-            partner_totals[source_code] += 1
-            partner_names[source_code] = str(row["source_name"])
             net_rev = _ZERO_MONEY
             if row_status != "CANCELLED" and str(row["currency"]).upper() == "YER":
                 gross = Decimal(str(row["total_amount"]))
                 fee = Decimal(str(row["delivery_fee"])) if row["delivery_fee"] is not None else _ZERO_MONEY
                 net_rev = max(_ZERO_MONEY, gross - fee)
+            if local_date < period_start_local:
+                if previous_start_utc <= placed_utc <= previous_end_utc:
+                    previous_orders_count += 1
+                    previous_revenue_yer += net_rev
+                continue
+            source_code = str(row["source_code"])
+            status_counts[row_status] += 1
+            partner_totals[source_code] += 1
+            partner_revenue[source_code] += net_rev
+            partner_names[source_code] = str(row["source_name"])
 
             key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
             bucket_orders[key] += 1
@@ -819,10 +834,16 @@ class OrderQueryService:
                     active_orders_count += sample_status != "DELIVERED"
                     local_dt = sample.placed_at.astimezone(YEMEN_TIMEZONE)
                     local_date = local_dt.date()
+                    sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))
+                    if first_order_at is None or sample.placed_at < first_order_at:
+                        first_order_at = sample.placed_at
+                    if previous_start_utc <= sample.placed_at <= previous_end_utc:
+                        previous_orders_count += 1
+                        previous_revenue_yer += sample_rev
                     if period_start_local <= local_date <= today_local:
                         status_counts[sample_status] += 1
                         partner_totals[sample.source_code] += 1
-                        sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))
+                        partner_revenue[sample.source_code] += sample_rev
                         key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
                         bucket_orders[key] += 1
                         bucket_revenue[key] += sample_rev
@@ -838,6 +859,7 @@ class OrderQueryService:
                 source_name=partner_names.get(code, code),
                 order_count=cnt,
                 share_pct=round((cnt / period_orders_count) * 100.0, 1),
+                revenue_yer=partner_revenue[code].quantize(Decimal("0.001")),
             )
             for code, cnt in sorted(partner_totals.items(), key=lambda kv: (-kv[1], kv[0]))
             if cnt > 0
@@ -857,6 +879,9 @@ class OrderQueryService:
             for k in keys
         ]
 
+        # A restaurant that joined midway has no full earlier period to be measured against.
+        has_previous = first_order_at is not None and first_order_at <= previous_start_utc + timedelta(days=1)
+
         return OrderSummaryStatsDTO(
             total_orders=total_orders,
             active_orders_count=active_orders_count,
@@ -865,6 +890,8 @@ class OrderQueryService:
             today_revenue_yer=today_revenue_yer.quantize(Decimal("0.001")),
             period_orders_count=period_orders_count,
             period_revenue_yer=period_revenue_yer.quantize(Decimal("0.001")),
+            previous_orders_count=previous_orders_count if has_previous else None,
+            previous_revenue_yer=previous_revenue_yer.quantize(Decimal("0.001")) if has_previous else None,
             days=days,
             timezone="Asia/Aden",
             status_counts=dict(status_counts),

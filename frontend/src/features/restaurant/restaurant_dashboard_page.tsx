@@ -12,8 +12,9 @@ import { use_api_client } from "@/app/api_client_context";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RollingNumber } from "@/components/ui/rolling_number";
+import { SegmentedChoice } from "@/components/ui/segmented_choice";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
@@ -23,8 +24,6 @@ import {
 } from "@/features/catalog/use_outbound_sync_queries";
 import { BriefLines } from "@/features/actions/owner_daily_brief_card";
 import { trainingBranchId, trainingSlug } from "@/features/forecasting/connected_history";
-import { CANONICAL_ORDER_STATUSES } from "@/features/orders";
-import { get_order_status_meta } from "@/features/orders/order_labels";
 import { OrderFlagsBadges, OrderStatusBadge } from "@/features/orders/order_status_badge";
 import {
   use_active_integrations_query,
@@ -35,16 +34,37 @@ import {
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money, restaurant_amount } from "@/lib/format_money";
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
+import { relative_time_ar } from "@/lib/relative_time";
 import { ChannelBreakdown } from "./channel_breakdown";
-import { OrderTrendChart } from "./order_trend_chart";
+import { OrderTrendChart, type TrendMetric } from "./order_trend_chart";
+import { PeriodChange } from "./period_change";
+import { TopDishes } from "./top_dishes";
+import { use_arrivals } from "./use_arrivals";
 
-const PERIOD_OPTIONS = [
+const PERIOD_OPTIONS: readonly { value: number; label: string }[] = [
   { value: 1, label: "اليوم" },
   { value: 7, label: "آخر 7 أيام" },
   { value: 30, label: "آخر 30 يومًا" },
+];
+
+const TREND_METRICS = [
+  { value: "orders", label: "الطلبات" },
+  { value: "revenue", label: "المبيعات" },
 ] as const;
 
-const RECENT_ORDERS_PAGE_SIZE = 10;
+const RECENT_ORDERS_PAGE_SIZE = 6;
+const LIVE_REFRESH_MS = 30_000;
+
+const TODAY_FORMAT = new Intl.DateTimeFormat("ar-YE-u-nu-latn", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Asia/Aden",
+});
+
+const format_count = (value: number) => value.toLocaleString("en-US");
+const format_riyals = (value: number) => format_money(`${value}.000`, { currency: "YER" });
 
 function open_recommendations_label(count: number): string {
   if (count === 1) return "توصية مفتوحة";
@@ -78,14 +98,16 @@ function KpiValue({ testId, isPending, isError, className, children }: KpiValueP
 
 /**
  * **ORDURA Restaurant** dashboard (`/dashboard`).
- * Powered strictly by real backend aggregates (`GET /api/v1/orders/summary` across ALL 4,218+
- * matching orders — zero 50-row sample approximations, zero PII, zero fake courier names).
+ * Figures come from `GET /api/v1/orders/summary`, which counts every matching order, and refresh
+ * on their own while the page is open.
  */
 export function RestaurantDashboardPage() {
   const { user } = use_auth();
   const apiClient = use_api_client();
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [days, setDays] = useState<number>(30);
+  const [metric, setMetric] = useState<TrendMetric>("orders");
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedSourceCode, setSelectedSourceCode] = useState<string | null>(null);
 
   const isTrainingAdmin = Boolean(trainingSlug(user));
@@ -108,6 +130,7 @@ export function RestaurantDashboardPage() {
       ...(includeTraining ? { include_training: true } : {}),
     },
     true,
+    LIVE_REFRESH_MS,
   );
 
   const ordersQuery = use_orders_list_query(
@@ -121,6 +144,7 @@ export function RestaurantDashboardPage() {
       ...(includeTraining ? { include_training: true } : {}),
     },
     true,
+    LIVE_REFRESH_MS,
   );
 
   const breakersQuery = use_circuit_breakers_query({ refetchIntervalMs: 60_000 });
@@ -169,18 +193,12 @@ export function RestaurantDashboardPage() {
     "شركة محددة";
   const periodLabel = PERIOD_OPTIONS.find((opt) => opt.value === days)!.label;
   const hasMetadataError = branchesQuery.isError || integrationsQuery.isError;
-  const isRefreshing =
-    summaryQuery.isFetching ||
-    ordersQuery.isFetching ||
-    branchesQuery.isFetching ||
-    integrationsQuery.isFetching;
 
   const handleRefresh = () => {
-    void summaryQuery.refetch();
-    void ordersQuery.refetch();
-    void branchesQuery.refetch();
-    void integrationsQuery.refetch();
-    void actionFeedQuery.refetch();
+    setIsRefreshing(true);
+    void Promise.allSettled(
+      [summaryQuery, ordersQuery, branchesQuery, integrationsQuery, actionFeedQuery].map((query) => query.refetch()),
+    ).then(() => setIsRefreshing(false));
   };
 
   const pendingDecisionsCount = actionFeedQuery.data?.counts.pending ?? 0;
@@ -191,19 +209,47 @@ export function RestaurantDashboardPage() {
     orderAttentionCount > 0 ? `طلبات للمراجعة: ${orderAttentionCount}` : null,
     syncIssueCount > 0 ? `تعديلات لم تصل: ${syncIssueCount}` : null,
   ].filter((part) => part !== null);
-  const statusEntries = CANONICAL_ORDER_STATUSES.map((status) => ({
-    status,
-    count: summary?.status_counts?.[status] ?? 0,
-    meta: get_order_status_meta(status),
-  })).filter((entry) => entry.count > 0);
+  const cancelledCount = summary?.status_counts?.CANCELLED ?? 0;
+
+  // One branch decides both the forecast for today and the best sellers.
+  const activeBranches = branches.filter((branch) => branch.is_active);
+  const insightBranchId = activeBranchFilter ?? (activeBranches.length === 1 ? activeBranches[0]!.id : undefined);
+  const insightsWithHistory = Boolean(isTrainingAdmin && insightBranchId === scopedTrainingBranchId);
+  const insightsQuery = useQuery({
+    queryKey: ["dashboard-item-insights", user?.tenant_id, user?.id, insightBranchId, insightsWithHistory],
+    queryFn: ({ signal }) => apiClient.get_item_insights!(insightBranchId!, { signal }, insightsWithHistory),
+    enabled: Boolean(insightBranchId && apiClient.get_item_insights),
+    retry: 1,
+    staleTime: 10 * 60_000,
+  });
+  const todayLabel = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10); // Yemen is UTC+3
+  const expectedToday = insightsQuery.data?.orders_forecast?.days.find((day) => day.date === todayLabel)?.expected;
+
+  const arrivedIds = use_arrivals(
+    recentOrders.map((order) => order.id),
+    `${selectedBranchId}|${selectedSourceCode ?? ""}`,
+    ordersQuery.isSuccess && !ordersQuery.isPlaceholderData,
+  );
+  const latestOrderAt = selectedSourceCode ? undefined : recentOrders[0]?.placed_at;
+  const comparison =
+    summary && summary.previous_orders_count != null && summary.previous_orders_count > 0
+      ? { orders: summary.previous_orders_count, revenue: summary.previous_revenue_yer ?? "0.000", days: summary.days }
+      : null;
+  const revenue = days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer;
 
   return (
     <div className="space-y-4">
       {/* Single-Row Compact Header & Filters */}
       <header className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-        <h1 className="m-0 text-2xl leading-tight font-bold text-[var(--color-text-primary)]">
-          نظرة عامة
-        </h1>
+        <div>
+          <h1 className="m-0 text-2xl leading-tight font-bold text-[var(--color-text-primary)]">
+            نظرة عامة
+          </h1>
+          <p className="m-0 mt-1 text-sm text-[var(--color-text-secondary)]">
+            {TODAY_FORMAT.format(new Date())}
+            {latestOrderAt ? `، آخر طلب وصل ${relative_time_ar(latestOrderAt)}` : ""}
+          </p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {branches.length > 0 ? (
@@ -223,31 +269,7 @@ export function RestaurantDashboardPage() {
             </Select>
           ) : null}
 
-          <div
-            role="group"
-            aria-label="الفترة الزمنية"
-            className="inline-flex items-center rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-0.5"
-          >
-            {PERIOD_OPTIONS.map((opt) => {
-              const active = days === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setDays(opt.value)}
-                  className={
-                    "min-h-8 cursor-pointer rounded-[var(--primitive-radius-md)] px-3 text-xs font-semibold transition-colors " +
-                    (active
-                      ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
-                      : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]")
-                  }
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedChoice label="الفترة الزمنية" options={PERIOD_OPTIONS} value={days} onChange={setDays} />
 
           <Button
             variant="outline"
@@ -315,29 +337,58 @@ export function RestaurantDashboardPage() {
             isError={summaryQuery.isError}
             className="text-3xl sm:text-4xl"
           >
-            {format_money(days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer, {
-              currency: "YER",
-            })}
+            <RollingNumber value={Math.round(Number(revenue ?? 0))} format={format_riyals} />
           </KpiValue>
-          <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)]">دون رسوم التوصيل</p>
+          <p className="m-0 mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+            {comparison ? (
+              <PeriodChange
+                current={Number(revenue)}
+                previous={Number(comparison.revenue)}
+                previousOrders={comparison.orders}
+                previousText={format_money(comparison.revenue, { currency: "YER" })}
+                days={comparison.days}
+              />
+            ) : (
+              "دون رسوم التوصيل"
+            )}
+          </p>
         </div>
 
         <div className="bg-[var(--comp-card-bg)] p-4 sm:p-5">
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات {periodLabel}</p>
           <KpiValue testId="kpi-total-orders" isPending={summaryQuery.isPending} isError={summaryQuery.isError}>
-            {(summary?.period_orders_count ?? 0).toLocaleString("en-US")}
+            <RollingNumber value={summary?.period_orders_count ?? 0} format={format_count} />
           </KpiValue>
           <p className="m-0 mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
-            {summary ? `${summary.total_orders.toLocaleString("en-US")} منذ بدء التشغيل` : "—"}
+            {comparison ? (
+              <PeriodChange
+                current={summary?.period_orders_count ?? 0}
+                previous={comparison.orders}
+                previousOrders={comparison.orders}
+                previousText={count_ar(comparison.orders, ORDER_FORMS)}
+                days={comparison.days}
+              />
+            ) : summary ? (
+              `${format_count(summary.total_orders)} منذ بدء التشغيل`
+            ) : (
+              "—"
+            )}
+            {cancelledCount > 0 ? `، والملغى ${format_count(cancelledCount)}` : null}
           </p>
         </div>
 
-        <div className="bg-[var(--comp-card-bg)] p-4 sm:p-5">
+        <Link
+          to="/cashier"
+          className="group block bg-[var(--comp-card-bg)] p-4 transition-colors hover:bg-[var(--color-bg-canvas)] sm:p-5"
+        >
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات لم تُسلَّم بعد</p>
           <KpiValue testId="kpi-active-orders" isPending={summaryQuery.isPending} isError={summaryQuery.isError}>
-            {(summary?.active_orders_count ?? 0).toLocaleString("en-US")}
+            <RollingNumber value={summary?.active_orders_count ?? 0} format={format_count} />
           </KpiValue>
-        </div>
+          <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)] group-hover:underline">
+            {(summary?.active_orders_count ?? 0) > 0 ? "افتح شاشة الكاشير" : "كل الطلبات سُلّمت"}
+          </p>
+        </Link>
 
         <Link
           to={syncIssueCount > 0 && totalAttention === 0 ? "/catalog/sync" : "/actions"}
@@ -350,7 +401,7 @@ export function RestaurantDashboardPage() {
             isError={summaryQuery.isError}
             className={totalAttention + syncIssueCount > 0 ? "text-[var(--color-text-accent)]" : undefined}
           >
-            {(totalAttention + syncIssueCount).toLocaleString("en-US")}
+            <RollingNumber value={totalAttention + syncIssueCount} format={format_count} />
           </KpiValue>
           <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)] group-hover:underline">
             {attentionParts.length > 0 ? attentionParts.join("، ") : "لا شيء ينتظرك"}
@@ -380,24 +431,23 @@ export function RestaurantDashboardPage() {
                     حركة الطلبات
                   </h2>
                   <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    {days === 1 ? "عدد الطلبات في كل ساعة" : "عدد الطلبات في كل يوم"}
+                    {`${metric === "orders" ? "عدد الطلبات" : "المبيعات بالريال"} في كل ${days === 1 ? "ساعة" : "يوم"}`}
                   </p>
                 </div>
-                {statusEntries.length > 0 ? (
-                  <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
-                    {statusEntries.slice(0, 3).map(({ status, count, meta }) => (
-                      <Badge key={status} variant={meta.badgeVariant} dot className="tabular-nums">
-                        {meta.labelAr}: {count.toLocaleString("en-US")}
-                      </Badge>
-                    ))}
-                  </p>
-                ) : null}
+                <SegmentedChoice
+                  label="ما يعرضه الرسم"
+                  options={TREND_METRICS}
+                  value={metric}
+                  onChange={setMetric}
+                />
               </div>
 
               <OrderTrendChart
                 data={summary?.trend_series ?? []}
                 loading={summaryQuery.isPending}
-                days={days}
+                days={summary?.days ?? days}
+                metric={metric}
+                expectedToday={expectedToday}
               />
             </section>
 
@@ -429,6 +479,8 @@ export function RestaurantDashboardPage() {
               </Button>
             </section>
           </div>
+
+          {insightsQuery.data ? <TopDishes items={insightsQuery.data.items} /> : null}
 
           {/* Row 3: Latest Orders Clean Table + Today Summary & Decisions Card */}
           <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
@@ -500,6 +552,7 @@ export function RestaurantDashboardPage() {
                       {recentOrders.map((order) => (
                         <tr
                           key={order.id}
+                          data-arrived={arrivedIds.has(order.id) || undefined}
                           className="transition-colors hover:bg-[var(--color-bg-canvas)]"
                         >
                           <td className="px-4 py-3 whitespace-nowrap">
@@ -533,7 +586,9 @@ export function RestaurantDashboardPage() {
                             {format_money(restaurant_amount(order), { currency: order.currency })}
                           </td>
                           <td className="px-4 py-3 text-end text-xs tabular-nums whitespace-nowrap text-[var(--color-text-secondary)]">
-                            {format_datetime_ar(order.placed_at)}
+                            <time dateTime={order.placed_at} title={format_datetime_ar(order.placed_at)}>
+                              {relative_time_ar(order.placed_at)}
+                            </time>
                           </td>
                         </tr>
                       ))}

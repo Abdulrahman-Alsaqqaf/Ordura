@@ -122,7 +122,8 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     const user = userEvent.setup();
     render_restaurant("/dashboard", client);
 
-    expect(await screen.findByTestId("kpi-total-orders")).toHaveTextContent(/^643$/);
+    // The figure counts up to its value.
+    await waitFor(() => expect(screen.getByTestId("kpi-total-orders")).toHaveTextContent(/^643$/));
     expect(screen.getByText("طلبات آخر 30 يومًا")).toBeVisible();
     expect(screen.getByText("4,110 منذ بدء التشغيل")).toBeVisible();
     expect(screen.getByText(/643 طلبًا في آخر 30 يومًا/)).toBeVisible();

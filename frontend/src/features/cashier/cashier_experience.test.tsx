@@ -487,6 +487,8 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       expect(clockEl).toHaveTextContent("18:10");
       expect(clockEl).not.toHaveTextContent(/UTC|Asia|عدن/i);
 
+      // The clock's timer starts in an effect; let it run before moving the time.
+      await act(async () => {});
       act(() => {
         vi.advanceTimersByTime(60_000);
       });

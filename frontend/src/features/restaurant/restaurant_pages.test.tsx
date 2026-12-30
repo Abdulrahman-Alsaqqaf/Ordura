@@ -107,8 +107,8 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     expect(screen.queryByText(/لا تشمل أوقات التحضير أو التقييمات أو التنبؤات/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/has_quality_warning/i)).not.toBeInTheDocument();
 
-    const table = await screen.findByRole("table", {}, { timeout: 5000 });
-    expect(within(table).getByText("MPA-2026-1001")).toBeInTheDocument();
+    const recent = within(screen.getByRole("region", { name: "أحدث الطلبات" }));
+    expect(within(await recent.findByRole("table")).getByText("MPA-2026-1001")).toBeInTheDocument();
   });
 
   it("scopes total orders and the channel split to the selected period", async () => {

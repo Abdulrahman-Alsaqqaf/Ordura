@@ -22,7 +22,7 @@ import {
   use_circuit_breakers_query,
   use_sync_events_query,
 } from "@/features/catalog/use_outbound_sync_queries";
-import { BriefLines } from "@/features/actions/owner_daily_brief_card";
+import { TodayBrief } from "@/features/actions/today_brief";
 import { trainingBranchId, trainingSlug } from "@/features/forecasting/connected_history";
 import { OrderFlagsBadges, OrderStatusBadge } from "@/features/orders/order_status_badge";
 import {
@@ -431,7 +431,7 @@ export function RestaurantDashboardPage() {
                     حركة الطلبات
                   </h2>
                   <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    {`${metric === "orders" ? "عدد الطلبات" : "المبيعات بالريال"} في كل ${days === 1 ? "ساعة" : "يوم"}`}
+                    {`${metric === "orders" ? "عدد الطلبات" : "المبيعات بآلاف الريالات"} في كل ${days === 1 ? "ساعة" : days > 7 ? "يوم، واللون الأقوى أعلى" : "يوم"}`}
                   </p>
                 </div>
                 <SegmentedChoice
@@ -457,7 +457,7 @@ export function RestaurantDashboardPage() {
             >
               <h2 className="m-0 mb-3 text-base font-bold text-[var(--color-text-primary)]">موجز اليوم</h2>
               {actionFeedQuery.data ? (
-                <BriefLines lines={actionFeedQuery.data.owner_daily_brief.lines} className="flex-1" />
+                <TodayBrief brief={actionFeedQuery.data.owner_daily_brief} className="flex-1" />
               ) : (
                 <dl className="m-0 flex-1 divide-y divide-[var(--color-border-subtle)] text-sm">
                   {[

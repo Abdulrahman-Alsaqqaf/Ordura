@@ -51,6 +51,8 @@ from backend.app.schemas.action_feed import (
     ActOnDecisionResponse,
     AllowedDecisionAction,
     DecisionAuditEventDTO,
+    OwnerBriefPeakDTO,
+    OwnerBriefYesterdayDTO,
     OwnerDailyBriefDTO,
     OwnerDailyBriefLineDTO,
 )
@@ -227,6 +229,7 @@ def build_owner_daily_brief(
     and static templates (`IE-BRIEF-001/002`): ZERO LLM, ZERO PII, zero fabricated numbers.
     """
     # 1. Yesterday performance vs comparable baseline
+    yesterday: Optional[OwnerBriefYesterdayDTO] = None
     if yesterday_orders_count is None or len(yesterday_baseline_counts) < MIN_BASELINE_SAMPLES:
         line1_text = (
             f"{INSUFFICIENT_DATA_AR} لمقارنة أداء يوم {reference_date_local.isoformat()} "
@@ -235,6 +238,7 @@ def build_owner_daily_brief(
         line1_insuff = True
     else:
         baseline_avg = statistics.fmean(yesterday_baseline_counts)
+        yesterday = OwnerBriefYesterdayDTO(orders=yesterday_orders_count, usual_orders=round(baseline_avg))
         if baseline_avg > 0:
             diff_pct = ((yesterday_orders_count - baseline_avg) / baseline_avg) * 100.0
             trend_word = "أعلى" if diff_pct >= 0 else "أقل"
@@ -257,6 +261,7 @@ def build_owner_daily_brief(
         in ("NEGATIVE_MARGIN", "WEAK_MARGIN", "OPERATIONAL_DISRUPTION", "SILENT_OUT_OF_STOCK", "DEMAND_ANOMALY")
     ]
     alert_candidates.sort(key=lambda x: x.priority_score, reverse=True)
+    alert_ar = next((it.title_ar for it in alert_candidates if it.decision_type != "DEMAND_ANOMALY"), None)
     if alert_candidates:
         top_alert = alert_candidates[0]
         line2_text = f"{top_alert.title_ar}."
@@ -270,6 +275,7 @@ def build_owner_daily_brief(
         )
 
     # 3. Today's expected peak window & top items (no inventory/HR suggestions)
+    peak: Optional[OwnerBriefPeakDTO] = None
     peak_window: Optional[DaypartForecastWindowDTO] = None
     peak_daily_avg: Optional[float] = None
     if daypart_report is not None:
@@ -284,7 +290,14 @@ def build_owner_daily_brief(
         if ok_windows:
             peak_window, peak_daily_avg = max(ok_windows, key=lambda pair: pair[1])
     if peak_window is not None and peak_daily_avg is not None:
-        top_names = "، ".join(it.name for it in peak_window.top_items[:3])
+        peak = OwnerBriefPeakDTO(
+            label_ar=peak_window.label_ar,
+            start_hour=peak_window.start_hour_local,
+            end_hour=(peak_window.end_hour_local + 1) % 24,
+            expected_orders=max(1, round(peak_daily_avg)),
+            dishes=[it.name for it in peak_window.top_items[:3]],
+        )
+        top_names = "، ".join(peak.dishes)
         items_clause = f". جهّز لها: {top_names}" if top_names else ""
         line3_text = (
             f"{peak_window.label_ar} ({peak_window.window_label_local})، "
@@ -343,6 +356,9 @@ def build_owner_daily_brief(
                 is_insufficient_data=line4_insuff,
             ),
         ],
+        yesterday=yesterday,
+        peak=peak,
+        alert_ar=alert_ar,
     )
 
 

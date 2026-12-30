@@ -171,7 +171,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           evaluated_points: 0,
           confidence_level: "INSUFFICIENT_DATA",
           insufficient_data_reason:
-            "وضع العرض الساكن يعرض خط الأساس SeasonalNaive(7) لبيانات المحاكاة؛ تظهر قيم MAE وWAPE الحقيقية خارج العينة في الاتصال الحي بـ GET /api/v1/insights/items.",
+            "توقعات أسبوعية مبنية على بيانات المعاينة؛ تظهر مقاييس الدقة الحية عند الاتصال ببيانات الفرع الفعلية.",
           data_freshness_at: dayAt(branch.history.length - 1).toISOString(),
           rationale: null,
         }}

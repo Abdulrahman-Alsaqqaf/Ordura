@@ -208,22 +208,15 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
             data-testid="combined-reconciliation-notice"
             className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
           >
-            <strong>اختيار المصدر: سجل مشترك</strong> — لا يضمّن الخادم الأرشيف التاريخي الاصطناعي (SIM:{" "}
-            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>{" "}
-            بتوقيت اليمن) إلا عند تحقق أهلية ربط الفرع والشركاء وتقاطع النافذة مع الأرشيف؛ وعند التضمين يُطبّق
-            فصل زمني غير متداخل (الأرشيف ضمن حدوده الثابتة والمبيعات الحية خارجه فقط)، وإلا تقتصر الاستجابة على
-            المبيعات الحية المتصلة فقط. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛ ولعرض الطلبات الحية
-            وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+            سجل مشترك: يُضاف السجل التاريخي (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
+            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) عند الأهلية بفصل زمني غير متداخل مع المبيعات الحية بتوقيت اليمن.
           </p>
         ) : (
           <p
             data-testid="combined-reconciliation-notice"
             className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
           >
-            <strong>اختيار المصدر: سجل مشترك</strong> — نافذة آخر 180 يومًا الحالية (حتى{" "}
-            <bdi dir="ltr">{data.through}</bdi> بتوقيت اليمن) لا تتقاطع مع فترة الأرشيف التاريخي الاصطناعي (SIM:{" "}
-            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
-            )؛ لذا لا يتضمن هذا التقرير أي بيانات <code>SIM</code> وتقتصر نتائجه على المبيعات الحية المتصلة فقط.
+            سجل مشترك: نافذة التقرير الحالية خارج نطاق السجل التاريخي — النتائج من المبيعات الحية فقط بتوقيت اليمن.
           </p>
         )
       ) : null}

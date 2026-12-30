@@ -459,7 +459,7 @@ export function UnitEconomicsPanel({
               تنبيهات الهامش السالب والضعيف ({data.alerts.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              اقتراحات قراءة فقط لمراجعة Price Override يدويًا — لا يُعدّل أي سعر تلقائيًا.
+              اقتراحات قراءة فقط لمراجعة التسعير المخصص للشريك يدويًا — لا يُعدّل أي سعر تلقائيًا.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
@@ -488,7 +488,7 @@ export function UnitEconomicsPanel({
                   variant="outline"
                   onClick={() => onReviewPriceOverride(alert.menu_item_id, alert.integration_id)}
                 >
-                  مراجعة Price Override
+                  مراجعة سعر الشريك
                   <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </div>
@@ -886,7 +886,7 @@ export function UnitEconomicsPanel({
                                 onReviewPriceOverride(row.menu_item_id, row.integration_id)
                               }
                             >
-                              مراجعة Price Override
+                              مراجعة سعر الشريك
                             </Button>
                           ) : null}
                         </div>

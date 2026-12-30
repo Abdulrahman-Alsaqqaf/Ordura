@@ -138,9 +138,9 @@ export function PartnerScorecardPanel({
 
   const showTrainingNotice = isDemoMode || data.data_mode === "combined_training";
   const scorecardModeBadgeLabel = isDemoMode
-    ? "تاريخ اصطناعي للعرض (SIM)"
+    ? "بيانات معاينة"
     : data.data_mode === "combined_training"
-      ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)"
+      ? "سجل مشترك"
       : "بيانات حية متصلة";
 
   return (
@@ -188,26 +188,14 @@ export function PartnerScorecardPanel({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="m-0">
-            <strong>
-              {isDemoMode
-                ? "تنبيه بيانات عرض اصطناعية (وضع /demo):"
-                : "سجل مشترك بفصل زمني غير متداخل (أرشيف SIM + حي):"}
-            </strong>{" "}
-            {isDemoMode ? (
-              <>
-                تعتمد مؤشرات المقارنة أعلاه على بيانات عرض اصطناعية لا تمثل مبيعات أو تحويلات مالية فعلية. جدول{" "}
-                <strong>عمر المستحقات غير المسوّاة</strong> أدناه يعتمد حصريًا على الطلبات الفعلية ودفتر التسويات ويستبعد تمامًا سجل{" "}
-                <code>SIM</code>.
-              </>
-            ) : (
-              <>
-                تعتمد مؤشرات المقارنة التجارية أعلاه بتوقيت اليمن الأرشيف التاريخي الاصطناعي (SIM) خلال فترته الثابتة (
-                <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
-                ) وتضيف المبيعات الحية المتصلة خارجه فقط دون تداخل، ولا تمثل بيانات الأرشيف مبيعات أو تحويلات مالية فعلية. أما جدول{" "}
-                <strong>عمر المستحقات غير المسوّاة</strong> أدناه فيعتمد حصريًا على الطلبات الفعلية ودفتر التسويات ويستبعد تمامًا سجل{" "}
-                <code>SIM</code>.
-              </>
-            )}
+            {isDemoMode
+              ? "معاينة: مؤشرات المقارنة من بيانات عرض تاريخية؛ أما عمر المستحقات فيعتمد على الطلبات الفعلية فقط."
+              : (
+                <>
+                  سجل مشترك: السجل التاريخي (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
+                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) ومبيعات حية دون تداخل بتوقيت اليمن؛ عمر المستحقات من الطلبات الفعلية فقط.
+                </>
+              )}
           </p>
         </div>
       ) : null}

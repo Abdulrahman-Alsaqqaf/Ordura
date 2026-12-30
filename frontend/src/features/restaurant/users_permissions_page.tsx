@@ -115,7 +115,7 @@ export function UsersPermissionsPage() {
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
             إدارة أدوار الكاشير ومشرفي الفروع والمدراء مع مفاتيح التبديل الفورية (Toggle Permissions)
-            المفروضة مباشرة في الخادم وFORCE RLS.
+            المحمية تلقائيًا على مستوى النظام وعزل بيانات المطعم.
           </p>
         </div>
         <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>

@@ -422,7 +422,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
 
     await user.click(await screen.findByRole("tab", { name: "فترات العمل والقنوات" }));
     expect(await screen.findByTestId("daypart-demo-disclaimer")).toHaveTextContent(
-      "تلخيص بيانات عرض اصطناعية",
+      "معاينة: الأرقام مبنية على بيانات عرض تاريخية",
     );
     expect(screen.getByTestId("daypart-forecast-panel")).toHaveTextContent("توقيت اليمن");
     expect(screen.getByTestId("daypart-forecast-panel")).not.toHaveTextContent("Asia/Aden");
@@ -636,7 +636,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(notice).toHaveTextContent("2026-07-02");
     expect(notice).toHaveTextContent("2026-12-28");
     expect(notice).toHaveTextContent("توقيت اليمن");
-    expect(notice).toHaveTextContent("لا يمثل مبيعات فعلية");
+    expect(notice).toHaveTextContent("بفصل زمني غير متداخل");
     expect(notice).not.toHaveTextContent("تتقدم المبيعات الحية");
     expect(notice).not.toHaveTextContent("الأيام المتقاطعة");
     expect(notice).not.toHaveTextContent("Asia/Aden");
@@ -647,7 +647,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(daypartDisclaimer).toHaveTextContent("2026-07-02");
     expect(daypartDisclaimer).toHaveTextContent("2026-12-28");
     expect(daypartDisclaimer).toHaveTextContent("توقيت اليمن");
-    expect(daypartDisclaimer).toHaveTextContent("لا يمثل مبيعات فعلية");
+    expect(daypartDisclaimer).toHaveTextContent("بفصل زمني غير متداخل");
     expect(daypartDisclaimer).not.toHaveTextContent("Asia/Aden");
 
     // Scorecard tab discloses exact non-overlapping temporal partition & aging separation
@@ -656,7 +656,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     expect(scorecardNotice).toHaveTextContent("2026-07-02");
     expect(scorecardNotice).toHaveTextContent("2026-12-28");
     expect(scorecardNotice).toHaveTextContent("توقيت اليمن");
-    expect(scorecardNotice).toHaveTextContent("عمر المستحقات غير المسوّاة");
+    expect(scorecardNotice).toHaveTextContent("عمر المستحقات من الطلبات الفعلية فقط");
     expect(scorecardNotice).not.toHaveTextContent("Asia/Aden");
   });
 
@@ -831,9 +831,8 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       "اختيار المصدر: سجل مشترك",
     );
     const scopeFailNotice = screen.getByTestId("combined-reconciliation-notice");
-    expect(scopeFailNotice).toHaveTextContent("لا يضمّن الخادم الأرشيف التاريخي الاصطناعي");
-    expect(scopeFailNotice).toHaveTextContent("أهلية ربط الفرع والشركاء");
-    expect(scopeFailNotice).toHaveTextContent("وإلا تقتصر الاستجابة على المبيعات الحية المتصلة فقط");
+    expect(scopeFailNotice).toHaveTextContent("عند الأهلية");
+    expect(scopeFailNotice).toHaveTextContent("بفصل زمني غير متداخل");
     expect(screen.getByTestId("item-insights-orders-summary")).not.toHaveTextContent("أرشيف SIM");
     u1.unmount();
 
@@ -862,8 +861,8 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       "بيانات حية متصلة",
     );
     const noOverlapNotice = screen.getByTestId("combined-reconciliation-notice");
-    expect(noOverlapNotice).toHaveTextContent("لا تتقاطع مع فترة الأرشيف التاريخي الاصطناعي");
-    expect(noOverlapNotice).toHaveTextContent("لا يتضمن هذا التقرير أي بيانات SIM");
+    expect(noOverlapNotice).toHaveTextContent("خارج نطاق السجل التاريخي");
+    expect(noOverlapNotice).toHaveTextContent("من المبيعات الحية فقط");
     expect(noOverlapNotice).toHaveTextContent("توقيت اليمن");
     expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
       "14 طلبًا مسلّمًا للمندوب بأصناف نشطة مرتبطة بالكتالوج.",

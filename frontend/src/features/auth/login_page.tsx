@@ -286,11 +286,6 @@ export function LoginPage() {
               {!isSubmitting && <ArrowLeft aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />}
             </Button>
           </form>
-          {import.meta.env.PROD && env.dataMode === "live" && (
-            <a className="mt-5 block text-center text-sm underline underline-offset-4" href="/demo/">
-              استكشف بيانات ٧ مطاعم في نسخة العرض المنفصلة
-            </a>
-          )}
         </main>
 
       </div>

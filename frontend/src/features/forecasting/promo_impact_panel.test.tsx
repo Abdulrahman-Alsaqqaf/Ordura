@@ -59,6 +59,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
       /زيادة مقدرة وليست أثرًا سببيًا مؤكدًا/,
     );
     expect(screen.getByText(/لم تُجمّد اللقطة بعد/)).toBeInTheDocument();
+    expect(screen.getByText(/لم تُحفظ قراءة ما قبل العرض بعد للمقارنة/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /تجميد لقطة خط الأساس قبل العرض/ }));
 
@@ -121,7 +122,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders isolated error state mentioning Migration 017 on API failure", async () => {
+  it("renders isolated error state without exposing Migration 017 on API failure", async () => {
     const client = make_client("RESTAURANT_ADMIN");
     vi.spyOn(client, "list_promotions").mockResolvedValue([
       {
@@ -156,6 +157,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
     await waitFor(() => {
       expect(screen.getByText(/تعذّر تحميل قياس أثر العرض/)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Migration 017/)).toBeInTheDocument();
+    expect(screen.getByText(/تعذّر تحميل بيانات أثر العروض حاليًا/)).toBeInTheDocument();
+    expect(screen.queryByText(/Migration 017/)).not.toBeInTheDocument();
   });
 });

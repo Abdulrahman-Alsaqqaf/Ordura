@@ -192,6 +192,7 @@ Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived 
 
 - **Security Controls:** Requires allowed `Origin` (`403`), matching `ordura_csrf_token` cookie and `X-CSRF-Token` header (`403`), and valid `ordura_refresh_token` cookie (`403` if absent; `401` if malformed/invalid/expired/reused/revoked — zero `500` on malformed UUIDs).
 - **Atomic Rotation & Reuse Detection:** Consumes the current refresh token once, revokes the entire session family durably before returning generic `401` on reuse detection, and preserves `PLATFORM_SUPER_ADMIN` (`tenant_id = null`) pre-tenant-context rotation.
+- **Replay Window:** For `AUTH_REFRESH_REPLAY_WINDOW_SECONDS` (default `15`, `0` disables) after a rotation, the same browser (same client IP, User-Agent, and CSRF token) that resends the just-consumed token receives the same successor cookie. This keeps the session alive when a reload aborts the response or several tabs refresh together. Any other reuse revokes the family as above. The window lives in process memory, stores nothing in the database, and closes on logout, revocation, or an account change.
 
 ### 3.3 `POST /api/v1/auth/logout`
 

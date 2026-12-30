@@ -6,6 +6,7 @@ import {
   create_network_api_error,
   is_abort_error,
   is_api_error,
+  is_temporary_api_error,
 } from "./api_error";
 import type {
   CurrentUserResponse,
@@ -15,6 +16,7 @@ import type {
 } from "./api_types";
 import { CSRF_HEADER_NAME, read_csrf_cookie } from "./csrf";
 import { type QueryParamValue, serialize_query_params } from "./query_serializer";
+import { run_exclusive_refresh } from "./refresh_lock";
 import { create_memory_token_store, type MemoryTokenStore } from "./token_store";
 
 export const AUTH_LOGIN_PATH = "/api/v1/auth/login";
@@ -51,6 +53,8 @@ export interface HttpClientConfig {
   readonly fetchImpl?: typeof fetch;
   readonly readCsrfCookie?: () => string | null;
   readonly onSessionInvalidated?: () => void;
+  /** Runs one refresh at a time across browser tabs. */
+  readonly runExclusiveRefresh?: typeof run_exclusive_refresh;
 }
 
 /**
@@ -172,6 +176,15 @@ function assert_nonempty_access_token(
   return token;
 }
 
+function create_missing_csrf_error(): ApiError {
+  return new ApiError({
+    status: 401,
+    code: "UNAUTHORIZED",
+    endpoint: AUTH_REFRESH_PATH,
+    detail: "Missing ordura_csrf_token cookie; cannot refresh session.",
+  });
+}
+
 export interface LoginResult {
   readonly token: TokenResponse;
   readonly user: CurrentUserResponse;
@@ -183,6 +196,7 @@ export class HttpClient {
   private readonly fetchImpl: typeof fetch;
   private readonly readCsrfCookie: () => string | null;
   private readonly onSessionInvalidated?: () => void;
+  private readonly runExclusiveRefresh: typeof run_exclusive_refresh;
   private inFlightRefreshPromise: Promise<TokenResponse> | null = null;
   private sessionEpoch = 0;
 
@@ -192,6 +206,7 @@ export class HttpClient {
     this.fetchImpl = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.readCsrfCookie = config.readCsrfCookie ?? (() => read_csrf_cookie());
     this.onSessionInvalidated = config.onSessionInvalidated;
+    this.runExclusiveRefresh = config.runExclusiveRefresh ?? run_exclusive_refresh;
   }
 
   get_access_token(): string | null {
@@ -325,23 +340,24 @@ export class HttpClient {
     // or consuming Backend IP refresh rate-limit quota when ordura_csrf_token is absent.
     if (!this.readCsrfCookie()) {
       this.invalidate_local_session();
-      throw new ApiError({
-        status: 401,
-        code: "UNAUTHORIZED",
-        endpoint: AUTH_REFRESH_PATH,
-        detail: "Missing ordura_csrf_token cookie; cannot refresh session.",
-      });
+      throw create_missing_csrf_error();
     }
 
     const epochAtStart = this.sessionEpoch;
     let refreshPromise: Promise<TokenResponse> | null = null;
     refreshPromise = (async (): Promise<TokenResponse> => {
       try {
-        const token = await this.execute_request<TokenResponse>(AUTH_REFRESH_PATH, {
-          method: "POST",
-          attachBearer: false,
-          includeCsrf: true,
-          skipAuthRefresh: true,
+        const token = await this.runExclusiveRefresh(() => {
+          // Another tab may have signed out while this one waited for its turn.
+          if (!this.readCsrfCookie()) {
+            throw create_missing_csrf_error();
+          }
+          return this.execute_request<TokenResponse>(AUTH_REFRESH_PATH, {
+            method: "POST",
+            attachBearer: false,
+            includeCsrf: true,
+            skipAuthRefresh: true,
+          });
         });
 
         const accessToken = assert_nonempty_access_token(token, AUTH_REFRESH_PATH);
@@ -359,7 +375,8 @@ export class HttpClient {
         this.tokenStore.set_token(accessToken);
         return token;
       } catch (error) {
-        if (this.sessionEpoch === epochAtStart) {
+        // A busy, starting, or unreachable server says nothing about the session: keep it.
+        if (this.sessionEpoch === epochAtStart && !is_temporary_api_error(error)) {
           this.invalidate_local_session();
         }
         throw error;
@@ -374,6 +391,7 @@ export class HttpClient {
     return refreshPromise;
   }
 
+  /** Resolves to `null` when signed out, and rejects when the server cannot answer for now. */
   async bootstrap_session(): Promise<CurrentUserResponse | null> {
     // Contract §5.2.ب: when ordura_csrf_token cookie is absent, return unauthenticated
     // immediately without calling /auth/refresh or /auth/me.
@@ -384,7 +402,9 @@ export class HttpClient {
 
     const epochAtStart = this.sessionEpoch;
     try {
-      await this.refresh_session();
+      if (!this.tokenStore.has_token()) {
+        await this.refresh_session();
+      }
       if (this.sessionEpoch !== epochAtStart) {
         return null;
       }
@@ -397,8 +417,11 @@ export class HttpClient {
         return null;
       }
       return user;
-    } catch {
+    } catch (error) {
       if (this.sessionEpoch === epochAtStart) {
+        if (is_temporary_api_error(error)) {
+          throw error;
+        }
         this.invalidate_local_session();
       }
       return null;

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { OrduraApiClient } from "@/api/api_client";
+import { create_network_api_error } from "@/api/api_error";
 import type { CurrentUserResponse, TokenResponse } from "@/api/api_types";
 import { LiveApiClient } from "@/api/live_api_client";
 import { use_api_client } from "@/app/api_client_context";
@@ -549,6 +550,54 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
       expect(router.state.location.pathname).toBe("/orders");
       expect(screen.getByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
     });
+  });
+
+  it("stays on the page and reconnects when the server is unreachable during Session Bootstrap", async () => {
+    const mockClient = new MockApiClient();
+    const bootstrap = vi
+      .spyOn(mockClient, "bootstrap_session")
+      .mockRejectedValueOnce(create_network_api_error("/api/v1/auth/refresh"))
+      .mockResolvedValueOnce({
+        id: MOCK_IDS.userAlphaAdmin,
+        email: "dev.admin@ordura.example",
+        full_name: "طارق باوزير",
+        role: "RESTAURANT_ADMIN",
+        tenant_id: MOCK_IDS.tenantAlpha,
+        tenant_name: "Synthetic Restaurant Alpha",
+        is_active: true,
+        assigned_branch_ids: [],
+      });
+    const { router } = render_f1_app({
+      initialEntries: ["/orders"],
+      dataMode: "mock",
+      apiClient: mockClient,
+    });
+
+    expect(await screen.findByText(/تعذر الاتصال بالخادم/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/orders");
+
+    await userEvent.click(screen.getByRole("button", { name: "إعادة المحاولة الآن" }));
+    expect(await screen.findByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
+    expect(bootstrap).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries Session Bootstrap by itself after a temporary failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const mockClient = new MockApiClient();
+      const bootstrap = vi
+        .spyOn(mockClient, "bootstrap_session")
+        .mockRejectedValueOnce(create_network_api_error("/api/v1/auth/refresh"))
+        .mockResolvedValueOnce(null);
+      const { router } = render_f1_app({ initialEntries: ["/orders"], apiClient: mockClient });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(bootstrap).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(bootstrap).toHaveBeenCalledTimes(2);
+      expect(router.state.location.pathname).toBe("/login");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("opens and closes responsive mobile navigation drawer with dialog semantics, focus management, and Escape dismissal (MIN-4)", async () => {

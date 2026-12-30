@@ -67,6 +67,7 @@ from backend.app.core.rate_limit import (
     sanitize_ip_address,
     sanitize_user_agent,
 )
+from backend.app.core.refresh_replay import RefreshReplayWindow, get_refresh_replay_window
 from backend.app.core.rls import (
     APP_ROLE_NAME,
     SETTING_PLATFORM_ADMIN,
@@ -1247,7 +1248,10 @@ async def test_slice2_d_refresh_rotation_replay_revocation_concurrency_cookie_an
         db_sessions.append(sess)
         yield sess
 
-    prod_cfg = _make_valid_prod_settings(CORS_ORIGINS=["https://app.ordura.example"])
+    # Window 0 checks the database rule itself; test_auth_refresh_replay_window.py covers the window.
+    prod_cfg = _make_valid_prod_settings(
+        CORS_ORIGINS=["https://app.ordura.example"], AUTH_REFRESH_REPLAY_WINDOW_SECONDS=0
+    )
     prod_app = create_application(prod_cfg)
     prod_app.dependency_overrides[get_db] = _fake_get_db
     prod_app.dependency_overrides[get_auth_session_service] = lambda: session_svc
@@ -2531,6 +2535,8 @@ async def test_live_slice2_platform_super_admin_and_tenant_rotation_reuse_logout
     require_test_app_database_url()
     alembic_url = require_test_alembic_database_url()
     auth_rate_limiter.reset()
+    # An empty window checks the database rule itself (replays always revoke the family).
+    app.dependency_overrides[get_refresh_replay_window] = lambda: RefreshReplayWindow(max_entries=0)
 
     tag = uuid.uuid4().hex[:8]
     tid_a = uuid.uuid4()
@@ -2922,4 +2928,5 @@ async def test_live_slice2_platform_super_admin_and_tenant_rotation_reuse_logout
                 assert r_bad.status_code == 401
                 assert r_bad.json() == {"detail": "Invalid email or password"}
     finally:
+        app.dependency_overrides.pop(get_refresh_replay_window, None)
         await _cleanup_slice2_auth_families_scoped(alembic_url, created_families)

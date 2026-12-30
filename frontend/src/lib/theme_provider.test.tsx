@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
@@ -149,16 +149,11 @@ describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () =>
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
     expect(document.documentElement.style.colorScheme).toBe("light");
 
-    const toggleGroup = screen.getByRole("group", { name: /اختيار مظهر الواجهة/i });
-    const lightBtn = within(toggleGroup).getByRole("button", { name: /المظهر الفاتح/i });
-    const darkBtn = within(toggleGroup).getByRole("button", { name: /المظهر الداكن/i });
-    const systemBtn = within(toggleGroup).getByRole("button", { name: /تلقائي حسب النظام/i });
+    const toggleBtn = screen.getByRole("button", { name: /التبديل إلى الوضع الداكن/i });
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
 
-    expect(lightBtn).toHaveAttribute("aria-pressed", "true");
-    expect(darkBtn).toHaveAttribute("aria-pressed", "false");
-
-    // Switch to Dark -> persisted and reflected on <html> and <meta name="theme-color">
-    await user.click(darkBtn);
+    // Single click switches to Dark -> persisted and reflected on <html> and <meta name="theme-color">
+    await user.click(toggleBtn);
     expect(screen.getByTestId("theme-mode")).toHaveTextContent("dark");
     expect(screen.getByTestId("resolved-theme")).toHaveTextContent("dark");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
@@ -166,13 +161,15 @@ describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () =>
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(themeColorMeta.getAttribute("content")).toBe("#0B2E3B");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
-    expect(darkBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Switch to System -> tracks OS prefersDark=true
-    await user.click(systemBtn);
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
-    expect(screen.getByTestId("resolved-theme")).toHaveTextContent("dark");
-    expect(systemBtn).toHaveAttribute("aria-pressed", "true");
+    const lightToggleBtn = screen.getByRole("button", { name: /التبديل إلى الوضع الفاتح/i });
+    expect(lightToggleBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Clicking again switches cleanly back to Light
+    await user.click(lightToggleBtn);
+    expect(screen.getByTestId("theme-mode")).toHaveTextContent("light");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
   });
 
   it("restores saved preference on mount, responds live to OS changes ONLY in system mode, and fails safe on invalid/blocked storage", async () => {
@@ -196,7 +193,7 @@ describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () =>
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
 
     // Switching explicitly to "light" stops OS changes from flipping theme
-    await user.click(screen.getByRole("button", { name: /المظهر الفاتح/i }));
+    await user.click(screen.getByRole("button", { name: /التبديل إلى الوضع الفاتح/i }));
     act(() => {
       mediaCtrl.setMatches(false);
       mediaCtrl.setMatches(true);
@@ -228,7 +225,7 @@ describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () =>
       </ThemeProvider>,
     );
     expect(screen.getByTestId("theme-mode")).toHaveTextContent("light");
-    await user.click(screen.getByRole("button", { name: /المظهر الداكن/i }));
+    await user.click(screen.getByRole("button", { name: /التبديل إلى الوضع الداكن/i }));
     expect(screen.getByTestId("resolved-theme")).toHaveTextContent("dark");
   });
 

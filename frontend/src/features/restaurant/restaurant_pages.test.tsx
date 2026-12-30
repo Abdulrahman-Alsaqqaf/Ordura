@@ -76,7 +76,7 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     render_restaurant("/dashboard");
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /لوحة التشغيل/i }),
+      await screen.findByRole("heading", { level: 1, name: /^نظرة عامة$/ }),
     ).toBeInTheDocument();
 
     expect(await screen.findByRole("region", { name: "حركة الطلبات" })).toBeInTheDocument();

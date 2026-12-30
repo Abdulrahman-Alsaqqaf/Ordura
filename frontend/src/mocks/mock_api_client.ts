@@ -963,7 +963,18 @@ export class MockApiClient implements OrduraApiClient {
       .filter((entry) => (query.branch_id ? entry.detail.branch_id === query.branch_id : true))
       .map((entry) => entry.detail);
 
-    const todayLocal = toYemenLocalDate(new Date().toISOString());
+    let anchorLocal = toYemenLocalDate(new Date().toISOString());
+    if (matching.length > 0) {
+      let latestOrderLocal = "";
+      for (const order of matching) {
+        const d = toYemenLocalDate(order.placed_at);
+        if (d > latestOrderLocal) latestOrderLocal = d;
+      }
+      if (latestOrderLocal && latestOrderLocal < anchorLocal) {
+        anchorLocal = latestOrderLocal;
+      }
+    }
+    const todayLocal = anchorLocal;
     const todayMs = Date.parse(`${todayLocal}T00:00:00Z`);
     const periodStartIso = new Date(todayMs - (days - 1) * 86_400_000).toISOString().slice(0, 10);
 

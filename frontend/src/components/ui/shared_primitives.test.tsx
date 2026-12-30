@@ -295,9 +295,11 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     );
     expect(aside).toHaveAttribute("data-collapsed", "false");
 
-    // Header cleanly shows restaurant name without redundant breadcrumb clutter
+    // Header shows concise page breadcrumb without duplicating restaurant name when sidebar is open
     const header = screen.getAllByRole("banner")[0]!;
-    expect(within(header).getByText(/مطعم/)).toBeInTheDocument();
+    const breadcrumbNav = within(header).getByRole("navigation", { name: "مسار الصفحة" });
+    expect(within(breadcrumbNav).getByText("القائمة والأسعار")).toBeInTheDocument();
+    expect(within(breadcrumbNav).getByText("ربط الشركاء")).toBeInTheDocument();
 
     // Collapse desktop rail -> persists in localStorage
     const collapseBtn = screen.getByRole("button", { name: "طي القائمة الجانبية" });

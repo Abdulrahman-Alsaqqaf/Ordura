@@ -159,17 +159,12 @@ export function RestaurantDashboardPage() {
   })).filter((entry) => entry.count > 0);
 
   return (
-    <div className="space-y-6">
-      {/* Clean Filter Bar */}
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-0.5">
-          <h1 className="m-0 text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
-            لوحة التشغيل
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)] sm:text-sm">
-            مؤشرات موحّدة لكامل الطلبات وقنوات التوصيل بتوقيت اليمن.
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Single-Row Compact Header & Filters */}
+      <header className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+        <h1 className="m-0 text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+          نظرة عامة
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {branches.length > 0 ? (
@@ -295,7 +290,7 @@ export function RestaurantDashboardPage() {
             </p>
           )}
           <p className="m-0 mt-1.5 text-xs text-[var(--color-text-muted)]">
-            كامل الطلبات ضمن نطاق صلاحياتك
+            جميع طلبات المطعم
           </p>
         </div>
 
@@ -323,7 +318,7 @@ export function RestaurantDashboardPage() {
             </p>
           )}
           <p className="m-0 mt-1.5 text-xs text-[var(--color-text-muted)]">
-            قيد المتابعة قبل التسليم أو الإلغاء
+            قيد التحضير أو بانتظار الموصل
           </p>
         </div>
 
@@ -390,7 +385,9 @@ export function RestaurantDashboardPage() {
           )}
           <p className="m-0 mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--color-text-brand)]">
             {pendingDecisionsCount > 0
-              ? `${pendingDecisionsCount} توصية قرار`
+              ? pendingDecisionsCount === 1
+                ? "توصية مفتوحة"
+                : `${pendingDecisionsCount} تنبيهات مفتوحة`
               : syncIssueCount > 0
                 ? `${syncIssueCount} تنبيه مزامنة`
                 : "الحالة مستقرة"}

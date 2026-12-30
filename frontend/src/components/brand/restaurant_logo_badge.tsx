@@ -22,14 +22,16 @@ function extract_monogram(name?: string | null): string {
   if (!cleaned) {
     return "";
   }
-  // Skip common Arabic prefix word "مطعم" / "مطاعم" when deriving a distinctive initial
+  // Skip common Arabic prefix words "مطعم" / "مطاعم" and definite article "الـ"
   const words = cleaned.split(/\s+/).filter(Boolean);
   const meaningful =
     words.length > 1 && (words[0] === "مطعم" || words[0] === "مطاعم")
       ? words.slice(1)
       : words;
   const first = meaningful[0] ?? words[0] ?? "";
-  return first.slice(0, 1);
+  const withoutAl =
+    first.length > 2 && first.startsWith("ال") ? first.slice(2) : first;
+  return withoutAl.slice(0, 1);
 }
 
 /**

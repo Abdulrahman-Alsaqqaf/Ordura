@@ -106,6 +106,29 @@ function write_sidebar_collapsed(collapsed: boolean): void {
   }
 }
 
+function resolve_header_breadcrumb(pathname: string): {
+  readonly group?: string;
+  readonly page: string;
+} {
+  if (pathname === "/dashboard") return { group: "التشغيل اليومي", page: "نظرة عامة" };
+  if (pathname === "/actions") return { group: "التشغيل اليومي", page: "مركز القرار" };
+  if (pathname === "/orders") return { group: "التشغيل اليومي", page: "الطلبات" };
+  if (pathname.startsWith("/orders/")) return { group: "الطلبات", page: "تفاصيل الطلب" };
+  if (pathname === "/catalog/items") return { group: "القائمة والأسعار", page: "الأصناف" };
+  if (pathname.startsWith("/catalog/items/")) return { group: "الأصناف", page: "تفاصيل الصنف" };
+  if (pathname === "/catalog/pricing") return { group: "القائمة والأسعار", page: "الأسعار والهوامش" };
+  if (pathname === "/catalog/promotions") return { group: "القائمة والأسعار", page: "العروض" };
+  if (pathname === "/catalog/sync") return { group: "القائمة والأسعار", page: "حالة المزامنة" };
+  if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الشركاء" };
+  if (pathname === "/forecasting" || pathname === "/analytics") {
+    return { group: "التحليلات", page: "التوقعات والأداء" };
+  }
+  if (pathname === "/branches") return { group: "المالية والإدارة", page: "الفروع" };
+  if (pathname === "/integrations") return { group: "المالية والإدارة", page: "تطبيقات التوصيل" };
+  if (pathname === "/settings/users") return { group: "المالية والإدارة", page: "المستخدمون" };
+  return { page: "نظرة عامة" };
+}
+
 function is_item_route_active(pathname: string, itemTo: string): boolean {
   if (itemTo === "/catalog/sync") {
     return pathname === "/catalog/sync" || pathname === "/catalog/mappings";
@@ -242,6 +265,8 @@ export function AppShell() {
       : "لا توجد فروع مسندة حالياً"
     : null;
 
+  const crumb = useMemo(() => resolve_header_breadcrumb(location.pathname), [location.pathname]);
+
   const bellTarget = syncIssueCount > 0 ? "/catalog/sync" : "/actions";
   const bellLabel =
     syncIssueCount > 0
@@ -255,11 +280,11 @@ export function AppShell() {
     items: readonly ShellNavItem[],
     isCompactRail: boolean,
   ) => (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       {isCompactRail ? (
-        <div role="separator" className="mx-2 my-2 h-px bg-[var(--color-border-subtle)]" />
+        <div role="separator" className="mx-2 my-1.5 h-px bg-[var(--color-border-subtle)]" />
       ) : (
-        <p className="m-0 px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)]">
+        <p className="m-0 px-2.5 pb-0.5 text-[11px] font-semibold tracking-wide text-[var(--color-text-muted)]">
           {titleAr}
         </p>
       )}
@@ -274,10 +299,10 @@ export function AppShell() {
             aria-label={isCompactRail ? item.labelAr : undefined}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-sm font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
+              "group relative flex items-center rounded-[var(--primitive-radius-lg)] text-[13px] font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-sidebar)]",
               isCompactRail
                 ? "mx-auto h-9 w-9 justify-center"
-                : "min-h-9 pointer-coarse:min-h-11 justify-between gap-2 px-2.5 py-1.5",
+                : "min-h-8 pointer-coarse:min-h-10 justify-between gap-2 px-2.5 py-1.5",
               active
                 ? "bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)] font-semibold"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]",
@@ -351,9 +376,18 @@ export function AppShell() {
                   <p className="m-0 truncate text-sm font-bold text-[var(--color-text-primary)]">
                     {user?.tenant_name ?? env.appTitle}
                   </p>
-                  <p className="ltr-isolate m-0 truncate font-sans text-[11px] font-medium tracking-wider text-[var(--color-text-muted)]">
-                    {env.appTitle}
-                  </p>
+                  {currentBranchLabel ? (
+                    <p
+                      className={cn(
+                        "m-0 truncate text-[11px] font-medium",
+                        isSupervisor && assignedBranchCount === 0
+                          ? "text-[var(--color-status-warning-fg)]"
+                          : "text-[var(--color-text-muted)]",
+                      )}
+                    >
+                      {currentBranchLabel}
+                    </p>
+                  ) : null}
                 </div>
               </>
             )}
@@ -385,12 +419,12 @@ export function AppShell() {
           ) : null}
         </div>
 
-        {/* 4 Clean Business Groups (Open & Compact) */}
+        {/* 4 Clean Business Groups (Compact vertical rhythm — zero scrollbar on 768px–900px laptops) */}
         <nav
           aria-label={isMobileDrawer ? "التنقل الرئيسي للجوال" : "التنقل الرئيسي"}
           className={cn(
-            "flex-1 py-4",
-            isCompactRail ? "space-y-2 overflow-visible px-2" : "space-y-5 overflow-y-auto px-3",
+            "flex-1 py-2.5",
+            isCompactRail ? "space-y-1.5 overflow-visible px-2" : "space-y-3 overflow-y-auto px-2.5",
           )}
         >
           {user?.role === "CASHIER" ? (
@@ -413,8 +447,8 @@ export function AppShell() {
 
         {/* Subtle Brand Footer inside Sidebar */}
         {!isCompactRail ? (
-          <div className="shrink-0 border-t border-[var(--color-border-subtle)] px-4 py-3">
-            <div className="flex items-center gap-2 opacity-75">
+          <div className="shrink-0 border-t border-[var(--color-border-subtle)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 opacity-80">
               <OrduraLogo variant="app-mark" size="sm" product="restaurant" decorative />
               <span className="ltr-isolate font-sans text-xs font-semibold tracking-wider text-[var(--color-text-muted)]">
                 ORDURA
@@ -500,21 +534,32 @@ export function AppShell() {
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
 
-              <RestaurantLogoBadge name={user?.tenant_name} size="sm" className="hidden sm:inline-flex" />
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">
-                  {user?.tenant_name ?? env.appTitle}
-                </span>
-                {currentBranchLabel ? (
-                  <Badge
-                    variant={isSupervisor && assignedBranchCount === 0 ? "warning" : "neutral"}
-                    dot={isSupervisor && assignedBranchCount === 0}
-                    className="hidden sm:inline-flex"
-                  >
-                    {currentBranchLabel}
-                  </Badge>
-                ) : null}
-              </div>
+              {sidebarCollapsed ? (
+                <div className="hidden lg:flex lg:min-w-0 lg:items-center lg:gap-2">
+                  <RestaurantLogoBadge name={user?.tenant_name} size="sm" />
+                  <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">
+                    {user?.tenant_name ?? env.appTitle}
+                  </span>
+                </div>
+              ) : (
+                <nav
+                  aria-label="مسار الصفحة"
+                  className="hidden min-w-0 items-center gap-1.5 text-xs lg:flex"
+                >
+                  {crumb.group ? (
+                    <>
+                      <span className="truncate text-[var(--color-text-muted)]">{crumb.group}</span>
+                      <span aria-hidden="true" className="text-[var(--color-text-muted)]">/</span>
+                    </>
+                  ) : null}
+                  <span className="truncate font-semibold text-[var(--color-text-primary)]">
+                    {crumb.page}
+                  </span>
+                </nav>
+              )}
+              <span className="truncate text-sm font-bold text-[var(--color-text-primary)] lg:hidden">
+                {crumb.page}
+              </span>
             </div>
 
             {/* End Side: Theme Toggle + Calm Alerts Bell + Account Menu */}

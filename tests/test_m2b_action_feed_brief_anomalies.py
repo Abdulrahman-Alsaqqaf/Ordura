@@ -569,3 +569,322 @@ def test_postgresql_compile_zero_sa_deprecation_warnings_and_ast_column_parity()
             cls = model_map.get(node.value.id)
             if cls is not None:
                 assert hasattr(cls, node.attr), f"Missing ORM attr {node.value.id}.{node.attr}"
+
+
+@pytest.mark.asyncio
+async def test_get_action_feed_real_dtos_daypart_mapping_health_and_iso_freshness() -> None:
+    """
+    Regression test for PR #52 production 500 on `GET /api/v1/actions/feed`:
+    - `DaypartForecastWindowDTO` uses `horizon_forecast_total` (NOT `forecast_daily_avg`).
+    - `DaypartTopItemDTO` uses `name` & forecast totals (NOT `canonical_name_ar` / `avg_daily_qty`).
+    - `BranchPartnerMappingHealthDTO` uses `unmapped_items_count` (NOT `unmapped_active_items_count`).
+    - `daypart_report.data_freshness_at` ISO string parses cleanly to UTC `datetime`.
+    """
+    from backend.app.schemas.insights import (
+        BranchDaypartInsightsResponse,
+        BranchPartnerMappingHealthDTO,
+        CatalogMappingHealthResponse,
+        ChannelComparisonSectionDTO,
+        DaypartForecastWindowDTO,
+        DaypartTopItemDTO,
+    )
+    from backend.app.schemas.unit_economics import (
+        UnitEconomicsOverviewResponse,
+        UnitEconomicsSummaryDTO,
+    )
+
+    tid = uuid.UUID("1d52a8c4-babb-4448-9b08-e3809e6d7d3b")
+    bid = uuid.UUID("17a07cc0-2bf1-4758-bf68-e5912b2a8958")
+    integ_id = uuid.uuid4()
+    now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+    principal = _make_principal(role="RESTAURANT_ADMIN", tenant_id=tid)
+    branch = SimpleNamespace(id=bid, tenant_id=tid, code="SANAA-01", name="سعوان", is_active=True)
+
+    daypart_resp = BranchDaypartInsightsResponse(
+        branch_id=bid,
+        branch_code="SANAA-01",
+        branch_name="سعوان",
+        window_start="2026-07-04",
+        window_end="2026-12-30",
+        history_days=180,
+        horizon_days=7,
+        data_mode="combined_training",
+        is_training_overlay=True,
+        total_eligible_orders=4215,
+        data_freshness_at="2026-12-28T20:00:00Z",
+        generated_at=now,
+        dayparts=[
+            DaypartForecastWindowDTO(
+                daypart_code="LUNCH",
+                label_ar="الغداء",
+                start_hour_local=12,
+                end_hour_local=16,
+                window_label_local="12:00–16:00",
+                status="OK",
+                model_name="SeasonalNaive(7)",
+                observed_orders_count=1200,
+                observed_order_share_pct=35.0,
+                active_days_count=150,
+                next_day_forecast=18.0,
+                seven_day_forecast_total=140.0,
+                horizon_forecast_total=140.0,
+                mae=2.1,
+                wape=0.12,
+                evaluated_points=28,
+                confidence_level="HIGH",
+                daily_forecast=[],
+                top_items=[
+                    DaypartTopItemDTO(
+                        sku="CHICKEN-BROAST",
+                        name="بروست دجاج",
+                        category="البروست",
+                        observed_quantity=900,
+                        active_days=140,
+                        status="OK",
+                        next_day_forecast=10.0,
+                        seven_day_forecast_total=70.0,
+                        horizon_forecast_total=70.0,
+                    )
+                ],
+            )
+        ],
+        channel_comparison=ChannelComparisonSectionDTO(
+            comparison_available=False,
+            total_eligible_orders=4215,
+            active_partners_count=2,
+            summary_insights_ar=[],
+            channels=[],
+        ),
+    )
+    ue_resp = UnitEconomicsOverviewResponse(
+        branch_id=bid,
+        as_of=now,
+        weak_margin_threshold_pct=Decimal("10.00"),
+        target_margin_pct=Decimal("15.00"),
+        summary=UnitEconomicsSummaryDTO(
+            total_pairs=0,
+            estimated_pairs=0,
+            unavailable_pairs=0,
+            negative_margin_count=0,
+            weak_margin_count=0,
+            healthy_count=0,
+        ),
+        partners=[],
+        commission_terms=[],
+        category_margin_defaults=[],
+        item_unit_economics=[],
+        contributions=[],
+        alerts=[],
+    )
+    mh_resp = CatalogMappingHealthResponse(
+        generated_at=now,
+        total_targeted_pairs=6,
+        total_mapped_pairs=4,
+        total_unmapped_pairs=2,
+        overall_unmapped_rate=0.3333,
+        channels=[
+            BranchPartnerMappingHealthDTO(
+                branch_id=bid,
+                branch_code="SANAA-01",
+                branch_name="سعوان",
+                partner_integration_id=integ_id,
+                partner_source_code="mock_partner_a",
+                partner_name="وصّلي",
+                external_store_ids=["sanaa-shaibani-golden-A"],
+                targeted_active_items_count=6,
+                mapped_items_count=4,
+                unmapped_items_count=2,
+                unmapped_rate=0.3333,
+                unmapped_items=[],
+            )
+        ],
+    )
+
+    stored_items: list[SimpleNamespace] = []
+
+    async def _fake_upsert(db, **kwargs):
+        row = SimpleNamespace(
+            id=uuid.uuid4(),
+            tenant_id=kwargs["tenant_id"],
+            branch_id=kwargs["branch_id"],
+            decision_type=kwargs["decision_type"],
+            source_type=kwargs["source_type"],
+            status="PENDING",
+            priority_score=kwargs["priority_score"],
+            title_ar=kwargs["title_ar"],
+            summary_ar=kwargs["summary_ar"],
+            target_entity_type=kwargs.get("target_entity_type"),
+            target_entity_id=kwargs.get("target_entity_id"),
+            integration_id=kwargs.get("integration_id"),
+            payload_json=kwargs.get("payload_json", {}),
+            dismiss_reason=None,
+            dismiss_note=None,
+            cooldown_days=None,
+            cooldown_until=None,
+            snoozed_until=None,
+            created_at=now,
+            updated_at=now,
+            last_acted_at=None,
+        )
+        stored_items.append(row)
+        return SimpleNamespace(item=row, outcome="CREATED")
+
+    class _FakeFeedDB:
+        async def scalars(self, stmt):
+            return SimpleNamespace(all=lambda: stored_items)
+
+        async def commit(self):
+            return None
+
+    dp_mock = SimpleNamespace(get_daypart_insights=AsyncMock(return_value=daypart_resp))
+    ue_mock = SimpleNamespace(get_overview=AsyncMock(return_value=ue_resp))
+    mh_mock = SimpleNamespace(get_mapping_health=AsyncMock(return_value=mh_resp))
+    promo_mock = SimpleNamespace(build_rules_first_promo_signals=AsyncMock(return_value=[]))
+    store_mock = SimpleNamespace(upsert_decision_item=AsyncMock(side_effect=_fake_upsert))
+
+    svc = ActionFeedService(
+        decision_store=store_mock,  # type: ignore[arg-type]
+        unit_economics=ue_mock,  # type: ignore[arg-type]
+        mapping_health=mh_mock,  # type: ignore[arg-type]
+        daypart_service=dp_mock,  # type: ignore[arg-type]
+        promo_intelligence=promo_mock,  # type: ignore[arg-type]
+    )
+
+    with (
+        patch.object(svc, "_assert_branch_access", new=AsyncMock(return_value=branch)),
+        patch.object(
+            svc,
+            "_collect_order_and_ops_signals",
+            new=AsyncMock(return_value=([], None, [], None)),
+        ),
+    ):
+        resp = await svc.get_action_feed(
+            _FakeFeedDB(),  # type: ignore[arg-type]
+            principal=principal,
+            branch_id=bid,
+            include_training=True,
+            now=now,
+        )
+
+    assert resp.data_mode == "combined_training"
+    assert resp.is_training_overlay is True
+    assert resp.data_freshness_at == datetime(2026, 12, 28, 20, 0, tzinfo=timezone.utc)
+    by_type = {it.decision_type: it for it in resp.items}
+    assert "PEAK_READINESS" in by_type
+    assert "بروست دجاج" in by_type["PEAK_READINESS"].summary_ar
+    assert "20" in by_type["PEAK_READINESS"].summary_ar
+    assert "MAPPING_GAP" in by_type
+    assert "(2)" in by_type["MAPPING_GAP"].title_ar
+    peak_line = next(ln for ln in resp.owner_daily_brief.lines if ln.key == "TODAY_PEAK")
+    assert peak_line.is_insufficient_data is False
+    assert "بروست دجاج" in peak_line.text_ar
+
+
+@pytest.mark.asyncio
+async def test_get_action_feed_gracefully_isolates_subsignal_failures() -> None:
+    """Any single failing non-critical sub-signal must degrade gracefully instead of returning 500."""
+    from backend.app.schemas.insights import (
+        BranchPartnerMappingHealthDTO,
+        CatalogMappingHealthResponse,
+    )
+    from backend.app.services.daypart_forecast_service import DaypartForecastCapacityError
+
+    tid = uuid.uuid4()
+    bid = uuid.uuid4()
+    integ_id = uuid.uuid4()
+    now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+    principal = _make_principal(role="RESTAURANT_ADMIN", tenant_id=tid)
+    branch = SimpleNamespace(id=bid, tenant_id=tid, code="B-1", name="فرع الاختبار", is_active=True)
+
+    mh_resp = CatalogMappingHealthResponse(
+        generated_at=now,
+        total_targeted_pairs=3,
+        total_mapped_pairs=2,
+        total_unmapped_pairs=1,
+        overall_unmapped_rate=0.3333,
+        channels=[
+            BranchPartnerMappingHealthDTO(
+                branch_id=bid,
+                branch_code="B-1",
+                branch_name="فرع الاختبار",
+                partner_integration_id=integ_id,
+                partner_source_code="mock_partner_a",
+                partner_name="وصّلي",
+                external_store_ids=["store-1"],
+                targeted_active_items_count=3,
+                mapped_items_count=2,
+                unmapped_items_count=1,
+                unmapped_rate=0.3333,
+                unmapped_items=[],
+            )
+        ],
+    )
+    stored_items: list[SimpleNamespace] = []
+
+    async def _fake_upsert(db, **kwargs):
+        row = SimpleNamespace(
+            id=uuid.uuid4(),
+            tenant_id=kwargs["tenant_id"],
+            branch_id=kwargs["branch_id"],
+            decision_type=kwargs["decision_type"],
+            source_type=kwargs["source_type"],
+            status="PENDING",
+            priority_score=kwargs["priority_score"],
+            title_ar=kwargs["title_ar"],
+            summary_ar=kwargs["summary_ar"],
+            target_entity_type=kwargs.get("target_entity_type"),
+            target_entity_id=kwargs.get("target_entity_id"),
+            integration_id=kwargs.get("integration_id"),
+            payload_json=kwargs.get("payload_json", {}),
+            dismiss_reason=None,
+            dismiss_note=None,
+            cooldown_days=None,
+            cooldown_until=None,
+            snoozed_until=None,
+            created_at=now,
+            updated_at=now,
+            last_acted_at=None,
+        )
+        stored_items.append(row)
+        return SimpleNamespace(item=row, outcome="CREATED")
+
+    class _FakeFeedDB:
+        async def scalars(self, stmt):
+            return SimpleNamespace(all=lambda: stored_items)
+
+        async def commit(self):
+            return None
+
+    svc = ActionFeedService(
+        decision_store=SimpleNamespace(upsert_decision_item=AsyncMock(side_effect=_fake_upsert)),  # type: ignore[arg-type]
+        unit_economics=SimpleNamespace(get_overview=AsyncMock(side_effect=RuntimeError("UE down"))),  # type: ignore[arg-type]
+        mapping_health=SimpleNamespace(get_mapping_health=AsyncMock(return_value=mh_resp)),  # type: ignore[arg-type]
+        daypart_service=SimpleNamespace(
+            get_daypart_insights=AsyncMock(side_effect=DaypartForecastCapacityError("over 12k"))
+        ),  # type: ignore[arg-type]
+        promo_intelligence=SimpleNamespace(
+            build_rules_first_promo_signals=AsyncMock(side_effect=RuntimeError("promo down"))
+        ),  # type: ignore[arg-type]
+    )
+
+    with (
+        patch.object(svc, "_assert_branch_access", new=AsyncMock(return_value=branch)),
+        patch.object(
+            svc,
+            "_collect_order_and_ops_signals",
+            new=AsyncMock(return_value=([], None, [], None)),
+        ),
+    ):
+        resp = await svc.get_action_feed(
+            _FakeFeedDB(),  # type: ignore[arg-type]
+            principal=principal,
+            branch_id=bid,
+            include_training=False,
+            now=now,
+        )
+
+    assert len(resp.items) == 1
+    assert resp.items[0].decision_type == "MAPPING_GAP"
+    assert len(resp.owner_daily_brief.lines) == 4
+    peak_line = next(ln for ln in resp.owner_daily_brief.lines if ln.key == "TODAY_PEAK")
+    assert peak_line.is_insufficient_data is True

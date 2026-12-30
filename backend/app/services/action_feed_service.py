@@ -21,8 +21,9 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+import logging
 import statistics
-from typing import Optional, Sequence
+from typing import Any, Awaitable, Callable, Optional, Sequence, TypeVar
 import uuid
 
 from sqlalchemy import func, or_, select
@@ -53,7 +54,11 @@ from backend.app.schemas.action_feed import (
     OwnerDailyBriefDTO,
     OwnerDailyBriefLineDTO,
 )
-from backend.app.schemas.insights import BranchDaypartInsightsResponse
+from backend.app.schemas.insights import (
+    BranchDaypartInsightsResponse,
+    DaypartForecastWindowDTO,
+    DaypartTopItemDTO,
+)
 from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.services import training_history as training
 from backend.app.services.anomaly_detection_service import (
@@ -91,6 +96,9 @@ from backend.app.services.promo_intelligence_service import (
     PromoIntelligenceService,
     default_promo_intelligence_service,
 )
+
+logger = logging.getLogger(__name__)
+_T = TypeVar("_T")
 
 INSUFFICIENT_DATA_AR = "لا توجد بيانات كافية"
 ALLOWED_READ_ROLES: frozenset[str] = frozenset({"RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"})
@@ -133,6 +141,53 @@ def _ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _parse_optional_utc(value: Optional[datetime | str]) -> Optional[datetime]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return _ensure_utc(value)
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return _ensure_utc(datetime.fromisoformat(text.replace("Z", "+00:00")))
+    except ValueError:
+        return None
+
+
+def _forecast_daily_avg(
+    obj: DaypartForecastWindowDTO | DaypartTopItemDTO,
+    horizon_days: int = 7,
+) -> Optional[float]:
+    if obj.horizon_forecast_total is not None:
+        return round(float(obj.horizon_forecast_total) / max(1, horizon_days), 2)
+    if obj.seven_day_forecast_total is not None:
+        return round(float(obj.seven_day_forecast_total) / 7.0, 2)
+    if obj.next_day_forecast is not None:
+        return round(float(obj.next_day_forecast), 2)
+    return None
+
+
+async def _run_isolated_subsignal(
+    db: AsyncSession,
+    name: str,
+    factory: Callable[[], Awaitable[_T]],
+    default: _T,
+) -> _T:
+    try:
+        if isinstance(db, AsyncSession):
+            async with db.begin_nested():
+                return await factory()
+        return await factory()
+    except Exception as exc:
+        logger.warning(
+            "action_feed sub-signal '%s' skipped due to %s",
+            name,
+            type(exc).__name__,
+        )
+        return default
 
 
 def _fmt_num(value: float) -> str:
@@ -204,17 +259,25 @@ def build_owner_daily_brief(
         line2_insuff = yesterday_orders_count is None
 
     # 3. Today's expected peak window & top items (no inventory/HR suggestions)
-    peak_window = None
+    peak_window: Optional[DaypartForecastWindowDTO] = None
+    peak_daily_avg: Optional[float] = None
     if daypart_report is not None:
-        ok_windows = [w for w in daypart_report.dayparts if w.status == "OK" and w.forecast_daily_avg is not None]
+        horizon_days = max(1, daypart_report.horizon_days)
+        ok_windows: list[tuple[DaypartForecastWindowDTO, float]] = []
+        for w in daypart_report.dayparts:
+            if w.status != "OK":
+                continue
+            avg = _forecast_daily_avg(w, horizon_days)
+            if avg is not None:
+                ok_windows.append((w, avg))
         if ok_windows:
-            peak_window = max(ok_windows, key=lambda w: w.forecast_daily_avg or 0.0)
-    if peak_window is not None and peak_window.forecast_daily_avg is not None:
-        top_names = "، ".join(it.canonical_name_ar for it in peak_window.top_items[:3])
+            peak_window, peak_daily_avg = max(ok_windows, key=lambda pair: pair[1])
+    if peak_window is not None and peak_daily_avg is not None:
+        top_names = "، ".join(it.name for it in peak_window.top_items[:3])
         items_clause = f" — أبرز الأصناف: {top_names}" if top_names else ""
         line3_text = (
             f"فترة «{peak_window.label_ar}» ({peak_window.window_label_local}) "
-            f"بمتوسط {_fmt_num(peak_window.forecast_daily_avg)} طلب{items_clause}."
+            f"بمتوسط {_fmt_num(peak_daily_avg)} طلب{items_clause}."
         )
         line3_insuff = False
     else:
@@ -787,28 +850,44 @@ class ActionFeedService:
         )
 
         # (a) Daypart peak readiness signal (items + window + expected qty ONLY — NO stock/recipes/HR)
-        daypart_report: Optional[BranchDaypartInsightsResponse] = None
-        try:
-            daypart_report = await self._dp.get_daypart_insights(
-                db,
-                principal=principal,
-                branch_id=branch_id,
-                horizon_days=7,
-                include_training=include_training,
-            )
-        except DaypartForecastAccessDeniedError:
-            daypart_report = None
+        async def _load_dayparts() -> Optional[BranchDaypartInsightsResponse]:
+            try:
+                return await self._dp.get_daypart_insights(
+                    db,
+                    principal=principal,
+                    branch_id=branch_id,
+                    horizon_days=7,
+                    include_training=include_training,
+                )
+            except DaypartForecastAccessDeniedError:
+                return None
+
+        daypart_report: Optional[BranchDaypartInsightsResponse] = await _run_isolated_subsignal(
+            db, "daypart_forecast", _load_dayparts, None
+        )
 
         if daypart_report is not None:
-            ok_windows = [
-                w for w in daypart_report.dayparts if w.status == "OK" and w.forecast_daily_avg is not None
-            ]
+            horizon_days = max(1, daypart_report.horizon_days)
+            ok_windows: list[tuple[DaypartForecastWindowDTO, float]] = []
+            for w in daypart_report.dayparts:
+                if w.status != "OK":
+                    continue
+                avg = _forecast_daily_avg(w, horizon_days)
+                if avg is not None:
+                    ok_windows.append((w, avg))
             if ok_windows:
-                peak = max(ok_windows, key=lambda w: w.forecast_daily_avg or 0.0)
-                top_items_text = "، ".join(
-                    f"{it.canonical_name_ar} (~{it.avg_daily_qty:.1f})"
-                    for it in peak.top_items[:3]
-                )
+                peak, peak_avg = max(ok_windows, key=lambda pair: pair[1])
+                top_item_entries: list[dict[str, Any]] = []
+                top_item_labels: list[str] = []
+                for it in peak.top_items[:3]:
+                    it_avg = _forecast_daily_avg(it, horizon_days)
+                    top_item_labels.append(
+                        f"{it.name} (~{_fmt_num(it_avg)})" if it_avg is not None else it.name
+                    )
+                    top_item_entries.append(
+                        {"name_ar": it.name, "expected_daily_qty": it_avg}
+                    )
+                top_items_text = "، ".join(top_item_labels)
                 signals.append(
                     DetectedActionSignal(
                         decision_type="PEAK_READINESS",
@@ -818,12 +897,12 @@ class ActionFeedService:
                             "peak",
                             branch_id,
                             peak.daypart_code,
-                            int(round(peak.forecast_daily_avg or 0.0)),
+                            int(round(peak_avg)),
                         ),
                         priority_score=58.0,
                         title_ar=f"استعداد لذروة «{peak.label_ar}» ({peak.window_label_local})",
                         summary_ar=(
-                            f"الطلب المتوقع يوميًا خلال الفترة {_fmt_num(peak.forecast_daily_avg)} طلبًا"
+                            f"الطلب المتوقع يوميًا خلال الفترة {_fmt_num(peak_avg)} طلبًا"
                             + (f" — أبرز الأصناف: {top_items_text}." if top_items_text else ".")
                         ),
                         reason_ar=(
@@ -836,20 +915,22 @@ class ActionFeedService:
                         target_entity_id=branch_id,
                         payload_json={
                             "daypart_code": peak.daypart_code,
-                            "expected_daily_orders": round(peak.forecast_daily_avg or 0.0, 2),
-                            "top_items": [
-                                {"name_ar": it.canonical_name_ar, "expected_daily_qty": it.avg_daily_qty}
-                                for it in peak.top_items[:3]
-                            ],
+                            "expected_daily_orders": round(peak_avg, 2),
+                            "top_items": top_item_entries,
                         },
                     )
                 )
 
-        # (d) Unit economics negative/weak margin alerts (read-only Price Override suggestions)
-        ue_overview = await self._ue.get_overview(
-            db, principal=principal, branch_id=branch_id, as_of=now_utc
+        # (d) Unit economics negative/weak margin alerts (read-only partner price suggestions)
+        ue_overview = await _run_isolated_subsignal(
+            db,
+            "unit_economics",
+            lambda: self._ue.get_overview(
+                db, principal=principal, branch_id=branch_id, as_of=now_utc
+            ),
+            None,
         )
-        for alert in ue_overview.alerts[:10]:
+        for alert in (ue_overview.alerts[:10] if ue_overview is not None else ()):
             is_neg = alert.alert_level == "NEGATIVE_MARGIN"
             signals.append(
                 DetectedActionSignal(
@@ -887,11 +968,16 @@ class ActionFeedService:
             )
 
         # (e) Critical catalog mapping gaps (`IE-CAT-001`)
-        mh_report = await self._mh.get_mapping_health(
-            db, principal=principal, branch_id=branch_id
+        mh_report = await _run_isolated_subsignal(
+            db,
+            "catalog_mapping_health",
+            lambda: self._mh.get_mapping_health(
+                db, principal=principal, branch_id=branch_id
+            ),
+            None,
         )
-        for ch in mh_report.channels:
-            if ch.unmapped_active_items_count > 0:
+        for ch in (mh_report.channels if mh_report is not None else ()):
+            if ch.unmapped_items_count > 0:
                 signals.append(
                     DetectedActionSignal(
                         decision_type="MAPPING_GAP",
@@ -901,14 +987,14 @@ class ActionFeedService:
                             "mapping",
                             branch_id,
                             ch.partner_integration_id,
-                            ch.unmapped_active_items_count,
+                            ch.unmapped_items_count,
                         ),
                         priority_score=min(
-                            82.0, round(60.0 + min(22.0, ch.unmapped_active_items_count * 2.5), 2)
+                            82.0, round(60.0 + min(22.0, ch.unmapped_items_count * 2.5), 2)
                         ),
-                        title_ar=f"أصناف نشطة غير مربوطة لدى {ch.partner_name} ({ch.unmapped_active_items_count})",
+                        title_ar=f"أصناف نشطة غير مربوطة لدى {ch.partner_name} ({ch.unmapped_items_count})",
                         summary_ar=(
-                            f"يوجد {ch.unmapped_active_items_count} من أصل {ch.targeted_active_items_count} "
+                            f"يوجد {ch.unmapped_items_count} من أصل {ch.targeted_active_items_count} "
                             f"صنفًا نشطًا غير مربوط لدى {ch.partner_name}."
                         ),
                         reason_ar="الفجوة في الربط تمنع دقة المزامنة وتصنيف الطلبات حسب الصنف.",
@@ -918,15 +1004,20 @@ class ActionFeedService:
                         target_entity_id=ch.partner_integration_id,
                         integration_id=ch.partner_integration_id,
                         payload_json={
-                            "unmapped_count": ch.unmapped_active_items_count,
+                            "unmapped_count": ch.unmapped_items_count,
                             "targeted_count": ch.targeted_active_items_count,
                         },
                     )
                 )
 
         # (f) Rules-First v1 promotional recommendations guarded by Margin Guardrail & Capability Matrix (M3)
-        promo_signals = await self._promo.build_rules_first_promo_signals(
-            db, principal=principal, branch_id=branch_id, now=now_utc
+        promo_signals = await _run_isolated_subsignal(
+            db,
+            "promo_recommendations",
+            lambda: self._promo.build_rules_first_promo_signals(
+                db, principal=principal, branch_id=branch_id, now=now_utc
+            ),
+            [],
         )
         signals.extend(promo_signals)
 
@@ -970,7 +1061,7 @@ class ActionFeedService:
             )
         ).all()
 
-        freshness = order_freshness or (
+        freshness = order_freshness or _parse_optional_utc(
             daypart_report.data_freshness_at if daypart_report is not None else None
         )
         all_dtos = [

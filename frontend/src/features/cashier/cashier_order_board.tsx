@@ -189,13 +189,13 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
         <span className="me-auto text-sm font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
           {order_value_ar(item)}
         </span>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {secondary ? (
             <Button
               variant="outline"
               disabled={isBusy}
               onClick={() => onAction(secondary)}
-              className="relative z-10 min-h-11 text-[var(--color-status-danger-fg)]"
+              className="relative z-10 min-h-11 px-3 text-[var(--color-status-danger-fg)] xl:px-4"
             >
               {secondary.targetStatus === "REJECTED" ? "رفض" : "إلغاء الطلب"}
             </Button>
@@ -206,7 +206,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
               isLoading={isBusy}
               variant={item.operational_status === "PENDING_RESTAURANT" ? "primary" : "outline"}
               onClick={() => onAction(primary)}
-              className="relative z-10 min-h-11 px-5 text-base font-semibold not-disabled:border-[var(--color-border-control)]"
+              className="relative z-10 min-h-11 px-3 text-base xl:px-5 font-semibold not-disabled:border-[var(--color-border-control)]"
             >
               {primary.labelAr}
             </Button>

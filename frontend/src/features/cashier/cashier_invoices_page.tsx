@@ -1,1191 +1,560 @@
-import { restaurant_amount } from "@/lib/format_money";
-import { ViewSwitch } from "@/components/ui/view_switch";
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bell,
-  BellOff,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
-  ExternalLink,
-  History,
-  Printer,
-  RefreshCw,
-  ShieldAlert,
-} from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import type { OperationalOrderStatus } from "@/api/order_ops_types";
-import { PartnerMonogram } from "@/components/brand/partner_monogram";
-import { EmptyState } from "@/components/feedback/empty_state";
+import { AlertCircle, AlertTriangle, Bell, BellOff, CheckCircle2, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  OperationalOrderStatus,
+  OrderOperationsStateDTO,
+  OrderOpsQueueItemDTO,
+} from "@/api/order_ops_types";
 import { ErrorState } from "@/components/feedback/feedback_states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
+import { CashierFinishedOrders } from "@/features/cashier/cashier_finished_orders";
+import { CashierOrderBoard } from "@/features/cashier/cashier_order_board";
+import { CashierOrderPanel } from "@/features/cashier/cashier_order_panel";
 import { CashierReasonDialog } from "@/features/cashier/cashier_reject_dialog";
-import { print_order_receipt } from "@/features/cashier/cashier_print_receipt";
 import {
-  format_overdue_duration_ar,
+  type EvaluatedOpsAction,
   generate_idempotency_key,
   get_available_ops_actions,
   map_order_ops_error_ar,
-  OPERATIONAL_ORDER_STATUSES,
   OPERATIONAL_STATUS_META,
-  type OpsActionSpec,
-  type OpsErrorNotice,
+  OPERATIONAL_TERMINAL_STATUSES,
   play_new_order_chime,
-  summarize_lines_ar,
+  short_order_number,
 } from "@/features/cashier/order_ops_constants";
 import {
-  ORDER_OPS_POLL_INTERVAL_MS,
-  use_my_permissions_query,
   use_order_ops_detail_query,
   use_order_ops_queue_query,
   use_order_ops_transition_mutation,
+  use_permissions_by_branch,
 } from "@/features/cashier/use_order_ops_queries";
-import { format_order_item_option_safe } from "@/features/orders/order_items_table";
-import { OrdersPagination } from "@/features/orders/orders_table";
-import {
-  use_branches_query,
-  use_order_detail_query,
-} from "@/features/orders/use_orders_queries";
+import { use_branches_query, use_order_detail_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
-import { format_datetime_ar, format_queue_time, format_time_only_ar } from "@/lib/format_datetime";
-import { format_money } from "@/lib/format_money";
+import { format_time_only_ar } from "@/lib/format_datetime";
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 
-const CASHIER_PAGE_SIZE = 20;
+/** The API returns at most 100 rows, which is far more open orders than one kitchen holds. */
+const BOARD_PAGE_SIZE = 100;
+const FINISHED_PAGE_SIZE = 20;
+const CHIME_REPEAT_MS = 12_000;
+const SUCCESS_VISIBLE_MS = 6_000;
+const NO_IDS: ReadonlySet<string> = new Set();
+const CHANGE_PERMISSIONS = ["orders.accept", "orders.reject", "orders.update_status"];
 
-const ACTIVE_QUEUE_FILTER_OPTIONS: ReadonlyArray<{
-  readonly value: OperationalOrderStatus | "";
-  readonly labelAr: string;
-}> = [
-  { value: "", labelAr: "كل الحالات التشغيلية" },
-  ...OPERATIONAL_ORDER_STATUSES.map((status) => ({
-    value: status,
-    labelAr: OPERATIONAL_STATUS_META[status].labelAr,
-  })),
-];
+type Stage = "active" | "finished";
 
-function OpsStatusBadge({ status }: { readonly status: OperationalOrderStatus }) {
-  const meta = OPERATIONAL_STATUS_META[status];
-  return (
-    <Badge variant={meta.badgeVariant} dot>
-      {meta.labelAr}
-    </Badge>
-  );
+interface Feedback {
+  readonly tone: "success" | "error";
+  readonly messageAr: string;
+  readonly isVersionConflict?: boolean;
+}
+
+function toggle_id(ids: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
 }
 
 /**
- * **ORDURA Cashier — S3 Operational Order Console (`/cashier`)**
+ * **ORDURA Cashier: the working board (`/cashier`)**
  *
- * Connected strictly to real S1 (`/api/v1/permissions/me`) and S2 (`/api/v1/order-ops/*`)
- * endpoints plus read-only order line-item details (`/api/v1/orders/:id`).
+ * Every open order is a ticket in one of three steps, and the next step is one tap on the ticket.
  *
- * Guarantees:
- * - Operational lifecycle ends strictly at `HANDED_TO_COURIER` (`DELIVERED` excluded).
- * - ZERO frontend default permission grants; unauthorized actions are hidden/disabled.
- * - Visual + Web Audio alerts for newly arriving `PENDING_RESTAURANT` orders.
- * - Prominent SLA overdue alert with ZERO auto-rejection.
- * - Single-flight mutations with unique `idempotency_key` preventing duplicate submissions.
- * - Clear Arabic feedback for `403`, `404`, `409` (conflict vs transition), and `422`.
- * - On-demand browser receipt printing (`window.open` + `print()`).
+ * - The operational lifecycle ends at `HANDED_TO_COURIER` (`DELIVERED` is excluded).
+ * - Buttons come only from the Backend permissions of the order's own branch.
+ * - A late order is highlighted and never rejected automatically.
+ * - Each tap sends one request with its own `idempotency_key`.
  */
 export function CashierInvoicesPage() {
   const { user } = use_auth();
-  const [cards, setCards] = useState(false);
-  const [page, setPage] = useState(1);
+  const [stage, setStage] = useState<Stage>("active");
+  const [finishedStatus, setFinishedStatus] = useState<OperationalOrderStatus | "">("");
+  const [finishedPage, setFinishedPage] = useState(1);
   const [branchId, setBranchId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<OperationalOrderStatus | "">("");
-  const [overdueOnly, setOverdueOnly] = useState(false);
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [newOrderAlertCount, setNewOrderAlertCount] = useState(0);
-  const [feedbackBanner, setFeedbackBanner] = useState<{
-    readonly tone: "success" | "error";
-    readonly messageAr: string;
-    readonly isVersionConflict?: boolean;
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const [newOrderIds, setNewOrderIds] = useState<ReadonlySet<string>>(NO_IDS);
+  const [busyOrderIds, setBusyOrderIds] = useState<ReadonlySet<string>>(NO_IDS);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [reasonRequest, setReasonRequest] = useState<{
+    readonly order: OrderOperationsStateDTO;
+    readonly action: EvaluatedOpsAction;
   } | null>(null);
-  const [reasonDialogAction, setReasonDialogAction] = useState<OpsActionSpec | null>(null);
-  const [reasonServerError, setReasonServerError] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
-  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
-  const seenPendingIdsRef = useRef<Set<string> | null>(null);
-  const seenOverdueIdsRef = useRef<Set<string>>(new Set());
-  const inFlightGuardRef = useRef(false);
+  const seenPendingRef = useRef<Set<string> | null>(null);
+  const inFlightRef = useRef(new Set<string>());
 
-  const isZeroBranchSupervisor =
+  const hasNoBranch =
     user?.role === "BRANCH_SUPERVISOR" && (user.assigned_branch_ids?.length ?? 0) === 0;
+  const branchFilter = branchId ? { branch_id: branchId } : {};
 
-  const queueQueryParams = useMemo(
-    () => ({
-      page,
-      page_size: CASHIER_PAGE_SIZE,
-      ...(branchId ? { branch_id: branchId } : {}),
-      ...(statusFilter ? { operational_status: statusFilter } : {}),
-      ...(overdueOnly ? { overdue_only: true } : {}),
-    }),
-    [page, branchId, statusFilter, overdueOnly],
+  // The board keeps polling behind the finished list, so new orders still ring there.
+  const boardQuery = use_order_ops_queue_query(
+    { page: 1, page_size: BOARD_PAGE_SIZE, stage: "active", ...branchFilter },
+    { enabled: !hasNoBranch },
+  );
+  const finishedQuery = use_order_ops_queue_query(
+    {
+      page: finishedPage,
+      page_size: FINISHED_PAGE_SIZE,
+      stage: "finished",
+      ...(finishedStatus ? { operational_status: finishedStatus } : {}),
+      ...branchFilter,
+    },
+    { enabled: !hasNoBranch && stage === "finished" },
+  );
+  const shownQuery = stage === "active" ? boardQuery : finishedQuery;
+  const branchesQuery = use_branches_query();
+  const branches = branchesQuery.data ?? [];
+  const hasSeveralBranches = branches.length > 1;
+
+  const boardItems = useMemo(
+    () => (boardQuery.data?.items ?? []).filter((item) => !OPERATIONAL_TERMINAL_STATUSES.has(item.operational_status)),
+    [boardQuery.data],
+  );
+  const finishedItems = useMemo(
+    () => (finishedQuery.data?.items ?? []).filter((item) => OPERATIONAL_TERMINAL_STATUSES.has(item.operational_status)),
+    [finishedQuery.data],
   );
 
-  const queueQuery = use_order_ops_queue_query(queueQueryParams, {
-    enabled: !isZeroBranchSupervisor,
-    refetchIntervalMs: autoRefresh ? ORDER_OPS_POLL_INTERVAL_MS : false,
-  });
-  const branchesQuery = use_branches_query();
-
-  const items = queueQuery.data?.items ?? [];
-  const totalOrders = queueQuery.data?.total ?? 0;
-  const totalPages = queueQuery.data?.total_pages ?? 1;
-
-  // Keep selected order anchored to visible queue items
-  useEffect(() => {
-    if (items.length === 0) {
-      setSelectedOrderId(null);
-      return;
-    }
-    if (!selectedOrderId || !items.some((item) => item.order_id === selectedOrderId)) {
-      setSelectedOrderId(items[0]!.order_id);
-    }
-  }, [items, selectedOrderId]);
-
-  const selectedQueueItem = items.find((item) => item.order_id === selectedOrderId) ?? null;
-
-  // Fetch real Backend dynamic permissions for the selected order's branch (or active filter branch)
-  const permissionBranchId = selectedQueueItem?.branch_id ?? (branchId || undefined);
-  const permissionsQuery = use_my_permissions_query(permissionBranchId, !isZeroBranchSupervisor);
-
-  // Strictly null until Backend returns authoritative permissions (ZERO frontend default grants)
-  const effectivePermissions = useMemo<ReadonlySet<string> | null>(() => {
-    if (!permissionsQuery.data || permissionsQuery.isError) {
-      return null;
-    }
-    return new Set(permissionsQuery.data.effective_permissions);
-  }, [permissionsQuery.data, permissionsQuery.isError]);
-
-  const opsDetailQuery = use_order_ops_detail_query(selectedOrderId ?? "");
-  const orderDetailQuery = use_order_detail_query(selectedOrderId ?? "");
+  const opsDetailQuery = use_order_ops_detail_query(openOrderId ?? "");
+  const orderDetailQuery = use_order_detail_query(openOrderId ?? "");
   const transitionMutation = use_order_ops_transition_mutation();
 
-  // Detect newly arriving PENDING_RESTAURANT orders after initial snapshot
+  const openQueueItem = [...boardItems, ...finishedItems].find((item) => item.order_id === openOrderId);
+  // The queue is polled and the detail is not, so the higher version is the current one.
+  const openOps =
+    opsDetailQuery.data && opsDetailQuery.data.version >= (openQueueItem?.version ?? 0)
+      ? opsDetailQuery.data
+      : (openQueueItem ?? null);
+
+  const permissionBranchIds = useMemo(
+    () =>
+      [...new Set([...boardItems.map((item) => item.branch_id), ...(openOps ? [openOps.branch_id] : [])])].sort(),
+    [boardItems, openOps],
+  );
+  const permissions = use_permissions_by_branch(permissionBranchIds);
+
+  const actions_for = useCallback(
+    (order: OrderOperationsStateDTO, cancelledByPartner: boolean): EvaluatedOpsAction[] => {
+      const actions = get_available_ops_actions(
+        order.operational_status,
+        permissions.byBranch.get(order.branch_id) ?? null,
+      );
+      return cancelledByPartner ? actions.filter((action) => action.requiresReason) : actions;
+    },
+    [permissions.byBranch],
+  );
+  const openActions = useMemo(
+    () => (openOps ? actions_for(openOps, orderDetailQuery.data?.status === "CANCELLED") : []),
+    [openOps, orderDetailQuery.data?.status, actions_for],
+  );
+
+  const canChangeOrders = [...permissions.byBranch.values()].some((keys) =>
+    CHANGE_PERMISSIONS.some((key) => keys.has(key)),
+  );
+
+  // Mark orders that arrive after the first load, and forget them once someone decides.
   useEffect(() => {
-    if (!queueQuery.data) {
-      return;
-    }
-    const currentPendingIds = queueQuery.data.items
+    if (!boardQuery.data) return;
+    const pending = boardItems
       .filter((item) => item.operational_status === "PENDING_RESTAURANT")
       .map((item) => item.order_id);
+    const seen = seenPendingRef.current;
+    seenPendingRef.current = new Set([...(seen ?? []), ...pending]);
+    const arrived = seen ? pending.filter((id) => !seen.has(id)) : [];
+    setNewOrderIds((previous) => {
+      const next = [...previous].filter((id) => pending.includes(id)).concat(arrived);
+      return next.length === previous.size && arrived.length === 0 ? previous : new Set(next);
+    });
+  }, [boardItems, boardQuery.data]);
 
-    if (seenPendingIdsRef.current === null) {
-      seenPendingIdsRef.current = new Set(currentPendingIds);
-      return;
-    }
-    let arrived = 0;
-    for (const id of currentPendingIds) {
-      if (!seenPendingIdsRef.current.has(id)) {
-        seenPendingIdsRef.current.add(id);
-        arrived += 1;
+  // Ring until the new orders are opened, decided, or acknowledged.
+  const isRinging = soundEnabled && newOrderIds.size > 0;
+  useEffect(() => {
+    if (!isRinging) return;
+    play_new_order_chime();
+    const timer = window.setInterval(play_new_order_chime, CHIME_REPEAT_MS);
+    return () => window.clearInterval(timer);
+  }, [isRinging]);
+
+  useEffect(() => {
+    if (feedback?.tone !== "success") return;
+    const timer = window.setTimeout(() => setFeedback(null), SUCCESS_VISIBLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  const open_order = (orderId: string) => {
+    setOpenOrderId(orderId);
+    setFeedback(null);
+    setNewOrderIds((ids) => toggle_id(ids, orderId, false));
+  };
+
+  const close_order = useCallback(() => {
+    setOpenOrderId((orderId) => {
+      if (orderId) {
+        // Give the focus back to the ticket that opened the panel.
+        window.setTimeout(() =>
+          document.querySelector<HTMLElement>(`[data-testid="ticket-${orderId}"] button`)?.focus(),
+        );
       }
-    }
-    if (arrived > 0) {
-      setNewOrderAlertCount((prev) => prev + arrived);
-      if (soundEnabled) {
-        play_new_order_chime();
-      }
-    }
+      return null;
+    });
+    setFeedback(null);
+  }, []);
 
-    // Also chime once when any existing PENDING order crosses its SLA acceptance deadline
-    let newlyOverdue = 0;
-    for (const item of queueQuery.data.items) {
-      if (item.is_acceptance_overdue && !seenOverdueIdsRef.current.has(item.order_id)) {
-        seenOverdueIdsRef.current.add(item.order_id);
-        newlyOverdue += 1;
-      }
-    }
-    if (newlyOverdue > 0 && soundEnabled && arrived === 0) {
-      play_new_order_chime();
-    }
-  }, [queueQuery.data, soundEnabled]);
+  const change_stage = (next: Stage) => {
+    setStage(next);
+    setOpenOrderId(null);
+    setFeedback(null);
+  };
 
-  const activeOps = opsDetailQuery.data ?? selectedQueueItem;
-  const orderDetail = orderDetailQuery.data;
-  const activeActions = useMemo(() => {
-    if (!activeOps) {
-      return [];
-    }
-    const actions = get_available_ops_actions(activeOps.operational_status, effectivePermissions);
-    return orderDetail?.status === "CANCELLED"
-      ? actions.filter(({ targetStatus }) => ["REJECTED", "CANCELLED_EXCEPTION"].includes(targetStatus))
-      : actions;
-  }, [activeOps, effectivePermissions, orderDetail?.status]);
-
-  const hasAnyMutatePermission =
-    effectivePermissions !== null &&
-    (effectivePermissions.has("orders.accept") ||
-      effectivePermissions.has("orders.reject") ||
-      effectivePermissions.has("orders.update_status"));
-
-  const overdueCount = items.filter((item) => item.is_acceptance_overdue).length;
-  const pendingCount = items.filter(
-    (item) => item.operational_status === "PENDING_RESTAURANT",
-  ).length;
-  const preparingCount = items.filter(
-    (item) => item.operational_status === "PREPARING",
-  ).length;
-  const handedCount = items.filter(
-    (item) => item.operational_status === "HANDED_TO_COURIER",
-  ).length;
-
-  const moneyOptions = (currency: string) => ({
-    currency,
-  });
-
-  const handleRefreshAll = useCallback(() => {
-    void queueQuery.refetch();
-    void permissionsQuery.refetch();
-    if (selectedOrderId) {
+  const refresh_all = () => {
+    void shownQuery.refetch();
+    if (openOrderId) {
       void opsDetailQuery.refetch();
       void orderDetailQuery.refetch();
     }
-  }, [queueQuery, permissionsQuery, selectedOrderId, opsDetailQuery, orderDetailQuery]);
+  };
 
-  const executeTransition = useCallback(
-    async (spec: OpsActionSpec, reason?: string) => {
-      if (!activeOps || inFlightGuardRef.current || transitionMutation.isPending) {
-        return;
-      }
-      inFlightGuardRef.current = true;
-      setFeedbackBanner(null);
-      setReasonServerError(null);
-      const idempotencyKey = generate_idempotency_key(`cashier-${spec.targetStatus.toLowerCase()}`);
-
+  const { mutateAsync } = transitionMutation;
+  const run_transition = useCallback(
+    async (order: OrderOperationsStateDTO, action: EvaluatedOpsAction, reason?: string) => {
+      const orderId = order.order_id;
+      if (inFlightRef.current.has(orderId)) return;
+      inFlightRef.current.add(orderId);
+      setBusyOrderIds((ids) => toggle_id(ids, orderId, true));
+      setFeedback(null);
+      setReasonError(null);
       try {
-        const res = await transitionMutation.mutateAsync({
-          orderId: activeOps.order_id,
+        const { state } = await mutateAsync({
+          orderId,
           payload: {
-            target_status: spec.targetStatus,
-            expected_version: activeOps.version,
+            target_status: action.targetStatus,
+            expected_version: order.version,
             ...(reason ? { reason } : {}),
-            idempotency_key: idempotencyKey,
+            idempotency_key: generate_idempotency_key(`cashier-${action.targetStatus.toLowerCase()}`),
           },
         });
-        setReasonDialogAction(null);
-        setFeedbackBanner({
+        setReasonRequest(null);
+        setFeedback({
           tone: "success",
-          messageAr: res.idempotent_replay
-            ? `تم تأكيد العملية مسبقاً (${OPERATIONAL_STATUS_META[res.state.operational_status].labelAr}).`
-            : `تم تحديث حالة الطلب ${res.state.external_order_id} إلى "${OPERATIONAL_STATUS_META[res.state.operational_status].labelAr}".`,
+          messageAr: `الطلب ${short_order_number(state.external_order_id)}: ${OPERATIONAL_STATUS_META[state.operational_status].labelAr}.`,
         });
       } catch (error) {
-        const notice: OpsErrorNotice = map_order_ops_error_ar(error);
-        if (spec.requiresReason) {
-          setReasonServerError(notice.messageAr);
-        }
-        setFeedbackBanner({
+        const notice = map_order_ops_error_ar(error);
+        if (action.requiresReason) setReasonError(notice.messageAr);
+        setFeedback({
           tone: "error",
-          messageAr: notice.messageAr,
+          messageAr: `الطلب ${short_order_number(order.external_order_id)}: ${notice.messageAr}`,
           isVersionConflict: notice.isVersionConflict,
         });
       } finally {
-        inFlightGuardRef.current = false;
+        inFlightRef.current.delete(orderId);
+        setBusyOrderIds((ids) => toggle_id(ids, orderId, false));
       }
     },
-    [activeOps, transitionMutation],
+    [mutateAsync],
   );
 
-  const handleActionClick = useCallback(
-    (spec: OpsActionSpec) => {
-      if (transitionMutation.isPending || inFlightGuardRef.current) {
+  const start_action = useCallback(
+    (order: OrderOperationsStateDTO, action: EvaluatedOpsAction) => {
+      if (inFlightRef.current.has(order.order_id)) return;
+      if (action.requiresReason) {
+        setFeedback(null);
+        setReasonError(null);
+        setReasonRequest({ order, action });
         return;
       }
-      setFeedbackBanner(null);
-      setReasonServerError(null);
-      if (spec.requiresReason) {
-        setReasonDialogAction(spec);
-        return;
-      }
-      void executeTransition(spec);
+      void run_transition(order, action);
     },
-    [executeTransition, transitionMutation.isPending],
+    [run_transition],
   );
 
-  // Keyboard shortcuts for fast Cashier operation (ignored inside form inputs/dialogs)
+  // Letter shortcuts act on the open order only, never on a ticket nobody chose.
   useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (reasonDialogAction || transitionMutation.isPending) {
-        return;
-      }
+    if (!openOps || reasonRequest) return;
+    const on_key_down = (event: globalThis.KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
       if (
-        tag === "input" ||
-        tag === "textarea" ||
-        tag === "select" ||
-        target?.isContentEditable ||
+        event.repeat ||
         event.ctrlKey ||
         event.metaKey ||
-        event.altKey
+        event.altKey ||
+        target?.closest("input, textarea, select, [contenteditable], [role='dialog']")
       ) {
         return;
       }
-      const key = event.key.toUpperCase();
-      const matched = activeActions.find(
-        (act) => act.permitted && act.shortcutHint?.toUpperCase() === key,
+      if (event.key === "Escape") {
+        close_order();
+        return;
+      }
+      const action = openActions.find(
+        (candidate) => candidate.permitted && candidate.shortcutHint === event.key.toUpperCase(),
       );
-      if (matched) {
+      if (action) {
         event.preventDefault();
-        handleActionClick(matched);
+        start_action(openOps, action);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeActions, handleActionClick, reasonDialogAction, transitionMutation.isPending]);
+    window.addEventListener("keydown", on_key_down);
+    return () => window.removeEventListener("keydown", on_key_down);
+  }, [openOps, openActions, reasonRequest, start_action, close_order]);
 
-  const moveSelectionToIndex = (nextIndex: number) => {
-    const target = items[nextIndex];
-    if (!target) {
-      return;
-    }
-    setSelectedOrderId(target.order_id);
-    setFeedbackBanner(null);
-    rowRefs.current[nextIndex]?.focus();
-  };
+  const feedbackNote = feedback ? (
+    <div
+      role={feedback.tone === "error" ? "alert" : "status"}
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-[var(--primitive-radius-sm)] px-3 py-2.5 text-sm font-semibold",
+        feedback.tone === "success"
+          ? "bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]"
+          : "bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]",
+      )}
+    >
+      {feedback.tone === "success" ? (
+        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+      )}
+      <span className="min-w-0 flex-1">{feedback.messageAr}</span>
+      {feedback.isVersionConflict ? (
+        <Button variant="outline" size="sm" onClick={refresh_all}>
+          تحديث حالة الطلب
+        </Button>
+      ) : null}
+    </div>
+  ) : null;
 
-  const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, index: number) => {
-    if (event.key === "ArrowDown" && index < items.length - 1) {
-      event.preventDefault();
-      moveSelectionToIndex(index + 1);
-    } else if (event.key === "ArrowUp" && index > 0) {
-      event.preventDefault();
-      moveSelectionToIndex(index - 1);
-    } else if (event.key === "Home" && items.length > 0) {
-      event.preventDefault();
-      moveSelectionToIndex(0);
-    } else if (event.key === "End" && items.length > 0) {
-      event.preventDefault();
-      moveSelectionToIndex(items.length - 1);
-    }
-  };
-
-  const selectedIndex = items.findIndex((item) => item.order_id === selectedOrderId);
-  const queueErrorNotice = queueQuery.isError ? map_order_ops_error_ar(queueQuery.error) : null;
-  const lastUpdatedIso = queueQuery.dataUpdatedAt
-    ? new Date(queueQuery.dataUpdatedAt).toISOString()
+  const boardCount = boardQuery.data ? boardItems.length : null;
+  const hiddenOrders = (boardQuery.data?.total ?? 0) - (boardQuery.data?.items.length ?? 0);
+  const loadError = shownQuery.isError && !shownQuery.data ? map_order_ops_error_ar(shownQuery.error) : null;
+  const lastUpdated = shownQuery.dataUpdatedAt
+    ? format_time_only_ar(new Date(shownQuery.dataUpdatedAt).toISOString())
     : null;
 
   return (
-    <div className="grid flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_25rem]">
-      {/* MASTER: Operational Order Queue */}
-      <section
-        aria-label="قائمة طلبات التشغيل للكاشير"
-        className="flex min-w-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] xl:border-e"
-      >
-        {isZeroBranchSupervisor ? (
+    <div className="flex min-h-0 flex-1">
+      <section aria-label="طلبات التوصيل" className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <h1 className="sr-only">طلبات التوصيل</h1>
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 py-2 sm:px-4">
           <div
-            role="status"
-            className="flex items-start gap-2.5 border-b border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-4 py-2.5 text-xs text-[var(--color-status-warning-fg)]"
+            role="group"
+            aria-label="عرض الطلبات"
+            className="flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] p-1"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              لا توجد فروع مسندة لحسابك حالياً. تواصل مع مدير المطعم لإسناد فرع واحد على الأقل.
-            </span>
+            {(["active", "finished"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={stage === value}
+                onClick={() => change_stage(value)}
+                className={cn(
+                  "min-h-10 cursor-pointer rounded-[var(--primitive-radius-sm)] px-4 text-sm font-semibold",
+                  stage === value
+                    ? "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-[var(--elevation-raised)]"
+                    : "text-[var(--color-text-secondary)]",
+                )}
+              >
+                {value === "active" ? `الجارية${boardCount === null ? "" : ` ${boardCount}`}` : "المنتهية"}
+              </button>
+            ))}
           </div>
-        ) : null}
 
-        {/* New Order Visual Alert Banner */}
-        {newOrderAlertCount > 0 ? (
-          <div
-            role="alert"
-            aria-live="assertive"
-            data-testid="new-order-alert-banner"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--primitive-orange-500)] bg-[var(--color-bg-accent-subtle)] px-4 py-2 text-xs font-bold text-[var(--color-text-accent)]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
-              وصل {newOrderAlertCount === 1 ? "طلب جديد" : `${newOrderAlertCount} طلبات جديدة`} بانتظار قبول المطعم!
-            </span>
+          {hasSeveralBranches ? (
+            <Select
+              aria-label="الفرع"
+              wrapperClassName="w-auto min-w-[9rem]"
+              value={branchId}
+              onChange={(event) => {
+                setBranchId(event.target.value);
+                setFinishedPage(1);
+                setOpenOrderId(null);
+                // Another branch's waiting orders are not new arrivals.
+                seenPendingRef.current = null;
+                setNewOrderIds(NO_IDS);
+              }}
+            >
+              <option value="">كل الفروع</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
+
+          <div className="ms-auto flex items-center gap-1">
+            {lastUpdated ? (
+              <span className="hidden text-sm tabular-nums text-[var(--color-text-secondary)] sm:inline">
+                آخر تحديث {lastUpdated}
+              </span>
+            ) : null}
             <Button
-              type="button"
               variant="ghost"
-              size="sm"
-              onClick={() => setNewOrderAlertCount(0)}
-              className="h-7 px-2 text-xs text-current"
+              size="icon"
+              aria-label="تحديث الطلبات"
+              title="تحديث الطلبات"
+              onClick={refresh_all}
+              className="size-11"
             >
-              تم الاطلاع
+              <RefreshCw className="size-4" aria-hidden="true" />
             </Button>
-          </div>
-        ) : null}
-
-        {/* Compact Operational Counter Strip (click to filter) */}
-        <div className="grid grid-cols-2 [&>button]:flex [&>button]:items-center [&>button]:justify-between [&>button]:gap-2 [&>button]:min-h-12 [&>button]:focus-visible:-outline-offset-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-canvas)] sm:grid-cols-4">
-          <button
-            aria-pressed={statusFilter === "PENDING_RESTAURANT"}
-            type="button"
-            onClick={() => {
-              setStatusFilter("PENDING_RESTAURANT");
-              setOverdueOnly(false);
-              setPage(1);
-            }}
-            className={cn(
-              "border-e border-b border-[var(--color-border-subtle)] px-3.5 py-2.5 text-start transition-colors hover:bg-[var(--color-bg-surface)] sm:border-b-0 cursor-pointer",
-              statusFilter === "PENDING_RESTAURANT" && "bg-[var(--color-bg-accent-subtle)]",
-            )}
-          >
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">بانتظار القبول</p>
-            <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-accent)]">
-              {queueQuery.isPending ? "—" : pendingCount}
-            </p>
-          </button>
-
-          <button
-            aria-pressed={overdueOnly}
-            type="button"
-            onClick={() => {
-              setOverdueOnly((prev) => !prev);
-              setStatusFilter("");
-              setPage(1);
-            }}
-            className={cn(
-              "border-b border-[var(--color-border-subtle)] px-3.5 py-2.5 text-start transition-colors hover:bg-[var(--color-bg-surface)] sm:border-e sm:border-b-0 cursor-pointer",
-              overdueOnly && "bg-[var(--color-status-danger-bg)]",
-            )}
-          >
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">متأخرة في القبول</p>
-            <p
-              className={cn(
-                "m-0 text-lg font-bold tabular-nums",
-                overdueCount > 0
-                  ? "text-[var(--color-status-danger-fg)]"
-                  : "text-[var(--color-text-primary)]",
-              )}
-            >
-              {queueQuery.isPending ? "—" : overdueCount}
-            </p>
-          </button>
-
-          <button
-            aria-pressed={statusFilter === "PREPARING"}
-            type="button"
-            onClick={() => {
-              setStatusFilter("PREPARING");
-              setOverdueOnly(false);
-              setPage(1);
-            }}
-            className={cn(
-              "border-e border-[var(--color-border-subtle)] px-3.5 py-2.5 text-start transition-colors hover:bg-[var(--color-bg-surface)] cursor-pointer",
-              statusFilter === "PREPARING" && "bg-[var(--color-bg-brand-subtle)]",
-            )}
-          >
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">قيد التجهيز</p>
-            <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-brand)]">
-              {queueQuery.isPending ? "—" : preparingCount}
-            </p>
-          </button>
-
-          <button
-            aria-pressed={statusFilter === "HANDED_TO_COURIER"}
-            type="button"
-            onClick={() => {
-              setStatusFilter("HANDED_TO_COURIER");
-              setOverdueOnly(false);
-              setPage(1);
-            }}
-            className={cn(
-              "px-3.5 py-2.5 text-start transition-colors hover:bg-[var(--color-bg-surface)] cursor-pointer",
-              statusFilter === "HANDED_TO_COURIER" && "bg-[var(--color-bg-subtle)]",
-            )}
-          >
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">سُلّمت للمندوب</p>
-            <p className="m-0 text-lg font-bold tabular-nums text-[var(--color-text-primary)]">
-              {queueQuery.isPending ? "—" : handedCount}
-            </p>
-          </button>
-        </div>
-
-        {/* High-Speed Operational Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-sidebar)] px-3.5 py-2.5">
-          <Select
-            aria-label="تصفية حسب الفرع"
-            wrapperClassName="w-auto min-w-[7.75rem] flex-1 sm:flex-none"
-            value={branchId}
-            disabled={branchesQuery.isPending}
-            onChange={(event) => {
-              setBranchId(event.target.value);
-              setPage(1);
-            }}
-            className="h-8 text-xs"
-          >
-            <option value="">كل الفروع</option>
-            {(branchesQuery.data ?? []).map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </Select>
-
-          <Select
-            aria-label="تصفية حسب الحالة التشغيلية"
-            wrapperClassName="w-auto min-w-[9rem] flex-1 sm:flex-none"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as OperationalOrderStatus | "");
-              setPage(1);
-            }}
-            className="h-8 text-xs"
-          >
-            {ACTIVE_QUEUE_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value || "all"} value={opt.value}>
-                {opt.labelAr}
-              </option>
-            ))}
-          </Select>
-
-          <Button
-            type="button"
-            variant={overdueOnly ? "destructive" : "outline"}
-            size="sm"
-            aria-pressed={overdueOnly}
-            onClick={() => {
-              setOverdueOnly((prev) => !prev);
-              setPage(1);
-            }}
-            className="h-8 text-xs"
-          >
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            المتأخرة فقط
-          </Button>
-
-          <div className="ms-auto flex flex-wrap items-center gap-1.5">
             <Button
-              type="button"
-              variant={autoRefresh ? "primary" : "outline"}
-              size="sm"
-              aria-pressed={autoRefresh}
-              onClick={() => setAutoRefresh((prev) => !prev)}
-              className="h-8 text-xs"
-            >
-              تحديث تلقائي (5ث)
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
+              variant="ghost"
               aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? "كتم التنبيه الصوتي" : "تفعيل التنبيه الصوتي"}
-              onClick={() => setSoundEnabled((prev) => !prev)}
-              className="h-8 px-2"
+              onClick={() => setSoundEnabled((enabled) => !enabled)}
+              className="min-h-11 px-3"
             >
               {soundEnabled ? (
-                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                <Bell className="size-4" aria-hidden="true" />
               ) : (
-                <BellOff className="h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                <BellOff className="size-4 text-[var(--color-status-danger-fg)]" aria-hidden="true" />
               )}
+              {soundEnabled ? "الصوت يعمل" : "الصوت مغلق"}
             </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="تحديث الطلبات"
-              isLoading={queueQuery.isFetching}
-              onClick={handleRefreshAll}
-              className="h-8 px-2"
-            >
-              {!queueQuery.isFetching ? (
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : null}
-            </Button>
-            <ViewSwitch cards={cards} onChange={setCards} className="hidden sm:inline-flex" />
           </div>
         </div>
 
-        {/* Permissions / Polling Status Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-3.5 py-1.5 text-xs text-[var(--color-text-secondary)]">
-          <span>
-            {permissionsQuery.isPending
-              ? "جارٍ التحقق من الصلاحيات الفعلية..."
-              : permissionsQuery.isError
-                ? "تعذّر جلب الصلاحيات — تم تعطيل أزرار التنفيذ لحين التحقق."
-                : !hasAnyMutatePermission
-                  ? "صلاحياتك الحالية: عرض فقط (لا تملك صلاحية قبول أو رفض أو تغيير حالة الطلبات)."
-                  : "الصلاحيات مفعّلة وفق إعدادات المطعم والفرع."}
-          </span>
-          {lastUpdatedIso ? (
-            <span className="tabular-nums text-[var(--color-text-muted)]">
-              آخر تحديث: <span className="ltr-isolate font-mono">{format_time_only_ar(lastUpdatedIso)}</span>
-            </span>
-          ) : null}
-        </div>
-
-        {/* Queue Grid */}
-        <div className="flex-1 overflow-x-auto">
-          {queueQuery.isPending ? (
-            <div className="space-y-2 p-4" role="status" aria-label="جارٍ تحميل طلبات الكاشير">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <Skeleton key={idx} className="h-11 w-full" />
-              ))}
-            </div>
-          ) : queueErrorNotice ? (
-            <div className="p-6">
-              <ErrorState
-                icon={
-                  queueErrorNotice.status === 403 ? (
-                    <ShieldAlert className="h-6 w-6" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="h-6 w-6" aria-hidden="true" />
-                  )
-                }
-                title={
-                  queueErrorNotice.status === 403
-                    ? "لا تملك صلاحية عرض طلبات الكاشير"
-                    : "تعذّر تحميل قائمة الطلبات"
-                }
-                description={queueErrorNotice.messageAr}
-                onRetry={handleRefreshAll}
-                isRetrying={queueQuery.isFetching}
-              />
-            </div>
-          ) : items.length === 0 ? (
-            <div className="p-6">
-              <EmptyState
-                icon={<ClipboardList className="h-6 w-6" aria-hidden="true" />}
-                title={
-                  overdueOnly
-                    ? "لا توجد طلبات متأخرة في القبول حالياً"
-                    : "لا توجد طلبات تشغيل مطابقة"
-                }
-                description={
-                  overdueOnly
-                    ? "جميع الطلبات الجديدة ضمن مهلة القبول المحددة."
-                    : "ستظهر الطلبات الجديدة تلقائياً فور وصولها من شركاء التوصيل."
-                }
-              />
-            </div>
-          ) : (
-            <table
-              role="grid"
-              aria-label="جدول طلبات الكاشير التشغيلية"
-              className="cashier-orders w-full border-collapse text-start text-xs"
-              data-cards={cards}
+        <div className="space-y-2 px-3 empty:hidden sm:px-4 [&>*]:mt-3">
+          {hasNoBranch ? (
+            <p
+              role="status"
+              className="mb-0 flex items-start gap-2 rounded-[var(--primitive-radius-sm)] bg-[var(--color-status-warning-bg)] px-3 py-2.5 text-sm text-[var(--color-status-warning-fg)]"
             >
-              <thead>
-                <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] font-semibold text-[var(--color-text-secondary)]">
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    الطلب والشركة
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start">
-                    الأصناف
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
-                    القيمة
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    الحالة
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    مهلة القبول
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border-subtle)]">
-                {items.map((item, index) => {
-                  const isSelected = item.order_id === selectedOrderId;
-                  const isPending = item.operational_status === "PENDING_RESTAURANT";
-                  const isTabStop = isSelected || (selectedIndex === -1 && index === 0);
-                  return (
-                    <tr
-                      key={item.order_id}
-                      ref={(el) => {
-                        rowRefs.current[index] = el;
-                      }}
-                      tabIndex={isTabStop ? 0 : -1}
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setSelectedOrderId(item.order_id);
-                        setFeedbackBanner(null);
-                      }}
-                      onKeyDown={(event) => handleRowKeyDown(event, index)}
-                      className={cn(
-                        "cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]",
-                        isSelected
-                          ? "bg-[var(--color-bg-brand-subtle)]"
-                          : item.is_acceptance_overdue
-                            ? "bg-[var(--color-status-danger-bg)]/50 hover:bg-[var(--color-status-danger-bg)]"
-                            : isPending
-                              ? "bg-[var(--color-bg-accent-subtle)]/50 hover:bg-[var(--color-bg-accent-subtle)]"
-                              : "hover:bg-[var(--color-bg-canvas)]",
-                      )}
-                    >
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        <span className="ltr-isolate font-mono text-sm font-bold text-[var(--color-text-primary)]">
-                          {item.external_order_id}
-                        </span>
-                        <span className="block text-[var(--color-text-secondary)]">
-                          {[item.source_name, item.placed_at && format_queue_time(item.placed_at)]
-                            .filter(Boolean)
-                            .join("، ")}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 leading-relaxed text-[var(--color-text-secondary)]">
-                        {summarize_lines_ar(item.lines ?? [])}
-                      </td>
-                      <td className="px-3 py-3 text-end font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
-                        {item.total_amount
-                          ? format_money(
-                              restaurant_amount({
-                                total_amount: item.total_amount,
-                                delivery_fee: item.delivery_fee ?? null,
-                              }),
-                              { currency: item.currency ?? "YER" },
-                            )
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-3">
-                        <OpsStatusBadge status={item.operational_status} />
-                      </td>
-                      <td className={cn("px-3 py-3 whitespace-nowrap", !isPending && !item.is_acceptance_overdue && "max-sm:hidden")}>
-                        {item.is_acceptance_overdue ? (
-                          <Badge variant="danger" data-testid={`overdue-badge-${item.order_id}`}>
-                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                            {format_overdue_duration_ar(item.overdue_seconds)}
-                          </Badge>
-                        ) : isPending ? (
-                          <span className="inline-flex items-center gap-1 tabular-nums text-[var(--color-text-accent)]">
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            قبل {format_time_only_ar(item.accept_deadline_at)}
-                          </span>
-                        ) : (
-                          <span className="text-[var(--color-text-muted)]">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              لا توجد فروع مسندة لحسابك. اطلب من مدير المطعم إسناد فرع إليك.
+            </p>
+          ) : null}
+          {newOrderIds.size > 0 ? (
+            <div
+              role="alert"
+              data-testid="new-order-alert-banner"
+              className="flex items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] bg-[var(--primitive-orange-400)] py-1.5 ps-4 pe-1.5 text-base font-bold text-[var(--primitive-navy-950)]"
+            >
+              {newOrderIds.size === 1 ? "وصل طلب جديد" : `وصلت طلبات جديدة: ${newOrderIds.size}`}
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setNewOrderIds(NO_IDS);
+                  if (stage !== "active") change_stage("active");
+                }}
+                className="min-h-11 text-current hover:bg-black/10"
+              >
+                {stage === "active" ? "شاهدته" : "عرض الطلبات"}
+              </Button>
+            </div>
+          ) : null}
+          {shownQuery.isError && shownQuery.data ? (
+            <p
+              role="alert"
+              className="mb-0 flex items-center gap-2 rounded-[var(--primitive-radius-sm)] bg-[var(--color-status-danger-bg)] px-3 py-2.5 text-sm font-semibold text-[var(--color-status-danger-fg)]"
+            >
+              <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+              انقطع الاتصال، فقد لا تظهر الطلبات الجديدة. نعيد المحاولة تلقائياً.
+            </p>
+          ) : null}
+          {permissions.isError ? (
+            <p className="mb-0 text-sm text-[var(--color-status-danger-fg)]">
+              تعذّر التحقق من صلاحياتك، فأوقفنا أزرار تغيير الحالة.
+            </p>
+          ) : boardItems.length > 0 && !permissions.isPending && !canChangeOrders ? (
+            <p className="mb-0 text-sm text-[var(--color-text-secondary)]">
+              حسابك للعرض فقط. لا يمكنك قبول الطلبات أو تغيير حالتها.
+            </p>
+          ) : null}
+          {stage === "active" && hiddenOrders > 0 ? (
+            <p className="mb-0 text-sm text-[var(--color-text-secondary)]">
+              تعرض اللوحة أقدم الطلبات أولاً. ينتظر بعدها {count_ar(hiddenOrders, ORDER_FORMS)}.
+            </p>
+          ) : null}
+          {openOrderId ? null : feedbackNote}
         </div>
 
-        {/* Server-Backed Pagination */}
-        {!queueQuery.isPending && !queueQuery.isError && totalOrders > 0 ? (
-          <div className="border-t border-[var(--color-border-default)] bg-[var(--color-bg-canvas)]/70 px-3.5 py-2.5">
-            <OrdersPagination
-              page={queueQuery.data?.page ?? page}
-              pageSize={queueQuery.data?.page_size ?? CASHIER_PAGE_SIZE}
-              total={totalOrders}
-              totalPages={totalPages}
-              isFetching={queueQuery.isFetching}
-              onPageChange={(nextPage) => setPage(nextPage)}
+        {hasNoBranch ? null : loadError ? (
+          <div className="p-6">
+            <ErrorState
+              icon={
+                loadError.status === 403 ? (
+                  <ShieldAlert className="size-6" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="size-6" aria-hidden="true" />
+                )
+              }
+              title={loadError.status === 403 ? "لا تملك صلاحية عرض طلبات الكاشير" : "تعذّر تحميل الطلبات"}
+              description={loadError.messageAr}
+              onRetry={refresh_all}
+              isRetrying={shownQuery.isFetching}
             />
           </div>
-        ) : null}
+        ) : !shownQuery.data ? (
+          <div role="status" aria-label="جارٍ تحميل طلبات الكاشير" className="grid gap-4 p-4 lg:grid-cols-3">
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="h-52 w-full" />
+            ))}
+          </div>
+        ) : stage === "active" ? (
+          <CashierOrderBoard
+            items={boardItems}
+            openOrderId={openOrderId}
+            newOrderIds={newOrderIds}
+            busyOrderIds={busyOrderIds}
+            branchNames={
+              hasSeveralBranches && !branchId ? new Map(branches.map((branch) => [branch.id, branch.name])) : null
+            }
+            actions_for={(item: OrderOpsQueueItemDTO) => actions_for(item, item.cancelled_by_partner ?? false)}
+            onOpen={open_order}
+            onAction={start_action}
+          />
+        ) : (
+          <CashierFinishedOrders
+            queue={shownQuery.data}
+            items={finishedItems}
+            status={finishedStatus}
+            openOrderId={openOrderId}
+            isFetching={finishedQuery.isFetching}
+            onStatusChange={(status) => {
+              setFinishedStatus(status);
+              setFinishedPage(1);
+            }}
+            onPageChange={setFinishedPage}
+            onOpen={open_order}
+          />
+        )}
       </section>
 
-      {/* DETAIL: Sticky Operational Order Inspector + Actions + Timeline */}
-      <aside
-        aria-label="تفاصيل وعمليات طلب الكاشير"
-        className="flex min-w-0 flex-col bg-[var(--color-bg-sidebar)]"
-      >
-        {!selectedOrderId || !activeOps ? (
-          <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[var(--color-text-muted)]">
-            اختر طلباً من قائمة التشغيل لمعاينة الأصناف وتنفيذ الإجراء المناسب.
-          </div>
-        ) : (
-          <div className="xl:sticky xl:top-[3.5rem] max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-3">
-              <div className="min-w-0">
-                <h1 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
-                  لوحة عمليات الطلب
-                </h1>
-                <p className="ltr-isolate m-0 truncate font-mono text-xs text-[var(--color-text-muted)]">
-                  {activeOps.external_order_id}
-                </p>
-              </div>
-              <OpsStatusBadge status={activeOps.operational_status} />
-            </div>
+      {openOrderId ? (
+        <CashierOrderPanel
+          ops={openOps}
+          opsDetail={opsDetailQuery.data}
+          isOpsError={opsDetailQuery.isError}
+          order={orderDetailQuery.data}
+          isOrderError={orderDetailQuery.isError}
+          onRetryOrder={() => void orderDetailQuery.refetch()}
+          actions={openActions}
+          arePermissionsPending={permissions.isPending}
+          isBusy={busyOrderIds.has(openOrderId)}
+          feedback={feedbackNote}
+          onAction={(action) => openOps && start_action(openOps, action)}
+          onClose={close_order}
+        />
+      ) : null}
 
-            <div className="space-y-3 p-3.5">
-              {/* Inbound Partner Cancellation Warning Banner */}
-              {orderDetail?.status === "CANCELLED" &&
-              activeOps.operational_status !== "REJECTED" &&
-              activeOps.operational_status !== "CANCELLED_EXCEPTION" ? (
-                <div
-                  role="alert"
-                  data-testid="inbound-cancelled-warning"
-                  className="flex items-start gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3 text-xs font-semibold text-[var(--color-status-danger-fg)]"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    تنبيه: تم إلغاء هذا الطلب من شركة التوصيل! يرجى إيقاف التجهيز فوراً وإثبات
-                    الإلغاء الاستثنائي أو مراجعة المشرف.
-                  </span>
-                </div>
-              ) : null}
-
-              {/* SLA Overdue Warning */}
-              {activeOps.is_acceptance_overdue ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3 text-xs font-semibold text-[var(--color-status-danger-fg)]"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    تنبيه تأخر في القبول ({format_overdue_duration_ar(activeOps.overdue_seconds)}) —
-                    الطلب لا يُرفض تلقائياً ويلزم اتخاذ قرار يدوي.
-                  </span>
-                </div>
-              ) : null}
-
-              {/* Feedback Banner (Success / 403 / 404 / 409 Conflict / 422) */}
-              {feedbackBanner ? (
-                <div
-                  role={feedbackBanner.tone === "error" ? "alert" : "status"}
-                  aria-live="polite"
-                  className={cn(
-                    "space-y-2 rounded-[var(--primitive-radius-sm)] border p-3 text-xs font-medium",
-                    feedbackBanner.tone === "success"
-                      ? "border-[var(--color-status-success-border)] bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]"
-                      : "border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)]",
-                  )}
-                >
-                  <p className="m-0 flex items-start gap-2">
-                    {feedbackBanner.tone === "success" ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{feedbackBanner.messageAr}</span>
-                  </p>
-                  {feedbackBanner.isVersionConflict ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleRefreshAll}
-                      className="h-7 text-xs"
-                    >
-                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                      تحديث الحالة الحالية
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* Operational Action Panel (Strictly Backend Permission-Gated) */}
-              <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3">
-                <p className="m-0 text-xs font-bold text-[var(--color-text-secondary)]">
-                  الإجراءات المتاحة
-                </p>
-
-                {permissionsQuery.isPending ? (
-                  <Skeleton className="h-9 w-full" />
-                ) : activeActions.length === 0 ? (
-                  <p className="m-0 text-xs text-[var(--color-text-muted)]">
-                    هذا الطلب في حالة نهائية ({OPERATIONAL_STATUS_META[activeOps.operational_status].labelAr}) — لا توجد إجراءات لاحقة.
-                  </p>
-                ) : activeActions.every((act) => !act.permitted) ? (
-                  <p
-                    role="note"
-                    className="m-0 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]"
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    لا تملك صلاحية تنفيذ الإجراءات التالية على هذا الفرع.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {activeActions
-                      .filter((act) => act.permitted)
-                      .map((act) => (
-                        <Button
-                          key={act.targetStatus}
-                          type="button"
-                          variant={act.buttonVariant}
-                          size="sm"
-                          disabled={transitionMutation.isPending || opsDetailQuery.isPending}
-                          isLoading={
-                            transitionMutation.isPending &&
-                            transitionMutation.variables?.payload.target_status === act.targetStatus
-                          }
-                          onClick={() => handleActionClick(act)}
-                          className="flex-1 min-w-[7.5rem]"
-                        >
-                          {act.labelAr}
-                          {act.shortcutHint ? (
-                            <span className="ltr-isolate ms-1 rounded border border-current/25 px-1 font-mono text-[10px] opacity-80">
-                              {act.shortcutHint}
-                            </span>
-                          ) : null}
-                        </Button>
-                      ))}
-                  </div>
-                )}
-
-                {activeOps.reason ? (
-                  <p className="m-0 rounded-[var(--primitive-radius-sm)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] px-2.5 py-1.5 text-xs text-[var(--color-status-danger-fg)]">
-                    <strong>سبب القرار:</strong> {activeOps.reason}
-                  </p>
-                ) : null}
-              </div>
-
-              {/* Order Line Items & Totals Card */}
-              <div className="space-y-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-4 text-xs">
-                {orderDetailQuery.isPending ? (
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-24 w-full" />
-                  </div>
-                ) : orderDetailQuery.isError || !orderDetail ? (
-                  <ErrorState
-                    title="تعذّر تحميل تفاصيل الأصناف"
-                    description="أعد المحاولة لجلب بنود الطلب والإجمالي."
-                    onRetry={() => void orderDetailQuery.refetch()}
-                  />
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-semibold text-[var(--color-text-primary)]">
-                        <PartnerMonogram
-                          code={orderDetail.source_code}
-                          name={orderDetail.source_name}
-                          size="sm"
-                        />
-                        {orderDetail.source_name}
-                      </span>
-                      <span className="text-[var(--color-text-muted)]">
-                        {orderDetail.branch_name}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between text-[var(--color-text-muted)]">
-                      <span>وقت الطلب</span>
-                      <span className="tabular-nums">
-                        {format_datetime_ar(orderDetail.placed_at)}
-                      </span>
-                    </div>
-
-                    <hr className="border-0 border-t border-dashed border-[var(--color-border-control)]" />
-
-                    {(orderDetail.items ?? []).length === 0 ? (
-                      <p className="m-0 py-2 text-center text-[var(--color-text-muted)]">
-                        لا توجد بنود أصناف مسجّلة.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {(orderDetail.items ?? []).map((item) => {
-                          const optionLabels = Array.isArray(item.options)
-                            ? item.options
-                                .map((opt) =>
-                                  format_order_item_option_safe(opt, orderDetail.currency),
-                                )
-                                .filter((label): label is string => label !== null)
-                            : [];
-                          return (
-                            <div key={item.id} className="space-y-0.5">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="m-0 font-semibold text-[var(--color-text-primary)]">
-                                    {item.item_name}
-                                  </p>
-                                  <p className="m-0 tabular-nums text-[var(--color-text-muted)]">
-                                    {item.quantity} ×{" "}
-                                    {format_money(
-                                      item.unit_price,
-                                      moneyOptions(orderDetail.currency),
-                                    )}
-                                  </p>
-                                </div>
-                                <span className="font-semibold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
-                                  {format_money(
-                                    item.line_total,
-                                    moneyOptions(orderDetail.currency),
-                                  )}
-                                </span>
-                              </div>
-                              {optionLabels.length > 0 ? (
-                                <ul className="m-0 list-none space-y-0.5 ps-3 text-[var(--color-text-secondary)]">
-                                  {optionLabels.map((label, optIdx) => (
-                                    <li key={`${item.id}-opt-${optIdx}`}>+ {label}</li>
-                                  ))}
-                                </ul>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <hr className="border-0 border-t border-dashed border-[var(--color-border-control)]" />
-
-                    <dl className="m-0 space-y-1">
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--color-text-secondary)]">المجموع الفرعي</dt>
-                        <dd className="m-0 tabular-nums">
-                          {format_money(
-                            orderDetail.subtotal_amount,
-                            moneyOptions(orderDetail.currency),
-                          )}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--color-text-secondary)]">الخصم</dt>
-                        <dd className="m-0 tabular-nums">
-                          {format_money(
-                            orderDetail.discount_total,
-                            moneyOptions(orderDetail.currency),
-                          )}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-[var(--color-text-secondary)]">الضريبة</dt>
-                        <dd className="m-0 tabular-nums text-[var(--color-text-muted)]">
-                          {format_money(
-                            orderDetail.tax_total,
-                            moneyOptions(orderDetail.currency),
-                          )}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-2 border-t-2 border-[var(--color-text-primary)] pt-2 text-sm font-bold">
-                        <dt>الإجمالي</dt>
-                        <dd className="m-0 tabular-nums whitespace-nowrap">
-                          {format_money(
-                            restaurant_amount(orderDetail),
-                            moneyOptions(orderDetail.currency),
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <div className="flex flex-wrap gap-1.5 w-full">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!opsDetailQuery.data}
-                          onClick={() => {
-                            if (opsDetailQuery.data) {
-                              print_order_receipt(opsDetailQuery.data, orderDetail, "KITCHEN_TICKET");
-                            }
-                          }}
-                          className="flex-1"
-                        >
-                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                          وصل المطبخ
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!opsDetailQuery.data}
-                          onClick={() => {
-                            if (opsDetailQuery.data) {
-                              print_order_receipt(opsDetailQuery.data, orderDetail, "COURIER_HANDOVER_SLIP");
-                            }
-                          }}
-                          className="flex-1"
-                        >
-                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                          وصل المندوب
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!opsDetailQuery.data}
-                          onClick={() => {
-                            if (opsDetailQuery.data) {
-                              print_order_receipt(opsDetailQuery.data, orderDetail, "DETAILED_ADMIN_INVOICE");
-                            }
-                          }}
-                          className="flex-1"
-                        >
-                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                          فاتورة / PDF
-                        </Button>
-                      </div>
-
-                      <Button asChild variant="ghost" size="sm" className="flex-1">
-                        <Link to={`/orders/${encodeURIComponent(orderDetail.id)}`}>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          تفاصيل الطلب
-                        </Link>
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Append-Only Operational Timeline */}
-              <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3.5 text-xs">
-                <p className="m-0 flex items-center gap-1.5 font-bold text-[var(--color-text-primary)]">
-                  <History className="h-3.5 w-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
-                  السجل الزمني للعمليات
-                </p>
-
-                {opsDetailQuery.isPending ? (
-                  <Skeleton className="h-16 w-full" />
-                ) : opsDetailQuery.isError ? (
-                  <p className="m-0 text-[var(--color-status-danger-fg)]">
-                    تعذّر تحميل السجل الزمني للعمليات.
-                  </p>
-                ) : (opsDetailQuery.data?.events ?? []).length === 0 ? (
-                  <p className="m-0 text-[var(--color-text-muted)]">لا توجد أحداث مسجّلة بعد.</p>
-                ) : (
-                  <ol className="m-0 list-none space-y-2 p-0">
-                    {(opsDetailQuery.data?.events ?? []).map((ev) => (
-                      <li
-                        key={ev.id}
-                        className="border-s-2 border-[var(--color-border-brand)] ps-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[var(--color-text-primary)]">
-                            {OPERATIONAL_STATUS_META[ev.to_status].labelAr}
-                          </span>
-                        </div>
-                        <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
-                          {format_datetime_ar(ev.occurred_at)}
-                        </p>
-                        {ev.reason ? (
-                          <p className="m-0 text-[11px] text-[var(--color-status-danger-fg)]">
-                            السبب: {ev.reason}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-
-              <div className="pb-2">
-                <Badge variant="neutral">لوحة المفاتيح: ↑ / ↓ للتنقل · A قبول · R رفض · P تجهيز · D جاهز · H تسليم</Badge>
-              </div>
-            </div>
-          </div>
-        )}
-      </aside>
-
-      {/* Mandatory Reason Dialog for REJECTED / CANCELLED_EXCEPTION */}
       <CashierReasonDialog
-        open={reasonDialogAction !== null}
-        action={reasonDialogAction}
-        externalOrderId={activeOps?.external_order_id ?? ""}
-        isSubmitting={transitionMutation.isPending}
-        serverError={reasonServerError}
+        open={reasonRequest !== null}
+        action={reasonRequest?.action ?? null}
+        externalOrderId={reasonRequest?.order.external_order_id ?? ""}
+        isSubmitting={reasonRequest !== null && busyOrderIds.has(reasonRequest.order.order_id)}
+        serverError={reasonError}
         onCancel={() => {
-          if (!transitionMutation.isPending) {
-            setReasonDialogAction(null);
-            setReasonServerError(null);
-          }
+          setReasonRequest(null);
+          setReasonError(null);
         }}
         onConfirm={(reason) => {
-          if (reasonDialogAction) {
-            void executeTransition(reasonDialogAction, reason);
-          }
+          if (reasonRequest) void run_transition(reasonRequest.order, reasonRequest.action, reason);
         }}
       />
     </div>

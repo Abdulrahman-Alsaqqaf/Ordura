@@ -19,6 +19,7 @@ OperationalOrderStatus = Literal[
     "REJECTED",
     "CANCELLED_EXCEPTION",
 ]
+OrderOpsQueueStage = Literal["active", "finished"]
 
 
 class OrderOperationEventDTO(BaseModel):
@@ -73,6 +74,7 @@ class OrderOpsQueueItemDTO(OrderOperationsStateDTO):
     currency: str
     total_amount: MoneyDecimal
     delivery_fee: OptionalMoneyDecimal = None
+    cancelled_by_partner: bool = False
     lines: list[OrderOpsQueueLineDTO] = Field(default_factory=list)
 
 

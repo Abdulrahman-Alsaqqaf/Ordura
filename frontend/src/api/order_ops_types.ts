@@ -91,6 +91,7 @@ export interface OrderOpsQueueItemDTO extends OrderOperationsStateDTO {
   readonly currency?: string;
   readonly total_amount?: string;
   readonly delivery_fee?: string | null;
+  readonly cancelled_by_partner?: boolean;
   readonly lines?: readonly { readonly item_name: string; readonly quantity: number }[];
 }
 
@@ -110,6 +111,7 @@ export type OrderOpsQueueQuery = {
   readonly operational_status?: OperationalOrderStatus;
   readonly branch_id?: string;
   readonly overdue_only?: boolean;
+  readonly stage?: "active" | "finished";
   readonly page?: number;
   readonly page_size?: number;
 };

@@ -212,6 +212,20 @@ export function format_overdue_duration_ar(overdueSeconds: number): string {
   return `متأخر ${mins} د ${secs} ث`;
 }
 
+/** "أقل من دقيقة"، "12 د"، "1 س 5 د"، "2 يوم 3 س" */
+export function format_elapsed_ar(sinceIso: string | null | undefined, nowMs: number): string {
+  const since = Date.parse(sinceIso ?? "");
+  if (Number.isNaN(since)) return "—";
+  const mins = Math.max(0, Math.floor((nowMs - since) / 60_000));
+  if (mins === 0) return "أقل من دقيقة";
+  return format_overdue_duration_ar(mins * 60).replace("متأخر ", "");
+}
+
+/** Staff call an order by its last digits, so "WSL-2026-1014" is shown large as "1014". */
+export function short_order_number(externalOrderId: string): string {
+  return externalOrderId.match(/(\d{1,4})\D*$/)?.[1] ?? externalOrderId;
+}
+
 export function extract_error_detail(error: unknown): string {
   if (!is_api_error(error)) {
     return "";
@@ -264,7 +278,7 @@ export function map_order_ops_error_ar(error: unknown): OpsErrorNotice {
         status: 409,
         isVersionConflict: true,
         messageAr:
-          "تم تحديث هذا الطلب من موظف أو شاشة أخرى. حدّثنا بيانات الطلب لعرض أحدث حالة قبل إعادة المحاولة.",
+          "تم تحديث هذا الطلب من موظف أو شاشة أخرى. حدّثنا بياناته، فراجع حالته الجديدة ثم أعد المحاولة.",
       };
     }
     return {
@@ -277,7 +291,7 @@ export function map_order_ops_error_ar(error: unknown): OpsErrorNotice {
     return {
       status: 422,
       isVersionConflict: false,
-      messageAr: "البيانات غير مكتملة — يجب إدخال سبب واضح لإتمام الرفض أو الإلغاء الاستثنائي.",
+      messageAr: "البيانات غير مكتملة. اكتب سبباً واضحاً لإتمام الرفض أو الإلغاء.",
     };
   }
   return {

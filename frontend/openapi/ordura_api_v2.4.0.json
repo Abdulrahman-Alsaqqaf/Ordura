@@ -4966,6 +4966,11 @@
             "title": "Branch Id",
             "type": "string"
           },
+          "cancelled_by_partner": {
+            "default": false,
+            "title": "Cancelled By Partner",
+            "type": "boolean"
+          },
           "cancelled_exception_at": {
             "anyOf": [
               {
@@ -13135,6 +13140,28 @@
               "default": false,
               "title": "Overdue Only",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, newest first.",
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "finished"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, newest first.",
+              "title": "Stage"
             }
           },
           {

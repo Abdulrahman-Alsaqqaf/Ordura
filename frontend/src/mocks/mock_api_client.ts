@@ -1,3 +1,4 @@
+import { OPERATIONAL_TERMINAL_STATUSES } from "@/features/cashier/order_ops_constants";
 import { restaurant_amount } from "@/lib/format_money";
 import {
   classifyYemenDaypartFromIso,
@@ -2214,6 +2215,7 @@ export class MockApiClient implements OrduraApiClient {
           currency: entry.detail.currency,
           total_amount: entry.detail.total_amount,
           delivery_fee: entry.detail.delivery_fee,
+          cancelled_by_partner: entry.detail.status === "CANCELLED",
           lines: (entry.detail.items ?? []).map(({ item_name, quantity }) => ({ item_name, quantity })),
         };
       })
@@ -2221,7 +2223,16 @@ export class MockApiClient implements OrduraApiClient {
         query?.operational_status ? st.operational_status === query.operational_status : true,
       )
       .filter((st) => (query?.overdue_only ? st.is_acceptance_overdue : true))
-      .sort((a, b) => Date.parse(a.accept_deadline_at) - Date.parse(b.accept_deadline_at));
+      .filter((st) =>
+        query?.stage
+          ? OPERATIONAL_TERMINAL_STATUSES.has(st.operational_status) === (query.stage === "finished")
+          : true,
+      )
+      .sort((a, b) =>
+        query?.stage === "finished"
+          ? Date.parse(b.updated_at) - Date.parse(a.updated_at)
+          : Date.parse(a.accept_deadline_at) - Date.parse(b.accept_deadline_at),
+      );
 
     const page = Math.max(1, query?.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, query?.page_size ?? 20));

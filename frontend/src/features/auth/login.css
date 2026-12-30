@@ -18,99 +18,71 @@
 }
 
 .login-story {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 3rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(2.5rem, 7vh, 4.5rem);
   padding: clamp(2rem, 5vw, 5rem);
   overflow: hidden;
   color: white;
+  text-align: center;
   background: var(--ordura-primary-900);
+}
+
+.login-brand {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+}
+
+.brand-motion {
+  width: clamp(16rem, 25vw, 27rem);
+  /* The arriving orders start well outside the mark. */
+  overflow: visible;
+}
+
+.login-wordmark {
+  margin: 0;
+  font-size: clamp(2rem, 3.2vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .login-copy h2 {
   margin: 0;
-  max-width: 15ch;
   font-weight: 700;
-  font-size: clamp(1.75rem, 3.4vw, 3.25rem);
-  line-height: 1.35;
+  font-size: clamp(1.375rem, 2vw, 1.875rem);
+  line-height: 1.5;
   text-wrap: balance;
 }
 
 .login-copy p {
   color: #c1dce0;
-  max-width: 26rem;
-  margin: 1rem 0 0;
+  max-width: 28rem;
+  margin: 0.5rem 0 0;
   line-height: 1.8;
+  text-wrap: balance;
 }
 
-.order-slip {
-  align-self: flex-end;
-  width: min(19rem, 86%);
-  border-top: 6px solid #051a22;
-  overflow: hidden;
+.brand-o,
+.brand-speed { fill: #fff; }
+.brand-arrow { fill: var(--ordura-accent-500); }
+.brand-lane { fill: var(--ordura-primary-500); opacity: 0; }
+
+.brand-draw-top,
+.brand-draw-bottom,
+.brand-draw-arrow {
+  stroke: #fff;
+  stroke-width: 34;
+  stroke-dasharray: 1 1;
 }
 
-.order-slip-paper {
-  position: relative;
-  margin-inline: 0.5rem;
-  padding: 1.25rem 1.25rem 2rem;
-  color: #15222a;
-  background: #fff;
-  font-variant-numeric: tabular-nums;
-  /* torn edge */
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
-}
-
-.order-slip-head,
-.order-slip-total {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.875rem;
-}
-
-.order-slip-number {
-  margin: 0.25rem 0 0.75rem;
-  font-size: 3.25rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.order-slip ul {
-  list-style: none;
-  margin: 0;
-  padding: 0.75rem 0 0;
-  border-top: 1px dashed #8a979e;
-  font-size: 1.0625rem;
-  line-height: 1.9;
-}
-
-.order-slip-note {
-  margin: 0 0 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.order-slip-total {
-  padding-top: 0.75rem;
-  border-top: 1px dashed #8a979e;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.order-slip-stamp {
-  position: absolute;
-  top: 3.2rem;
-  left: 1.25rem;
-  margin: 0;
-  padding: 0 0.7rem;
-  border: 3px solid var(--primitive-orange-600);
-  border-radius: 4px;
-  color: var(--primitive-orange-600);
-  font-size: 1.375rem;
-  font-weight: 700;
-  transform: rotate(-9deg);
+.brand-glint {
+  stroke: #fdb274;
+  stroke-width: 34;
+  stroke-dasharray: 0.1 2;
+  stroke-dashoffset: 0.15;
 }
 
 @media (width >= 62rem) {
@@ -119,19 +91,54 @@
   }
 }
 
+/* On a phone the brand is a short band above the form. */
 @media (width < 62rem) {
+  .login-layout { grid-template-rows: auto 1fr; }
+  .login-story { order: -1; padding: 2rem 1.25rem; }
   .login-panel { min-height: auto; }
-  .login-story { padding-bottom: 0; }
+  .login-panel main { justify-content: flex-start; }
+  .login-brand { gap: 0.875rem; }
+  .brand-motion { width: 9rem; }
+  .login-wordmark { font-size: 1.5rem; }
+  .login-copy { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* The slip prints once, then gets its stamp. */
-  .order-slip-paper { animation: slip-print 900ms steps(9, end) backwards; }
-  .order-slip-stamp { animation: slip-stamp 180ms 1050ms ease-in backwards; }
-  @keyframes slip-print {
-    from { transform: translateY(-100%); }
-  }
-  @keyframes slip-stamp {
-    from { opacity: 0; transform: rotate(-9deg) scale(1.6); }
-  }
+  .brand-draw-top { animation: brand-draw 520ms 120ms cubic-bezier(0.6, 0, 0.3, 1) backwards; }
+  .brand-draw-bottom { animation: brand-draw 520ms 520ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+  .brand-draw-arrow { animation: brand-draw 620ms 900ms cubic-bezier(0.3, 0, 0.1, 1) backwards; }
+
+  .brand-speed path { animation: brand-dash-in 420ms 760ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .brand-speed path:nth-child(2) { animation-delay: 840ms; }
+  .brand-speed path:nth-child(3) { animation-delay: 920ms; }
+
+  .brand-lane { animation: brand-order-in 2.8s 1.7s cubic-bezier(0.35, 0, 0.7, 1) infinite backwards; }
+  .brand-lane-2 { animation-duration: 2.3s; animation-delay: 2.5s; }
+  .brand-lane-3 { animation-duration: 3.3s; animation-delay: 2s; }
+
+  .brand-glint { animation: brand-glint 4.6s 2.6s ease-in-out infinite backwards; }
+
+  .login-wordmark { animation: brand-settle 480ms 1150ms ease-out backwards; }
+  .login-copy { animation: brand-settle 480ms 1300ms ease-out backwards; }
+}
+
+@keyframes brand-draw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes brand-dash-in {
+  from { opacity: 0; transform: translateX(-60px); }
+}
+/* Orders cross the panel along the speed lines and vanish into the O. */
+@keyframes brand-order-in {
+  0% { opacity: 0; transform: translateX(-150px); }
+  25% { opacity: 0.9; }
+  80% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(8px); }
+}
+@keyframes brand-glint {
+  0%, 35% { stroke-dashoffset: 0.15; }
+  75%, 100% { stroke-dashoffset: -1.1; }
+}
+@keyframes brand-settle {
+  from { opacity: 0; }
 }

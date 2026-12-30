@@ -41,7 +41,7 @@ export function AccountMenu({ surface = "default", badges, children }: AccountMe
             "min-h-11 rounded-[var(--primitive-radius-lg)] px-1.5 text-sm transition-colors sm:px-2",
             isRail
               ? "text-[var(--color-rail-fg)] hover:bg-[var(--color-rail-hover)]"
-              : "border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-control)] hover:bg-[var(--color-bg-subtle)]",
+              : "text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]",
           )}
         >
           <Avatar name={user?.full_name} size="sm" tone="brand" />
@@ -68,7 +68,7 @@ export function AccountMenu({ surface = "default", badges, children }: AccountMe
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <Badge variant="brand" dot>
+              <Badge variant="brand">
                 {get_role_label_ar(user?.role)}
               </Badge>
               {badges}

@@ -1,5 +1,5 @@
 import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
-import { CheckCircle2, AlertTriangle, ArrowLeft } from "lucide-react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { OrderPartnerCountDTO } from "@/api/api_types";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
@@ -32,7 +32,7 @@ export function ChannelBreakdown({
   return (
     <section
       aria-label="الطلبات حسب شركة التوصيل"
-      className="flex min-w-0 flex-col rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-5 shadow-[var(--elevation-raised)] sm:p-6"
+      className="flex min-w-0 flex-col self-start rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-0.5">
@@ -40,12 +40,12 @@ export function ChannelBreakdown({
             قنوات التوصيل
           </h2>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            {`توزيع طلبات ${periodLabel} (${periodOrders.toLocaleString("en-US")}) · اضغط للتصفية`}
+            {`${count_ar(periodOrders, ORDER_FORMS)} في ${periodLabel}. اضغط شركة لعرض طلباتها فقط.`}
           </p>
         </div>
       </div>
 
-      <div className="mt-5 flex-1 space-y-3">
+      <div className="mt-3 flex-1 divide-y divide-[var(--color-border-subtle)]">
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-14 w-full" />
@@ -66,10 +66,10 @@ export function ChannelBreakdown({
                 aria-pressed={isSelected}
                 onClick={() => onSelect(isSelected ? null : channel.source_code)}
                 className={
-                  "flex w-full cursor-pointer items-center gap-3 rounded-[var(--primitive-radius-lg)] border p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] " +
+                  "flex w-full cursor-pointer items-center gap-3 rounded-[var(--primitive-radius-md)] p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] " +
                   (isSelected
-                    ? "border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)]"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/60 hover:border-[var(--color-border-default)] hover:bg-[var(--color-bg-subtle)]/70")
+                    ? "bg-[var(--color-bg-brand-subtle)]"
+                    : "hover:bg-[var(--color-bg-canvas)]")
                 }
               >
                 <PartnerMonogram code={channel.source_code} name={channel.source_name} size="md" />
@@ -82,12 +82,12 @@ export function ChannelBreakdown({
                       <strong className="text-sm text-[var(--color-text-primary)]">
                         {count_ar(channel.order_count, ORDER_FORMS)}
                       </strong>{" "}
-                      · {channel.share_pct}%
+                      ({channel.share_pct}%)
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg-subtle)]">
+                  <div className="h-1.5 overflow-hidden rounded-[1px] bg-[var(--color-bg-subtle)]">
                     <div
-                      className="animate-ordura-grow h-full rounded-full bg-[var(--color-action-primary)] motion-safe:transition-[width] motion-safe:duration-300"
+                      className="animate-ordura-grow h-full bg-[var(--color-action-primary)] motion-safe:transition-[width] motion-safe:duration-300"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -106,17 +106,16 @@ export function ChannelBreakdown({
         {syncIssueCount > 0 ? (
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-status-warning-fg)]">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {syncIssueCount} تحديث مزامنة بحاجة لمراجعة
+            تعديلات لم تصل إلى التطبيقات: {syncIssueCount}
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-status-success-fg)]">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            المزامنة متصلة ونشطة
+            كل التعديلات وصلت إلى التطبيقات
           </span>
         )}
         <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-brand)]">
           حالة المزامنة
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </Link>
     </section>

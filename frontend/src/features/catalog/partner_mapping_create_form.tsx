@@ -493,7 +493,7 @@ export function PartnerMappingCreateForm({
                   {partnerOptions.map((partner) => (
                     <option key={partner.integrationId} value={partner.integrationId}>
                       {partner.sourceName} ({partner.sourceCode})
-                      {!partner.integrationIsActive ? " — التكامل غير نشط" : ""}
+                      {!partner.integrationIsActive ? "، التكامل غير نشط" : ""}
                     </option>
                   ))}
                 </Select>
@@ -532,7 +532,7 @@ export function PartnerMappingCreateForm({
                     const statusSuffix = !isEligible
                       ? " [غير مؤهل: المتجر أو الفرع غير نشط]"
                       : !store.integration_is_active
-                        ? " [التكامل غير نشط — معلوماتي]"
+                        ? " [التكامل غير نشط، معلوماتي]"
                         : "";
 
                     return (
@@ -613,7 +613,7 @@ export function PartnerMappingCreateForm({
                 >
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    التكامل غير نشط حالياً (معلومة تشغيلية فقط) — لن يمنع إنشاء الربط ما دام
+                    التكامل غير نشط حالياً (معلومة تشغيلية فقط). لن يمنع إنشاء الربط ما دام
                     المتجر والفرع نشطَين.
                   </span>
                 </p>

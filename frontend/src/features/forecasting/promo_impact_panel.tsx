@@ -184,7 +184,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                 <CardDescription className="text-xs">
                   نافذة العرض: {format_datetime_ar(impact.campaign_starts_at)} ←{" "}
                   {format_datetime_ar(impact.campaign_ends_at)}
-                  {impact.is_campaign_ongoing ? " (جارية — أرقام جزئية)" : ""}
+                  {impact.is_campaign_ongoing ? " (جارية، أرقام جزئية)" : ""}
                 </CardDescription>
               </div>
               <Badge
@@ -273,8 +273,8 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
                     <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                      لقطة غير قابلة للتعديل — النموذج:{" "}
-                      <bdi dir="ltr">{impact.baseline_snapshot.baseline_model}</bdi> · تجمّدت في{" "}
+                      لقطة غير قابلة للتعديل، النموذج:{" "}
+                      <bdi dir="ltr">{impact.baseline_snapshot.baseline_model}</bdi>، تجمّدت في{" "}
                       {format_datetime_ar(impact.baseline_snapshot.frozen_at)}
                     </span>
                   </div>

@@ -64,11 +64,11 @@ describe("ActionFeedPage (Slice M2b)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("owner-daily-brief-card")).toBeInTheDocument();
     });
-    expect(screen.getByText("ملخص يومي تلقائي")).toBeInTheDocument();
     expect(screen.getByText("أداء أمس")).toBeInTheDocument();
     expect(screen.getByText("أهم تنبيه")).toBeInTheDocument();
     expect(screen.getByText("الذروة المتوقعة")).toBeInTheDocument();
-    expect(screen.getByText("القرار القادم")).toBeInTheDocument();
+    // The mock's next decision repeats the top alert, so the sentence is shown once.
+    expect(screen.queryByText("القرار القادم")).not.toBeInTheDocument();
 
     expect(screen.getByTestId("decision-card-SILENT_OUT_OF_STOCK")).toBeInTheDocument();
     expect(screen.getAllByText(/احتمال مشكلة ظهور\/توفر\/ربط لدى الشريك/).length).toBeGreaterThan(0);

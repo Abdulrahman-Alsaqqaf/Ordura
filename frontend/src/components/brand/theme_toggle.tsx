@@ -27,10 +27,10 @@ export function ThemeToggle({ className, surface = "default" }: ThemeToggleProps
       title={labelAr}
       aria-pressed={isDark}
       className={cn(
-        "inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-lg)] border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
+        "inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[var(--primitive-radius-md)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
         isRail
-          ? "border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] text-[var(--color-rail-fg)] hover:bg-[var(--color-rail-hover)] focus-visible:ring-[var(--color-rail-highlight)] focus-visible:ring-offset-[var(--color-rail-surface)]"
-          : "border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-[var(--color-bg-surface)]",
+          ? "text-[var(--color-rail-fg)] hover:bg-[var(--color-rail-hover)] focus-visible:ring-[var(--color-rail-highlight)] focus-visible:ring-offset-[var(--color-rail-surface)]"
+          : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-[var(--color-bg-surface)]",
         className,
       )}
     >

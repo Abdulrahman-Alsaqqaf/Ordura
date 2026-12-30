@@ -242,12 +242,12 @@ export function build_settlement_statement_html(
   </style>
 </head>
 <body>
-  <h1>ORDURA — كشف تسوية شريك توصيل</h1>
+  <h1>ORDURA: كشف تسوية شريك توصيل</h1>
   <div class="meta">
-    <div>المعرّف: <span class="mono">${escape_html(settlement.id)}</span> · الإصدار: v${settlement.version}</div>
-    <div>الفرع: ${escape_html(labels.branchName)} · الشريك: ${escape_html(labels.partnerName)}</div>
+    <div>المعرّف: <span class="mono">${escape_html(settlement.id)}</span>، الإصدار: v${settlement.version}</div>
+    <div>الفرع: ${escape_html(labels.branchName)}، الشريك: ${escape_html(labels.partnerName)}</div>
     <div>الفترة (${escape_html(SETTLEMENT_PERIOD_LABELS_AR[settlement.period_type])}): ${escape_html(format_datetime_ar(settlement.period_start))} ← ${escape_html(format_datetime_ar(settlement.period_end))}</div>
-    <div>الحالة: <strong>${escape_html(SETTLEMENT_STATUS_META[settlement.status].labelAr)}</strong> · عدد الطلبات: ${settlement.orders_count}</div>
+    <div>الحالة: <strong>${escape_html(SETTLEMENT_STATUS_META[settlement.status].labelAr)}</strong>، عدد الطلبات: ${settlement.orders_count}</div>
   </div>
   <div class="summary">
     <div class="kpi"><div class="k">إجمالي المبيعات</div><div class="v">${escape_html(fmt(settlement.gross_sales_amount))}</div></div>
@@ -260,7 +260,7 @@ export function build_settlement_statement_html(
   <table><thead><tr><th>رقم الطلب</th><th>وقت التسليم للمندوب</th><th class="num">الإجمالي</th></tr></thead><tbody>${orderRows}</tbody></table>
   <h2>سجل الدفعات (${settlement.payments.length})</h2>
   <table><thead><tr><th>التاريخ</th><th>المرجع</th><th>ملاحظات</th><th class="num">المبلغ</th></tr></thead><tbody>${payRows || '<tr><td colspan="4">لا توجد دفعات مسجلة.</td></tr>'}</tbody></table>
-  <div class="footer">طُبع / صُدّر كـ PDF عند الطلب عبر المتصفح · ${escape_html(format_datetime_ar(new Date().toISOString()))}</div>
+  <div class="footer">طُبع / صُدّر كـ PDF عند الطلب عبر المتصفح، ${escape_html(format_datetime_ar(new Date().toISOString()))}</div>
 </body>
 </html>`;
 }
@@ -293,7 +293,7 @@ export function due_label(end: string, now = Date.now()): string {
   const date = aden_day(Date.parse(end) - 1);
   const days = (Date.parse(date) - Date.parse(aden_day(now))) / 86400000;
   const timing = days < 0 ? `متأخر منذ ${-days} يوم` : days === 0 ? "اليوم" : `باقي ${days} يوم`;
-  return `الاستحقاق ${date} · ${timing}`;
+  return `الاستحقاق ${date}، ${timing}`;
 }
 
 export function receivables(rows: SettlementSummaryDTO[]) {

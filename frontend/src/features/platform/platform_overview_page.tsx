@@ -30,12 +30,12 @@ export function PlatformOverviewPage() {
         ];
         return (
           <>
-            <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4">
+            <ul className="m-0 grid list-none grid-cols-2 gap-px overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-border)] p-0 lg:grid-cols-4">
               {figures.map((figure) => (
                 <li key={figure.label}>
-                  <Link to={figure.to} className={`${PLATFORM_CARD} block hover:border-[var(--color-action-primary)]`}>
+                  <Link to={figure.to} className="block bg-[var(--comp-card-bg)] p-4 transition-colors hover:bg-[var(--color-bg-canvas)] sm:p-5">
                     <span className="block text-sm text-[var(--color-text-secondary)]">{figure.label}</span>
-                    <span className="mt-1 block text-2xl font-bold tabular-nums text-[var(--color-text-primary)]">
+                    <span className="mt-1 block text-3xl font-bold tabular-nums text-[var(--color-text-primary)]">
                       {figure.value.toLocaleString("en-US")}
                     </span>
                   </Link>

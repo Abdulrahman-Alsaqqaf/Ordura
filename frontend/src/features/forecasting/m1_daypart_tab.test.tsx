@@ -62,7 +62,7 @@ const SAMPLE_DAYPARTS: BranchDaypartInsightsResponse = {
       wape: null,
       evaluated_points: 0,
       confidence_level: "INSUFFICIENT_DATA",
-      insufficient_data_reason: "فترة غير نشطة — لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة.",
+      insufficient_data_reason: "فترة غير نشطة، لم يستقبل الفرع طلبات مؤهلة خلال هذه الفترة.",
       data_freshness_at: null,
       daily_forecast: [],
       top_items: [],
@@ -268,7 +268,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
 
     expect(screen.getByTestId("daypart-card-MORNING")).toHaveTextContent("فترة غير نشطة");
     expect(screen.getByTestId("daypart-card-LUNCH")).toHaveTextContent("بيانات غير كافية");
-    expect(screen.getByTestId("daypart-card-DINNER")).toHaveTextContent("MAE 0.75 · WAPE 18.5٪");
+    expect(screen.getByTestId("daypart-card-DINNER")).toHaveTextContent("MAE 0.75، WAPE 18.5٪");
     expect(screen.getByTestId("daypart-card-DINNER")).toHaveTextContent("بروست دجاج");
     expect(screen.getByTestId("daypart-card-LATE_NIGHT")).toHaveTextContent("23:00–05:59");
 

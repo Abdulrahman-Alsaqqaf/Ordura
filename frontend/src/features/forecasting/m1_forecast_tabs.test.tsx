@@ -223,7 +223,7 @@ describe("M1 Forecast & Performance Tabs (Quality, Partner Scorecard, Mapping He
     expect(screen.getByTestId("forecast-insufficient-banner")).toHaveTextContent(
       "لا توجد عينة نشطة كافية لتقييم النموذج خارج العينة.",
     );
-    expect(screen.getByText(/MAE 1\.25 · WAPE 18\.4٪/)).toBeInTheDocument();
+    expect(screen.getByText(/MAE 1\.25، WAPE 18\.4٪/)).toBeInTheDocument();
 
     // Tab 2: Partner Commercial Scorecard & Unsettled Balance Aging
     await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));

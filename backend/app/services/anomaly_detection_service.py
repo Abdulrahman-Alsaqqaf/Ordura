@@ -197,8 +197,8 @@ def evaluate_statistical_anomaly(
                 sample_count=sample_count,
                 severity_score=severity,
                 explanation_ar=(
-                    f"{dir_ar} في {metric_label_ar}: القيمة الحالية {current_value:.1f}{unit_suffix} "
-                    f"مقابل خط أساس ثابت {mean:.1f}{unit_suffix} (فرق {rel_diff * 100:.0f}% عبر {sample_count} فترة مقارنة)."
+                    f"{dir_ar} في {metric_label_ar}: {current_value:.0f}{unit_suffix} "
+                    f"والمعتاد {mean:.0f}{unit_suffix}."
                 ),
             )
         return AnomalyCheckResult(
@@ -255,9 +255,8 @@ def evaluate_statistical_anomaly(
     severity = min(98.0, round(60.0 + min(38.0, abs(z_score) * 10.0), 2))
     dir_ar = "ارتفاع غير معتاد" if direction == "SPIKE" else "هبوط غير معتاد"
     explanation = (
-        f"{dir_ar} في {metric_label_ar}: القيمة الحالية {current_value:.1f}{unit_suffix} "
-        f"مقابل متوسط مرجعي {mean:.1f}{unit_suffix} (انحراف معياري {std:.1f}، Z={z_score:+.2f}، "
-        f"مدى IQR: {lower:.1f}–{upper:.1f}{unit_suffix} عبر {sample_count} فترة مماثلة)."
+        f"{dir_ar} في {metric_label_ar}: {current_value:.0f}{unit_suffix} "
+        f"والمعتاد نحو {mean:.0f}{unit_suffix}، حسب {sample_count} فترة مماثلة."
     )
     return AnomalyCheckResult(
         is_anomaly=True,
@@ -307,16 +306,16 @@ def detect_partner_flow_stall(
         fingerprint_key=f"disruption:stall:{branch_id}:{integration_id}",
         evidence_hash=compute_evidence_hash("stall", branch_id, integration_id, window_label_ar, ev_bucket),
         priority_score=min(96.0, round(78.0 + min(18.0, avg_orders * 2.0), 2)),
-        title_ar=f"توقف مؤقت محتمل لتدفق طلبات {partner_name}",
+        title_ar=f"طلبات {partner_name} متوقفة",
         summary_ar=(
-            f"لم تُسجّل طلبات عبر {partner_name} خلال {window_label_ar} "
-            f"رغم استقبال الفرع {other_branch_orders_in_window} طلبات من قنوات أخرى."
+            f"لم يصل أي طلب من {partner_name} خلال {window_label_ar}، "
+            f"بينما استقبل الفرع {other_branch_orders_in_window} من التطبيقات الأخرى."
         ),
         reason_ar=(
-            f"معتاد الشريك {partner_name} في نافذة مماثلة هو {avg_orders:.1f} طلب/فترة "
-            f"({baseline_active_days} أيام نشطة)، بينما المسجّل حاليًا 0 طلب."
+            f"يصل من {partner_name} عادةً نحو {round(avg_orders)} في الفترة نفسها، "
+            f"حسب آخر {baseline_active_days} يوم عمل."
         ),
-        expected_impact_ar="التحقق من حالة استقبال المتجر لدى الشريك قد يعيد تدفق الطلبات المتوقفة.",
+        expected_impact_ar=f"تأكد أن المتجر مفتوح في تطبيق {partner_name} حتى تعود الطلبات.",
         target_route="/integrations",
         target_entity_type="INTEGRATION",
         target_entity_id=integration_id,
@@ -361,13 +360,13 @@ def detect_cancellation_spike(
         fingerprint_key=f"disruption:cancel:{branch_id}:{integration_id or 'all'}",
         evidence_hash=compute_evidence_hash("cancel", branch_id, integration_id, rate_bucket),
         priority_score=max(72.0, check.severity_score),
-        title_ar=f"ارتفاع مفاجئ في نسبة الإلغاء — {scope_label_ar}",
+        title_ar=f"ارتفاع مفاجئ في نسبة الإلغاء ({scope_label_ar})",
         summary_ar=(
             f"بلغت نسبة الإلغاء {current_rate * 100:.1f}% ({current_cancelled_orders}/{current_total_orders}) "
-            f"مقابل متوسط مرجعي {check.baseline_mean:.1f}%."
+            f"والمعتاد {check.baseline_mean:.1f}%."
         ),
         reason_ar=check.explanation_ar,
-        expected_impact_ar="مراجعة أسباب الرفض أو التأخير تساعد في تقليل الفاقد وتحسين جودة القناة.",
+        expected_impact_ar="راجع أسباب الرفض والتأخير قبل أن يتكرر الإلغاء.",
         target_route="/orders",
         target_entity_type="INTEGRATION" if integration_id else "BRANCH",
         target_entity_id=integration_id or branch_id,
@@ -395,7 +394,7 @@ def detect_outbox_backlog_signal(
     if failed_count <= 0 and delayed_retrying_or_pending_count < OUTBOX_MIN_DELAYED_FOR_ALERT:
         return None
     total_affected = failed_count + delayed_retrying_or_pending_count
-    age_text = f" (أقدم حدث منذ {oldest_age_minutes} دقيقة)" if oldest_age_minutes is not None else ""
+    age_text = f" (أقدمها منذ {oldest_age_minutes} دقيقة)" if oldest_age_minutes is not None else ""
     priority = min(95.0, round(70.0 + min(25.0, failed_count * 5.0 + delayed_retrying_or_pending_count * 1.5), 2))
     return DetectedActionSignal(
         decision_type="OPERATIONAL_DISRUPTION",
@@ -403,16 +402,14 @@ def detect_outbox_backlog_signal(
         fingerprint_key=f"disruption:outbox:{branch_id}",
         evidence_hash=compute_evidence_hash("outbox", branch_id, failed_count > 0, total_affected // 3),
         priority_score=priority,
-        title_ar="تراكم تحديثات مزامنة بانتظار المراجعة",
+        title_ar="تعديلات لم تصل إلى تطبيقات التوصيل",
         summary_ar=(
-            f"يوجد {failed_count} حدث فاشل و{delayed_retrying_or_pending_count} حدث متأخر في طابور المزامنة"
-            f"{age_text}. راجع التفاصيل التقنية من صفحة المزامنة."
+            f"تعديلات فشل إرسالها: {failed_count}، ومتأخرة: {delayed_retrying_or_pending_count}{age_text}."
         ),
         reason_ar=(
-            f"تجاوزت التحديثات عتبة المتابعة ({OUTBOX_DELAY_MINUTES} دقيقة للتأخير أو أي حدث فاشل). "
-            "لا تُعرض التفاصيل التقنية هنا حفاظًا على وضوح مركز القرار."
+            f"يظهر هذا التنبيه عند فشل أي تعديل أو تأخره أكثر من {OUTBOX_DELAY_MINUTES} دقيقة."
         ),
-        expected_impact_ar="استعادة المزامنة تمنع تباين الأسعار أو التوفر بين ORDURA وتطبيقات التوصيل.",
+        expected_impact_ar="أعد الإرسال حتى يرى الزبون السعر والتوفر الصحيحين.",
         target_route="/catalog/sync",
         target_entity_type="BRANCH",
         target_entity_id=branch_id,
@@ -453,13 +450,13 @@ def detect_acceptance_latency_spike(
         fingerprint_key=f"disruption:latency:{branch_id}",
         evidence_hash=compute_evidence_hash("latency", branch_id, latency_bucket),
         priority_score=max(68.0, check.severity_score),
-        title_ar="تباطؤ غير معتاد في زمن قبول الطلبات",
+        title_ar="قبول الطلبات أبطأ من المعتاد",
         summary_ar=(
-            f"متوسط زمن قبول الطلبات الأخير {current_avg / 60.0:.1f} دقيقة "
-            f"مقابل متوسط مرجعي {check.baseline_mean / 60.0:.1f} دقيقة."
+            f"يستغرق قبول الطلب الآن {current_avg / 60.0:.1f} دقيقة "
+            f"والمعتاد {check.baseline_mean / 60.0:.1f} دقيقة."
         ),
         reason_ar=check.explanation_ar,
-        expected_impact_ar="تسريع الاستجابة في الكاشير يقلّل احتمالية إلغاء الطلبات وتأخر التسليم للمندوب.",
+        expected_impact_ar="اطلب من الكاشير قبول الطلبات فور وصولها حتى لا تُلغى.",
         target_route="/cashier",
         target_entity_type="BRANCH",
         target_entity_id=branch_id,

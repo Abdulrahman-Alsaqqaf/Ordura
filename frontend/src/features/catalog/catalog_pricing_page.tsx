@@ -581,7 +581,7 @@ export function CatalogPricingPage() {
                             ) : null}
                           </div>
                           <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
-                            {format_money(pp.effective_price, { currency: pp.currency })} ·{" "}
+                            {format_money(pp.effective_price, { currency: pp.currency })}،{" "}
                             <Badge variant={(SYNC_STATUS_META[pp.sync_status]?.variant ?? "neutral") as never}>
                               {SYNC_STATUS_META[pp.sync_status]?.labelAr ?? pp.sync_status}
                             </Badge>
@@ -672,7 +672,7 @@ export function CatalogPricingPage() {
                           </div>
                           <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
                             {format_datetime_ar(ev.occurred_at)}
-                            {ev.reason ? ` · ${ev.reason}` : ""}
+                            {ev.reason ? `، ${ev.reason}` : ""}
                           </p>
                         </li>
                       ))}

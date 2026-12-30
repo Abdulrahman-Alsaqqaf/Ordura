@@ -1,10 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
-  ArrowLeft,
-  Store,
-  ReceiptText,
-  PanelsTopLeft,
   CheckCircle2,
   Clock,
   Eye,
@@ -25,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { use_auth } from "@/features/auth/auth_context";
 import type { LoginRedirectState } from "@/features/auth/route_guards";
-import { DeliveryScene } from "./delivery_scene";
+import { OrderSlip } from "./order_slip";
 import "./login.css";
 
 const SanaaDemoLogin = __ORDURA_ENABLE_MOCK__
@@ -42,26 +38,6 @@ const login_form_schema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof login_form_schema>;
-
-type LoginWorkspaceId = "restaurant" | "cashier" | "admin";
-
-const WORKSPACE_SPOTLIGHTS = [
-  {
-    id: "restaurant", label: "المطعم", icon: Store,
-    title: "طلبات مطعمك في مكان واحد",
-    detail: "تابع طلبات التوصيل من كل الشركات، وأدر قوائم فروعك وأسعارها.",
-  },
-  {
-    id: "cashier", label: "الكاشير", icon: ReceiptText,
-    title: "من استلام الطلب إلى تسليمه",
-    detail: "راجع تفاصيل كل طلب وتابع حالته مع فريقك لحظة بلحظة.",
-  },
-  {
-    id: "admin", label: "إدارة المنصة", icon: PanelsTopLeft,
-    title: "نظرة شاملة على المنصة",
-    detail: "راقب جاهزية الخدمات واتصال المطاعم بشركات التوصيل.",
-  },
-] as const;
 
 function format_login_error_ar(error: unknown): string {
   if (is_api_error(error)) {
@@ -85,16 +61,12 @@ function format_login_error_ar(error: unknown): string {
   return "حدث خطأ غير متوقع أثناء تسجيل الدخول. يرجى إعادة المحاولة.";
 }
 
-/**
- * Refined, distraction-free Login experience following the official ORDURA Modern Brand System.
- * 100% Design-Token-driven (zero hardcoded hex values), zero Quick Login shortcuts, and zero marketing filler.
- */
+/** Sign-in for restaurant staff and the platform team. */
 export function LoginPage() {
   const env = use_runtime_env();
   const { login, notice, clear_notice } = use_auth();
   const location = useLocation();
 
-  const [activeWorkspace, setActiveWorkspace] = useState<LoginWorkspaceId>("restaurant");
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
@@ -108,8 +80,6 @@ export function LoginPage() {
   const locationState = (location.state as LoginRedirectState | null) ?? null;
   const rawNotice = notice ?? locationState?.reason ?? null;
   const activeNotice = noticeDismissed ? null : rawNotice;
-  const spotlight =
-    WORKSPACE_SPOTLIGHTS.find((item) => item.id === activeWorkspace) ?? WORKSPACE_SPOTLIGHTS[0]!;
 
   const {
     register,
@@ -150,7 +120,6 @@ export function LoginPage() {
           <OrduraLogo
             variant="full"
             size="lg"
-            showTagline
             product="restaurant"
             label={env.appTitle}
             className="mb-3 self-start max-w-full"
@@ -160,7 +129,7 @@ export function LoginPage() {
               تسجيل الدخول
             </h1>
             <p className="m-0 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              أدخل بيانات حسابك للوصول إلى مساحة عملك.
+              بالحساب الذي أعطاك إياه مدير المطعم.
             </p>
           </div>
 
@@ -217,7 +186,7 @@ export function LoginPage() {
                   autoComplete="email"
                   dir="ltr"
                   placeholder="name@restaurant.ye"
-                  className="h-12 rounded-xl text-base pr-9 pl-3 text-left"
+                  className="h-12 text-base pr-9 pl-3 text-left"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
                   disabled={isSubmitting}
@@ -249,7 +218,7 @@ export function LoginPage() {
                   autoComplete="current-password"
                   dir="ltr"
                   placeholder="••••••••"
-                  className="h-12 rounded-xl text-base pr-9 pl-11 text-left"
+                  className="h-12 text-base pr-9 pl-11 text-left"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
                   disabled={isSubmitting}
@@ -281,33 +250,19 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <Button type="submit" className="group min-h-12 w-full rounded-xl" size="lg" isLoading={isSubmitting}>
+            <Button type="submit" className="min-h-12 w-full" size="lg" isLoading={isSubmitting}>
               {isSubmitting ? "جارٍ التحقق من البيانات..." : "تسجيل الدخول"}
-              {!isSubmitting && <ArrowLeft aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-1" />}
             </Button>
           </form>
         </main>
 
       </div>
       <aside aria-label="نبذة عن منصة ORDURA" className="login-story">
-        <DeliveryScene />
-        <div key={spotlight.id} aria-live="polite" className="login-copy animate-ordura-fade-in">
-          <h2>{spotlight.title}</h2>
-          <p>{spotlight.detail}</p>
+        <div className="login-copy">
+          <h2>طلبات وصّلي ولقمة على شاشة واحدة</h2>
+          <p>يقبل الكاشير الطلب، فيصل المطبخ، وترى مبيعات كل فرع في آخر اليوم.</p>
         </div>
-        <nav aria-label="تجارب منصة ORDURA">
-          {WORKSPACE_SPOTLIGHTS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === activeWorkspace}
-              onClick={() => setActiveWorkspace(id)}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </button>
-          ))}
-        </nav>
+        <OrderSlip />
       </aside>
     </div>
   );

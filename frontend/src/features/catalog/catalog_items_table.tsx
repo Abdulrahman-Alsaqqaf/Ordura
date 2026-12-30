@@ -1,5 +1,5 @@
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
-import { ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Power } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreVertical, Pencil, Power } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
 import type { MenuItemPricingDetailDTO } from "@/api/catalog_s5_types";
@@ -234,7 +234,6 @@ export function CatalogItemsTable({
                           aria-label={`عرض تفاصيل الصنف ${item.canonical_name_ar}`}
                           className="text-[var(--color-text-brand)]"
                         >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           عرض
                         </Link>
                       </Button>
@@ -357,7 +356,6 @@ export function CatalogItemsTable({
                     state={{ returnSearch }}
                     aria-label={`عرض تفاصيل الصنف ${item.canonical_name_ar}`}
                   >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     عرض التفاصيل
                   </Link>
                 </Button>
@@ -461,7 +459,7 @@ export function CatalogPagination({
               {startItem}–{endItem}
             </strong>{" "}
             من <strong className="text-[var(--color-text-primary)]">{total.toLocaleString("en-US")}</strong>
-            {" · "}صفحة{" "}
+            {"، "}صفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من{" "}
             <strong className="text-[var(--color-text-primary)]">{effectiveTotalPages}</strong>
           </>

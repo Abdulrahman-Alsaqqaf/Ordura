@@ -125,12 +125,12 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     expect(await screen.findByTestId("kpi-total-orders")).toHaveTextContent(/^643$/);
     expect(screen.getByText("طلبات آخر 30 يومًا")).toBeVisible();
     expect(screen.getByText("4,110 منذ بدء التشغيل")).toBeVisible();
-    expect(screen.getByText(/توزيع طلبات آخر 30 يومًا \(643\)/)).toBeVisible();
+    expect(screen.getByText(/643 طلبًا في آخر 30 يومًا/)).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "آخر 7 أيام" }));
     await waitFor(() => expect(screen.getByTestId("kpi-total-orders")).toHaveTextContent(/^150$/));
     expect(screen.getByText("مبيعات آخر 7 أيام")).toBeVisible();
-    expect(screen.getByText(/توزيع طلبات آخر 7 أيام \(150\)/)).toBeVisible();
+    expect(screen.getByText(/150 طلبًا في آخر 7 أيام/)).toBeVisible();
   });
 
   it("names the open recommendation counted by the attention card", async () => {

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { OrderTrendPointDTO } from "@/api/api_types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format_money } from "@/lib/format_money";
@@ -33,6 +33,11 @@ function use_is_phone(): boolean {
   );
 }
 
+/** Friday is the day off in Sanaa and trades differently, so it carries its own colour. */
+function is_friday(label: string): boolean {
+  return new Date(`${label}T12:00:00Z`).getUTCDay() === 5;
+}
+
 /** Current hour in Yemen (UTC+3, no DST). */
 function yemen_hour_now(): number {
   return (new Date().getUTCHours() + 3) % 24;
@@ -51,13 +56,8 @@ function completed_buckets(
   return data.slice(0, Math.max(yemen_hour_now(), lastWithOrders) + 1);
 }
 
-/**
- * Clean, responsive, token-driven Emerald Area Chart (pure SVG, zero heavy chart deps).
- * Follows `ui-ux-pro-max` a11y rules: keyboard focusable points, interactive hover/focus tooltip,
- * and concise screen-reader summary.
- */
+/** Orders per day (or per hour today) as plain SVG bars, with hover and keyboard readout. */
 export function OrderTrendChart({ data, loading = false, days }: OrderTrendChartProps) {
-  const gradId = useId().replace(/:/g, "");
   const visible = useMemo(() => completed_buckets(data, days), [data, days]);
   const today = days > 1 ? data[data.length - 1] : undefined;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -72,34 +72,16 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
   const innerW = chartWidth - padStart - padEnd;
   const innerH = chartHeight - padTop - padBottom;
 
-  const { maxVal, points, linePath, areaPath, tickIndices } = useMemo(() => {
+  const { maxVal, points, barWidth, tickIndices } = useMemo(() => {
     const safe = visible.length > 0 ? visible : [{ bucket_label: "—", orders_count: 0, revenue_yer: "0.000" }];
     const peak = Math.max(...safe.map((d) => d.orders_count), 1);
     const roundedMax = peak <= 4 ? 4 : Math.ceil(peak / 4) * 4;
-    const stepX = safe.length > 1 ? innerW / (safe.length - 1) : 0;
-
-    const pts = safe.map((d, i) => {
-      const x = safe.length > 1 ? padStart + i * stepX : padStart + innerW / 2;
-      const y = padTop + innerH - (d.orders_count / roundedMax) * innerH;
-      return { x, y, item: d };
-    });
-
-    // Smooth cubic curve (Catmull-like midpoint bezier)
-    let path = "";
-    if (pts.length === 1) {
-      path = `M ${pts[0]!.x} ${pts[0]!.y}`;
-    } else {
-      path = `M ${pts[0]!.x.toFixed(1)} ${pts[0]!.y.toFixed(1)}`;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const curr = pts[i]!;
-        const next = pts[i + 1]!;
-        const cx = ((curr.x + next.x) / 2).toFixed(1);
-        path += ` C ${cx} ${curr.y.toFixed(1)}, ${cx} ${next.y.toFixed(1)}, ${next.x.toFixed(1)} ${next.y.toFixed(1)}`;
-      }
-    }
-
-    const baseLineY = (padTop + innerH).toFixed(1);
-    const area = `${path} L ${pts[pts.length - 1]!.x.toFixed(1)} ${baseLineY} L ${pts[0]!.x.toFixed(1)} ${baseLineY} Z`;
+    const slot = innerW / safe.length;
+    const pts = safe.map((d, i) => ({
+      x: padStart + slot * (i + 0.5),
+      y: padTop + innerH - (d.orders_count / roundedMax) * innerH,
+      item: d,
+    }));
 
     const desiredTicks = Math.min(safe.length, 6);
     const ticks: number[] = [];
@@ -114,8 +96,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
     return {
       maxVal: roundedMax,
       points: pts,
-      linePath: path,
-      areaPath: area,
+      barWidth: Math.min(slot * 0.72, 44),
       tickIndices: Array.from(new Set(ticks)),
     };
   }, [visible, innerH, innerW]);
@@ -159,17 +140,10 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           role="img"
-          aria-label={`منحنى حركة الطلبات خلال ${days === 1 ? "اليوم" : (days === 7 ? "آخر 7 أيام" : `آخر ${days} يومًا`)} بإجمالي ${totalInChart} طلبًا${peakPoint ? `، وأعلى قيمة ${peakPoint.orders_count} طلبًا` : ""}`}
+          aria-label={`حركة الطلبات خلال ${days === 1 ? "اليوم" : (days === 7 ? "آخر 7 أيام" : `آخر ${days} يومًا`)} بإجمالي ${totalInChart} طلبًا${peakPoint ? `، وأعلى قيمة ${peakPoint.orders_count} طلبًا` : ""}`}
           className="h-[220px] w-full overflow-visible"
           onMouseLeave={() => setActiveIndex(null)}
         >
-          <defs>
-            <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-action-primary)" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="var(--color-action-primary)" stopOpacity="0.01" />
-            </linearGradient>
-          </defs>
-
           {gridSteps.map((ratio) => {
             const y = padTop + innerH - ratio * innerH;
             const val = Math.round(ratio * maxVal);
@@ -182,7 +156,6 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
                   y2={y}
                   stroke="var(--color-border-subtle)"
                   strokeWidth="1"
-                  strokeDasharray={ratio === 0 ? undefined : "3 4"}
                 />
                 <text
                   x={padStart - 8}
@@ -198,39 +171,24 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
             );
           })}
 
-          <path d={areaPath} className="animate-ordura-fade-in" fill={`url(#${gradId})`} />
-          <path
-            d={linePath}
-            pathLength={1}
-            className="animate-ordura-draw"
-            fill="none"
-            stroke="var(--color-action-primary)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {activePoint ? (
-            <>
-              <line
-                x1={activePoint.x}
-                x2={activePoint.x}
-                y1={padTop}
-                y2={padTop + innerH}
-                stroke="var(--color-border-brand)"
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              />
-              <circle
-                cx={activePoint.x}
-                cy={activePoint.y}
-                r="5"
-                fill="var(--color-bg-surface)"
-                stroke="var(--color-action-primary)"
-                strokeWidth="2.5"
-              />
-            </>
-          ) : null}
+          {points.map((pt, idx) => (
+            <rect
+              key={`bar-${pt.item.bucket_label}-${idx}`}
+              x={pt.x - barWidth / 2}
+              y={pt.y}
+              width={barWidth}
+              height={padTop + innerH - pt.y}
+              rx="1.5"
+              className="animate-ordura-rise"
+              style={{ transformOrigin: `0 ${padTop + innerH}px`, animationDelay: `${idx * 8}ms` }}
+              fill={
+                days > 1 && is_friday(pt.item.bucket_label)
+                  ? "var(--ordura-accent-500)"
+                  : "var(--color-action-primary)"
+              }
+              opacity={activeIndex === null || activeIndex === idx ? 1 : 0.45}
+            />
+          ))}
 
           {tickIndices.map((idx) => {
             const pt = points[idx];
@@ -252,7 +210,7 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
 
           {/* Invisible hit zones for smooth hover & keyboard focus */}
           {points.map((pt, idx) => {
-            const zoneW = points.length > 1 ? innerW / (points.length - 1) : innerW;
+            const zoneW = innerW / points.length;
             return (
               <rect
                 key={`hit-${pt.item.bucket_label}-${idx}`}
@@ -274,8 +232,12 @@ export function OrderTrendChart({ data, loading = false, days }: OrderTrendChart
       </div>
 
       {today ? (
-        <p className="m-0 text-xs tabular-nums text-[var(--color-text-secondary)]">
-          {`اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} (لم يكتمل بعد)`}
+        <p className="m-0 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+          <span>{`اليوم حتى الآن: ${today.orders_count.toLocaleString("en-US")} (لم يكتمل بعد)`}</span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-2 rounded-[2px] bg-[var(--ordura-accent-500)]" />
+            أيام الجمعة
+          </span>
         </p>
       ) : null}
 

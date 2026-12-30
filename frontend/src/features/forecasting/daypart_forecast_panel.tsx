@@ -168,7 +168,7 @@ export function DaypartForecastPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--color-text-primary)]">
               <Clock className="h-4 w-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-              توقع فترات العمل ومقارنة القنوات — {data.branch_name}
+              توقع فترات العمل ومقارنة القنوات في {data.branch_name}
             </h2>
             <Badge
               variant={showDemoOrTrainingBadge ? "info" : "success"}
@@ -178,11 +178,11 @@ export function DaypartForecastPanel({
             </Badge>
           </div>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            توقيت اليمن · النافذة:{" "}
-            <bdi dir="ltr">{data.window_start}</bdi> ← <bdi dir="ltr">{data.window_end}</bdi> ·
+            توقيت اليمن، النافذة:{" "}
+            <bdi dir="ltr">{data.window_start}</bdi> إلى <bdi dir="ltr">{data.window_end}</bdi>،
             خط الأساس <code>{data.baseline_model}</code>
             {data.data_freshness_at
-              ? ` · حداثة البيانات ${format_datetime_ar(data.data_freshness_at)}`
+              ? `، حداثة البيانات ${format_datetime_ar(data.data_freshness_at)}`
               : ""}
           </p>
         </div>
@@ -250,7 +250,7 @@ export function DaypartForecastPanel({
                 <CardDescription>
                   الطلبات التاريخية:{" "}
                   <strong className="tabular-nums">{dp.observed_orders_count}</strong> (
-                  {format_pct(dp.observed_order_share_pct)}) · أيام النشاط:{" "}
+                  {format_pct(dp.observed_order_share_pct)})، أيام النشاط:{" "}
                   <strong className="tabular-nums">{dp.active_days_count}</strong>
                 </CardDescription>
               </CardHeader>
@@ -268,7 +268,7 @@ export function DaypartForecastPanel({
                     <p className="m-0">
                       {dp.insufficient_data_reason ??
                         (isInactive
-                          ? "فترة غير نشطة — لا توجد طلبات مؤهلة في هذه النافذة."
+                          ? "فترة غير نشطة. لا توجد طلبات مؤهلة في هذه النافذة."
                           : "لا تتوفر عينة كافية لتوليد توقع موثوق لهذه الفترة.")}
                     </p>
                   </div>
@@ -305,7 +305,7 @@ export function DaypartForecastPanel({
                       dp.wape !== null &&
                       dp.wape !== undefined ? (
                         <Badge variant="neutral">
-                          MAE {dp.mae.toFixed(2)} · WAPE {format_wape(dp.wape)}
+                          MAE {dp.mae.toFixed(2)}، WAPE {format_wape(dp.wape)}
                         </Badge>
                       ) : (
                         <Badge variant="warning">تقييم MAE/WAPE غير كافٍ</Badge>

@@ -250,7 +250,7 @@ export function PartnerMappingCatalogItemPicker({
             {menuItemOptions.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.nameAr} ({option.sku})
-                {!option.isActive ? " — غير نشط" : ""}
+                {!option.isActive ? "، غير نشط" : ""}
                 {option.isCurrentBaseline ? " [الحالي]" : ""}
               </option>
             ))}

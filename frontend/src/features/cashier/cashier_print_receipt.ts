@@ -36,7 +36,7 @@ export function build_receipt_html(
   const statusLabel = OPERATIONAL_STATUS_META[ops.operational_status].labelAr;
   const showPrices = template === "DETAILED_ADMIN_INVOICE";
   const titleMap: Readonly<Record<ReceiptTemplateKind, string>> = {
-    KITCHEN_TICKET: "وصل المطبخ — للتجهيز",
+    KITCHEN_TICKET: "وصل المطبخ للتجهيز",
     COURIER_HANDOVER_SLIP: "وصل تسليم للمندوب",
     DETAILED_ADMIN_INVOICE: "فاتورة الإدارة التفصيلية",
   };
@@ -121,7 +121,7 @@ export function build_receipt_html(
   <h1>ORDURA — ${escape_html(titleMap[template])}</h1>
   <div class="meta">
     <div>رقم الطلب: <span class="mono">${escape_html(ops.external_order_id)}</span></div>
-    <div>الشريك: ${escape_html(detail.source_name)} · الفرع: <span class="mono">${escape_html(detail.branch_code)}</span></div>
+    <div>الشريك: ${escape_html(detail.source_name)}، الفرع: <span class="mono">${escape_html(detail.branch_code)}</span></div>
     <div>الحالة التشغيلية: <strong>${escape_html(statusLabel)}</strong> (v${ops.version})</div>
     <div>وقت الطلب: ${escape_html(format_datetime_ar(detail.placed_at))}</div>
   </div>
@@ -131,7 +131,7 @@ export function build_receipt_html(
   ${totalsHtml}
   ${handoverBlock}
   ${reasonHtml}
-  <div class="footer">طُبع / صُدّر كـ PDF يدوياً عند الطلب من المتصفح · ${escape_html(format_datetime_ar(new Date().toISOString()))}</div>
+  <div class="footer">طُبع / صُدّر كـ PDF يدوياً عند الطلب من المتصفح، ${escape_html(format_datetime_ar(new Date().toISOString()))}</div>
 </body>
 </html>`;
 }

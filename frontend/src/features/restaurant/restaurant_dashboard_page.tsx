@@ -3,13 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   ClipboardList,
-  Inbox,
   RefreshCw,
-  Wallet,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { use_api_client } from "@/app/api_client_context";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
@@ -24,6 +21,7 @@ import {
   use_circuit_breakers_query,
   use_sync_events_query,
 } from "@/features/catalog/use_outbound_sync_queries";
+import { BriefLines } from "@/features/actions/owner_daily_brief_card";
 import { trainingBranchId, trainingSlug } from "@/features/forecasting/connected_history";
 import { CANONICAL_ORDER_STATUSES } from "@/features/orders";
 import { get_order_status_meta } from "@/features/orders/order_labels";
@@ -34,6 +32,7 @@ import {
   use_orders_list_query,
   use_orders_summary_query,
 } from "@/features/orders/use_orders_queries";
+import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money, restaurant_amount } from "@/lib/format_money";
 import { ChannelBreakdown } from "./channel_breakdown";
@@ -53,8 +52,32 @@ function open_recommendations_label(count: number): string {
   return count <= 10 ? `${count} توصيات مفتوحة` : `${count} توصية مفتوحة`;
 }
 
+interface KpiValueProps {
+  readonly testId: string;
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+}
+
+function KpiValue({ testId, isPending, isError, className, children }: KpiValueProps) {
+  if (isPending) return <Skeleton className="mt-2 h-8 w-24" />;
+  if (isError) return <p className="m-0 mt-1 text-2xl font-bold text-[var(--color-text-secondary)]">—</p>;
+  return (
+    <p
+      data-testid={testId}
+      className={cn(
+        "m-0 mt-1 text-2xl leading-tight font-bold whitespace-nowrap tabular-nums text-[var(--color-text-primary)] sm:text-3xl",
+        className,
+      )}
+    >
+      {children}
+    </p>
+  );
+}
+
 /**
- * **ORDURA Restaurant** Luxury Bento Dashboard (`/dashboard`).
+ * **ORDURA Restaurant** dashboard (`/dashboard`).
  * Powered strictly by real backend aggregates (`GET /api/v1/orders/summary` across ALL 4,218+
  * matching orders — zero 50-row sample approximations, zero PII, zero fake courier names).
  */
@@ -166,7 +189,7 @@ export function RestaurantDashboardPage() {
   const attentionParts = [
     pendingDecisionsCount > 0 ? open_recommendations_label(pendingDecisionsCount) : null,
     orderAttentionCount > 0 ? `طلبات للمراجعة: ${orderAttentionCount}` : null,
-    syncIssueCount > 0 ? `مزامنة: ${syncIssueCount}` : null,
+    syncIssueCount > 0 ? `تعديلات لم تصل: ${syncIssueCount}` : null,
   ].filter((part) => part !== null);
   const statusEntries = CANONICAL_ORDER_STATUSES.map((status) => ({
     status,
@@ -203,7 +226,7 @@ export function RestaurantDashboardPage() {
           <div
             role="group"
             aria-label="الفترة الزمنية"
-            className="inline-flex items-center rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-0.5 shadow-[var(--elevation-raised)]"
+            className="inline-flex items-center rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-0.5"
           >
             {PERIOD_OPTIONS.map((opt) => {
               const active = days === opt.value;
@@ -279,139 +302,58 @@ export function RestaurantDashboardPage() {
         </div>
       ) : null}
 
-      {/* Row 1: 4 Balanced KPI Cards from full-dataset `/api/v1/orders/summary` */}
+      {/* One strip: the money first, then the counts that explain it. */}
       <section
         aria-label="ملخص المؤشرات التشغيلية"
-        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-border)] xl:grid-cols-[1.7fr_1fr_1fr_1.3fr]"
       >
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              طلبات {periodLabel}
-            </p>
-            <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
-              <ClipboardList className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          {summaryQuery.isPending ? (
-            <Skeleton className="mt-3 h-8 w-24" />
-          ) : summaryQuery.isError ? (
-            <p className="m-0 mt-3 text-2xl font-bold text-[var(--color-text-muted)]">—</p>
-          ) : (
-            <p
-              data-testid="kpi-total-orders"
-              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-primary)]"
-            >
-              {(summary?.period_orders_count ?? 0).toLocaleString("en-US")}
-            </p>
-          )}
-          <p className="m-0 mt-1.5 text-xs text-[var(--color-text-muted)]">
+        <div className="col-span-2 bg-[var(--comp-card-bg)] p-4 sm:p-5 xl:col-span-1">
+          <p className="m-0 text-sm text-[var(--color-text-secondary)]">مبيعات {periodLabel}</p>
+          <KpiValue
+            testId="kpi-period-revenue"
+            isPending={summaryQuery.isPending}
+            isError={summaryQuery.isError}
+            className="text-3xl sm:text-4xl"
+          >
+            {format_money(days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer, {
+              currency: "YER",
+            })}
+          </KpiValue>
+          <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)]">دون رسوم التوصيل</p>
+        </div>
+
+        <div className="bg-[var(--comp-card-bg)] p-4 sm:p-5">
+          <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات {periodLabel}</p>
+          <KpiValue testId="kpi-total-orders" isPending={summaryQuery.isPending} isError={summaryQuery.isError}>
+            {(summary?.period_orders_count ?? 0).toLocaleString("en-US")}
+          </KpiValue>
+          <p className="m-0 mt-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
             {summary ? `${summary.total_orders.toLocaleString("en-US")} منذ بدء التشغيل` : "—"}
           </p>
         </div>
 
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
-          <div className="flex items-center justify-between gap-2 sm:min-h-8">
-            <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)]">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20"
-              />
-              الطلبات النشطة الآن
-            </p>
-          </div>
-          {summaryQuery.isPending ? (
-            <Skeleton className="mt-3 h-8 w-16" />
-          ) : summaryQuery.isError ? (
-            <p className="m-0 mt-3 text-2xl font-bold text-[var(--color-text-muted)]">—</p>
-          ) : (
-            <p
-              data-testid="kpi-active-orders"
-              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-brand)]"
-            >
-              {(summary?.active_orders_count ?? 0).toLocaleString("en-US")}
-            </p>
-          )}
-          <p className="m-0 mt-1.5 text-xs text-[var(--color-text-muted)]">
-            قيد التحضير أو بانتظار الموصل
-          </p>
-        </div>
-
-        <div className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              مبيعات {periodLabel}
-            </p>
-            <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
-              <Wallet className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          {summaryQuery.isPending ? (
-            <Skeleton className="mt-3 h-8 w-28" />
-          ) : summaryQuery.isError ? (
-            <p className="m-0 mt-3 text-2xl font-bold text-[var(--color-text-muted)]">—</p>
-          ) : (
-            <p
-              data-testid="kpi-period-revenue"
-              className="m-0 mt-2 text-lg font-bold tracking-tight whitespace-nowrap sm:mt-3 sm:text-2xl tabular-nums text-[var(--color-text-primary)]"
-            >
-              {format_money(
-                days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer,
-                { currency: "YER" },
-              )}
-            </p>
-          )}
-          <p
-            className="m-0 mt-1.5 text-xs tabular-nums text-[var(--color-text-muted)]"
-            title="صافي قيمة الطلبات قبل رسوم التوصيل"
-          >
-            {(() => {
-              const count = (
-                days === 1 ? summary?.today_orders_count ?? 0 : summary?.period_orders_count ?? 0
-              ).toLocaleString("en-US");
-              return days === 1
-                ? `من ${count} طلبًا اليوم`
-                : days === 7
-                  ? `من ${count} طلبًا خلال 7 أيام`
-                  : `من ${count} طلبًا خلال ${days} يومًا`;
-            })()}
-          </p>
+        <div className="bg-[var(--comp-card-bg)] p-4 sm:p-5">
+          <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات لم تُسلَّم بعد</p>
+          <KpiValue testId="kpi-active-orders" isPending={summaryQuery.isPending} isError={summaryQuery.isError}>
+            {(summary?.active_orders_count ?? 0).toLocaleString("en-US")}
+          </KpiValue>
         </div>
 
         <Link
           to={syncIssueCount > 0 && totalAttention === 0 ? "/catalog/sync" : "/actions"}
-          className="group block rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] transition-colors hover:border-[var(--color-border-brand)]"
+          className="group col-span-2 block bg-[var(--comp-card-bg)] p-4 transition-colors hover:bg-[var(--color-bg-canvas)] sm:p-5 xl:col-span-1"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="m-0 text-xs font-semibold text-[var(--color-text-secondary)]">
-              بنود تحتاج مراجعتك
-            </p>
-            <span
-              className={
-                "hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] " +
-                (totalAttention + syncIssueCount > 0
-                  ? "bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)]"
-                  : "bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]")
-              }
-            >
-              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </div>
-          {summaryQuery.isPending ? (
-            <Skeleton className="mt-3 h-8 w-16" />
-          ) : summaryQuery.isError ? (
-            <p className="m-0 mt-3 text-2xl font-bold text-[var(--color-text-muted)]">—</p>
-          ) : (
-            <p
-              data-testid="kpi-attention-count"
-              className="m-0 mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-3xl tabular-nums text-[var(--color-text-primary)]"
-            >
-              {(totalAttention + syncIssueCount).toLocaleString("en-US")}
-            </p>
-          )}
-          <p className="m-0 mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--color-text-brand)]">
-            {attentionParts.length > 0 ? attentionParts.join(" · ") : "الحالة مستقرة"}
-            <ArrowLeft className="h-3 w-3 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          <p className="m-0 text-sm text-[var(--color-text-secondary)]">بنود تحتاج مراجعتك</p>
+          <KpiValue
+            testId="kpi-attention-count"
+            isPending={summaryQuery.isPending}
+            isError={summaryQuery.isError}
+            className={totalAttention + syncIssueCount > 0 ? "text-[var(--color-text-accent)]" : undefined}
+          >
+            {(totalAttention + syncIssueCount).toLocaleString("en-US")}
+          </KpiValue>
+          <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)] group-hover:underline">
+            {attentionParts.length > 0 ? attentionParts.join("، ") : "لا شيء ينتظرك"}
           </p>
         </Link>
       </section>
@@ -430,7 +372,7 @@ export function RestaurantDashboardPage() {
           <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
             <section
               aria-label="حركة الطلبات"
-              className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] sm:p-6"
+              className="rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 "
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
@@ -438,18 +380,17 @@ export function RestaurantDashboardPage() {
                     حركة الطلبات
                   </h2>
                   <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    {days === 1 ? "توزيع ساعات اليوم بتوقيت اليمن" : `حجم الطلبات اليومي خلال ${periodLabel}`}
+                    {days === 1 ? "عدد الطلبات في كل ساعة" : "عدد الطلبات في كل يوم"}
                   </p>
                 </div>
                 {statusEntries.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
                     {statusEntries.slice(0, 3).map(({ status, count, meta }) => (
-                      <Badge key={status} variant="neutral" className="tabular-nums">
-                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${meta.barClassName}`} />
+                      <Badge key={status} variant={meta.badgeVariant} dot className="tabular-nums">
                         {meta.labelAr}: {count.toLocaleString("en-US")}
                       </Badge>
                     ))}
-                  </div>
+                  </p>
                 ) : null}
               </div>
 
@@ -460,22 +401,40 @@ export function RestaurantDashboardPage() {
               />
             </section>
 
-            <ChannelBreakdown
-              partners={summary?.partner_counts ?? []}
-              periodOrders={summary?.period_orders_count ?? 0}
-              periodLabel={periodLabel}
-              loading={summaryQuery.isPending}
-              selected={selectedSourceCode}
-              onSelect={setSelectedSourceCode}
-              syncIssueCount={syncIssueCount}
-            />
+            <section
+              aria-label="ملخص اليوم والقرارات"
+              className="flex flex-col rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-4 sm:p-5"
+            >
+              <h2 className="m-0 mb-3 text-base font-bold text-[var(--color-text-primary)]">موجز اليوم</h2>
+              {actionFeedQuery.data ? (
+                <BriefLines lines={actionFeedQuery.data.owner_daily_brief.lines} className="flex-1" />
+              ) : (
+                <dl className="m-0 flex-1 divide-y divide-[var(--color-border-subtle)] text-sm">
+                  {[
+                    ["طلبات اليوم", (summary?.today_orders_count ?? 0).toLocaleString("en-US")],
+                    ["مبيعات اليوم", format_money(summary?.today_revenue_yer, { currency: "YER" })],
+                    ["تطبيقات مرتبطة", String(integrationsQuery.data?.length ?? 0)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-4 py-2.5 first:pt-0">
+                      <dt className="text-[var(--color-text-secondary)]">{label}</dt>
+                      <dd className="m-0 font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <Button asChild variant="outline" className="mt-4 self-start">
+                <Link to="/actions">
+                  فتح مركز القرار{pendingDecisionsCount > 0 ? ` (${pendingDecisionsCount})` : ""}
+                </Link>
+              </Button>
+            </section>
           </div>
 
           {/* Row 3: Latest Orders Clean Table + Today Summary & Decisions Card */}
           <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
             <section
               aria-label="أحدث الطلبات"
-              className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] shadow-[var(--elevation-raised)]"
+              className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-5 py-3.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -485,7 +444,7 @@ export function RestaurantDashboardPage() {
                   {selectedSourceCode ? (
                     <button
                       type="button"
-                      className="inline-flex min-h-7 cursor-pointer items-center rounded-full bg-[var(--color-bg-brand-subtle)] px-2.5 text-xs font-semibold text-[var(--color-text-brand)]"
+                      className="inline-flex min-h-7 cursor-pointer items-center rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)] px-2 text-xs font-semibold text-[var(--color-text-brand)]"
                       aria-label="إلغاء تصفية الشركة"
                       onClick={() => setSelectedSourceCode(null)}
                     >
@@ -517,7 +476,7 @@ export function RestaurantDashboardPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-start text-sm">
+                  <table className="recent-orders w-full border-collapse text-start text-sm">
                     <thead>
                       <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 text-xs font-semibold text-[var(--color-text-secondary)]">
                         <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
@@ -584,74 +543,15 @@ export function RestaurantDashboardPage() {
               )}
             </section>
 
-            {/* Operational Daily Summary & Action Feed Card */}
-            <section
-              aria-label="ملخص اليوم والقرارات"
-              className="flex flex-col rounded-[var(--comp-card-radius)] border border-[var(--comp-card-border)] bg-[var(--comp-card-bg)] p-3.5 sm:p-5 shadow-[var(--elevation-raised)] sm:p-6"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="space-y-0.5">
-                  <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">
-                    ملخص اليوم والقرارات
-                  </h2>
-                  <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    متابعة سريعة للعمليات والتوصيات المفتوحة
-                  </p>
-                </div>
-                <span className="hidden h-8 w-8 items-center justify-center sm:inline-flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
-                  <Inbox className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </div>
-
-              <div className="mt-4 flex-1 space-y-2.5 text-xs">
-                {actionFeedQuery.data?.owner_daily_brief.lines.map((line) => (
-                  <div
-                    key={line.key}
-                    className="rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 p-3 leading-relaxed"
-                  >
-                    <p className="m-0 mb-0.5 font-bold text-[var(--color-text-brand)]">
-                      {line.label_ar}
-                    </p>
-                    <p className="m-0 text-[var(--color-text-primary)]">{line.text_ar}</p>
-                  </div>
-                )) ?? (
-                  <>
-                    <div className="flex items-center justify-between rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 p-3">
-                      <span className="text-[var(--color-text-secondary)]">طلبات اليوم</span>
-                      <strong className="tabular-nums text-[var(--color-text-primary)]">
-                        {(summary?.today_orders_count ?? 0).toLocaleString("en-US")}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 p-3">
-                      <span className="text-[var(--color-text-secondary)]">مبيعات اليوم</span>
-                      <strong className="tabular-nums text-[var(--color-text-primary)]">
-                        {format_money(summary?.today_revenue_yer, { currency: "YER" })}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/70 p-3">
-                      <span className="text-[var(--color-text-secondary)]">قنوات نشطة</span>
-                      <strong className="tabular-nums text-[var(--color-text-primary)]">
-                        {integrationsQuery.data?.length ?? 0}
-                      </strong>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="mt-5">
-                <Button asChild variant="primary" className="w-full">
-                  <Link to="/actions">
-                    فتح مركز القرار
-                    {pendingDecisionsCount > 0 ? (
-                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold tabular-nums">
-                        {pendingDecisionsCount}
-                      </span>
-                    ) : null}
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
-            </section>
+            <ChannelBreakdown
+              partners={summary?.partner_counts ?? []}
+              periodOrders={summary?.period_orders_count ?? 0}
+              periodLabel={periodLabel}
+              loading={summaryQuery.isPending}
+              selected={selectedSourceCode}
+              onSelect={setSelectedSourceCode}
+              syncIssueCount={syncIssueCount}
+            />
           </div>
         </>
       )}

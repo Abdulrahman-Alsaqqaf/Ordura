@@ -180,7 +180,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
 
       {analytics && env.dataMode === "live" && <Card>
         <CardHeader>
-          <CardTitle>السجل التاريخي · {restaurant.name}</CardTitle>
+          <CardTitle>السجل التاريخي: {restaurant.name}</CardTitle>
           <CardDescription>طلبات السجل التاريخي دون رسوم التوصيل. لا تُضاف إلى رصيد الكاشير.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -216,7 +216,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           </label>
         </CardHeader>
         <CardContent className="space-y-4 text-sm" aria-live="polite">
-          <p>{classifications[insight.category]} · {insight.sold} وحدة خلال الفترة الكاملة. آخر 30 يومًا {insight.recent} وحدة مقابل {insight.prior} في الثلاثين السابقة.</p>
+          <p>{classifications[insight.category]}، {insight.sold} وحدة خلال الفترة الكاملة. آخر 30 يومًا {insight.recent} وحدة مقابل {insight.prior} في الثلاثين السابقة.</p>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {insight.daily.map((qty, index) => <div key={index} className="border-s border-[var(--color-border-subtle)] ps-2">
               <span className="text-xs">{dateFormat.format(dayAt(branch.history.length + index))}</span>
@@ -225,7 +225,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           </div>
           <p>طريقة توقع الصنف: {forecast_model_label(insight.model)}</p>
           <div className="space-y-1 border-t border-[var(--color-border-subtle)] pt-3">
-            <h2 className="font-bold">توصية العرض · {actions[insight.action] ?? "للمراجعة"}</h2>
+            <h2 className="font-bold">توصية العرض: {actions[insight.action] ?? "للمراجعة"}</h2>
             <p className="leading-7">{insight.advice || "لا تتوفر توصية لهذا الصنف."}</p>
           </div>
         </CardContent>
@@ -261,7 +261,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
               </figcaption>
             </figure>
             <section className="mt-5 border-t border-[var(--color-border-subtle)] pt-4 text-sm" data-testid="forecast-page-dayparts">
-              <h2 className="font-bold" aria-live="polite">ساعة الذروة بتوقيت اليمن · <bdi dir="ltr">{peak}:00 – {peak + 1}:00</bdi></h2>
+              <h2 className="font-bold" aria-live="polite">ساعة الذروة بتوقيت اليمن: <bdi dir="ltr">{peak}:00 – {peak + 1}:00</bdi></h2>
               <p className="mt-1 text-[var(--color-text-secondary)]">{numberFormat.format(demand)} طلبًا خلال الفترة المختارة</p>
               {YEMEN_DAYPARTS.map((spec) => {
                 const count = spec.hours.reduce((sum, h) => sum + (hours[h] ?? 0), 0);

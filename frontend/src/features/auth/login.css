@@ -19,64 +19,98 @@
 
 .login-story {
   display: flex;
-  align-items: center;
   flex-direction: column;
   justify-content: center;
-  padding: 3rem 1rem;
+  align-items: flex-start;
+  gap: 3rem;
+  padding: clamp(2rem, 5vw, 5rem);
+  overflow: hidden;
   color: white;
-  text-align: center;
-  background: radial-gradient(ellipse at 50% 38%, #104956, transparent 70%),
-    linear-gradient(145deg, var(--ordura-primary-900), #051e2e);
-}
-
-.delivery-scene {
-  width: min(92%, 36rem, 75vh);
-  margin-bottom: 1.2rem;
+  background: var(--ordura-primary-900);
 }
 
 .login-copy h2 {
+  margin: 0;
+  max-width: 15ch;
   font-weight: 700;
-  font-size: clamp(1.45rem, 2.65vw, 2.75rem);
-  line-height: 1.5;
+  font-size: clamp(1.75rem, 3.4vw, 3.25rem);
+  line-height: 1.35;
   text-wrap: balance;
 }
 
 .login-copy p {
   color: #c1dce0;
-  max-width: 31rem;
-  margin: 0.55rem auto 0;
-  line-height: 1.85;
-  text-wrap: balance;
+  max-width: 26rem;
+  margin: 1rem 0 0;
+  line-height: 1.8;
 }
 
-.login-story nav {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: clamp(0.5rem, 2vw, 2rem);
-  margin-top: 2rem;
+.order-slip {
+  align-self: flex-end;
+  width: min(19rem, 86%);
+  border-top: 6px solid #051a22;
+  overflow: hidden;
 }
 
-.login-story button {
+.order-slip-paper {
+  position: relative;
+  margin-inline: 0.5rem;
+  padding: 1.25rem 1.25rem 2rem;
+  color: #15222a;
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+  /* torn edge */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
+}
+
+.order-slip-head,
+.order-slip-total {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  justify-content: space-between;
   font-size: 0.875rem;
-  font-weight: 600;
-  min-height: 2.75rem;
-  cursor: pointer;
-  color: #b4d0d7;
-  border-bottom: 2px solid transparent;
-  transition: color 160ms, border-color 160ms;
 }
 
-.login-story button:is(:hover, [aria-pressed="true"]) {
-  color: white;
-  border-color: var(--ordura-primary-500);
+.order-slip-number {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 3.25rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.login-story button[aria-pressed="true"] svg {
-  color: #5de6d5;
+.order-slip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px dashed #8a979e;
+  font-size: 1.0625rem;
+  line-height: 1.9;
+}
+
+.order-slip-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.order-slip-total {
+  padding-top: 0.75rem;
+  border-top: 1px dashed #8a979e;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.order-slip-stamp {
+  position: absolute;
+  top: 3.2rem;
+  left: 1.25rem;
+  margin: 0;
+  padding: 0 0.7rem;
+  border: 3px solid var(--primitive-orange-600);
+  border-radius: 4px;
+  color: var(--primitive-orange-600);
+  font-size: 1.375rem;
+  font-weight: 700;
+  transform: rotate(-9deg);
 }
 
 @media (width >= 62rem) {
@@ -85,17 +119,19 @@
   }
 }
 
-@media (width < 26rem) {
-  .login-story button svg { display: none; }
+@media (width < 62rem) {
+  .login-panel { min-height: auto; }
+  .login-story { padding-bottom: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .delivery-pin {
-    animation: ordura-arrive 750ms ease-out;
+  /* The slip prints once, then gets its stamp. */
+  .order-slip-paper { animation: slip-print 900ms steps(9, end) backwards; }
+  .order-slip-stamp { animation: slip-stamp 180ms 1050ms ease-in backwards; }
+  @keyframes slip-print {
+    from { transform: translateY(-100%); }
   }
-  @keyframes ordura-arrive {
-    from { transform: translateY(-12px); opacity: 0; }
-    65% { transform: translateY(3px); }
-    to { transform: translateY(0); opacity: 1; }
+  @keyframes slip-stamp {
+    from { opacity: 0; transform: rotate(-9deg) scale(1.6); }
   }
 }

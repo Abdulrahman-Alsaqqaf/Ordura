@@ -300,7 +300,7 @@ export function CashierSettlementsPage() {
       setPayOpen(false);
       setBanner({
         tone: "success",
-        messageAr: `تم تسجيل الدفعة بنجاح — الحالة الحالية: ${SETTLEMENT_STATUS_META[res.settlement.status].labelAr}.`,
+        messageAr: `تم تسجيل الدفعة بنجاح. الحالة الحالية: ${SETTLEMENT_STATUS_META[res.settlement.status].labelAr}.`,
       });
     } catch (err) {
       setPayError(map_settlement_error_ar(err).messageAr);
@@ -560,7 +560,7 @@ export function CashierSettlementsPage() {
                           {partnerName(st.integration_id)}
                         </p>
                         <p className="m-0 text-[var(--color-text-muted)]">
-                          {branchName(st.branch_id)} · {st.orders_count} طلب
+                          {branchName(st.branch_id)}، {st.orders_count} طلب
                         </p>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
@@ -1022,7 +1022,7 @@ export function CashierSettlementsPage() {
           {eligibleQuery.data ? (
             <div className="space-y-1 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] p-2.5">
               <p className="m-0 font-bold tabular-nums">
-                الطلبات المؤهلة: {eligibleQuery.data.orders_count} · مبيعات المطعم دون رسوم التوصيل:{" "}
+                الطلبات المؤهلة: {eligibleQuery.data.orders_count}، مبيعات المطعم دون رسوم التوصيل:{" "}
                 {eligibleQuery.data.currency
                   ? format_money(eligibleQuery.data.gross_sales_amount, {
                       currency: eligibleQuery.data.currency,
@@ -1065,7 +1065,7 @@ export function CashierSettlementsPage() {
           {eligibleQuery.data && previewCalc.valid ? (
             <p className="m-0 tabular-nums text-[var(--color-text-secondary)]">
               المستحق المحسوب:{" "}
-              <strong className="ltr-isolate font-mono">{previewCalc.dueStr}</strong> · الفروقات:{" "}
+              <strong className="ltr-isolate font-mono">{previewCalc.dueStr}</strong>، الفروقات:{" "}
               <strong className="ltr-isolate font-mono">{previewCalc.diffStr}</strong>
             </p>
           ) : null}

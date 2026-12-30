@@ -13,7 +13,7 @@ export interface RestaurantLogoBadgeProps {
 
 const SIZE_CLASSES: Readonly<Record<NonNullable<RestaurantLogoBadgeProps["size"]>, string>> = {
   sm: "h-7 w-7 text-[11px] rounded-[var(--primitive-radius-md)]",
-  md: "h-9 w-9 text-xs rounded-[var(--primitive-radius-lg)]",
+  md: "h-9 w-9 text-xs rounded-[var(--primitive-radius-md)]",
   lg: "h-11 w-11 text-sm rounded-[var(--primitive-radius-xl)]",
 };
 
@@ -71,7 +71,7 @@ export function RestaurantLogoBadge({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] font-bold text-[var(--color-text-brand)] shadow-[var(--elevation-raised)]",
+        "inline-flex shrink-0 items-center justify-center bg-[var(--primitive-orange-300)] font-bold text-[var(--primitive-navy-950)]",
         SIZE_CLASSES[size],
         className,
       )}

@@ -19,12 +19,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-2 px-6 py-10 text-center",
         className,
       )}
     >
       {icon ? (
-        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
+        <div className="text-[var(--color-border-control)] [&>svg]:size-7 [&>svg]:stroke-[1.5]">
           {icon}
         </div>
       ) : null}

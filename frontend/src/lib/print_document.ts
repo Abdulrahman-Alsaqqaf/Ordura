@@ -62,7 +62,7 @@ function wrap_a4_document(title: string, bodyHtml: string): string {
 </head>
 <body>
   ${bodyHtml}
-  <div class="footer">طُبع / صُدّر كـ PDF عند الطلب من المتصفح · ORDURA · ${escape_print_html(format_datetime_ar(new Date().toISOString()))}</div>
+  <div class="footer">طُبع / صُدّر كـ PDF عند الطلب من المتصفح، ORDURA، ${escape_print_html(format_datetime_ar(new Date().toISOString()))}</div>
 </body>
 </html>`;
 }
@@ -101,13 +101,13 @@ export function build_order_detail_print_html(
     .join("");
 
   const body = `
-    <h1>ORDURA — تقرير تفاصيل الطلب <span class="mono">${escape_print_html(display_order_reference(order.external_order_id))}</span></h1>
+    <h1>ORDURA: تقرير تفاصيل الطلب <span class="mono">${escape_print_html(display_order_reference(order.external_order_id))}</span></h1>
     <div class="meta">
-      <div>الشريك: <strong>${escape_print_html(order.source_name)}</strong> · الفرع: <strong>${escape_print_html(order.branch_name)}</strong> (<span class="mono">${escape_print_html(order.branch_code)}</span>)</div>
-      <div>الحالة الحالية: <strong>${escape_print_html(statusLabel)}</strong> · مصدر الحالة: ${escape_print_html(ORDER_ORIGIN_LABELS_AR[order.status_origin] ?? order.status_origin)}</div>
-      <div>وقت إنشاء الطلب: ${escape_print_html(format_datetime_ar(order.placed_at))} · وقت الوصول: ${escape_print_html(format_datetime_ar(order.received_at))}</div>
+      <div>الشريك: <strong>${escape_print_html(order.source_name)}</strong>، الفرع: <strong>${escape_print_html(order.branch_name)}</strong> (<span class="mono">${escape_print_html(order.branch_code)}</span>)</div>
+      <div>الحالة الحالية: <strong>${escape_print_html(statusLabel)}</strong>، مصدر الحالة: ${escape_print_html(ORDER_ORIGIN_LABELS_AR[order.status_origin] ?? order.status_origin)}</div>
+      <div>وقت إنشاء الطلب: ${escape_print_html(format_datetime_ar(order.placed_at))}، وقت الوصول: ${escape_print_html(format_datetime_ar(order.received_at))}</div>
     </div>
-    ${order.external_order_id.startsWith("SIM-") ? '<div class="note">سجل تاريخي للقراءة فقط — لا يمثل تحويلاً مالياً أو طلباً حياً.</div>' : ""}
+    ${order.external_order_id.startsWith("SIM-") ? '<div class="note">سجل تاريخي للقراءة فقط، ولا يمثل تحويلاً مالياً أو طلباً حياً.</div>' : ""}
     <h2>بنود الأصناف (${escape_print_html(String(order.items_count))})</h2>
     <table>
       <thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th><th class="num">الإجمالي</th></tr></thead>
@@ -145,8 +145,8 @@ export function build_insights_print_html(report: InsightPrintReport): string {
   const body = `
     <h1>ORDURA — ${escape_print_html(report.title)}</h1>
     <div class="meta">
-      <div>الفرع: <strong>${escape_print_html(report.branchName)}</strong> · مصدر البيانات: <strong>${escape_print_html(report.sourceLabel)}</strong></div>
-      <div>نافذة 180 يوماً حتى: <span class="mono">${escape_print_html(report.through)}</span> · إجمالي الطلبات المسلّمة: <strong>${escape_print_html(String(report.orders))}</strong></div>
+      <div>الفرع: <strong>${escape_print_html(report.branchName)}</strong>، مصدر البيانات: <strong>${escape_print_html(report.sourceLabel)}</strong></div>
+      <div>نافذة 180 يوماً حتى: <span class="mono">${escape_print_html(report.through)}</span>، إجمالي الطلبات المسلّمة: <strong>${escape_print_html(String(report.orders))}</strong></div>
     </div>
     <div class="note">تعتمد هذه التوقعات على المبيعات المسلّمة للمندوب وغير الملغاة المرتبطة بأصناف نشطة في الكتالوج، وتصدر يدوياً من المتصفح عند الطلب.</div>
     <h2>ملخص الأصناف والتوقعات والتوصيات</h2>

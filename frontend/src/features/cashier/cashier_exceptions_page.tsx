@@ -1,5 +1,6 @@
+import { PageHeader } from "@/components/layout/page_header";
 import { restaurant_amount } from "@/lib/format_money";
-import { AlertTriangle, Eye, RefreshCw } from "lucide-react";
+import { AlertTriangle, Eye } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
@@ -52,17 +53,12 @@ export function CashierExceptionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="m-0 text-xl font-bold text-[var(--color-text-primary)]">
-            الملغاة والتنبيهات
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            الطلبات الملغاة، والطلبات التي وصلت ببيانات ناقصة أو بحالة تختلف بين المطعم والتطبيق.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="الملغاة والتنبيهات"
+        description="الطلبات الملغاة، والطلبات التي وصلت ببيانات ناقصة أو بحالة تختلف بين المطعم والتطبيق."
+        isRefreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+        actions={
           <div
             role="group"
             aria-label="نوع التنبيه"
@@ -91,18 +87,8 @@ export function CashierExceptionsPage() {
               </button>
             ))}
           </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            {!query.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-            تحديث
-          </Button>
-        </div>
-      </header>
+        }
+      />
 
       <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
         {query.isPending ? (

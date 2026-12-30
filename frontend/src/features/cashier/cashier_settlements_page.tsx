@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   ClipboardList,
   History,
-  Landmark,
   Plus,
   Printer,
   RefreshCw,
@@ -351,11 +350,10 @@ export function CashierSettlementsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-default)] px-4 py-3">
           <div>
-            <h1 className="m-0 flex items-center gap-2 text-lg font-bold text-[var(--color-text-primary)]">
-              <Landmark className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
+            <h1 className="m-0 text-2xl leading-tight font-bold text-[var(--color-text-primary)]">
               مستحقات المطعم
             </h1>
-            <p className="m-0 text-xs text-[var(--color-text-secondary)]">
+            <p className="m-0 mt-1 text-sm text-[var(--color-text-secondary)]">
               ما على تطبيقات التوصيل للمطعم بعد العمولة. سجّل الدفعة بعد وصول التحويل فقط.
             </p>
           </div>

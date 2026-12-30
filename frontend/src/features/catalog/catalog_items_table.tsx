@@ -1,6 +1,4 @@
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
-import { useState } from "react";
-import { ViewSwitch } from "@/components/ui/view_switch";
 import { ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Power } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
@@ -99,6 +97,8 @@ export interface CatalogItemsTableProps {
   readonly onSelectCategory?: (category: string) => void;
   readonly onEditItem?: (item: MenuItemDTO) => void;
   readonly onToggleActiveItem?: (item: MenuItemDTO) => void;
+  /** Cards instead of the table on wide screens. Narrow screens always get cards. */
+  readonly cards?: boolean;
   readonly embedded?: boolean;
 }
 
@@ -118,8 +118,8 @@ export function CatalogItemsTable({
   onEditItem,
   onToggleActiveItem,
   embedded = false,
+  cards = false,
 }: CatalogItemsTableProps) {
-  const [cards, setCards] = useState(false);
   return (
     <div
       className={cn(
@@ -127,7 +127,6 @@ export function CatalogItemsTable({
         isFetching && "opacity-75",
       )}
     >
-      <ViewSwitch cards={cards} onChange={setCards} className="mx-4 my-2 hidden lg:inline-flex" />
       <div
         className={cn(
           cards ? "hidden" : "hidden lg:block",

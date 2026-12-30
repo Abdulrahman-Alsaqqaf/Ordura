@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle2, Plus, ShieldCheck, Users } from "lucide-react";
+import { PageHeader } from "@/components/layout/page_header";
+import { AlertCircle, CheckCircle2, Plus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { TenantManageableRole } from "@/api/catalog_s5_types";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -113,22 +114,17 @@ export function UsersPermissionsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
-            <Users className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            المستخدمون والصلاحيات
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            من يدخل إلى حساب المطعم، وما يستطيع كل شخص فعله. أي تغيير يسري فوراً.
-          </p>
-        </div>
-        <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          إضافة مستخدم
-        </Button>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="المستخدمون والصلاحيات"
+        description="من يدخل إلى حساب المطعم، وما يستطيع كل شخص فعله. أي تغيير يسري فوراً."
+        actions={
+          <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            إضافة مستخدم
+          </Button>
+        }
+      />
 
       {banner ? (
         <div
@@ -261,14 +257,24 @@ export function UsersPermissionsPage() {
                           aria-label={d.key}
                           disabled={mutations.upsertPermission.isPending}
                           onClick={() => void handleTogglePermission(d.key, !granted)}
+                          title={granted ? "ممنوحة" : "ممنوعة"}
                           className={cn(
-                            "rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer",
+                            "relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-[var(--primitive-duration-normal)] after:absolute after:-inset-2.5 disabled:cursor-wait",
                             granted
-                              ? "border-[var(--color-status-success-border)] bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)]"
-                              : "border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)]",
+                              ? "border-[var(--color-action-primary)] bg-[var(--color-action-primary)]"
+                              : "border-[var(--color-border-control)] bg-[var(--color-bg-subtle)]",
                           )}
                         >
-                          {granted ? "ممنوحة" : "ممنوعة"}
+                          <span className="sr-only">{granted ? "ممنوحة" : "ممنوعة"}</span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "absolute top-1/2 start-0.5 size-4.5 -translate-y-1/2 rounded-full shadow-sm transition-transform duration-[var(--primitive-duration-normal)]",
+                              granted
+                                ? "-translate-x-5 bg-[var(--color-action-primary-fg)]"
+                                : "bg-[var(--color-text-muted)]",
+                            )}
+                          />
                         </button>
                       </div>
                     );

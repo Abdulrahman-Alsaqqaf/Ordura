@@ -1,9 +1,10 @@
 import { ArrowRight, BellRing, Clock, ListOrdered, Maximize, Minimize, Moon, PackageX, Sun, Tags, Wallet } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
 import { AccountMenu } from "@/components/layout/account_menu";
+import { ActiveMarker } from "@/components/layout/active_marker";
 import { DropdownMenuItem } from "@/components/ui/dropdown_menu";
 import { use_toast } from "@/components/ui/toast";
 import { use_auth } from "@/features/auth/auth_context";
@@ -12,6 +13,7 @@ import { CashierAvailabilityDrawer } from "@/features/cashier/cashier_availabili
 import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
 import { OutboundSyncHealthBanner } from "@/features/catalog/outbound_sync_health_banner";
 import { cn } from "@/lib/cn";
+import { use_page_motion } from "@/lib/use_page_motion";
 import { format_time_only_ar } from "@/lib/format_datetime";
 import { use_theme } from "@/lib/theme_provider";
 
@@ -91,6 +93,8 @@ function CashierLiveClock() {
  */
 export function CashierShell() {
   const { user } = use_auth();
+  const mainRef = useRef<HTMLElement>(null);
+  use_page_motion(mainRef);
   const identityScopeKey = get_identity_scope_key(user);
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const permsQuery = use_my_permissions_query(undefined);
@@ -112,11 +116,10 @@ export function CashierShell() {
       </a>
 
       {/* Navy #0B2E3B Horizontal Command Header with Orange #F97316 Accent */}
-      <header className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-rail-border)] shadow-[var(--elevation-raised)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
+      <header style={{ viewTransitionName: "cashier-header" }} className="sticky top-0 z-[var(--primitive-z-sticky)] border-b border-[var(--color-rail-border)] shadow-[var(--elevation-raised)] bg-[var(--color-rail-bg)] text-[var(--color-rail-fg)]">
         <div className="flex min-h-[3.5rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 py-1.5 min-[380px]:gap-x-4 min-[380px]:px-4 sm:px-5 xl:py-0">
           <div className="flex flex-1 xl:flex-none items-center gap-2.5 min-w-0">
             <RestaurantLogoBadge name={user?.tenant_name} size="sm" className="max-[380px]:hidden" />
-            <OrduraLogo variant="app-mark" size="md" product="cashier" className="hidden sm:inline-flex" decorative />
             <div className="min-w-0 leading-tight">
               <p className="m-0 truncate text-xs sm:text-sm font-bold text-[var(--color-rail-fg)]">
                 {user?.tenant_name ?? "مطعم"}
@@ -129,7 +132,7 @@ export function CashierShell() {
 
           <nav
             aria-label="أقسام كاشير التوصيل"
-            className="order-last flex w-full items-center gap-1 overflow-x-auto xl:order-none xl:w-auto"
+            className="relative isolate order-last flex w-full items-center gap-1 overflow-x-auto xl:order-none xl:w-auto"
           >
             {CASHIER_TABS.map((tab) => (
               <NavLink
@@ -140,7 +143,7 @@ export function CashierShell() {
                   cn(
                     "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg xl:flex-none max-sm:whitespace-normal max-sm:px-1 max-sm:text-center sm:whitespace-nowrap border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primitive-orange-400)] focus-visible:ring-inset sm:px-3 sm:text-sm",
                     isActive
-                      ? "border-transparent bg-[var(--primitive-orange-400)] text-[var(--primitive-navy-950)]"
+                      ? "border-transparent text-[var(--primitive-navy-950)]"
                       : "border-transparent hover:bg-[var(--color-rail-hover)] text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)]",
                   )
                 }
@@ -149,6 +152,7 @@ export function CashierShell() {
                 {tab.labelAr}
               </NavLink>
             ))}
+            <ActiveMarker id="cashier" className="rounded-lg bg-[var(--primitive-orange-400)]" />
           </nav>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -193,7 +197,7 @@ export function CashierShell() {
         </div>
       </header>
 
-      <main id="cashier-main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none lg:overflow-y-auto">
+      <main ref={mainRef} id="cashier-main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none lg:overflow-y-auto">
         <OutboundSyncHealthBanner compact />
         {import.meta.env.BASE_URL === "/demo/" && (
           <a href="/" className="mb-3 block text-sm underline">العودة إلى المنصة الرئيسية</a>
@@ -201,13 +205,18 @@ export function CashierShell() {
         <Outlet key={identityScopeKey} />
       </main>
 
-      {/* Mandatory POS separation note */}
-      <p
-        role="note"
-        className="m-0 border-t border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-1.5 text-center text-xs text-[var(--color-text-secondary)]"
-      >
-        هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم.
-      </p>
+      {/* Mandatory POS separation note. The platform signs here, never beside the restaurant's own logo. */}
+      <footer style={{ viewTransitionName: "cashier-footer" }} className="flex items-center justify-between gap-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-1.5 text-xs text-[var(--color-text-secondary)] sm:px-5">
+        <p role="note" className="m-0">
+          هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم.
+        </p>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <OrduraLogo variant="app-mark" size="sm" product="cashier" decorative />
+          <span className="ltr-isolate hidden font-sans font-semibold tracking-wider text-[var(--color-text-muted)] sm:inline">
+            ORDURA
+          </span>
+        </span>
+      </footer>
 
       {canManageInventory ? (
         <CashierAvailabilityDrawer

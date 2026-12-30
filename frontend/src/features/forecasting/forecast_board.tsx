@@ -71,7 +71,7 @@ export function ForecastBoard({ forecast, items, evaluation, orders, todayOrders
                 className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--color-bg-brand-subtle)]"
               >
                 <div
-                  className="h-full rounded-full bg-[var(--color-action-primary)]"
+                  className="animate-ordura-grow h-full rounded-full bg-[var(--color-action-primary)]"
                   style={{ width: `${Math.min(100, (100 * todayOrders) / Math.max(1, today.expected))}%` }}
                 />
               </div>

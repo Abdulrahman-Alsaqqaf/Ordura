@@ -119,7 +119,7 @@ export function CashierOrderPanel({
   return (
     <aside
       aria-label="تفاصيل وعمليات طلب الكاشير"
-      className="flex min-h-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] max-lg:fixed max-lg:inset-0 max-lg:z-[var(--primitive-z-overlay)] lg:w-[23rem] lg:shrink-0 lg:border-s xl:w-[26rem]"
+      className="animate-ordura-panel flex min-h-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] max-lg:fixed max-lg:inset-0 max-lg:z-[var(--primitive-z-overlay)] lg:w-[23rem] lg:shrink-0 lg:border-s xl:w-[26rem]"
     >
       <header className="flex items-start gap-3 border-b border-[var(--color-border-default)] px-4 py-3">
         <div className="min-w-0 flex-1">

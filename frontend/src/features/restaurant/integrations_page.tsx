@@ -1,4 +1,7 @@
-import { Radio, RefreshCw } from "lucide-react";
+import { PageHeader } from "@/components/layout/page_header";
+import { SectionTabs } from "@/components/layout/section_tabs";
+import { BRANCH_SECTION_TABS } from "@/features/restaurant/branch_section_tabs";
+import { Radio } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
@@ -22,37 +25,14 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-5">
-      <nav aria-label="أقسام الفروع والتطبيقات" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
-        <Link to="/branches" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
-          الفروع
-        </Link>
-        <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
-          تطبيقات التوصيل
-        </span>
-      </nav>
+      <SectionTabs label="أقسام الفروع والتطبيقات" tabs={BRANCH_SECTION_TABS} />
 
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            تطبيقات التوصيل
-          </h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            التطبيقات التي تصلك منها الطلبات، وأداء كل تطبيق خلال آخر 30 يوماً.
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          isLoading={integrationsQuery.isFetching}
-          onClick={() => void integrationsQuery.refetch()}
-        >
-          {!integrationsQuery.isFetching ? (
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : null}
-          تحديث
-        </Button>
-      </header>
+      <PageHeader
+        title="تطبيقات التوصيل"
+        description="التطبيقات التي تصلك منها الطلبات، وأداء كل تطبيق خلال آخر 30 يوماً."
+        isRefreshing={integrationsQuery.isFetching}
+        onRefresh={() => void integrationsQuery.refetch()}
+      />
 
       <section aria-label="تطبيقات التوصيل المربوطة">
         {integrationsQuery.isPending ? (

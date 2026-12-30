@@ -18,6 +18,9 @@ import { DaypartForecastPanel } from "@/features/forecasting/daypart_forecast_pa
 import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
 import { ForecastBoard } from "@/features/forecasting/forecast_board";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select } from "@/components/ui/select";
+import { PageHeader } from "@/components/layout/page_header";
+import { cn } from "@/lib/cn";
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
@@ -44,10 +47,10 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
     params.get("source"),
   );
   const sourceControl = (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
+    <div className="flex rounded-[var(--primitive-radius-md)] bg-[var(--color-bg-subtle)] p-0.5" role="group" aria-label="مصدر البيانات">
       {(["combined", "connected"] as const).map(source =>
         <button key={source} type="button" aria-pressed={selected === source}
-          className="min-h-10 cursor-pointer rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] aria-pressed:border-transparent aria-pressed:bg-[var(--color-action-primary)] aria-pressed:font-semibold aria-pressed:text-[var(--color-action-primary-fg)]"
+          className="h-8 cursor-pointer rounded-[var(--primitive-radius-sm)] px-3 text-xs font-medium text-[var(--color-text-secondary)] transition-colors pointer-coarse:min-h-10 hover:text-[var(--color-text-primary)] aria-pressed:bg-[var(--color-bg-surface)] aria-pressed:font-semibold aria-pressed:text-[var(--color-text-primary)] aria-pressed:shadow-[var(--elevation-raised)]"
           onClick={() => setParams({ source })}>
           {source === "combined" ? "كل الطلبات" : "طلبات الكاشير فقط"}
         </button>)}
@@ -126,57 +129,60 @@ function OperationalInsights({ analytics, combined = false, sourceControl }: {
     { id: "promo_impact", label: "أثر العروض" },
   ];
 
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold">{pageTitle}</h1>
-        {board ? null : <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
-          {combinedRequested ? "اختيار المصدر: سجل مشترك" : "بيانات حية متصلة"}
-        </Badge>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-      {sourceControl}
-      {activeTab === "forecast" && data && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            open_and_print_html(
-              build_insights_print_html({
-                title: pageTitle,
-                branchName: branch.name,
-                through: data.through,
-                orders: data.orders,
-                sourceLabel: !combinedRequested
-                  ? "مبيعات الكاشير المتصلة"
-                  : windowOverlapsArchive
-                    ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${archive_window().start}–${archive_window().end} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
-                    : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق السجل التاريخي)",
-                categoryLabels: labels,
-                items: data.items,
-              }),
-            )
-          }
-        >
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          طباعة / PDF
-        </Button>
-      )}
-      </div>
-    </div>
-
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      {active.length > 1 ? <label className="grid max-w-sm gap-1">الفرع
-        <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
-          {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-      </label> : <p className="m-0 text-sm text-[var(--color-text-secondary)]">{branch.name}</p>}
+  return <div className="space-y-5">
+    <PageHeader
+      title={pageTitle}
+      description={active.length > 1 ? undefined : branch.name}
+      badge={board ? null : <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
+        {combinedRequested ? "اختيار المصدر: سجل مشترك" : "بيانات حية متصلة"}
+      </Badge>}
+      actions={<>
+        {active.length > 1 ? (
+          <Select
+            aria-label="الفرع"
+            wrapperClassName="w-44"
+            className="h-9 text-xs"
+            value={branch.id}
+            onChange={e => setSelected(e.target.value)}
+          >
+            {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        ) : null}
+        {sourceControl}
+        {activeTab === "forecast" && data && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              open_and_print_html(
+                build_insights_print_html({
+                  title: pageTitle,
+                  branchName: branch.name,
+                  through: data.through,
+                  orders: data.orders,
+                  sourceLabel: !combinedRequested
+                    ? "مبيعات الكاشير المتصلة"
+                    : windowOverlapsArchive
+                      ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${archive_window().start}–${archive_window().end} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
+                      : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق السجل التاريخي)",
+                  categoryLabels: labels,
+                  items: data.items,
+                }),
+              )
+            }
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            طباعة / PDF
+          </Button>
+        )}
+      </>}
+    />
 
       <div
         role="tablist"
         aria-label="أقسام التنبؤ والأداء"
-        className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1"
+        className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--color-border-default)]"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -187,19 +193,18 @@ function OperationalInsights({ analytics, combined = false, sourceControl }: {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={
-                "min-h-10 rounded-md px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer " +
-                (isActive
-                  ? "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
-                  : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]")
-              }
+              className={cn(
+                "min-h-10 shrink-0 cursor-pointer border-b-2 px-3 text-sm whitespace-nowrap transition-colors",
+                isActive
+                  ? "border-[var(--color-action-primary)] font-semibold text-[var(--color-text-brand)]"
+                  : "border-transparent font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]",
+              )}
             >
               {tab.label}
             </button>
           );
         })}
       </div>
-    </div>
 
     {activeTab === "dayparts" ? (
       <DaypartForecastPanel branchId={branch.id} includeTraining={combinedRequested} />

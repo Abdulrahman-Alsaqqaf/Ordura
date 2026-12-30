@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page_header";
 import {
   AlertCircle,
   CheckCircle2,
@@ -5,8 +6,6 @@ import {
   History,
   Layers,
   Lock,
-  RefreshCw,
-  Tag,
   Unlock,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -272,39 +271,24 @@ export function CatalogPricingPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
-            <Tag className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            الأسعار والتوفر
-          </h1>
-          <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            عدّل السعر أو أوقف الصنف مرة واحدة، ويصل التعديل إلى كل تطبيقات التوصيل.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canManagePrices ? (
+    <div className="space-y-5">
+      <PageHeader
+        title="الأسعار والتوفر"
+        description="عدّل السعر أو أوقف الصنف مرة واحدة، ويصل التعديل إلى كل تطبيقات التوصيل."
+        isRefreshing={pricingQuery.isFetching}
+        onRefresh={() => {
+          void pricingQuery.refetch();
+          void categoriesQuery.refetch();
+        }}
+        actions={
+          canManagePrices ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setCatOpen(true)}>
               <FolderPlus className="h-4 w-4" aria-hidden="true" />
               إضافة قسم
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            isLoading={pricingQuery.isFetching}
-            onClick={() => {
-              void pricingQuery.refetch();
-              void categoriesQuery.refetch();
-            }}
-          >
-            {!pricingQuery.isFetching ? <RefreshCw className="h-4 w-4" aria-hidden="true" /> : null}
-            تحديث
-          </Button>
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {canViewUnitEconomics ? (
         <div

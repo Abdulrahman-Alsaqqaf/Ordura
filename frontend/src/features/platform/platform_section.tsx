@@ -1,8 +1,7 @@
+import { PageHeader } from "@/components/layout/page_header";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/feedback_states";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export interface PlatformSectionProps<T> {
@@ -16,16 +15,12 @@ export interface PlatformSectionProps<T> {
 export function PlatformSection<T>({ title, description, query, children }: PlatformSectionProps<T>) {
   return (
     <div className="grid min-w-0 gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-border-default)] pb-4">
-        <div className="space-y-1">
-          <h1 className="m-0 text-2xl font-bold text-[var(--color-text-primary)]">{title}</h1>
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">{description}</p>
-        </div>
-        <Button variant="outline" size="sm" isLoading={query.isFetching} onClick={() => void query.refetch()}>
-          {!query.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-          تحديث
-        </Button>
-      </header>
+      <PageHeader
+        title={title}
+        description={description}
+        isRefreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+      />
       {query.isError ? (
         <ErrorState
           title="تعذّر تحميل البيانات"

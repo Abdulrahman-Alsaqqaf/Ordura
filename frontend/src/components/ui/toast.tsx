@@ -154,7 +154,7 @@ export function ToastProvider({ children, maxVisible = 4 }: ToastProviderProps) 
                 role={item.tone === "error" ? "alert" : "status"}
                 aria-live={item.tone === "error" ? "assertive" : "polite"}
                 className={cn(
-                  "pointer-events-auto flex items-start gap-3 rounded-[var(--primitive-radius-lg)] border p-3.5 shadow-[var(--elevation-popover)]",
+                  "animate-ordura-toast pointer-events-auto flex items-start gap-3 rounded-[var(--primitive-radius-lg)] border p-3.5 shadow-[var(--elevation-popover)]",
                   style.wrapper,
                 )}
               >

@@ -252,7 +252,7 @@ export function OrderDetailPage() {
             <h1 className="m-0 text-xl font-bold leading-snug text-[var(--color-text-primary)]">
               تفاصيل الطلب{" "}
               <span className="ltr-isolate font-mono text-[var(--color-text-brand)]">
-                {order.external_order_id.startsWith("SIM-") && "محاكاة تدريبية · "}{order.external_order_id}
+                {order.external_order_id}
               </span>
             </h1>
             <OrderStatusBadge status={order.status} />

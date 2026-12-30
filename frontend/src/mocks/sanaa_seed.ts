@@ -20,7 +20,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
     accounts: [], branches: [], integrations: [], orders: [], menuItems: [], stores: [], mappings: [], pricing: [],
   };
   dataset.accounts.push({ password: MOCK_DEV_PASSWORD, user: {
-    id: id(1, 102), email: "dev.superadmin@ordura.example", full_name: "مدير المنصة التجريبية",
+    id: id(1, 102), email: "dev.superadmin@ordura.example", full_name: "مدير المنصة",
     role: "PLATFORM_SUPER_ADMIN", tenant_id: null, tenant_name: null, is_active: true, assigned_branch_ids: [],
   } });
   let sequence = 0;
@@ -34,7 +34,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
       password: MOCK_DEV_PASSWORD,
       user: {
         id: id(1, index), email: sanaa_demo_email(restaurant.slug, index === 0),
-        full_name: "مدير العرض", role: "RESTAURANT_ADMIN", tenant_id: tenantId,
+        full_name: "مدير المطعم", role: "RESTAURANT_ADMIN", tenant_id: tenantId,
         tenant_name: restaurant.name, is_active: true, assigned_branch_ids: [],
       },
     });
@@ -42,7 +42,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
       dataset.accounts.push({
         password: MOCK_DEV_PASSWORD,
         user: {
-          id: id(1, 100), email: "dev.supervisor@ordura.example", full_name: "مشرف العرض",
+          id: id(1, 100), email: "dev.supervisor@ordura.example", full_name: "مشرف الفرع",
           role: "BRANCH_SUPERVISOR", tenant_id: tenantId, tenant_name: restaurant.name,
           is_active: true, assigned_branch_ids: [branchId],
         },
@@ -50,7 +50,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
     }
     if (index === 1) {
       dataset.accounts.push({ password: MOCK_DEV_PASSWORD, user: {
-        id: id(1, 101), email: "dev.beta.admin@ordura.example", full_name: "مدير العرض",
+        id: id(1, 101), email: "dev.beta.admin@ordura.example", full_name: "مدير المطعم",
         role: "RESTAURANT_ADMIN", tenant_id: tenantId, tenant_name: restaurant.name,
         is_active: true, assigned_branch_ids: [],
       } });
@@ -117,7 +117,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
           status_origin: "SOURCE", subtotal_amount: subtotal.toFixed(3), discount_total: "0.000", delivery_fee: "550.000",
           tax_total: "0.000", source_version: 2, source_updated_at: statusAt,
           cancelled_at: status === "CANCELLED" ? statusAt : null,
-          cancel_reason_raw: status === "CANCELLED" ? "إلغاء تجريبي" : null,
+          cancel_reason_raw: status === "CANCELLED" ? "إلغاء الطلب" : null,
           items: sample.lines.map(({index, quantity}, pos) => {
             const item = items[index]!;
             return { id: id(6, ordinal * 2 + pos), line_no: pos + 1,

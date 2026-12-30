@@ -417,7 +417,7 @@ def test_rules_first_promo_signals_exclude_blocked_negative_margin_and_never_cla
     assert "BLOCKED_NEGATIVE_MARGIN" in svc_src
     assert "RULES_FIRST_V1" in svc_src
     assert '"is_ml": False' in svc_src
-    assert "وليست ML" in svc_src
+    assert "تتطلب موافقة قبل النشر" in svc_src
     assert "generate_promo_recommendations" in svc_src
 
 

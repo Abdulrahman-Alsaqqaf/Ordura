@@ -99,11 +99,11 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
       })}
     </details>
     {slug && <details className="px-4 py-3 text-sm">
-      <summary className="cursor-pointer font-bold">سجل التسويات والدفعات التدريبية · 180 يومًا</summary>
+      <summary className="cursor-pointer font-bold">سجل التسويات والدفعات التاريخية · 180 يومًا</summary>
       {rules.isError && <p role="alert">تعذّر تحميل الاتفاقات.</p>}
       {rules.isLoading && <p>جارٍ التحميل…</p>}
-      {rules.data && !rules.data.some(rule => rule.enabled) && <p>فعّل اتفاقًا لعرض المحاكاة.</p>}
-      {rules.data && !rules.isError && <Suspense fallback={<p>جارٍ حساب المحاكاة…</p>}>
+      {rules.data && !rules.data.some(rule => rule.enabled) && <p>فعّل اتفاقًا لعرض السجل التاريخي.</p>}
+      {rules.data && !rules.isError && <Suspense fallback={<p>جارٍ احتساب السجل التاريخي…</p>}>
         <TrainingSettlements slug={slug} channels={channels} rules={rules.data} />
       </Suspense>}
     </details>}

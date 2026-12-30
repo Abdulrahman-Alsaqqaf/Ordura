@@ -222,7 +222,7 @@ export function CashierShell() {
       <main id="cashier-main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <OutboundSyncHealthBanner compact />
         {import.meta.env.BASE_URL === "/demo/" && (
-          <a href="/" className="mb-3 block text-sm underline">كاشير تجريبي · العودة إلى المنصة المتصلة</a>
+          <a href="/" className="mb-3 block text-sm underline">العودة إلى المنصة الرئيسية</a>
         )}
         <Outlet key={identityScopeKey} />
       </main>

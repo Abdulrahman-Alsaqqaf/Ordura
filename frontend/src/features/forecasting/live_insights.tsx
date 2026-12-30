@@ -48,7 +48,7 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
         <button key={source} type="button" aria-pressed={selected === source}
           className="min-h-10 cursor-pointer rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] aria-pressed:border-transparent aria-pressed:bg-[var(--color-action-primary)] aria-pressed:font-semibold aria-pressed:text-[var(--color-action-primary-fg)]"
           onClick={() => setParams({ source })}>
-          {source === "combined" ? "السجل المشترك" : source === "training" ? "محاكاة ١٨٠ يومًا" : "مبيعات الكاشير"}
+          {source === "combined" ? "السجل المشترك" : source === "training" ? "السجل التاريخي" : "مبيعات الكاشير"}
         </button>)}
     </div>
     {invalidSourceRequested ? (
@@ -57,7 +57,7 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
         data-testid="invalid-source-fallback-notice"
         className="rounded-md border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3 py-2 text-xs text-[var(--color-status-warning-fg)]"
       >
-        قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج بيانات التدريب.
+        قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج السجل التاريخي.
       </p>
     ) : null}
     {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} /> :
@@ -135,8 +135,8 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 sourceLabel: !combinedRequested
                   ? "مبيعات الكاشير المتصلة"
                   : windowOverlapsArchive
-                    ? `اختيار المصدر: السجل المشترك (يُضمّن أرشيف SIM ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
-                    : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق أرشيف SIM)",
+                    ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
+                    : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق السجل التاريخي)",
                 categoryLabels: labels,
                 items: data.items,
               }),

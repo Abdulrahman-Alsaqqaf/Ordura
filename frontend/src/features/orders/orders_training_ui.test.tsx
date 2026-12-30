@@ -87,12 +87,12 @@ describe("Training history UI consistency in Orders", () => {
     }
   });
 
-  it("renders the training prefix on SIM orders in OrdersCardGrid", () => {
+  it("renders SIM order IDs cleanly without a training prefix in OrdersCardGrid", () => {
     const router = createMemoryRouter(
       [{ path: "/", element: <OrdersCardGrid orders={[SIM_ORDER]} returnSearch="" /> }],
       { initialEntries: ["/"] },
     );
     render(<RouterProvider router={router} />);
-    expect(screen.getByText(/تدريب · SIM-SAN-01-20261228-001/)).toBeInTheDocument();
+    expect(screen.getByText("SIM-SAN-01-20261228-001")).toBeInTheDocument();
   });
 });

@@ -1363,10 +1363,8 @@ class PromoIntelligenceService:
                     fingerprint_key=f"promo_rf1:{branch_id}:{rec.target_menu_item_id}:{rec.rule_code}",
                     evidence_hash=ev_hash,
                     priority_score=round(min(85.0, max(35.0, rec.priority_score)), 2),
-                    title_ar=f"توصية عرض ({ENGINE_TYPE_RULES_FIRST_V1}): {rec.target_name_ar}",
-                    summary_ar=(
-                        f"{rec.reason_ar} [قواعد تشغيلية Rules-First — وليست ML؛ تتطلب موافقة بشرية قبل النشر.]"
-                    ),
+                    title_ar=f"توصية عرض: {rec.target_name_ar}",
+                    summary_ar=f"{rec.reason_ar} — تتطلب موافقة قبل النشر.",
                     reason_ar=rec.reason_ar,
                     expected_impact_ar=(
                         "تُعدّ توصية قواعدية لتحسين الطلب أو السلة ضمن حاجز الهامش التحفظي؛ لا يُنشر أي عرض تلقائيًا."

@@ -346,9 +346,20 @@ export function RestaurantDashboardPage() {
               )}
             </p>
           )}
-          <p className="m-0 mt-1.5 text-xs tabular-nums text-[var(--color-text-muted)]">
-            {(days === 1 ? summary?.today_orders_count ?? 0 : summary?.period_orders_count ?? 0).toLocaleString("en-US")}{" "}
-            طلب خلال الفترة (قبل رسوم التوصيل)
+          <p
+            className="m-0 mt-1.5 text-xs tabular-nums text-[var(--color-text-muted)]"
+            title="صافي قيمة الطلبات قبل رسوم التوصيل"
+          >
+            {(() => {
+              const count = (
+                days === 1 ? summary?.today_orders_count ?? 0 : summary?.period_orders_count ?? 0
+              ).toLocaleString("en-US");
+              return days === 1
+                ? `من ${count} طلبًا اليوم`
+                : days === 7
+                  ? `من ${count} طلبًا خلال 7 أيام`
+                  : `من ${count} طلبًا خلال ${days} يومًا`;
+            })()}
           </p>
         </div>
 
@@ -527,7 +538,6 @@ export function RestaurantDashboardPage() {
                               to={`/orders/${encodeURIComponent(order.id)}`}
                               className="ltr-isolate font-mono text-xs font-semibold text-[var(--color-text-brand)] hover:underline"
                             >
-                              {order.external_order_id.startsWith("SIM-") && "سجل · "}
                               {order.external_order_id}
                             </Link>
                           </td>

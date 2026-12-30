@@ -1,3 +1,4 @@
+import type { components } from "./api_schema.generated";
 import type {
   ActionFeedResponse,
   ActOnDecisionRequest,
@@ -111,11 +112,15 @@ export interface RequestControlOptions {
  * Strictly scoped to the 17 browser-allowed SPA endpoints + health in API v2.3.0.
  * Partner ingestion endpoints (`/api/v1/ingest/*`) are explicitly excluded.
  */
+export type OrdersForecast = components["schemas"]["OrdersForecastDTO"];
+
 export interface ItemInsights {
   through: string;
   orders: number;
   data_freshness_at?: string | null;
   evaluation?: ForecastEvaluationSummaryDTO;
+  includes_simulated_orders?: boolean;
+  orders_forecast?: OrdersForecast | null;
   items: Array<{
     name: string;
     sku: string;

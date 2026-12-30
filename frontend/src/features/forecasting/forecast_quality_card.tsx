@@ -2,6 +2,7 @@ import { AlertTriangle, Award, CheckCircle2, Clock, LineChart } from "lucide-rea
 import type { ForecastEvaluationSummaryDTO } from "@/api/api_types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { forecast_model_label } from "@/features/forecasting/forecast_model_label";
 import { format_datetime_ar } from "@/lib/format_datetime";
 
 const CONFIDENCE_META: Readonly<
@@ -168,7 +169,7 @@ export function ForecastQualityCard({
               <div className="rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3">
                 <p className="m-0 text-xs text-[var(--color-text-secondary)]">النموذج الفائز</p>
                 <p className="m-0 mt-1 font-bold text-[var(--color-text-primary)]">
-                  <bdi dir="ltr">{evaluation.winning_model}</bdi>
+                  {forecast_model_label(evaluation.winning_model)}
                 </p>
                 <p className="m-0 mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                   خط الأساس: <bdi dir="ltr">{evaluation.baseline_model}</bdi>

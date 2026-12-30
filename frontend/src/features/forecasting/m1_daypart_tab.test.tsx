@@ -1,3 +1,4 @@
+import { archive_window } from "@/features/forecasting/connected_history";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -541,7 +542,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     }
   });
 
-  it("discloses the non-overlapping temporal partition accurately across LiveInsights, Dayparts, and Scorecard without claiming Live supersedes SIM on overlapping dates", async () => {
+  it("discloses the archive window accurately across LiveInsights, Dayparts, and Scorecard without claiming Live supersedes SIM on overlapping dates", async () => {
     const user = userEvent.setup();
     const scopedTenantId = "1d52a8c4-babb-4448-9b08-e3809e6d7d3b";
     const scopedBranchId = "17a07cc0-2bf1-4758-bf68-e5912b2a8958";
@@ -633,28 +634,28 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     );
 
     const notice = await screen.findByTestId("combined-reconciliation-notice");
-    expect(notice).toHaveTextContent("2026-07-02");
-    expect(notice).toHaveTextContent("2026-12-28");
+    expect(notice).toHaveTextContent(archive_window().start);
+    expect(notice).toHaveTextContent(archive_window().end);
     expect(notice).toHaveTextContent("توقيت اليمن");
-    expect(notice).toHaveTextContent("بفصل زمني غير متداخل");
+    expect(notice).not.toHaveTextContent("غير متداخل");
     expect(notice).not.toHaveTextContent("تتقدم المبيعات الحية");
     expect(notice).not.toHaveTextContent("الأيام المتقاطعة");
     expect(notice).not.toHaveTextContent("Asia/Aden");
 
-    // Dayparts tab discloses exact non-overlapping temporal partition
+    // Dayparts tab shows the archive window
     await user.click(screen.getByRole("tab", { name: "فترات العمل والقنوات" }));
     const daypartDisclaimer = await screen.findByTestId("daypart-demo-disclaimer");
-    expect(daypartDisclaimer).toHaveTextContent("2026-07-02");
-    expect(daypartDisclaimer).toHaveTextContent("2026-12-28");
+    expect(daypartDisclaimer).toHaveTextContent(archive_window().start);
+    expect(daypartDisclaimer).toHaveTextContent(archive_window().end);
     expect(daypartDisclaimer).toHaveTextContent("توقيت اليمن");
-    expect(daypartDisclaimer).toHaveTextContent("بفصل زمني غير متداخل");
+    expect(daypartDisclaimer).not.toHaveTextContent("غير متداخل");
     expect(daypartDisclaimer).not.toHaveTextContent("Asia/Aden");
 
-    // Scorecard tab discloses exact non-overlapping temporal partition & aging separation
+    // Scorecard tab shows the archive window & aging separation
     await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));
     const scorecardNotice = await screen.findByTestId("scorecard-training-badge");
-    expect(scorecardNotice).toHaveTextContent("2026-07-02");
-    expect(scorecardNotice).toHaveTextContent("2026-12-28");
+    expect(scorecardNotice).toHaveTextContent(archive_window().start);
+    expect(scorecardNotice).toHaveTextContent(archive_window().end);
     expect(scorecardNotice).toHaveTextContent("توقيت اليمن");
     expect(scorecardNotice).toHaveTextContent("عمر المستحقات من الطلبات الفعلية فقط");
     expect(scorecardNotice).not.toHaveTextContent("Asia/Aden");
@@ -680,7 +681,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       { id: scopedBranchId, code: "SANAA-01", name: "فرع سعوان", city: "صنعاء", district: "سعوان", is_active: true },
     ]);
     vi.spyOn(client, "get_item_insights").mockResolvedValue({
-      through: "2027-07-15",
+      through: "2028-01-15",
       orders: 5,
       items: [],
     });
@@ -698,10 +699,10 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       timezone: "Asia/Aden",
       days: 30,
       window_start: "2027-06-16",
-      window_end: "2027-07-15",
+      window_end: "2028-01-15",
       data_mode: "live",
       training_excluded_from_aging: true,
-      generated_at: "2027-07-15T12:00:00Z",
+      generated_at: "2028-01-15T12:00:00Z",
       comparison_available: false,
       comparison_insufficient_reason: "عينة غير كافية.",
       comparison_drivers: [],
@@ -832,16 +833,16 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
     );
     const scopeFailNotice = screen.getByTestId("combined-reconciliation-notice");
     expect(scopeFailNotice).toHaveTextContent("عند الأهلية");
-    expect(scopeFailNotice).toHaveTextContent("بفصل زمني غير متداخل");
+    expect(scopeFailNotice).not.toHaveTextContent("غير متداخل");
     expect(screen.getByTestId("item-insights-orders-summary")).not.toHaveTextContent("أرشيف SIM");
     u1.unmount();
 
-    // Case 2: User selects `combined`, but 180-day window (`through: 2027-07-15`) does NOT intersect archive
+    // Case 2: User selects `combined`, but 180-day window (`through: 2028-01-15`) does NOT intersect archive
     const clientNoOverlap = makeScopedClient();
     vi.spyOn(clientNoOverlap, "get_item_insights").mockResolvedValue({
-      through: "2027-07-15",
+      through: "2028-01-15",
       orders: 14,
-      data_freshness_at: "2027-07-15T09:00:00Z",
+      data_freshness_at: "2028-01-15T09:00:00Z",
       evaluation: baseEval,
       items: [],
     });
@@ -897,8 +898,8 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       "اختيار المصدر: سجل مشترك",
     );
     expect(validOverlapSpy).toHaveBeenCalledWith(scopedBranchId, expect.anything(), true);
-    expect(screen.getByTestId("combined-reconciliation-notice")).toHaveTextContent(
-      "فصل زمني غير متداخل",
+    expect(screen.getByTestId("combined-reconciliation-notice")).not.toHaveTextContent(
+      "غير متداخل",
     );
     expect(screen.getByTestId("item-insights-orders-summary")).toHaveTextContent(
       "4215 طلبًا في نتائج التقرير (وفق أهلية المصدر المختار).",

@@ -18,6 +18,8 @@ from decimal import Decimal
 import os
 import uuid
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 os.environ.setdefault("ENVIRONMENT", "testing")
@@ -49,6 +51,14 @@ from backend.app.services.partner_scorecard_service import (
     compute_partner_scorecard,
     compute_unsettled_balance_aging,
 )
+
+
+@pytest.fixture(autouse=True)
+def _archive_clock(monkeypatch):
+    """Freezes the simulated archive so that its last revealed day is 2026-12-28."""
+    from backend.app.services import training_history as training
+
+    monkeypatch.setattr(training, "yemen_today", lambda: date(2026, 12, 29))
 
 
 def _make_180d_dataset(*, active_days: int = 180) -> TenantAnalyticsDataset:
@@ -125,7 +135,7 @@ def test_summarize_branch_insights_emits_mae_wape_freshness_without_mape() -> No
     ev = result["evaluation"]
     assert ev["status"] == "OK"
     assert ev["baseline_model"] == "SeasonalNaive(7)"
-    assert ev["winning_model"] in {"SeasonalNaive(7)", "MovingAvg(7)", "MovingAvg(28)"}
+    assert ev["winning_model"] in {"SeasonalNaive(7)", "MovingAverage(7)", "MovingAverage(28)", "YemenCalendarRidge"}
     assert isinstance(ev["mae"], float) and ev["mae"] >= 0.0
     assert isinstance(ev["wape"], float) and ev["wape"] >= 0.0
     assert "mape" not in ev
@@ -936,7 +946,7 @@ def test_http_item_insights_includes_training_only_when_scope_succeeds(monkeypat
     _, bid_str = training.SCOPES[tid_str]
     tid, bid = uuid.UUID(tid_str), uuid.UUID(bid_str)
 
-    fixed_now = datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+    fixed_now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)  # last complete day: 2026-12-28
 
     class _FixedDatetime(datetime):
         @classmethod
@@ -1033,6 +1043,78 @@ def test_http_item_insights_includes_training_only_when_scope_succeeds(monkeypat
             params={"branch_id": bid_str, "include_training": "true"},
         )
         assert r_with_scope.status_code == 200
-        assert r_with_scope.json()["orders"] == len(training.samples(tid))
+        body = r_with_scope.json()
+        assert body["orders"] == len(training.samples(tid))
+        assert body["through"] == "2026-12-28"
+        assert body["includes_simulated_orders"] is True
+        assert r_no_scope.json()["includes_simulated_orders"] is False
+        forecast = body["orders_forecast"]
+        assert [d["date"] for d in forecast["days"]][0] == "2026-12-29" and len(forecast["days"]) == 7
+        assert all(0 <= d["low"] <= d["expected"] <= d["high"] for d in forecast["days"])
+        assert forecast["wape"] <= forecast["baseline_wape"]
     finally:
         fastapi_app.dependency_overrides.clear()
+
+
+def test_simulated_archive_rolls_with_the_clock_and_never_reveals_today_or_later(monkeypatch) -> None:
+    from backend.app.services import training_history as training
+
+    tid = uuid.UUID(next(iter(training.SCOPES)))
+    seen = {}
+    for today in (date(2026, 12, 29), date(2027, 2, 20)):
+        monkeypatch.setattr(training, "yemen_today", lambda today=today: today)
+        start, end = training.archive_date_bounds()
+        assert (end - start).days == 179 and end == today - timedelta(days=1)
+        rows = training.samples(tid)
+        days = {training.to_yemen_local_date(r.placed_at) for r in rows.values()}
+        assert min(days) >= start and max(days) == end
+        seen[today] = rows
+    old, new = seen.values()
+    shared = [k for k, r in old.items() if training.to_yemen_local_date(r.placed_at) >= date(2026, 8, 24)]
+    assert shared and all(new[k] == old[k] for k in shared)  # published days never change
+
+    monkeypatch.setattr(training, "yemen_today", lambda: date(2027, 9, 1))
+    assert training.archive_date_bounds()[1] == date(2027, 6, 30)
+
+
+def test_live_order_stays_in_combined_view_after_its_day_joins_the_archive(monkeypatch) -> None:
+    from backend.app.services import training_history as training
+
+    monkeypatch.setattr(training, "yemen_today", lambda: date(2027, 1, 10))
+    assert training.is_within_archive_bounds(date(2027, 1, 5)) is True
+    assert training.should_include_live_in_combined(date(2027, 1, 5)) is True
+
+
+def test_simulated_archive_file_matches_its_generator_and_declares_provenance() -> None:
+    import json
+    from backend.app.ml.synthetic.sanaa_operations import simulate_restaurant
+    from backend.app.services import training_history as training
+
+    data = json.loads(training.OPERATIONS_PATH.read_text("utf8"))
+    assert data["provenance"]["synthetic"] is True
+    menus = training._catalog()
+    for branch in data["branches"]:
+        days = simulate_restaurant(
+            branch["slug"], item_count=len(menus[branch["slug"]]["items"]),
+            start=date.fromisoformat(data["startDate"]), days=60, seed=data["provenance"]["seed"])
+        assert [d.delivered for d in days] == branch["history"][:60]
+        assert [",".join(d.tokens) for d in days] == branch["baskets"][:60]
+
+
+def test_calendar_ridge_learns_weekly_and_early_month_pattern_without_future_values() -> None:
+    from backend.app.ml import yemen_calendar as cal
+    from backend.app.ml.calendar_regression import predict_calendar_ridge
+    from backend.app.ml.contracts import DailySeriesPoint
+
+    def demand(day: date) -> int:
+        return 20 + 12 * (day.weekday() == 4) + 6 * cal.is_early_month(day)
+
+    start = date(2026, 10, 15)
+    days = [start + timedelta(days=i) for i in range(77)]
+    points = [DailySeriesPoint(d, demand(d), demand(d), 0, 0) for d in days]
+    predicted = predict_calendar_ridge(points, horizon_days=14)
+    for step, value in enumerate(predicted, 1):
+        actual = demand(days[-1] + timedelta(days=step))
+        assert abs(value - actual) <= 0.12 * actual  # shrinkage keeps rare combinations slightly low
+    with pytest.raises(ValueError):
+        predict_calendar_ridge(points[:20], horizon_days=7)

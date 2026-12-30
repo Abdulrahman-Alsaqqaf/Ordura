@@ -1603,10 +1603,17 @@ export interface components {
             /** Data Freshness At */
             data_freshness_at?: string | null;
             evaluation: components["schemas"]["ForecastEvaluationSummaryDTO"];
+            /**
+             * Includes Simulated Orders
+             * @description True when the figures include simulated (`SIM-`) orders, which are not real sales.
+             * @default false
+             */
+            includes_simulated_orders: boolean;
             /** Items */
             items: components["schemas"]["ItemInsightDTO"][];
             /** Orders */
             orders: number;
+            orders_forecast?: components["schemas"]["OrdersForecastDTO"] | null;
             /** Through */
             through: string;
         };
@@ -3359,6 +3366,34 @@ export interface components {
              * @example 95.500
              */
             revenue_yer: string;
+        };
+        /** OrdersForecastDTO */
+        OrdersForecastDTO: {
+            /** Baseline Model */
+            baseline_model: string;
+            /** Baseline Wape */
+            baseline_wape: number;
+            /** Days */
+            days: components["schemas"]["OrdersForecastDayDTO"][];
+            /** Evaluated Days */
+            evaluated_days: number;
+            /** Is Machine Learning */
+            is_machine_learning: boolean;
+            /** Model */
+            model: string;
+            /** Wape */
+            wape: number;
+        };
+        /** OrdersForecastDayDTO */
+        OrdersForecastDayDTO: {
+            /** Date */
+            date: string;
+            /** Expected */
+            expected: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
         };
         /** OutboundSyncEventDTO */
         OutboundSyncEventDTO: {

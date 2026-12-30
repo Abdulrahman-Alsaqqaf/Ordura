@@ -36,7 +36,7 @@ it("keeps the Castle admin on its own menu in forecasts and analytics", async ()
     }
     await userEvent.selectOptions(selector, castle.items[1]!.sku);
     expect(screen.getByText(/توصية العرض/)).toBeInTheDocument();
-    expect(screen.getByText(/نموذج الصنف/)).toBeInTheDocument();
+    expect(screen.getByText(/طريقة توقع الصنف/)).toBeInTheDocument();
   }
 });
 

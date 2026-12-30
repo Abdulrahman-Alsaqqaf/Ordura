@@ -182,7 +182,10 @@ async def item_insights(
         await clear_rls_context(db)
         raise HTTPException(403, "Branch access denied") from exc
     now_utc = datetime.now(timezone.utc)
-    end = now_utc.astimezone(YEMEN_TIMEZONE).date()
+    # Models only see complete days: a half-finished today would look like a collapse in demand.
+    today = now_utc.astimezone(YEMEN_TIMEZONE).date()
+    today_utc = datetime.combine(today, datetime.min.time(), YEMEN_TIMEZONE).astimezone(timezone.utc)
+    end = today - timedelta(days=1)
     start = end - timedelta(days=179)
     start_utc = datetime.combine(start, datetime.min.time(), YEMEN_TIMEZONE).astimezone(timezone.utc)
     args = {"tenant": principal.tenant_id, "branch": branch_id}
@@ -207,7 +210,7 @@ async def item_insights(
             tenant_id=principal.tenant_id,
             branch_id=branch_id,
             start_dt=start_utc,
-            now_dt=now_utc,
+            now_dt=today_utc - timedelta(microseconds=1),
         )
         rows = (await db.execute(eligible_stmt)).mappings().all()
         if len(rows) > 12000 or len({r["menu_id"] for r in rows}) > 150:
@@ -442,6 +445,8 @@ def _analyze(
         "orders": len(orders),
         "data_freshness_at": summary["data_freshness_at"],
         "evaluation": summary["evaluation"],
+        "includes_simulated_orders": training_overlay_active,
+        "orders_forecast": summary["orders_forecast"],
         "items": summary["items"],
     }
 

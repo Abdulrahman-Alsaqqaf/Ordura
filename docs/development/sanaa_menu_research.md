@@ -37,7 +37,7 @@
 
 يضم [ملف الاستيراد](sanaa_restaurant_catalog.json) الأصناف والأسعار أعلاه. من جذر المستودع، وباستخدام إعدادات الإنتاج المحمية و`APP_DATABASE_URL` لدور التطبيق في Supabase، يشغّل `python -m scripts.stage_sanaa_restaurant_catalog` تجربة تتراجع عن المعاملة. أضف `--apply` لحفظ المسودات غير النشطة. يتوقف الاستيراد إذا تعارض سجل موجود مع المسودة.
 
-يولّد `python -m scripts.build_sanaa_demo` الكتالوج التجريبي وتاريخ الطلبات لـ180 يومًا من نفس الأصناف. يستخدم التنبؤ `SeasonalNaive(7)` من محرك ORDURA الحالي. انسخ `frontend/src/features/forecasting/sanaa_demo_catalog.ts` بعد التوليد إلى `shared/sanaa_demo_catalog.ts` في `Ordura-Partners` قبل نشر تحديث الكتالوج المشترك.
+يولّد `python -m scripts.build_sanaa_demo` الكتالوج التجريبي وتاريخ الطلبات لـ180 يومًا من نفس الأصناف. تفاصيل المحاكاة وافتراضاتها ونتائج التنبؤ في [محاكاة تشغيل مطاعم صنعاء](sanaa_operations_simulation.md). انسخ `frontend/src/features/forecasting/sanaa_demo_catalog.ts` بعد التوليد إلى `shared/sanaa_demo_catalog.ts` في `Ordura-Partners` قبل نشر تحديث الكتالوج المشترك.
 
 1. سجّل المطعم والفرع الفعلي، واربط معرّف متجر كل شركة توصيل بالفرع المقابل.
 2. أدخل الأصناف والأسعار المعتمدة في كتالوج ORDURA. أضف الصور التي يوفّرها المطعم للنشر، ثم راجع أصناف الفروع والأسعار لدى كل شركة عبر المزامنة.

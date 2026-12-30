@@ -1,3 +1,4 @@
+import { display_order_reference } from "@/lib/order_reference";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -538,7 +539,7 @@ export function RestaurantDashboardPage() {
                               to={`/orders/${encodeURIComponent(order.id)}`}
                               className="ltr-isolate font-mono text-xs font-semibold text-[var(--color-text-brand)] hover:underline"
                             >
-                              {order.external_order_id}
+                              {display_order_reference(order.external_order_id)}
                             </Link>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">

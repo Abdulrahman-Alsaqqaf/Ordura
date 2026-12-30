@@ -31,6 +31,7 @@ from datetime import timedelta
 import math
 from typing import Mapping, Sequence
 
+from backend.app.ml.calendar_regression import CALENDAR_RIDGE_MODEL
 from backend.app.ml.contracts import (
     DailyDemandSeries,
     FoldEvaluationResult,
@@ -200,6 +201,7 @@ def evaluate_expanding_rolling_origin(
     *,
     tenant_name: str,
     include_ml: bool = False,
+    include_calendar_model: bool = False,
     archetype_by_sku: Mapping[str, str] | None = None,
     min_active_days_for_eval: int = 1,
 ) -> ModelComparisonReport:
@@ -243,6 +245,7 @@ def evaluate_expanding_rolling_origin(
         BASELINE_MODEL_SEASONAL_NAIVE_7,
         BASELINE_MODEL_MOVING_AVG_7,
         BASELINE_MODEL_MOVING_AVG_28,
+        *((CALENDAR_RIDGE_MODEL,) if include_calendar_model else ()),
     )
     ml_models: tuple[str, ...] = ()
     ml_runner = None
@@ -383,7 +386,7 @@ def evaluate_expanding_rolling_origin(
         overall_metrics=overall_metrics,
         folds=fold_results,
         baseline_model=BASELINE_MODEL_SEASONAL_NAIVE_7,
-        ml_model_names=frozenset(ml_models),
+        ml_model_names=frozenset((*ml_models, CALENDAR_RIDGE_MODEL)),
     )
 
     return ModelComparisonReport(

@@ -19,6 +19,7 @@ from backend.app.services.order_query_service import OrderQueryService, OrderNot
 
 
 async def check():
+    training.yemen_today = lambda: date(2026, 12, 29)  # freeze the rolling archive at its first window
     start_d, end_d = training.archive_date_bounds()
     assert (start_d, end_d) == (date(2026, 7, 2), date(2026, 12, 28))
     seen = set()
@@ -89,7 +90,7 @@ async def check():
             )
             assert by_amount.items[0].external_order_id == "LIVE-SUBTOTAL-TOP"
         print(slug, len(rows), len(report["items"]))
-    assert len(seen) == 21555
+    assert len(seen) == 23161
 
 
 if __name__ == "__main__":

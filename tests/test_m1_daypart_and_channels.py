@@ -49,6 +49,14 @@ from backend.app.services.daypart_forecast_service import DaypartForecastService
 from backend.app.services.permission_service import PermissionDeniedError, PermissionService
 
 
+@pytest.fixture(autouse=True)
+def _archive_clock(monkeypatch):
+    """Freezes the simulated archive so that its last revealed day is 2026-12-28."""
+    from backend.app.services import training_history as training
+
+    monkeypatch.setattr(training, "yemen_today", lambda: date(2026, 12, 29))
+
+
 def test_aden_daypart_classification_and_midnight_utc_boundaries() -> None:
     # 2026-12-19 21:30 UTC == 2026-12-20 00:30 Asia/Aden -> LATE_NIGHT on local date Dec 20
     after_midnight_utc = datetime(2026, 12, 19, 21, 30, tzinfo=timezone.utc)
@@ -457,7 +465,7 @@ async def test_daypart_service_sql_compiles_postgresql_zero_deprecation_and_filt
     assert "menu_items.tenant_id =" in compiled_sqls[3]
 
 
-def test_sanaa_historical_synthetic_archive_integrity_unchanged_and_not_auto_extended() -> None:
+def test_sanaa_historical_synthetic_archive_integrity() -> None:
     """Verifies immutable Sanaa synthetic dataset counts, bounds, and SIM identity."""
     from backend.app.services import training_history as training
 
@@ -481,7 +489,7 @@ def test_sanaa_historical_synthetic_archive_integrity_unchanged_and_not_auto_ext
                 skus_in_rest.add(item_meta["sku"])
         total_skus += len(skus_in_rest)
 
-    assert total_orders == 21555
+    assert total_orders == 23161
     assert total_skus == 43
 
 
@@ -711,8 +719,8 @@ async def test_daypart_service_temporal_partition_reconciliation_and_connected_v
         def all(self):
             return self._rows
 
-    # Fixed reference clock: 2026-12-30 12:00 UTC (15:00 Yemen) -> window 2026-07-04..2026-12-30
-    fixed_now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+    # Fixed reference clock: 2026-12-31 12:00 UTC, so the last complete day is 2026-12-30 -> window 2026-07-04..2026-12-30
+    fixed_now = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
 
     class _FixedDatetime(datetime):
         @classmethod

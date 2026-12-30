@@ -853,6 +853,12 @@
           "evaluation": {
             "$ref": "#/components/schemas/ForecastEvaluationSummaryDTO"
           },
+          "includes_simulated_orders": {
+            "default": false,
+            "description": "True when the figures include simulated (`SIM-`) orders, which are not real sales.",
+            "title": "Includes Simulated Orders",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ItemInsightDTO"
@@ -863,6 +869,16 @@
           "orders": {
             "title": "Orders",
             "type": "integer"
+          },
+          "orders_forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrdersForecastDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "through": {
             "title": "Through",
@@ -5402,6 +5418,82 @@
           "revenue_yer"
         ],
         "title": "OrderTrendPointDTO",
+        "type": "object"
+      },
+      "OrdersForecastDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_model": {
+            "title": "Baseline Model",
+            "type": "string"
+          },
+          "baseline_wape": {
+            "title": "Baseline Wape",
+            "type": "number"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/OrdersForecastDayDTO"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "evaluated_days": {
+            "title": "Evaluated Days",
+            "type": "integer"
+          },
+          "is_machine_learning": {
+            "title": "Is Machine Learning",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "wape": {
+            "title": "Wape",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "is_machine_learning",
+          "wape",
+          "baseline_model",
+          "baseline_wape",
+          "evaluated_days",
+          "days"
+        ],
+        "title": "OrdersForecastDTO",
+        "type": "object"
+      },
+      "OrdersForecastDayDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "expected",
+          "low",
+          "high"
+        ],
+        "title": "OrdersForecastDayDTO",
         "type": "object"
       },
       "OutboundSyncEventDTO": {

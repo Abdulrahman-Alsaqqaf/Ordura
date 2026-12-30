@@ -1,3 +1,4 @@
+import { display_order_reference } from "@/lib/order_reference";
 import type { OrderDetailDTO, OrderStatusHistoryEntryDTO } from "@/api/api_types";
 import { ORDER_ORIGIN_LABELS_AR, ORDER_STATUS_META } from "@/features/orders/order_labels";
 import { format_order_item_option_safe } from "@/features/orders/order_items_table";
@@ -100,7 +101,7 @@ export function build_order_detail_print_html(
     .join("");
 
   const body = `
-    <h1>ORDURA — تقرير تفاصيل الطلب <span class="mono">${escape_print_html(order.external_order_id)}</span></h1>
+    <h1>ORDURA — تقرير تفاصيل الطلب <span class="mono">${escape_print_html(display_order_reference(order.external_order_id))}</span></h1>
     <div class="meta">
       <div>الشريك: <strong>${escape_print_html(order.source_name)}</strong> · الفرع: <strong>${escape_print_html(order.branch_name)}</strong> (<span class="mono">${escape_print_html(order.branch_code)}</span>)</div>
       <div>الحالة الحالية: <strong>${escape_print_html(statusLabel)}</strong> · مصدر الحالة: ${escape_print_html(ORDER_ORIGIN_LABELS_AR[order.status_origin] ?? order.status_origin)}</div>
@@ -121,7 +122,7 @@ export function build_order_detail_print_html(
     ${history.length > 0 ? `<h2>السجل الزمني للحالات</h2><table><thead><tr><th>الحالة</th><th>المصدر</th><th class="num">الوقت</th></tr></thead><tbody>${historyHtml}</tbody></table>` : ""}
   `;
 
-  return wrap_a4_document(`تفاصيل الطلب ${order.external_order_id}`, body);
+  return wrap_a4_document(`تفاصيل الطلب ${display_order_reference(order.external_order_id)}`, body);
 }
 
 export function build_insights_print_html(report: InsightPrintReport): string {

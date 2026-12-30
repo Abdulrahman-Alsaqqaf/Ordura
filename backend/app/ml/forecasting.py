@@ -5,6 +5,7 @@ Implements:
 - Mandatory `SeasonalNaive(7)` baseline (weekly seasonality benchmark for Yemeni Thu/Fri peaks)
 - `MovingAverage(7)` short-horizon baseline
 - `MovingAverage(28)` medium-horizon baseline
+It also dispatches `YemenCalendarRidge`, the learned model in `calendar_regression.py`.
 
 Features:
 - Supports `horizon_days` in `1..30` (default `7`) for both branch-level and branch x item series.
@@ -18,6 +19,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Sequence
 
+from backend.app.ml.calendar_regression import CALENDAR_RIDGE_MODEL, MIN_TRAINING_DAYS, predict_calendar_ridge
 from backend.app.ml.contracts import (
     DailyDemandSeries,
     ForecastDayPoint,
@@ -85,6 +87,8 @@ def forecast_series_baseline(
     Python baseline model, emitting explicit `INSUFFICIENT_DATA` when history is too sparse.
     """
     h = _validate_horizon(horizon_days)
+    if model_name == CALENDAR_RIDGE_MODEL:
+        min_history_days = max(min_history_days, MIN_TRAINING_DAYS)
     span_days = series.history_span_days
     active_days = series.active_demand_days
 
@@ -137,7 +141,11 @@ def forecast_series_baseline(
 
     values = [p.value for p in series.points]
     last_date = series.points[-1].local_date
-    preds = _predict_baseline_values(values, model_name=model_name, horizon_days=h)
+    preds = (
+        predict_calendar_ridge(series.points, horizon_days=h)
+        if model_name == CALENDAR_RIDGE_MODEL
+        else _predict_baseline_values(values, model_name=model_name, horizon_days=h)
+    )
 
     forecast_points = tuple(
         ForecastDayPoint(

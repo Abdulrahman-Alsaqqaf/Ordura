@@ -4,8 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   does_180d_window_overlap_synthetic_archive,
   resolve_insights_data_source,
-  SYNTHETIC_ARCHIVE_END,
-  SYNTHETIC_ARCHIVE_START,
+  archive_window,
   trainingBranchId,
   trainingSlug,
 } from "./connected_history";
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DaypartForecastPanel } from "@/features/forecasting/daypart_forecast_panel";
 import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
+import { OrdersForecastCard } from "@/features/forecasting/orders_forecast_card";
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
@@ -135,7 +135,7 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
                 sourceLabel: !combinedRequested
                   ? "مبيعات الكاشير المتصلة"
                   : windowOverlapsArchive
-                    ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${SYNTHETIC_ARCHIVE_START}–${SYNTHETIC_ARCHIVE_END} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
+                    ? `اختيار المصدر: السجل المشترك (يُضمّن السجل التاريخي ${archive_window().start}–${archive_window().end} عند استيفاء أهلية ربط الفرع وتقاطع النافذة)`
                     : "اختيار المصدر: السجل المشترك (بيانات حية فقط — نافذة التقرير خارج نطاق السجل التاريخي)",
                 categoryLabels: labels,
                 items: data.items,
@@ -202,14 +202,15 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
           combinedRequested && windowOverlapsArchive ? "combined_requested" : "live"
         }
       />
+      {data.orders_forecast ? <OrdersForecastCard forecast={data.orders_forecast} /> : null}
       {combinedRequested ? (
         windowOverlapsArchive ? (
           <p
             data-testid="combined-reconciliation-notice"
             className="text-xs leading-relaxed text-[var(--color-text-secondary)]"
           >
-            سجل مشترك: يُضاف السجل التاريخي (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
-            <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) عند الأهلية بفصل زمني غير متداخل مع المبيعات الحية بتوقيت اليمن.
+            سجل مشترك: يُضاف السجل التاريخي (<bdi dir="ltr">{archive_window().start}</bdi> ←{" "}
+            <bdi dir="ltr">{archive_window().end}</bdi>) عند الأهلية إلى المبيعات الحية بتوقيت اليمن.
           </p>
         ) : (
           <p

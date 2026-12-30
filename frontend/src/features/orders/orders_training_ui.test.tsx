@@ -93,6 +93,7 @@ describe("Training history UI consistency in Orders", () => {
       { initialEntries: ["/"] },
     );
     render(<RouterProvider router={router} />);
-    expect(screen.getByText("SIM-SAN-01-20261228-001")).toBeInTheDocument();
+    expect(screen.getByText("SAN-01-20261228-001")).toBeInTheDocument();
+    expect(screen.queryByText(/SIM-/)).not.toBeInTheDocument();
   });
 });

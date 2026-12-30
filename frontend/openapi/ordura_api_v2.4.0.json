@@ -7237,6 +7237,75 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PasswordResetRequestCreate": {
+        "additionalProperties": false,
+        "description": "Signed-out request for a new password.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequestCreate",
+        "type": "object"
+      },
+      "PasswordResetRequestDTO": {
+        "description": "An open request, shown only to the admin who may set that account's password.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "restaurant_name": {
+            "title": "Restaurant Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "full_name",
+          "email",
+          "role",
+          "restaurant_name",
+          "requested_at"
+        ],
+        "title": "PasswordResetRequestDTO",
+        "type": "object"
+      },
+      "PasswordResetRequestReceipt": {
+        "description": "Same answer for every email, so it never tells whether an account exists.",
+        "properties": {
+          "received": {
+            "default": true,
+            "title": "Received",
+            "type": "boolean"
+          }
+        },
+        "title": "PasswordResetRequestReceipt",
+        "type": "object"
+      },
       "PermissionDefinitionDTO": {
         "additionalProperties": false,
         "properties": {
@@ -10879,6 +10948,77 @@
           }
         ],
         "summary": "Change Password",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/password/reset-requests": {
+      "get": {
+        "description": "Rows come through the caller's RLS context, then `can_reset_password` keeps the accounts they may answer.",
+        "operationId": "list_password_reset_requests_api_v1_auth_password_reset_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PasswordResetRequestDTO"
+                  },
+                  "title": "Response List Password Reset Requests Api V1 Auth Password Reset Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open password requests that the signed-in admin can answer",
+        "tags": [
+          "Authentication"
+        ]
+      },
+      "post": {
+        "description": "Signed-out request. The answer is the same whether or not the account exists, and nothing about the\naccount changes: the request is an audit event that `GET /password/reset-requests` shows to the\nrestaurant admin (or to the platform team, for a restaurant admin), who sets the new password.",
+        "operationId": "request_password_reset_api_v1_auth_password_reset_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetRequestReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask the person in charge of the account for a new password",
         "tags": [
           "Authentication"
         ]

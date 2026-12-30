@@ -17,6 +17,8 @@ Implements:
   * Strict `Origin` + `X-CSRF-Token` validation, session-family revocation via
     `fn_auth_revoke_session`, exact matching cookie deletion (`Path`, `SameSite`, `Secure`,
     `HttpOnly`, host-only), and safe idempotent repeated-logout handling.
+- `POST` / `GET /api/v1/auth/password/reset-requests`:
+  * Signed-out, non-enumerating request for a new password, and the list the responsible admin answers.
 - `GET /api/v1/auth/me`:
   * Authenticated user profile and assigned branches under hardened `get_current_user`.
 """
@@ -73,12 +75,16 @@ from backend.app.core.security import (
     hash_refresh_token,
     verify_password_async,
 )
+from backend.app.models.security_audit_log import SecurityAuditLog
 from backend.app.models.tenant import Tenant
 from backend.app.models.user import User
 from backend.app.schemas.auth import (
     CurrentUserResponse,
     LoginRequest,
     LogoutResponse,
+    PasswordResetRequestCreate,
+    PasswordResetRequestDTO,
+    PasswordResetRequestReceipt,
     TokenResponse,
 )
 from backend.app.services.auth_session_service import (
@@ -314,7 +320,7 @@ def can_reset_password(actor: User, target: User) -> bool:
         return False
     if actor.role == "PLATFORM_SUPER_ADMIN" and actor.tenant_id is None:
         return target.role == "RESTAURANT_ADMIN"
-    return (actor.role == "RESTAURANT_ADMIN" and target.role == "CASHIER"
+    return (actor.role == "RESTAURANT_ADMIN" and target.role in ("CASHIER", "BRANCH_SUPERVISOR")
             and actor.tenant_id == target.tenant_id)
 
 
@@ -373,6 +379,93 @@ async def change_password(
     )
     await db.commit()
     return {"changed": True}
+
+
+_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED"
+_RESET_REQUEST_LIFETIME = timedelta(days=7)
+# Whoever changed the password, had it changed, or remembered it and signed in no longer needs help.
+_RESET_SETTLED = ("PASSWORD_CHANGE", "PASSWORD_RESET", "USER_LOGIN_SUCCESS")
+
+
+@router.post("/password/reset-requests", response_model=PasswordResetRequestReceipt,
+             status_code=status.HTTP_202_ACCEPTED,
+             summary="Ask the person in charge of the account for a new password")
+async def request_password_reset(
+    body: PasswordResetRequestCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    limiter: BoundedProcessLocalRateLimiter = Depends(get_auth_rate_limiter),
+) -> PasswordResetRequestReceipt:
+    """
+    Signed-out request. The answer is the same whether or not the account exists, and nothing about the
+    account changes: the request is an audit event that `GET /password/reset-requests` shows to the
+    restaurant admin (or to the platform team, for a restaurant admin), who sets the new password.
+    """
+    cfg = _get_active_settings(request)
+    _enforce_origin(request, cfg, required=False)
+    ip, ua = _extract_request_metadata(request, cfg)
+    email = body.email.strip().lower()
+    account_key, ip_key = build_login_rate_limit_keys(ip, email)
+    try:
+        for key, limit in ((account_key, cfg.AUTH_LOGIN_RATE_LIMIT_MAX_REQUESTS),
+                           (ip_key, cfg.AUTH_LOGIN_IP_RATE_LIMIT_MAX_REQUESTS)):
+            limiter.check_and_record(
+                f"password-reset:{key}", enabled=cfg.AUTH_RATE_LIMIT_ENABLED, max_requests=limit,
+                window_seconds=cfg.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+                max_buckets_override=cfg.AUTH_RATE_LIMIT_MAX_BUCKETS,
+            )
+    except RateLimitExceededError as exc:
+        _raise_rate_limited(exc)
+
+    if not db.in_transaction():
+        await db.begin()
+    await switch_to_app_role(db)
+    await set_auth_email_context(db, email, enforce_role=False)
+    user = await db.scalar(select(User).where(func.lower(User.email) == email))
+    known = user is not None and user.is_active and user.tenant_id is not None
+    await log_security_event(
+        db, tenant_id=user.tenant_id if known else None, actor_type="USER",
+        actor_id=str(user.id) if known else email[:100],
+        action=_RESET_REQUESTED, resource_type="user", resource_id=str(user.id) if known else None,
+        status="SUCCESS" if known else "FAILURE", ip_address=ip, user_agent=ua,
+    )
+    await db.commit()
+    return PasswordResetRequestReceipt()
+
+
+@router.get("/password/reset-requests", response_model=list[PasswordResetRequestDTO],
+            summary="Open password requests that the signed-in admin can answer")
+async def list_password_reset_requests(
+    actor: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[PasswordResetRequestDTO]:
+    """Rows come through the caller's RLS context, then `can_reset_password` keeps the accounts they may answer."""
+    if actor.role not in ("PLATFORM_SUPER_ADMIN", "RESTAURANT_ADMIN"):
+        raise HTTPException(403, detail="Password change denied.")
+    rows = await db.execute(
+        select(SecurityAuditLog.action, SecurityAuditLog.actor_id, SecurityAuditLog.resource_id,
+               func.max(SecurityAuditLog.created_at))
+        .where(SecurityAuditLog.action.in_((_RESET_REQUESTED, *_RESET_SETTLED)),
+               SecurityAuditLog.status == "SUCCESS",
+               SecurityAuditLog.created_at >= datetime.now(timezone.utc) - _RESET_REQUEST_LIFETIME)
+        .group_by(SecurityAuditLog.action, SecurityAuditLog.actor_id, SecurityAuditLog.resource_id))
+    requested: dict[str, datetime] = {}
+    settled: dict[str, datetime] = {}
+    for action, actor_id, resource_id, at in rows:
+        # A sign-in names the session as its resource, so the account is the actor.
+        account = actor_id if action == "USER_LOGIN_SUCCESS" else resource_id
+        latest = requested if action == _RESET_REQUESTED else settled
+        latest[account] = max(at, latest.get(account, at))
+    waiting = {uuid.UUID(a): at for a, at in requested.items() if a not in settled or settled[a] < at}
+    if not waiting:
+        return []
+    people = await db.execute(
+        select(User, Tenant.name).join(Tenant, Tenant.id == User.tenant_id).where(User.id.in_(waiting)))
+    return sorted(
+        (PasswordResetRequestDTO(user_id=user.id, full_name=user.full_name, email=user.email, role=user.role,
+                                 restaurant_name=restaurant, requested_at=waiting[user.id])
+         for user, restaurant in people if can_reset_password(actor, user)),
+        key=lambda item: item.requested_at, reverse=True)
 
 
 @router.post(

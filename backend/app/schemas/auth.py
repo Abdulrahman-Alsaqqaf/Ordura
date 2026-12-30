@@ -10,6 +10,7 @@ Security Contract (`ORDURA_Decision_Freeze_Pre_Phase_3_v1.0.md §3`, Final CSRF 
 - `TokenResponse` returns only the short-lived `access_token` and user profile claims.
 """
 
+from datetime import datetime
 from typing import List, Optional
 import uuid
 
@@ -48,6 +49,31 @@ class LogoutResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: str = "logged_out"
+
+
+class PasswordResetRequestCreate(BaseModel):
+    """Signed-out request for a new password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+class PasswordResetRequestReceipt(BaseModel):
+    """Same answer for every email, so it never tells whether an account exists."""
+
+    received: bool = True
+
+
+class PasswordResetRequestDTO(BaseModel):
+    """An open request, shown only to the admin who may set that account's password."""
+
+    user_id: uuid.UUID
+    full_name: str
+    email: str
+    role: str
+    restaurant_name: str
+    requested_at: datetime
 
 
 class CurrentUserResponse(BaseModel):

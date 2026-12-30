@@ -627,6 +627,12 @@ export class LiveApiClient implements OrduraApiClient {
   async change_password(body: { current_password: string; new_password: string; target_email?: string }) {
     await this.http.request("/api/v1/auth/password", { method: "POST", body });
   }
+  async request_password_reset(email: string) {
+    await this.http.request("/api/v1/auth/password/reset-requests", { method: "POST", body: { email }, skipAuthRefresh: true });
+  }
+  list_password_reset_requests(options?: RequestControlOptions) {
+    return this.http.request<import("./api_types").PasswordResetRequestDTO[]>("/api/v1/auth/password/reset-requests", { signal: options?.signal });
+  }
   list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]> {
     return this.http.request<readonly UserSummaryDTO[]>("/api/v1/users", { signal: options?.signal });
   }

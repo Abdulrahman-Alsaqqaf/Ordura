@@ -17,6 +17,7 @@ import {
   use_user_perms_query,
   use_users_query,
 } from "@/features/catalog/use_catalog_s5_queries";
+import { PasswordResetRequests } from "@/features/auth/password_reset_requests";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 
@@ -125,6 +126,8 @@ export function UsersPermissionsPage() {
           </Button>
         }
       />
+
+      <PasswordResetRequests />
 
       {banner ? (
         <div

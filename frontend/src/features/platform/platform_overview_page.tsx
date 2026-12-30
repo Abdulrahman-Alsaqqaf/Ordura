@@ -1,5 +1,6 @@
 import { CheckCircle2, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PasswordResetRequests } from "@/features/auth/password_reset_requests";
 import { PlatformSection, PLATFORM_CARD } from "./platform_section";
 import { restaurant_issues } from "./platform_attention";
 import { use_platform_overview } from "./use_platform_queries";
@@ -42,6 +43,7 @@ export function PlatformOverviewPage() {
                 </li>
               ))}
             </ul>
+            <PasswordResetRequests />
             <section className={PLATFORM_CARD} aria-labelledby="platform-attention">
               <h2 id="platform-attention" className="m-0 text-base font-bold text-[var(--color-text-primary)]">
                 مطاعم تحتاج إلى متابعة

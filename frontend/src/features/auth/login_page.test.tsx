@@ -32,4 +32,16 @@ describe("LoginPage", () => {
     fireEvent.keyUp(password, { key: "CapsLock", modifierCapsLock: false });
     expect(screen.queryByText(/Caps Lock/)).not.toBeInTheDocument();
   });
+
+  it("opens password recovery with the typed email, and returns", async () => {
+    render_login();
+    fireEvent.change(await screen.findByLabelText("البريد الإلكتروني"), { target: { value: "salem@od.example" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "نسيت كلمة المرور؟" }));
+    expect(screen.getByRole("heading", { name: "استعادة كلمة المرور" })).toBeInTheDocument();
+    expect(screen.getByLabelText("البريد الإلكتروني")).toHaveValue("salem@od.example");
+
+    fireEvent.click(screen.getByRole("button", { name: "العودة إلى تسجيل الدخول" }));
+    expect(screen.getByRole("heading", { name: "تسجيل الدخول" })).toBeInTheDocument();
+  });
 });

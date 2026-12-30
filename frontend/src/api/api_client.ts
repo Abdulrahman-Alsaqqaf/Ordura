@@ -370,6 +370,9 @@ export interface OrduraApiClient {
   /* Parallel Track — Users, CASHIER role & Toggle Permissions */
   list_users(options?: RequestControlOptions): Promise<readonly UserSummaryDTO[]>;
   change_password?(body: { current_password: string; new_password: string; target_email?: string }): Promise<void>;
+  /** Signed-out request; the answer never tells whether the account exists. */
+  request_password_reset?(email: string): Promise<void>;
+  list_password_reset_requests?(options?: RequestControlOptions): Promise<import("./api_types").PasswordResetRequestDTO[]>;
   create_user(payload: CreateUserRequest): Promise<UserSummaryDTO>;
   update_user(userId: string, payload: UpdateUserRequest): Promise<UserSummaryDTO>;
   assign_user_branches(userId: string, branchIds: readonly string[]): Promise<UserSummaryDTO>;

@@ -8,13 +8,17 @@ import { use_auth } from "./auth_context";
 export interface PasswordDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Opens straight on resetting this person's password, with no account picker. */
+  readonly account?: { readonly email: string; readonly full_name: string };
+  readonly onReset?: () => void;
 }
 
-export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
+export function PasswordDialog({ open, onClose, account, onReset }: PasswordDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { user, logout } = use_auth();
   const client = use_api_client();
-  const [reset, setReset] = useState(false);
+  const [pickedOther, setReset] = useState(false);
+  const reset = pickedOther || account !== undefined;
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -22,7 +26,7 @@ export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
     if (open && !dialog.current?.open) dialog.current?.showModal();
   }, [open]);
   if (!client.change_password || !user) return null;
-  const target = user.role === "RESTAURANT_ADMIN" ? "الكاشير" :
+  const target = user.role === "RESTAURANT_ADMIN" ? "الموظف" :
     user.role === "PLATFORM_SUPER_ADMIN" ? "مدير المطعم" : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,11 +43,14 @@ export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
     try {
       await client.change_password({
         current_password: String(values.get("current")), new_password: next,
-        ...(reset ? { target_email: String(values.get("email")).trim() } : {}),
+        ...(reset ? { target_email: account?.email ?? String(values.get("email")).trim() } : {}),
       });
       form.reset();
       setVisible(false);
-      if (reset) setMessage("تم التغيير. يمكن لصاحب الحساب الدخول بالكلمة الجديدة.");
+      if (account) {
+        onReset?.();
+        dialog.current?.close();
+      } else if (reset) setMessage("تم التغيير. يمكن لصاحب الحساب الدخول بالكلمة الجديدة.");
       else {
         dialog.current?.close();
         await logout();
@@ -66,11 +73,11 @@ export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
         setMessage(""); setReset(false); setVisible(false); onClose();
       }}>
       <div className="mb-4 flex items-center justify-between">
-        <h2 id="password-title" className="text-lg font-bold">تغيير كلمة المرور</h2>
+        <h2 id="password-title" className="text-lg font-bold">{account ? `كلمة مرور جديدة لحساب ${account.full_name}` : "تغيير كلمة المرور"}</h2>
         <button type="button" aria-label="إغلاق" className="grid size-11 place-items-center" disabled={busy}
           onClick={() => dialog.current?.close()}><X size={18} /></button>
       </div>
-      {target && <select aria-label="الحساب المطلوب" className="mb-4 min-h-11 w-full rounded-lg border bg-inherit px-2"
+      {target && !account && <select aria-label="الحساب المطلوب" className="mb-4 min-h-11 w-full rounded-lg border bg-inherit px-2"
         disabled={busy} value={reset ? "other" : "self"} onChange={e => {
           setReset(e.target.value === "other"); setMessage(""); setVisible(false);
         }}>
@@ -79,7 +86,7 @@ export function PasswordDialog({ open, onClose }: PasswordDialogProps) {
       </select>}
       <form key={String(reset)} onSubmit={submit}>
         <fieldset className="grid gap-4 text-sm" disabled={busy}>
-          {reset && <label>بريد {target}<Input name="email" type="email" required dir="ltr" autoComplete="off" /></label>}
+          {reset && !account && <label>بريد {target}<Input name="email" type="email" required dir="ltr" autoComplete="off" /></label>}
           <label>كلمة مرورك الحالية<Input name="current" type="password" dir="ltr" required autoComplete="current-password" /></label>
           <label>كلمة المرور الجديدة (12 حرفًا على الأقل)
             <Input name="next" type={visible ? "text" : "password"} dir="ltr" required maxLength={128} autoComplete="new-password" /></label>

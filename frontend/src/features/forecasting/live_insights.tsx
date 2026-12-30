@@ -1,5 +1,5 @@
 import { Printer } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   does_180d_window_overlap_synthetic_archive,
@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DaypartForecastPanel } from "@/features/forecasting/daypart_forecast_panel";
 import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_card";
-import { OrdersForecastCard } from "@/features/forecasting/orders_forecast_card";
+import { ForecastBoard } from "@/features/forecasting/forecast_board";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { build_insights_print_html, open_and_print_html } from "@/lib/print_document";
@@ -42,15 +43,17 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
   const { source: selected, invalidSourceRequested } = resolve_insights_data_source(
     params.get("source"),
   );
-  return <div className="space-y-4">
+  const sourceControl = (
     <div className="flex flex-wrap gap-2" role="group" aria-label="مصدر البيانات">
-      {(["combined", "training", "connected"] as const).map(source =>
+      {(["combined", "connected"] as const).map(source =>
         <button key={source} type="button" aria-pressed={selected === source}
           className="min-h-10 cursor-pointer rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] aria-pressed:border-transparent aria-pressed:bg-[var(--color-action-primary)] aria-pressed:font-semibold aria-pressed:text-[var(--color-action-primary-fg)]"
           onClick={() => setParams({ source })}>
-          {source === "combined" ? "السجل المشترك" : source === "training" ? "السجل التاريخي" : "مبيعات الكاشير"}
+          {source === "combined" ? "كل الطلبات" : "طلبات الكاشير فقط"}
         </button>)}
     </div>
+  );
+  return <div className="space-y-4">
     {invalidSourceRequested ? (
       <p
         role="status"
@@ -60,14 +63,16 @@ export function LiveInsights({ analytics = false }: { analytics?: boolean }) {
         قيمة مصدر البيانات في الرابط غير معروفة — تم العرض تلقائيًا على المبيعات الحية المتصلة فقط دون دمج السجل التاريخي.
       </p>
     ) : null}
-    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} /> :
+    {selected !== "training" ? <OperationalInsights analytics={analytics} combined={selected === "combined"} sourceControl={sourceControl} /> :
       <Suspense fallback={<p role="status">جارٍ تحميل السجل…</p>}>
         <TrainingHistory key={slug} analytics={analytics} />
       </Suspense>}
   </div>;
 }
 
-function OperationalInsights({ analytics, combined = false }: { analytics: boolean; combined?: boolean }) {
+function OperationalInsights({ analytics, combined = false, sourceControl }: {
+  analytics: boolean; combined?: boolean; sourceControl?: ReactNode;
+}) {
   const { user } = use_auth();
   const client = use_api_client();
   const [selected, setSelected] = useState("");
@@ -92,6 +97,14 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     retry: 1,
     refetchInterval: 120000,
   });
+  const today = useQuery({
+    queryKey: ["insights-today", ...scope, branch?.id, combinedRequested],
+    queryFn: ({ signal }) => client.get_order_summary!(
+      { branch_id: branch!.id, days: 1, include_training: combinedRequested }, { signal }),
+    enabled: enabled && !!branch && !!client.get_order_summary && !!report.data?.orders_forecast,
+    retry: 1,
+    refetchInterval: 120000,
+  });
   if (!enabled) return <p role="status">لا تتوفر صلاحية التحليل لهذا الحساب.</p>;
   if (branches.isError || (activeTab === "forecast" && report.isError)) {
     return <p role="alert">تعذّر تحميل سجل الفرع. تحقق من صلاحية عرض الطلبات وأعد المحاولة.</p>;
@@ -102,10 +115,11 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
   const windowOverlapsArchive = data
     ? does_180d_window_overlap_synthetic_archive(data.through)
     : false;
-  const pageTitle = analytics ? "تحليل الأصناف" : "التنبؤ بالطلب";
+  const board = data?.orders_forecast?.backtest?.length ? data.orders_forecast : null;
+  const pageTitle = analytics ? "تحليل الأصناف" : "توقع الطلبات";
 
   const tabs: ReadonlyArray<{ id: InsightsTabId; label: string }> = [
-    { id: "forecast", label: "التنبؤ وجودة النماذج" },
+    { id: "forecast", label: "توقع الطلبات" },
     { id: "dayparts", label: "فترات العمل والقنوات" },
     { id: "scorecard", label: "أداء الشركاء والمستحقات" },
     { id: "mapping", label: "صحة ربط الكتالوج" },
@@ -116,10 +130,12 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">{pageTitle}</h1>
-        <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
+        {board ? null : <Badge variant={combinedRequested ? "info" : "success"} data-testid="insights-source-badge">
           {combinedRequested ? "اختيار المصدر: سجل مشترك" : "بيانات حية متصلة"}
-        </Badge>
+        </Badge>}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+      {sourceControl}
       {activeTab === "forecast" && data && (
         <Button
           type="button"
@@ -147,14 +163,15 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
           طباعة / PDF
         </Button>
       )}
+      </div>
     </div>
 
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <label className="grid max-w-sm gap-1">الفرع
+      {active.length > 1 ? <label className="grid max-w-sm gap-1">الفرع
         <select value={branch.id} onChange={e => setSelected(e.target.value)} className="min-h-11 rounded-md border bg-[var(--color-bg-surface)] px-3">
           {active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-      </label>
+      </label> : <p className="m-0 text-sm text-[var(--color-text-secondary)]">{branch.name}</p>}
 
       <div
         role="tablist"
@@ -194,7 +211,22 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
       <Suspense fallback={<p role="status">جارٍ تحميل أثر العروض…</p>}>
         <PromoImpactPanel branchId={branch.id} />
       </Suspense>
-    ) : !data ? <p role="status">جارٍ تحليل الطلبات…</p> : <>
+    ) : !data ? (
+      <div role="status" className="space-y-4">
+        <span className="sr-only">جارٍ تحليل الطلبات…</span>
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-56 w-full" />
+      </div>
+    ) : board ? (
+      <ForecastBoard
+        forecast={board}
+        items={data.items}
+        evaluation={data.evaluation}
+        orders={data.orders}
+        todayOrders={today.data?.today_orders_count}
+      />
+    ) : <>
       <ForecastQualityCard
         evaluation={data.evaluation}
         isTrainingOverlay={combinedRequested && windowOverlapsArchive}
@@ -202,7 +234,6 @@ function OperationalInsights({ analytics, combined = false }: { analytics: boole
           combinedRequested && windowOverlapsArchive ? "combined_requested" : "live"
         }
       />
-      {data.orders_forecast ? <OrdersForecastCard forecast={data.orders_forecast} /> : null}
       {combinedRequested ? (
         windowOverlapsArchive ? (
           <p

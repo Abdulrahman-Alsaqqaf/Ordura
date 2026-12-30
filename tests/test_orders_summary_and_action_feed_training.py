@@ -190,6 +190,7 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
         id=uuid.uuid4(),
         source_code="mock_partner_a",
         placed_at=datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc),
+        updated_at=datetime(2026, 12, 28, 12, 35, tzinfo=timezone.utc),
         total_amount=5550,
     )
     # Outside the 30-day window: counts toward the all-time total only.
@@ -197,6 +198,7 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
         id=uuid.uuid4(),
         source_code="mock_partner_b",
         placed_at=datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc),
+        updated_at=datetime(2026, 12, 28, 12, 35, tzinfo=timezone.utc),
         total_amount=5550,
     )
     service = OrderQueryService()
@@ -207,7 +209,7 @@ async def test_get_order_summary_merges_training_for_eligible_admin_only():
             new=AsyncMock(return_value=(SimpleNamespace(id=BRANCH_ID), {"mock_partner_a": fake_partner_a, "mock_partner_b": fake_partner_b})),
         ),
         patch(
-            "backend.app.services.order_query_service.training.samples",
+            "backend.app.services.order_query_service.training.visible_samples",
             return_value={fake_sample.id: fake_sample, old_sample.id: old_sample},
         ),
     ):
@@ -319,6 +321,7 @@ async def test_collect_order_and_ops_signals_includes_training_without_overlap()
         id=uuid.uuid4(),
         source_code="mock_partner_a",
         placed_at=datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc),
+        updated_at=datetime(2026, 12, 28, 12, 35, tzinfo=timezone.utc),
         total_amount=5550,
     )
 
@@ -374,3 +377,37 @@ async def test_collect_order_and_ops_signals_includes_training_without_overlap()
 
     assert yesterday_orders == 0
     assert freshness == datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+
+
+def test_today_orders_appear_as_they_are_placed_and_advance_with_the_clock(monkeypatch):
+    from backend.app.services import training_history as training
+
+    clock = {"now": datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)}
+    monkeypatch.setattr(training, "yemen_today", lambda: training.to_yemen_local_date(clock["now"]))
+    monkeypatch.setattr(training, "utc_now", lambda: clock["now"])
+    complete = training.samples(TENANT_ID)
+    today = [r for k, r in training.visible_samples(TENANT_ID).items() if k not in complete]
+    assert today and all(r.placed_at <= clock["now"] for r in today)
+    assert {training.to_yemen_local_date(r.placed_at) for r in today} == {clock["now"].date()}
+
+    row = today[-1]
+    clock["now"] = row.placed_at + (row.updated_at - row.placed_at) / 2
+    assert training.status_of(row) == "READY"
+    states = [e.status for e in training.history(row)]
+    assert states == ["NEW", "PENDING_CONFIRMATION", "PREPARING", "READY"]
+    clock["now"] = row.updated_at
+    assert training.status_of(row) == "DELIVERED" and len(training.history(row)) == 6
+
+    # On the next day the same orders join the complete days, unchanged.
+    clock["now"] = datetime(2026, 12, 31, 10, 0, tzinfo=timezone.utc)
+    assert all(training.samples(TENANT_ID)[r.id] == r for r in today)
+
+
+def test_today_orders_stop_with_the_data_file(monkeypatch):
+    from datetime import date
+
+    from backend.app.services import training_history as training
+
+    for day in (date(2027, 7, 1), date(2027, 9, 1)):
+        monkeypatch.setattr(training, "yemen_today", lambda day=day: day)
+        assert training.visible_samples(TENANT_ID) == training.samples(TENANT_ID)

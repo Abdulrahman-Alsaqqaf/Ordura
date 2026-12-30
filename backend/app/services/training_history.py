@@ -2,7 +2,9 @@
 
 These orders are NOT real sales (see `provenance` in the data file). In API responses they stay recognisable
 by the `SIM-` prefix, `source_status_raw="SIM-…"` and `data_mode="combined_training"`. The file covers a whole
-year, and only the 180 complete days that end yesterday (Yemen time) are ever revealed.
+year. Forecasts and evaluation read only the 180 complete days that end yesterday (Yemen time), through
+`samples()`. Order screens also show the orders of today that were already placed, through `visible_samples()`;
+their status advances with the clock, and an order that is not placed yet is never revealed.
 """
 import json
 from datetime import date, datetime, time, timedelta, timezone
@@ -46,6 +48,10 @@ def to_yemen_local_date(dt: datetime) -> date:
 
 def yemen_today() -> date:
     return datetime.now(YEMEN_TIMEZONE).date()
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def is_within_archive_bounds(
@@ -103,9 +109,30 @@ def samples(tenant) -> dict[UUID, Sample]:
     return _samples(tenant, *archive_date_bounds())
 
 
+def visible_samples(tenant) -> dict[UUID, Sample]:
+    """The complete days plus the orders of today placed up to now. For order screens, never for models."""
+    first, last = archive_date_bounds()
+    today, now = yemen_today(), utc_now()
+    start, branches = _operations()
+    span = len(next(iter(branches.values()))["history"])
+    rows = samples(tenant)
+    if last != today - timedelta(days=1) or today >= start + timedelta(days=span):
+        return rows
+    return rows | {k: r for k, r in _today_samples(tenant, today).items() if r.placed_at <= now}
+
+
 # One entry per restaurant; yesterday's window is evicted as the new day is read.
 @lru_cache(maxsize=len(SCOPES))
 def _samples(tenant, first: date, last: date) -> dict[UUID, Sample]:
+    return _read_samples(tenant, first, last)
+
+
+@lru_cache(maxsize=len(SCOPES))
+def _today_samples(tenant, day: date) -> dict[UUID, Sample]:
+    return _read_samples(tenant, day, day)
+
+
+def _read_samples(tenant, first: date, last: date) -> dict[UUID, Sample]:
     slug, _ = SCOPES[str(tenant)]
     menu = _catalog()[slug]
     archive_start, branches = _operations()
@@ -125,6 +152,22 @@ def _samples(tenant, first: date, last: date) -> dict[UUID, Sample]:
             oid = uuid5(tenant, ref)
             rows[oid] = Sample(oid, ref, CODES[int(token[0])], placed, updated, amount+550, lines)
     return rows
+
+
+# Share of the delivery time at which an order enters each state.
+_STEPS = (("NEW", 0), ("PENDING_CONFIRMATION", .04), ("PREPARING", .1), ("READY", .45),
+          ("OUT_FOR_DELIVERY", .55), ("DELIVERED", 1))
+
+
+def _events(row) -> list[tuple[str, datetime]]:
+    """The states that the order has already entered, oldest first."""
+    now, span = utc_now(), row.updated_at - row.placed_at
+    events = [(status, row.placed_at + span * share) for status, share in _STEPS]
+    return [e for e in events if e[1] <= now] or events[:1]
+
+
+def status_of(row) -> str:
+    return "DELIVERED" if row.updated_at <= utc_now() else _events(row)[-1][0]
 
 
 async def scope(db, principal, branch_id=None):
@@ -170,7 +213,7 @@ async def scope(db, principal, branch_id=None):
 
 def matches(row, sources, filters):
     return (not filters.has_quality_warning and not filters.status_conflict
-            and (not filters.statuses or "DELIVERED" in filters.statuses)
+            and (not filters.statuses or status_of(row) in filters.statuses)
             and (not filters.source_code or row.source_code == filters.source_code)
             and (not filters.source_id or sources[row.source_code].id == filters.source_id)
             and (not filters.search or filters.search.lower() in row.external_order_id.lower())
@@ -181,19 +224,21 @@ def matches(row, sources, filters):
 def summary(row, scope):
     branch, sources = scope
     partner = sources[row.source_code]
+    status, changed_at = _events(row)[-1]
     return OrderSummaryDTO(
         id=row.id, external_order_id=row.external_order_id, source_id=partner.id,
         source_code=row.source_code, source_name=partner.name, branch_id=branch.id,
-        branch_code=branch.code, branch_name=branch.name, status="DELIVERED",
-        placed_at=row.placed_at, status_event_time=row.updated_at, updated_at=row.updated_at,
+        branch_code=branch.code, branch_name=branch.name, status=status,
+        placed_at=row.placed_at, status_event_time=changed_at, updated_at=changed_at,
         currency="YER", total_amount=row.total_amount, delivery_fee=550,
         items_count=len(row.lines), has_quality_warning=False, status_conflict=False)
 
 
 def detail(row, scope):
+    head = summary(row, scope)
     return OrderDetailDTO(
-        **summary(row, scope).model_dump(), received_at=row.placed_at,
-        status_received_at=row.updated_at, status_origin="SOURCE", source_status_raw="SIM-DELIVERED",
+        **head.model_dump(), received_at=row.placed_at,
+        status_received_at=head.updated_at, status_origin="SOURCE", source_status_raw=f"SIM-{head.status}",
         subtotal_amount=row.total_amount-550, tax_total=0, discount_total=0,
         items=[dict(id=uuid5(row.id, str(i)), line_no=i, external_item_id=m["sku"],
                     item_name=m["name"], quantity=q, unit_price=m["price_yer"],
@@ -202,12 +247,10 @@ def detail(row, scope):
 
 
 def history(row):
-    result = []
-    states = ["NEW", "PENDING_CONFIRMATION", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED"]
-    for index, status in enumerate(states):
-        at = row.placed_at + (row.updated_at-row.placed_at) * (0, .04, .1, .45, .55, 1)[index]
-        result.append(OrderStatusHistoryEntryDTO(
-            id=uuid5(row.id, status), status=status, previous_status=states[index-1] if index else None,
+    events = _events(row)
+    return [
+        OrderStatusHistoryEntryDTO(
+            id=uuid5(row.id, status), status=status, previous_status=events[i-1][0] if i else None,
             origin="SOURCE", source_status_raw="SIM-"+status, event_time=at, received_at=at,
-            mapping_version=1, applied=True, clock_skew_ms=0, transition_kind="NORMAL"))
-    return result
+            mapping_version=1, applied=True, clock_skew_ms=0, transition_kind="NORMAL")
+        for i, (status, at) in enumerate(events)]

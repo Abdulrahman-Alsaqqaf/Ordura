@@ -40,7 +40,7 @@ export interface PartnerMappingsFilterBarProps {
 }
 
 const MATCH_METHOD_LABELS_AR: Readonly<Record<PartnerMatchMethod, string>> = {
-  EXTERNAL_ID: "معرّف خارجي (EXTERNAL_ID)",
+  EXTERNAL_ID: "بمعرّف الصنف",
   NORMALIZED_NAME: "اسم مطبّع (NORMALIZED_NAME)",
 };
 

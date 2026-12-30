@@ -353,7 +353,7 @@ describe("M1 Daypart Forecasting & Channel Comparison Tab (IE-DF-003 / IE-DF-004
       "لا تملك صلاحية عرض توقعات فترات العمل",
     );
     // Switch back to Tab 1 -> primary forecast page unaffected
-    await user.click(screen.getByRole("tab", { name: "التنبؤ وجودة النماذج" }));
+    await user.click(screen.getByRole("tab", { name: "توقع الطلبات" }));
     expect(await screen.findByText(/10 طلبًا مسلّمًا للمندوب/)).toBeInTheDocument();
   });
 

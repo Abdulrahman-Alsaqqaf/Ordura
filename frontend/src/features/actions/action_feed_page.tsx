@@ -40,7 +40,7 @@ const DECISION_TYPE_LABELS_AR: Record<string, string> = {
   WEAK_MARGIN: "هامش ضعيف",
   MAPPING_GAP: "فجوة ربط كتالوج",
   PEAK_READINESS: "استعداد للذروة",
-  PROMO_RECOMMENDATION: "توصية عرض (قواعدية)",
+  PROMO_RECOMMENDATION: "توصية عرض",
 };
 
 const DECISION_STATUS_META: Record<
@@ -50,7 +50,7 @@ const DECISION_STATUS_META: Record<
   PENDING: { labelAr: "بانتظار قرار", variant: "warning" },
   REVIEWED: { labelAr: "تمت المراجعة", variant: "info" },
   ACCEPTED: { labelAr: "مقبول", variant: "success" },
-  DISMISSED: { labelAr: "مرفوض (تهدئة)", variant: "neutral" },
+  DISMISSED: { labelAr: "مرفوض", variant: "neutral" },
   SNOOZED: { labelAr: "مؤجل", variant: "neutral" },
   RESOLVED: { labelAr: "محلول", variant: "success" },
   FALSE_ALARM: { labelAr: "إنذار غير دقيق", variant: "neutral" },
@@ -66,6 +66,18 @@ const TARGET_ROUTE_LABELS_AR: Record<string, string> = {
   "/integrations": "مراجعة القنوات النشطة",
   "/catalog/promotions": "معاينة العرض والموافقة",
 };
+
+export function priority_label_ar(score: number | string): string {
+  const value = Number(score);
+  return value >= 75 ? "أولوية عالية" : value >= 45 ? "أولوية متوسطة" : "أولوية عادية";
+}
+
+export function age_label_ar(hours: number | string): string {
+  const value = Number(hours);
+  if (value < 1) return `منذ ${Math.max(1, Math.round(value * 60))} د`;
+  if (value < 48) return `منذ ${Math.round(value)} س`;
+  return `منذ ${Math.round(value / 24)} يوم`;
+}
 
 /**
  * **ORDURA Action Feed (`/actions`)** — Second & final Intelligence screen (`ORD-IE-REQ-001 v0.3`).
@@ -277,7 +289,7 @@ export function ActionFeedPage() {
               <Badge variant="info">تمت المراجعة: {feedQuery.data.counts.reviewed}</Badge>
               <Badge variant="success">مقبول: {feedQuery.data.counts.accepted}</Badge>
               <Badge variant="neutral">
-                محجوب بالتهدئة: {feedQuery.data.suppressed_cooldown_count}
+                مخفي مؤقتًا: {feedQuery.data.suppressed_cooldown_count}
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -291,7 +303,7 @@ export function ActionFeedPage() {
                 <option value="PENDING">بانتظار قرار</option>
                 <option value="REVIEWED">تمت المراجعة</option>
                 <option value="ACCEPTED">مقبول</option>
-                <option value="DISMISSED">مرفوض (تهدئة)</option>
+                <option value="DISMISSED">مرفوض</option>
                 <option value="SNOOZED">مؤجل</option>
                 <option value="RESOLVED">محلول</option>
                 <option value="FALSE_ALARM">إنذار غير دقيق</option>
@@ -349,7 +361,7 @@ export function ActionFeedPage() {
                             <Badge variant={statusMeta.variant} dot>
                               {statusMeta.labelAr}
                             </Badge>
-                            <Badge variant="neutral">أولوية: {item.priority_score}</Badge>
+                            <Badge variant="neutral">{priority_label_ar(item.priority_score)}</Badge>
                             {item.engine_type === "RULES_FIRST_V1" || item.decision_type === "PROMO_RECOMMENDATION" ? (
                               <Badge variant="info">توصية تشغيلية</Badge>
                             ) : null}
@@ -377,7 +389,7 @@ export function ActionFeedPage() {
                         </div>
                         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)]">
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          العمر: {item.age_hours} س
+                          {age_label_ar(item.age_hours)}
                         </span>
                       </div>
 

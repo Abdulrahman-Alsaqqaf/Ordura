@@ -2236,6 +2236,19 @@ export interface components {
              */
             to_status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
         };
+        /**
+         * DemandEffectDTO
+         * @description A learned calendar effect. `change` 0.2 means 20% more orders than an average day.
+         */
+        DemandEffectDTO: {
+            /** Change */
+            change: number;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY" | "PUBLIC_HOLIDAY" | "EARLY_MONTH" | "LATE_MONTH";
+        };
         /** EffectivePermissionsResponse */
         EffectivePermissionsResponse: {
             /** Branch Id */
@@ -3367,14 +3380,30 @@ export interface components {
              */
             revenue_yer: string;
         };
+        /**
+         * OrdersBacktestDayDTO
+         * @description A past day the model had not seen when it predicted it.
+         */
+        OrdersBacktestDayDTO: {
+            /** Actual */
+            actual: number;
+            /** Date */
+            date: string;
+            /** Predicted */
+            predicted: number;
+        };
         /** OrdersForecastDTO */
         OrdersForecastDTO: {
+            /** Backtest */
+            backtest?: components["schemas"]["OrdersBacktestDayDTO"][];
             /** Baseline Model */
             baseline_model: string;
             /** Baseline Wape */
             baseline_wape: number;
             /** Days */
             days: components["schemas"]["OrdersForecastDayDTO"][];
+            /** Effects */
+            effects?: components["schemas"]["DemandEffectDTO"][];
             /** Evaluated Days */
             evaluated_days: number;
             /** Is Machine Learning */

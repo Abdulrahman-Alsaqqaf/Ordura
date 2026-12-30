@@ -43,6 +43,10 @@ def _deterministic_rec_id(tenant_id: str, branch_id: str | None, menu_item_id: s
     return f"rec-rf1-{digest}"
 
 
+# A 30-day total below this share of the previous one is reported as a drop.
+ORGANIC_DROP_RATIO: float = 0.85
+
+
 def _clamp_score(score: float) -> float:
     return round(max(0.0, min(100.0, score)), 2)
 
@@ -72,6 +76,21 @@ def _select_best_branch_for_item(
         return chosen.branch_id, chosen.branch_code
     chosen = max(candidates, key=lambda c: (c.total_sales_value_yer, c.total_quantity_sold))
     return chosen.branch_id, chosen.branch_code
+
+
+def _organic_reason_ar(card: MenuItemIntelligenceCard) -> str:
+    """Wording for items that need no discount. It must agree with the last two 30-day totals."""
+    name, recent, prior = card.canonical_name_ar, card.recent_30d_quantity, card.prior_30d_quantity
+    if prior > 0 and recent < prior * ORGANIC_DROP_RATIO:
+        return (
+            f"انخفضت مبيعات «{name}» من {prior} إلى {recent} وحدة خلال آخر 30 يومًا. لا يُوصى بخصم الآن؛ "
+            f"راجع توفر الصنف وظهوره في التطبيقات، ثم قرر إذا استمر الانخفاض."
+        )
+    trend = "ارتفعت" if prior > 0 and recent > prior * (2 - ORGANIC_DROP_RATIO) else "مستقرة"
+    return (
+        f"مبيعات «{name}» {trend} ({recent} وحدة في آخر 30 يومًا مقابل {prior} قبلها)؛ "
+        f"لا يُوصى بطرح خصم سعري حاليًا."
+    )
 
 
 def evaluate_single_item_recommendation(
@@ -380,11 +399,7 @@ def evaluate_single_item_recommendation(
         priority_score=score,
         rule_code=rule_code,
         suggested_time_window="NONE",
-        reason_ar=(
-            f"يحقق الصنف «{card.canonical_name_ar}» أداءً عضوياً مستقراً أو متنامياً ({card.total_quantity_sold} "
-            f"وحدة، قيمة مبيعات {card.total_sales_value_yer:,} ر.ي)؛ لا يُوصى بطرح خصم سعري حالياً "
-            f"تفادياً لتآكل قيمة المبيعات العضوية."
-        ),
+        reason_ar=_organic_reason_ar(card),
         reason_en=(
             f"Item '{card.internal_sku}' shows strong organic demand ({card.total_quantity_sold} units, "
             f"{card.total_sales_value_yer} YER sales value); no promotional discount recommended to "

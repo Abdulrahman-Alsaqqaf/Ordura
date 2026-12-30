@@ -2525,6 +2525,38 @@
         "title": "DecisionAuditEventDTO",
         "type": "object"
       },
+      "DemandEffectDTO": {
+        "additionalProperties": false,
+        "description": "A learned calendar effect. `change` 0.2 means 20% more orders than an average day.",
+        "properties": {
+          "change": {
+            "title": "Change",
+            "type": "number"
+          },
+          "code": {
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY",
+              "PUBLIC_HOLIDAY",
+              "EARLY_MONTH",
+              "LATE_MONTH"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "change"
+        ],
+        "title": "DemandEffectDTO",
+        "type": "object"
+      },
       "EffectivePermissionsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -5420,9 +5452,41 @@
         "title": "OrderTrendPointDTO",
         "type": "object"
       },
+      "OrdersBacktestDayDTO": {
+        "additionalProperties": false,
+        "description": "A past day the model had not seen when it predicted it.",
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "actual",
+          "predicted"
+        ],
+        "title": "OrdersBacktestDayDTO",
+        "type": "object"
+      },
       "OrdersForecastDTO": {
         "additionalProperties": false,
         "properties": {
+          "backtest": {
+            "items": {
+              "$ref": "#/components/schemas/OrdersBacktestDayDTO"
+            },
+            "title": "Backtest",
+            "type": "array"
+          },
           "baseline_model": {
             "title": "Baseline Model",
             "type": "string"
@@ -5436,6 +5500,13 @@
               "$ref": "#/components/schemas/OrdersForecastDayDTO"
             },
             "title": "Days",
+            "type": "array"
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/DemandEffectDTO"
+            },
+            "title": "Effects",
             "type": "array"
           },
           "evaluated_days": {

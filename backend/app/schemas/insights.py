@@ -98,6 +98,28 @@ class OrdersForecastDayDTO(BaseModel):
     high: int
 
 
+class OrdersBacktestDayDTO(BaseModel):
+    """A past day the model had not seen when it predicted it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: str
+    actual: int
+    predicted: int
+
+
+class DemandEffectDTO(BaseModel):
+    """A learned calendar effect. `change` 0.2 means 20% more orders than an average day."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: Literal[
+        "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY",
+        "PUBLIC_HOLIDAY", "EARLY_MONTH", "LATE_MONTH",
+    ]
+    change: float
+
+
 class OrdersForecastDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -108,6 +130,8 @@ class OrdersForecastDTO(BaseModel):
     baseline_wape: float
     evaluated_days: int
     days: list[OrdersForecastDayDTO]
+    backtest: list[OrdersBacktestDayDTO] = Field(default_factory=list)
+    effects: list[DemandEffectDTO] = Field(default_factory=list)
 
 
 class BranchItemInsightsResponse(BaseModel):

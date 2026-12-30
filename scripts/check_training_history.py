@@ -1,6 +1,6 @@
 """Run with python -m scripts.check_training_history. No DB or external requests."""
 import asyncio
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 import os
 import secrets
@@ -20,6 +20,7 @@ from backend.app.services.order_query_service import OrderQueryService, OrderNot
 
 async def check():
     training.yemen_today = lambda: date(2026, 12, 29)  # freeze the rolling archive at its first window
+    training.utc_now = lambda: datetime(2026, 12, 28, 21, tzinfo=timezone.utc)  # midnight in Yemen
     start_d, end_d = training.archive_date_bounds()
     assert (start_d, end_d) == (date(2026, 7, 2), date(2026, 12, 28))
     seen = set()

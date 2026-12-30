@@ -197,6 +197,11 @@ export function format_overdue_duration_ar(overdueSeconds: number): string {
   const total = Math.max(0, Math.floor(overdueSeconds));
   const mins = Math.floor(total / 60);
   const secs = total % 60;
+  if (mins >= 60) {
+    const [big, small, bigUnit, smallUnit] =
+      mins < 1440 ? [Math.floor(mins / 60), mins % 60, "س", "د"] : [Math.floor(mins / 1440), Math.floor((mins % 1440) / 60), "يوم", "س"];
+    return `متأخر ${big} ${bigUnit}${small ? ` ${small} ${smallUnit}` : ""}`;
+  }
   if (mins === 0) {
     return `متأخر ${secs} ث`;
   }

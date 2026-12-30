@@ -385,7 +385,7 @@ class OrderQueryService:
         scope = await training.scope(db, principal, effective_filters.branch_id) if include_training else None
         archive = []
         if scope:
-            archive = [r for r in training.samples(principal.tenant_id).values()
+            archive = [r for r in training.visible_samples(principal.tenant_id).values()
                        if training.matches(r, scope[1], effective_filters)]
         total += len(archive)
         total_pages = math.ceil(total / effective_filters.page_size) if total > 0 else 0
@@ -547,7 +547,7 @@ class OrderQueryService:
         if order_row is None:
             if order_id.version == 5:
                 scope = await training.scope(db, principal)
-                if scope and (row := training.samples(principal.tenant_id).get(order_id)):
+                if scope and (row := training.visible_samples(principal.tenant_id).get(order_id)):
                     return training.detail(row, scope)
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
@@ -604,7 +604,7 @@ class OrderQueryService:
         if scope_row is None:
             if order_id.version == 5:
                 scope = await training.scope(db, principal)
-                if scope and (row := training.samples(principal.tenant_id).get(order_id)):
+                if scope and (row := training.visible_samples(principal.tenant_id).get(order_id)):
                     return training.history(row)
             raise OrderNotFoundError(f"Order '{order_id}' not found.")
 
@@ -813,12 +813,14 @@ class OrderQueryService:
                 _branch, sources = scope
                 for code, partner_row in sources.items():
                     partner_names.setdefault(code, str(partner_row.name))
-                for sample in training.samples(principal.tenant_id).values():
+                for sample in training.visible_samples(principal.tenant_id).values():
                     total_orders += 1
+                    sample_status = training.status_of(sample)
+                    active_orders_count += sample_status != "DELIVERED"
                     local_dt = sample.placed_at.astimezone(YEMEN_TIMEZONE)
                     local_date = local_dt.date()
                     if period_start_local <= local_date <= today_local:
-                        status_counts["DELIVERED"] += 1
+                        status_counts[sample_status] += 1
                         partner_totals[sample.source_code] += 1
                         sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))
                         key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()

@@ -356,11 +356,6 @@ export function PartnerMappingsTable({
                         <span className="block font-semibold leading-snug text-[var(--color-text-primary)]">
                           {mapping.source_name}
                         </span>
-                        <div className="text-start">
-                          <span className="ltr-isolate inline-block font-mono text-xs text-[var(--color-text-muted)]">
-                            {mapping.source_code}
-                          </span>
-                        </div>
                       </div>
                     </div>
                   </td>
@@ -421,12 +416,12 @@ export function PartnerMappingsTable({
                       {isExternalId ? (
                         <Badge variant="accent" className="whitespace-nowrap">
                           <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          EXTERNAL_ID
+                          بمعرّف الصنف
                         </Badge>
                       ) : (
                         <Badge variant="info" className="whitespace-nowrap">
                           <Type className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          NORMALIZED_NAME
+                          باسم الصنف
                         </Badge>
                       )}
                       {isExternalId ? (
@@ -565,12 +560,12 @@ export function PartnerMappingsTable({
                 {isExternalId ? (
                   <Badge variant="accent" className="whitespace-nowrap">
                     <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    EXTERNAL_ID
+                    بمعرّف الصنف
                   </Badge>
                 ) : (
                   <Badge variant="info" className="whitespace-nowrap">
                     <Type className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    NORMALIZED_NAME
+                    باسم الصنف
                   </Badge>
                 )}
                 {isExternalId ? (
@@ -595,10 +590,7 @@ export function PartnerMappingsTable({
                       size="sm"
                     />
                     <span className="block font-medium text-[var(--color-text-primary)]">
-                      {mapping.source_name}{" "}
-                      <span className="ltr-isolate font-mono text-[var(--color-text-muted)]">
-                        ({mapping.source_code})
-                      </span>
+                      {mapping.source_name}
                     </span>
                   </div>
                   <div className="text-start">

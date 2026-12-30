@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 import math
 from typing import Any, Mapping, Optional, Sequence
 
-from backend.app.ml.calendar_regression import CALENDAR_RIDGE_MODEL
+from backend.app.ml.calendar_regression import CALENDAR_RIDGE_MODEL, calendar_effects
 from backend.app.ml.contracts import (
     DailyDemandSeries,
     MetricSummary,
@@ -198,6 +198,7 @@ def forecast_branch_orders(dataset: TenantAnalyticsDataset) -> Optional[dict[str
     )
     model = report.winner_model
     start = branch.points[0].local_date
+    backtest: list[dict[str, Any]] = []
     errors: list[float] = []
     for _, train_end, test_start, test_end in EXPANDING_ROLLING_ORIGIN_FOLDS:
         past = slice_series_by_date(branch, end_date=start + timedelta(days=train_end - 1))
@@ -205,7 +206,11 @@ def forecast_branch_orders(dataset: TenantAnalyticsDataset) -> Optional[dict[str
             past, model_name=model, horizon_days=test_end - test_start + 1
         ).points
         actual = branch.points[test_start - 1:test_end]
-        errors.extend(abs(a.value - p.predicted_value) for a, p in zip(actual, predicted, strict=True))
+        for a, p in zip(actual, predicted, strict=True):
+            errors.append(abs(a.value - p.predicted_value))
+            backtest.append(
+                {"date": a.local_date.isoformat(), "actual": a.value, "predicted": round(p.predicted_value)}
+            )
     margin = sorted(errors)[math.ceil(0.8 * len(errors)) - 1]
     metrics, baseline = report.overall_metrics[model], report.overall_metrics[BASELINE_MODEL_NAME]
     return {
@@ -224,6 +229,10 @@ def forecast_branch_orders(dataset: TenantAnalyticsDataset) -> Optional[dict[str
             }
             for p in forecast_series_baseline(branch, model_name=model).points
         ],
+        "backtest": backtest,
+        "effects": [
+            {"code": code, "change": round(change, 4)} for code, change in calendar_effects(branch.points)
+        ] if model == CALENDAR_RIDGE_MODEL else [],
     }
 
 

@@ -15,6 +15,7 @@ import { z } from "zod";
 import { is_api_error } from "@/api/api_error";
 import { AUTH_ME_PATH } from "@/api/http_client";
 import { use_runtime_env } from "@/app/api_client_context";
+import { ThemeToggle } from "@/components/brand/theme_toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +68,7 @@ export function LoginPage() {
   const location = useLocation();
 
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
@@ -115,6 +117,7 @@ export function LoginPage() {
       className="login-layout"
     >
       <div className="login-panel">
+        <ThemeToggle className="login-theme" />
         <main className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
           <div className="space-y-2">
             <h1 className="m-0 text-[2rem] font-bold leading-snug text-[var(--color-text-primary)]">
@@ -214,6 +217,7 @@ export function LoginPage() {
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
                   disabled={isSubmitting}
+                  onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))}
                   {...register("password")}
                 />
                 <button
@@ -240,14 +244,22 @@ export function LoginPage() {
                   {errors.password.message}
                 </p>
               ) : null}
+              {capsLock ? (
+                <p role="status" className="m-0 text-xs font-medium text-[var(--color-status-warning-fg)]">
+                  زر الأحرف الكبيرة (Caps Lock) مفعّل.
+                </p>
+              ) : null}
             </div>
 
             <Button type="submit" className="min-h-12 w-full" size="lg" isLoading={isSubmitting}>
               {isSubmitting ? "جارٍ التحقق من البيانات..." : "تسجيل الدخول"}
             </Button>
           </form>
+          <p className="m-0 border-t border-[var(--color-border-default)] pt-5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            <span className="block font-medium text-[var(--color-text-primary)]">نسيت كلمة المرور؟</span>
+            يعيد مدير المطعم تعيينها للكاشير، وإدارة المنصة لمدير المطعم.
+          </p>
         </main>
-
       </div>
       <aside aria-label={`نبذة عن منصة ${env.appTitle}`} className="login-story">
         <div className="login-brand">

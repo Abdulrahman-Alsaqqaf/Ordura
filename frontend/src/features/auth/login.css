@@ -8,8 +8,15 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  position: relative;
   min-height: 100svh;
   padding: clamp(1.25rem, 4vw, 3rem);
+}
+
+.login-theme {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
 }
 
 .login-panel input {
@@ -17,11 +24,17 @@
   font-size: 1rem;
 }
 
+/* Saved passwords: keep the page's own field colour instead of the browser's blue. */
+.login-panel input:autofill {
+  -webkit-text-fill-color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--color-bg-subtle) 32%, var(--color-bg-surface));
+}
+
 .login-story {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: clamp(2.5rem, 7vh, 4.5rem);
+  gap: clamp(2rem, 5vh, 3.25rem);
   padding: clamp(2rem, 5vw, 5rem);
   overflow: hidden;
   color: white;
@@ -32,18 +45,18 @@
 .login-brand {
   display: grid;
   justify-items: center;
-  gap: 1.5rem;
+  gap: 1.125rem;
 }
 
 .brand-motion {
-  width: clamp(16rem, 25vw, 27rem);
+  width: clamp(11rem, 15vw, 16rem);
   /* The arriving orders start well outside the mark. */
   overflow: visible;
 }
 
 .login-wordmark {
   margin: 0;
-  font-size: clamp(2rem, 3.2vw, 3.25rem);
+  font-size: clamp(1.5rem, 2vw, 2.125rem);
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1;
@@ -98,7 +111,7 @@
   .login-panel { min-height: auto; }
   .login-panel main { justify-content: flex-start; }
   .login-brand { gap: 0.875rem; }
-  .brand-motion { width: 9rem; }
+  .brand-motion { width: 7rem; }
   .login-wordmark { font-size: 1.5rem; }
   .login-copy { display: none; }
 }
@@ -130,7 +143,7 @@
 }
 /* Orders cross the panel along the speed lines and vanish into the O. */
 @keyframes brand-order-in {
-  0% { opacity: 0; transform: translateX(-150px); }
+  0% { opacity: 0; transform: translateX(-190px); }
   25% { opacity: 0.9; }
   80% { opacity: 0.9; }
   100% { opacity: 0; transform: translateX(8px); }

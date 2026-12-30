@@ -15,13 +15,12 @@ import { z } from "zod";
 import { is_api_error } from "@/api/api_error";
 import { AUTH_ME_PATH } from "@/api/http_client";
 import { use_runtime_env } from "@/app/api_client_context";
-import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { use_auth } from "@/features/auth/auth_context";
 import type { LoginRedirectState } from "@/features/auth/route_guards";
-import { OrderSlip } from "./order_slip";
+import { BrandMotion } from "./brand_motion";
 import "./login.css";
 
 const SanaaDemoLogin = __ORDURA_ENABLE_MOCK__
@@ -117,13 +116,6 @@ export function LoginPage() {
     >
       <div className="login-panel">
         <main className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center gap-6 py-8 sm:py-12">
-          <OrduraLogo
-            variant="full"
-            size="lg"
-            product="restaurant"
-            label={env.appTitle}
-            className="mb-3 self-start max-w-full"
-          />
           <div className="space-y-2">
             <h1 className="m-0 text-[2rem] font-bold leading-snug text-[var(--color-text-primary)]">
               تسجيل الدخول
@@ -257,12 +249,17 @@ export function LoginPage() {
         </main>
 
       </div>
-      <aside aria-label="نبذة عن منصة ORDURA" className="login-story">
+      <aside aria-label={`نبذة عن منصة ${env.appTitle}`} className="login-story">
+        <div className="login-brand">
+          <BrandMotion label={env.appTitle} busy={isSubmitting} />
+          <p dir="ltr" aria-hidden="true" className="login-wordmark">
+            {env.appTitle}
+          </p>
+        </div>
         <div className="login-copy">
-          <h2>طلبات وصّلي ولقمة على شاشة واحدة</h2>
+          <h2>كل طلبات التوصيل في مكان واحد</h2>
           <p>يقبل الكاشير الطلب، فيصل المطبخ، وترى مبيعات كل فرع في آخر اليوم.</p>
         </div>
-        <OrderSlip />
       </aside>
     </div>
   );

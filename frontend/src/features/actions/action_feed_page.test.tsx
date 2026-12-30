@@ -57,84 +57,120 @@ describe("ActionFeedPage (Slice M2b)", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("renders the short daily brief, silent OOS disclaimer, and /catalog/sync link", async () => {
-    const client = make_client("RESTAURANT_ADMIN");
-    render_action_feed(client);
+  it("shows the most urgent decision with its figure, and the rest in the queue", async () => {
+    const user = userEvent.setup();
+    render_action_feed(make_client("RESTAURANT_ADMIN"));
 
-    await waitFor(() => {
-      expect(screen.getByTestId("owner-daily-brief-card")).toBeInTheDocument();
-    });
-    const brief = within(screen.getByTestId("owner-daily-brief-card"));
-    expect(brief.getByText("من 12 ظهرًا إلى 4 عصرًا، نحو 28 طلبًا")).toBeVisible();
-    expect(brief.getByText("أمس: 42 طلبًا، كالمعتاد")).toBeVisible();
+    const price = within(await screen.findByTestId("decision-card-NEGATIVE_MARGIN"));
+    expect(price.getByText("4,200 ر.ي")).toBeVisible();
+    expect(price.getByText("5,100 ر.ي")).toBeVisible();
+    expect(price.getByRole("link", { name: "عدّل السعر" })).toHaveAttribute("href", "/catalog/pricing");
+    expect(screen.getByText("5 قرارات تنتظرك")).toBeVisible();
 
-    expect(screen.getByTestId("decision-card-SILENT_OUT_OF_STOCK")).toBeInTheDocument();
-    expect(screen.getAllByText(/احتمال مشكلة ظهور\/توفر\/ربط لدى الشريك/).length).toBeGreaterThan(0);
+    const queue = within(screen.getByRole("list", { name: "القرارات التي تنتظرك" }));
+    await user.click(queue.getByRole("button", { name: /استعد لزحمة الغداء/ }));
+    const peak = within(screen.getByTestId("decision-card-PEAK_READINESS"));
+    expect(peak.getByText("متوقعة من 12 ظهرًا إلى 4 عصرًا")).toBeVisible();
+    expect(peak.getByText("فتة بر")).toBeVisible();
+    expect(screen.queryByTestId("decision-card-NEGATIVE_MARGIN")).not.toBeInTheDocument();
 
-    const syncLink = screen.getByRole("link", { name: /فتح مراقب المزامنة/ });
-    expect(syncLink).toHaveAttribute("href", "/catalog/sync");
+    await user.click(queue.getByRole("button", { name: /قد لا يظهر/ }));
+    expect(within(screen.getByTestId("decision-card-SILENT_OUT_OF_STOCK")).getByText("وصّلي: لا طلبات")).toBeVisible();
   });
 
-  it("validates dismiss cooldown bounds (14..30) and submits dismissal with mandatory reason", async () => {
+  it("finishes a decision, moves to the next one, and takes it back", async () => {
     const user = userEvent.setup();
     const client = make_client("RESTAURANT_ADMIN");
     const actSpy = vi.spyOn(client, "act_on_decision");
     render_action_feed(client);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("decision-card-NEGATIVE_MARGIN")).toBeInTheDocument();
-    });
+    await screen.findByTestId("decision-card-NEGATIVE_MARGIN");
+    await user.click(screen.getByRole("button", { name: "عالجته" }));
+    await screen.findByTestId("decision-card-SILENT_OUT_OF_STOCK", undefined, { timeout: 3000 });
+    expect(actSpy.mock.calls[0]?.[1]).toEqual({ to_status: "ACCEPTED" });
+    expect(screen.getByText("4 قرارات تنتظرك")).toBeVisible();
+    expect(screen.getByText("أنهيت اليوم 1")).toBeVisible();
 
-    const rejectButtons = screen.getAllByRole("button", { name: "رفض" });
-    await user.click(rejectButtons[0]!);
-
-    const cooldownInput = screen.getByLabelText("فترة التهدئة لمنع التكرار (14–30 يومًا)");
-    await user.clear(cooldownInput);
-    await user.type(cooldownInput, "10");
-    await user.click(screen.getByRole("button", { name: "تأكيد الرفض والتهدئة" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/14 و30/);
-    expect(actSpy).not.toHaveBeenCalled();
-
-    await user.clear(cooldownInput);
-    await user.type(cooldownInput, "21");
-    await user.selectOptions(screen.getByLabelText(/سبب الرفض/), "WEAK_MARGIN");
-    await user.click(screen.getByRole("button", { name: "تأكيد الرفض والتهدئة" }));
-
-    await waitFor(() => {
-      expect(actSpy).toHaveBeenCalledTimes(1);
-    });
-    expect(actSpy.mock.calls[0]?.[1]).toMatchObject({
-      to_status: "DISMISSED",
-      dismiss_reason: "WEAK_MARGIN",
-      cooldown_days: 21,
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/تم تسجيل قرارك/);
-    });
+    await user.click(screen.getByRole("button", { name: "تراجع" }));
+    await screen.findByTestId("decision-card-NEGATIVE_MARGIN");
+    expect(actSpy.mock.calls[1]?.[1]).toEqual({ to_status: "PENDING" });
+    expect(screen.getByText("5 قرارات تنتظرك")).toBeVisible();
   });
 
-  it("shows snooze modal and submits future Asia/Aden timestamp", async () => {
+  it("declines with one tap on a reason and keeps it in the history", async () => {
+    const user = userEvent.setup();
+    const client = make_client("RESTAURANT_ADMIN");
+    const actSpy = vi.spyOn(client, "act_on_decision");
+    render_action_feed(client);
+
+    await screen.findByTestId("decision-card-NEGATIVE_MARGIN");
+    await user.click(screen.getByRole("button", { name: "لا يناسبني" }));
+    await user.click(screen.getByRole("button", { name: "خططت له من قبل" }));
+    await waitFor(() => expect(actSpy).toHaveBeenCalledTimes(1));
+    expect(actSpy.mock.calls[0]?.[1]).toEqual({
+      to_status: "DISMISSED",
+      dismiss_reason: "ALREADY_PLANNED",
+      cooldown_days: 14,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "السابقة" }));
+    const history = within(screen.getByRole("list", { name: "قراراتك السابقة" }));
+    expect(history.getByText("زربيان لحم يُباع بخسارة في وصّلي")).toBeVisible();
+    expect(history.getByRole("button", { name: "أعده إلى القائمة" })).toBeEnabled();
+  });
+
+  it("lets a supervisor postpone, with a future Sanaa time, but not accept", async () => {
     const user = userEvent.setup();
     const client = make_client("BRANCH_SUPERVISOR");
     const actSpy = vi.spyOn(client, "act_on_decision");
     render_action_feed(client);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("decision-card-NEGATIVE_MARGIN")).toBeInTheDocument();
-    });
+    await screen.findByTestId("decision-card-NEGATIVE_MARGIN");
+    await user.click(screen.getByRole("button", { name: "ذكّرني لاحقًا" }));
+    await user.click(screen.getByRole("button", { name: "غدًا 9 صباحًا" }));
+    await waitFor(() => expect(actSpy).toHaveBeenCalledTimes(1));
+    const request = actSpy.mock.calls[0]![1];
+    expect(request.to_status).toBe("SNOOZED");
+    expect(request.snoozed_until).toMatch(/T09:00:00\+03:00$/);
+    expect(Date.parse(request.snoozed_until!)).toBeGreaterThan(Date.now());
 
-    // BRANCH_SUPERVISOR must not see admin-only accept button
-    expect(screen.queryByRole("button", { name: "قبول" })).not.toBeInTheDocument();
+    await screen.findByTestId("decision-card-SILENT_OUT_OF_STOCK", undefined, { timeout: 3000 });
+    await user.click(screen.getByRole("button", { name: "تأكدت منه" }));
+    await waitFor(() => expect(actSpy).toHaveBeenCalledTimes(2));
+    expect(actSpy.mock.calls[1]?.[1]).toEqual({ to_status: "REVIEWED" });
+  });
 
-    const snoozeButtons = screen.getAllByRole("button", { name: "تأجيل" });
-    await user.click(snoozeButtons[0]!);
-    await user.click(screen.getByRole("button", { name: "تأكيد التأجيل" }));
+  it("sends failed updates again from the card, skipping those already replaced", async () => {
+    const user = userEvent.setup();
+    const client = make_client("RESTAURANT_ADMIN");
+    const event = (id: string, branch_id: string | null) => ({ id, branch_id }) as Awaited<ReturnType<MockApiClient["list_sync_events"]>>[number];
+    vi.spyOn(client, "list_sync_events").mockResolvedValue([
+      event("sent", null),
+      event("replaced", MOCK_IDS.branchAlpha01),
+      event("other-branch", "99999999-9999-4999-8999-999999999999"),
+    ]);
+    const retrySpy = vi.spyOn(client, "retry_sync_event").mockImplementation((id) =>
+      id === "sent"
+        ? Promise.resolve({} as Awaited<ReturnType<MockApiClient["retry_sync_event"]>>)
+        : Promise.reject(new ApiError({ status: 409, code: "CONFLICT", endpoint: "/retry", detail: "stale" })),
+    );
+    render_action_feed(client);
 
-    await waitFor(() => {
-      expect(actSpy).toHaveBeenCalledTimes(1);
-    });
-    expect(actSpy.mock.calls[0]?.[1].to_status).toBe("SNOOZED");
-    expect(actSpy.mock.calls[0]?.[1].snoozed_until).toMatch(/\+03:00$/);
+    const queue = within(await screen.findByRole("list", { name: "القرارات التي تنتظرك" }));
+    await user.click(queue.getByRole("button", { name: /تعديلات لم تصل/ }));
+    await user.click(screen.getByRole("button", { name: "أعد إرسالها الآن" }));
+
+    expect(await screen.findByText(/^أُعيد الإرسال\. يختفي/)).toBeVisible();
+    expect(retrySpy.mock.calls.map(([id]) => id)).toEqual(["sent", "replaced"]);
+    expect(screen.getByText("أُعيد إرسال 1 من 4")).toBeVisible();
+  });
+
+  it("says so when nothing is waiting", async () => {
+    const client = make_client("RESTAURANT_ADMIN");
+    const feed = await client.get_action_feed({ branch_id: MOCK_IDS.branchAlpha01 });
+    vi.spyOn(client, "get_action_feed").mockResolvedValue({ ...feed, items: [] });
+    render_action_feed(client);
+    expect(await screen.findByRole("heading", { name: "لا شيء ينتظر قرارك" })).toBeVisible();
   });
 
   it("renders isolated error state without exposing Migration 016 when API fails", async () => {

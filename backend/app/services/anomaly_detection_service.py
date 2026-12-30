@@ -514,22 +514,21 @@ def detect_silent_out_of_stock_signal(
         fingerprint_key=f"silent_oos:{branch_id}:{menu_item_id}:{integration_id}",
         evidence_hash=compute_evidence_hash("silent_oos", branch_id, menu_item_id, integration_id, ev_bucket),
         priority_score=min(94.0, round(74.0 + min(20.0, avg_qty * 3.0), 2)),
-        title_ar=f"احتمال مشكلة ظهور/توفر/ربط للصنف «{item_name_ar}» لدى {partner_name}",
+        title_ar=f"قد لا يظهر {item_name_ar} في {partner_name}",
         summary_ar=(
-            f"الصنف الأكثر مبيعًا «{item_name_ar}» ({internal_sku}) متاح ومربوط لكنه سجل 0 مبيعات "
-            f"لدى {partner_name} خلال فترة {daypart_label_ar} "
-            f"(المتوسط المرجعي {avg_qty:.1f} وحدة)."
+            f"لم يُطلب {item_name_ar} من {partner_name} خلال فترة {daypart_label_ar}، "
+            f"والمعتاد نحو {max(1, round(avg_qty))}."
         ),
         reason_ar=(
-            "احتمال مشكلة ظهور/توفر/ربط لدى الشريك وليس تأكيد نفاد فعلي؛ "
+            "احتمال مشكلة ظهور/توفر/ربط لدى الشريك وليس تأكيد نفاد فعلي. "
             + (
-                f"بينما باع الصنف {other_partner_item_qty} وحدة لدى شريك آخر خلال نفس النافذة. "
+                f"بيع منه {other_partner_item_qty} في التطبيقات الأخرى خلال الفترة نفسها. "
                 if other_partner_item_qty >= SILENT_OOS_MIN_OTHER_PARTNER_QTY
-                else f"رغم استمرار استقبال {partner_daypart_orders} طلبات نشطة عبر القناة. "
+                else f"وصلت من التطبيق نفسه طلبات أخرى عددها {partner_daypart_orders}. "
             )
             + "لا يُعدّل النظام توفر الصنف تلقائيًا."
         ),
-        expected_impact_ar="مراجعة حالة الظهور والربط قد تمنع خسارة مبيعات صنف رئيسي لدى الشريك.",
+        expected_impact_ar=f"افتح تطبيق {partner_name} وتأكد أن الصنف ظاهر ومتاح للزبائن.",
         target_route="/catalog/mappings",
         target_entity_type="MENU_ITEM",
         target_entity_id=menu_item_id,

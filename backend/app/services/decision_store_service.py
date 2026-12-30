@@ -58,6 +58,10 @@ class DecisionValidationError(DecisionStoreError):
     """Raised on invalid status, missing dismiss reason, or out-of-bounds cooldown (`422`)."""
 
 
+SETTLED_STATUSES: frozenset[str] = frozenset({"REVIEWED", "ACCEPTED", "RESOLVED", "FALSE_ALARM"})
+SETTLED_QUIET_PERIOD = timedelta(hours=24)
+
+
 class DecisionNotFoundError(DecisionStoreError):
     """Raised when decision item does not exist within tenant scope (`404`)."""
 
@@ -82,6 +86,7 @@ def evaluate_reopen_eligibility(
     cooldown_until: Optional[datetime],
     snoozed_until: Optional[datetime],
     now: datetime,
+    last_acted_at: Optional[datetime] = None,
 ) -> Literal["UPDATE", "REOPEN_EVIDENCE_CHANGED", "REOPEN_AFTER_COOLDOWN", "SUPPRESS_COOLDOWN", "SUPPRESS_SNOOZED"]:
     """
     Pure cooldown & evidence-hash gating rule (`IE-FDB-001/002`).
@@ -104,6 +109,15 @@ def evaluate_reopen_eligibility(
         if evidence_changed:
             return "REOPEN_EVIDENCE_CHANGED"
         return "REOPEN_AFTER_COOLDOWN"
+
+    if current_status in SETTLED_STATUSES and last_acted_at is not None:
+        # A settled problem that shows up again is a new one. The first day is left alone, since the
+        # numbers behind a signal keep moving while its fix takes effect.
+        settled_for = now_utc - _ensure_utc(last_acted_at)
+        if evidence_changed and settled_for >= SETTLED_QUIET_PERIOD:
+            return "REOPEN_EVIDENCE_CHANGED"
+        if settled_for >= timedelta(days=DEFAULT_COOLDOWN_DAYS):
+            return "REOPEN_AFTER_COOLDOWN"
 
     return "UPDATE"
 
@@ -187,6 +201,7 @@ class DecisionStoreService:
             cooldown_until=existing.cooldown_until,
             snoozed_until=existing.snoozed_until,
             now=now_utc,
+            last_acted_at=existing.last_acted_at,
         )
 
         if gate == "SUPPRESS_COOLDOWN":

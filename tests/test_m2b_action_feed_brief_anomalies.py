@@ -77,7 +77,9 @@ from backend.app.services.action_feed_service import (
     ActionFeedAccessDeniedError,
     ActionFeedService,
     INSUFFICIENT_DATA_AR,
+    build_decision_evidence,
     build_owner_daily_brief,
+    is_outdated_signal,
 )
 from backend.app.services.anomaly_detection_service import (
     detect_acceptance_latency_spike,
@@ -87,6 +89,7 @@ from backend.app.services.anomaly_detection_service import (
     detect_silent_out_of_stock_signal,
     evaluate_statistical_anomaly,
 )
+from backend.app.services.decision_store_service import evaluate_reopen_eligibility
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -301,7 +304,7 @@ def test_silent_out_of_stock_phrasing_and_zero_mutation_guarantee() -> None:
     )
     assert sig is not None
     assert sig.decision_type == "SILENT_OUT_OF_STOCK"
-    assert "احتمال مشكلة ظهور/توفر/ربط" in sig.title_ar
+    assert sig.title_ar == "قد لا يظهر برجر دجاج في لقمة"
     assert "احتمال مشكلة ظهور/توفر/ربط لدى الشريك" in sig.reason_ar
     assert "ليس تأكيد نفاد فعلي" in sig.reason_ar
     assert "لا يُعدّل النظام توفر الصنف تلقائيًا" in sig.reason_ar
@@ -953,3 +956,90 @@ def test_owner_daily_brief_carries_the_facts_as_values() -> None:
     assert brief.peak.dishes == ["زربيان", "فتة", "سلتة"]
     # The jump in demand is already told by `yesterday`.
     assert brief.alert_ar == "هامش ضعيف"
+
+
+NOW = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+
+
+def _row(**values) -> SimpleNamespace:
+    base = {
+        "id": uuid.uuid4(),
+        "status": "PENDING",
+        "decision_type": "OPERATIONAL_DISRUPTION",
+        "source_type": "ANOMALY_DETECTOR",
+        "payload_json": {},
+        "updated_at": NOW - timedelta(hours=2),
+    }
+    return SimpleNamespace(**{**base, **values})
+
+
+def test_signal_whose_cause_is_gone_leaves_the_list() -> None:
+    def outdated(row: SimpleNamespace, *, seen: bool = False, checked: frozenset[str] = frozenset()) -> bool:
+        return is_outdated_signal(row, seen_ids={row.id} if seen else set(), checked_sources=checked, now=NOW)  # type: ignore[arg-type]
+
+    sent = _row(source_type="OUTBOX_MONITOR")
+    assert outdated(sent, checked=frozenset({"OUTBOX_MONITOR"}))
+    assert not outdated(sent, checked=frozenset({"OUTBOX_MONITOR"}), seen=True)
+    # The margin check failed to load, so its alert stays.
+    assert not outdated(_row(source_type="UNIT_ECONOMICS"))
+    # "Yesterday" is only true for one day.
+    assert outdated(_row(decision_type="DEMAND_ANOMALY"))
+    assert outdated(_row(updated_at=NOW - timedelta(hours=25)))
+    assert not outdated(_row())
+    # What the owner already decided stays in the history.
+    assert not outdated(_row(status="ACCEPTED", updated_at=NOW - timedelta(days=9)))
+
+
+def test_settled_problem_that_returns_is_shown_again() -> None:
+    def gate(evidence: str, hours: int) -> str:
+        return evaluate_reopen_eligibility(
+            current_status="ACCEPTED",
+            existing_evidence_hash="abc",
+            new_evidence_hash=evidence,
+            cooldown_until=None,
+            snoozed_until=None,
+            now=NOW,
+            last_acted_at=NOW - timedelta(hours=hours),
+        )
+
+    assert gate("xyz", 3) == "UPDATE"
+    assert gate("xyz", 30) == "REOPEN_EVIDENCE_CHANGED"
+    assert gate("abc", 30) == "UPDATE"
+    assert gate("abc", 24 * 14) == "REOPEN_AFTER_COOLDOWN"
+
+
+def test_decision_carries_its_numbers() -> None:
+    stopped = build_decision_evidence(
+        _row(  # type: ignore[arg-type]
+            payload_json={"indicator": "PARTNER_FLOW_STALL", "baseline_avg_orders": 10.9, "other_branch_orders": 13}
+        ),
+        partner=("لقمة", "mock_partner_b"),
+    )
+    assert stopped is not None
+    assert (stopped.kind, stopped.current, stopped.usual, stopped.others) == ("PARTNER_STOPPED", 0, 10.9, 13)
+    assert (stopped.partner_name, stopped.partner_code) == ("لقمة", "mock_partner_b")
+
+    peak = build_decision_evidence(
+        _row(  # type: ignore[arg-type]
+            decision_type="PEAK_READINESS",
+            payload_json={
+                "expected_daily_orders": 9.2,
+                "start_hour": 19,
+                "end_hour": 23,
+                "top_items": [{"name_ar": "زنجر", "expected_daily_qty": 4.1}],
+            },
+        )
+    )
+    assert peak is not None
+    assert (peak.start_hour, peak.end_hour, peak.dishes[0].name, peak.dishes[0].quantity) == (19, 23, "زنجر", 4.1)
+
+    price = build_decision_evidence(
+        _row(  # type: ignore[arg-type]
+            decision_type="NEGATIVE_MARGIN",
+            payload_json={"current_price_yer": "1500.000", "suggested_price_yer": None},
+        ),
+        dish_name="زنجر",
+    )
+    assert price is not None and (price.current, price.total) == (1500.0, None)
+    # A row stored before the numbers were kept.
+    assert build_decision_evidence(_row(decision_type="DEMAND_ANOMALY")) is None  # type: ignore[arg-type]

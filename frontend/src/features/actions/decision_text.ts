@@ -1,0 +1,135 @@
+import type { ActOnDecisionRequest, ActionFeedItemDTO } from "@/api/api_types";
+
+type ActionStatus = ActOnDecisionRequest["to_status"];
+
+interface DecisionWording {
+  /** The part of the work this belongs to. */
+  readonly area: string;
+  readonly go: string;
+  readonly done: string;
+  /** Whether the main step is opening another page or just knowing about it. */
+  readonly lead: "go" | "done";
+}
+
+const BY_KIND: Partial<Record<NonNullable<ActionFeedItemDTO["evidence"]>["kind"], DecisionWording>> = {
+  ORDERS: { area: "الطلبات", go: "شاهد التوقعات", done: "اطّلعت", lead: "done" },
+  PARTNER_STOPPED: { area: "تطبيقات التوصيل", go: "افتح إعدادات التطبيقات", done: "تأكدت منه", lead: "done" },
+  CANCELLATIONS: { area: "الطلبات", go: "راجع الطلبات الملغاة", done: "عالجته", lead: "go" },
+  ACCEPTANCE: { area: "الكاشير", go: "افتح شاشة الكاشير", done: "عالجته", lead: "go" },
+  UNSENT: { area: "تطبيقات التوصيل", go: "شاهد أسباب الفشل", done: "عالجته", lead: "go" },
+  DISH_STOPPED: { area: "الأصناف", go: "راجع ربط الصنف", done: "تأكدت منه", lead: "done" },
+  PRICE: { area: "الأسعار", go: "عدّل السعر", done: "عالجته", lead: "go" },
+  UNLINKED: { area: "الأصناف", go: "اربط الأصناف", done: "عالجته", lead: "go" },
+  PEAK: { area: "التجهيز", go: "شاهد التوقعات", done: "جهّزت لها", lead: "done" },
+  DISCOUNT: { area: "العروض", go: "جهّز العرض", done: "تم", lead: "go" },
+};
+
+const BY_TYPE: Readonly<Record<string, DecisionWording>> = {
+  DEMAND_ANOMALY: BY_KIND.ORDERS!,
+  OPERATIONAL_DISRUPTION: { area: "التشغيل", go: "افتح الصفحة", done: "عالجته", lead: "go" },
+  SILENT_OUT_OF_STOCK: BY_KIND.DISH_STOPPED!,
+  NEGATIVE_MARGIN: BY_KIND.PRICE!,
+  WEAK_MARGIN: BY_KIND.PRICE!,
+  MAPPING_GAP: BY_KIND.UNLINKED!,
+  PEAK_READINESS: BY_KIND.PEAK!,
+  PROMO_RECOMMENDATION: BY_KIND.DISCOUNT!,
+};
+
+export function decision_wording(item: ActionFeedItemDTO): DecisionWording {
+  return (
+    (item.evidence && BY_KIND[item.evidence.kind]) ??
+    BY_TYPE[item.decision_type] ?? { area: "التشغيل", go: "افتح الصفحة", done: "تم", lead: "go" }
+  );
+}
+
+const PROMO_REASONS: ReadonlyArray<readonly [string, string]> = [
+  ["R1_", "قلّ الطلب عليه في آخر شهرين، وخصم مؤقت قد يعيد زبائنه. الربح محسوب، ولا يُنشر العرض قبل موافقتك."],
+  ["R2_", "يطلبه الزبائن كثيرًا مع صنف آخر، فباقة تجمعهما قد ترفع قيمة الطلب. لا يُنشر العرض قبل موافقتك."],
+  ["R4_", "يزيد الطلب عليه في أيام معينة، وعرض في تلك الأيام قد يرفعه أكثر. لا يُنشر العرض قبل موافقتك."],
+];
+
+/** What happened, then what to do about it. */
+export function decision_sentences(item: ActionFeedItemDTO): { readonly what: string; readonly next: string | null } {
+  if (item.decision_type === "PROMO_RECOMMENDATION") {
+    const reason = PROMO_REASONS.find(([rule]) => item.rule_code?.startsWith(rule))?.[1];
+    return { what: reason ?? item.reason_ar, next: null };
+  }
+  if (item.evidence?.kind === "PEAK") return { what: item.expected_impact_ar, next: null };
+  // The figure already says the numbers of these two.
+  if (item.evidence?.kind === "ORDERS" || item.evidence?.kind === "UNSENT") {
+    return { what: item.expected_impact_ar, next: null };
+  }
+  return { what: item.summary_ar, next: item.expected_impact_ar };
+}
+
+export const OUTCOME_AR: Readonly<Record<ActionStatus, string>> = {
+  PENDING: "عاد إلى القائمة",
+  REVIEWED: "تم",
+  ACCEPTED: "تم",
+  RESOLVED: "انتهت المشكلة",
+  SNOOZED: "مؤجل",
+  DISMISSED: "لا يناسبني",
+  FALSE_ALARM: "التنبيه غير صحيح",
+};
+
+export interface DeclineChoice {
+  readonly label: string;
+  readonly request: ActOnDecisionRequest;
+}
+
+export function decline_choices(item: ActionFeedItemDTO): DeclineChoice[] {
+  const reason = (label: string, dismiss_reason: NonNullable<ActOnDecisionRequest["dismiss_reason"]>): DeclineChoice => ({
+    label,
+    request: { to_status: "DISMISSED", dismiss_reason, cooldown_days: 14 },
+  });
+  const promo = item.decision_type === "PROMO_RECOMMENDATION";
+  return [
+    reason("خططت له من قبل", "ALREADY_PLANNED"),
+    reason("لا يناسب مطعمي", "NOT_SUITABLE"),
+    ...(promo ? [reason("ربحه قليل", "WEAK_MARGIN"), reason("التطبيق لا يدعمه", "PARTNER_UNSUPPORTED")] : []),
+    ...(item.allowed_actions.includes("FALSE_ALARM")
+      ? [{ label: "التنبيه غير صحيح", request: { to_status: "FALSE_ALARM" } as ActOnDecisionRequest }]
+      : []),
+  ];
+}
+
+const HOUR_MS = 3_600_000;
+const ADEN_OFFSET_MS = 3 * HOUR_MS;
+
+export interface ReminderChoice {
+  readonly label: string;
+  /** With the Sanaa offset, as the API requires. */
+  readonly until: string;
+}
+
+function sanaa_iso(ms: number): string {
+  return `${new Date(ms + ADEN_OFFSET_MS).toISOString().slice(0, 19)}+03:00`;
+}
+
+/** Times a manager would say out loud, all in the future. */
+export function reminder_choices(now: number): ReminderChoice[] {
+  const midnight = Math.floor((now + ADEN_OFFSET_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS - ADEN_OFFSET_MS;
+  const at = (day: number, hour: number) => midnight + (day * 24 + hour) * HOUR_MS;
+  const choices = [
+    { label: "بعد ساعتين", ms: now + 2 * HOUR_MS },
+    { label: "الساعة 6 مساءً", ms: at(0, 18) },
+    { label: "غدًا 9 صباحًا", ms: at(1, 9) },
+    { label: "بعد أسبوع", ms: at(7, 9) },
+  ];
+  // "At 6" says nothing new when it is about two hours away or already past.
+  return choices
+    .filter((choice) => choice.label !== "الساعة 6 مساءً" || choice.ms - now > 3 * HOUR_MS)
+    .map(({ label, ms }) => ({ label, until: sanaa_iso(ms) }));
+}
+
+/** Whether a moment falls on today's date in Sanaa. */
+export function is_today_in_sanaa(iso: string | null | undefined, now: number): boolean {
+  if (!iso) return false;
+  const day = (ms: number) => Math.floor((ms + ADEN_OFFSET_MS) / (24 * HOUR_MS));
+  return day(Date.parse(iso)) === day(now);
+}
+
+/** Hour of the day in Sanaa with its minutes as a fraction. */
+export function sanaa_hour(now: number): number {
+  return ((now + ADEN_OFFSET_MS) / HOUR_MS) % 24;
+}

@@ -62,6 +62,7 @@
           },
           "to_status": {
             "enum": [
+              "PENDING",
               "REVIEWED",
               "ACCEPTED",
               "DISMISSED",
@@ -160,6 +161,7 @@
           "allowed_actions": {
             "items": {
               "enum": [
+                "PENDING",
                 "REVIEWED",
                 "ACCEPTED",
                 "DISMISSED",
@@ -261,6 +263,16 @@
               }
             ],
             "title": "Engine Type"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionEvidenceDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expected_impact_ar": {
             "title": "Expected Impact Ar",
@@ -2523,6 +2535,164 @@
           "created_at"
         ],
         "title": "DecisionAuditEventDTO",
+        "type": "object"
+      },
+      "DecisionDishDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DecisionDishDTO",
+        "type": "object"
+      },
+      "DecisionEvidenceDTO": {
+        "additionalProperties": false,
+        "description": "The numbers behind a decision, so the page can draw them instead of quoting a sentence.\n`current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionDishDTO"
+            },
+            "title": "Dishes",
+            "type": "array"
+          },
+          "end_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Hour"
+          },
+          "kind": {
+            "enum": [
+              "ORDERS",
+              "PARTNER_STOPPED",
+              "CANCELLATIONS",
+              "ACCEPTANCE",
+              "UNSENT",
+              "DISH_STOPPED",
+              "PRICE",
+              "UNLINKED",
+              "PEAK",
+              "DISCOUNT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "oldest_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Minutes"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Others"
+          },
+          "partner_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Code"
+          },
+          "partner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name"
+          },
+          "start_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Hour"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DecisionEvidenceDTO",
         "type": "object"
       },
       "DemandEffectDTO": {

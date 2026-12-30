@@ -3711,8 +3711,8 @@ export class MockApiClient implements OrduraApiClient {
     const nowIso = new Date().toISOString();
     const allowed: ActionFeedItemDTO["allowed_actions"] =
       role === "RESTAURANT_ADMIN"
-        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
-        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+        ? ["PENDING", "REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["PENDING", "REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
     const baseItems: Array<
       Omit<ActionFeedItemDTO, "branch_id" | "allowed_actions" | "created_at" | "updated_at" | "requires_human_approval"> & {
         requires_human_approval?: boolean;
@@ -3721,13 +3721,14 @@ export class MockApiClient implements OrduraApiClient {
       {
         id: `d1000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "NEGATIVE_MARGIN",
+        evidence: { kind: "PRICE", current: 4200, total: 5100, partner_name: "وصّلي", partner_code: "mock_partner_a", dishes: [{ name: "زربيان لحم" }] },
         source_type: "UNIT_ECONOMICS",
         status: "PENDING",
         priority_score: "88.00",
-        title_ar: "هامش سالب يحتاج مراجعة سعر الشريك",
-        summary_ar: "صنف يظهر بهامش سالب تقديري بعد احتساب عمولة الشريك دون رسوم التوصيل.",
+        title_ar: "زربيان لحم يُباع بخسارة في وصّلي",
+        summary_ar: "السعر الحالي لا يغطي تكلفة الصنف وعمولة التطبيق.",
         reason_ar: "سعر الشريك الحالي لا يغطي التكلفة المقدرة وعمولة القناة.",
-        expected_impact_ar: "مراجعة السعر المخصص يدويًا قد تحمي مساهمة الصنف الصافية دون تعديل تلقائي.",
+        expected_impact_ar: "راجع السعر في هذا التطبيق، ولن يتغير إلا إذا غيّرته أنت.",
         target_route: "/catalog/pricing",
         target_entity_type: "MENU_ITEM",
         target_entity_id: null,
@@ -3744,13 +3745,14 @@ export class MockApiClient implements OrduraApiClient {
       {
         id: `d2000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "SILENT_OUT_OF_STOCK",
+        evidence: { kind: "DISH_STOPPED", current: 0, usual: 4, others: 5, partner_name: "وصّلي", partner_code: "mock_partner_a", dishes: [{ name: "فتة بر" }] },
         source_type: "CATALOG_MONITOR",
         status: "PENDING",
         priority_score: "81.00",
-        title_ar: "احتمال مشكلة ظهور/توفر/ربط لصنف أكثر مبيعًا لدى وصّلي",
-        summary_ar: "الصنف متاح ومربوط لكنه سجل 0 مبيعات في النافذة الحالية مقارنة بمتوسطه المرجعي.",
+        title_ar: "قد لا يظهر فتة بر في وصّلي",
+        summary_ar: "لم يُطلب فتة بر من وصّلي خلال فترة الغداء، والمعتاد نحو 4.",
         reason_ar: "احتمال مشكلة ظهور/توفر/ربط لدى الشريك وليس تأكيد نفاد فعلي. لا يُعدّل النظام توفر الصنف تلقائيًا.",
-        expected_impact_ar: "مراجعة حالة الظهور والربط قد تمنع خسارة مبيعات صنف رئيسي لدى الشريك.",
+        expected_impact_ar: "افتح تطبيق وصّلي وتأكد أن الصنف ظاهر ومتاح للزبائن.",
         target_route: "/catalog/mappings",
         target_entity_type: "MENU_ITEM",
         target_entity_id: null,
@@ -3767,13 +3769,14 @@ export class MockApiClient implements OrduraApiClient {
       {
         id: `d3000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "OPERATIONAL_DISRUPTION",
+        evidence: { kind: "UNSENT", current: 4, oldest_minutes: 60, dishes: [] },
         source_type: "OUTBOX_MONITOR",
         status: "PENDING",
         priority_score: "76.00",
-        title_ar: "تراكم تحديثات مزامنة بانتظار المراجعة",
-        summary_ar: "يوجد 1 حدث فاشل و3 أحداث متأخرة في طابور المزامنة. راجع التفاصيل التقنية من صفحة المزامنة.",
-        reason_ar: "لا تُعرض التفاصيل التقنية هنا حفاظًا على وضوح مركز القرار.",
-        expected_impact_ar: "استعادة المزامنة تمنع تباين الأسعار أو التوفر بين ORDURA وتطبيقات التوصيل.",
+        title_ar: "تعديلات لم تصل إلى تطبيقات التوصيل",
+        summary_ar: "تعديلات فشل إرسالها: 1، ومتأخرة: 3.",
+        reason_ar: "يظهر هذا التنبيه عند فشل أي تعديل أو تأخره أكثر من 15 دقيقة.",
+        expected_impact_ar: "أعد الإرسال حتى يرى الزبون السعر والتوفر الصحيحين.",
         target_route: "/catalog/sync",
         target_entity_type: "BRANCH",
         target_entity_id: branchId,
@@ -3790,13 +3793,14 @@ export class MockApiClient implements OrduraApiClient {
       {
         id: `d4000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "PEAK_READINESS",
+        evidence: { kind: "PEAK", current: 28, start_hour: 12, end_hour: 16, dishes: [{ name: "زربيان لحم", quantity: 9 }, { name: "فتة بر", quantity: 7 }] },
         source_type: "DAYPART_FORECAST",
         status: "PENDING",
         priority_score: "58.00",
-        title_ar: "استعداد لذروة «الغداء» (12:00–16:00)",
-        summary_ar: "الطلب المتوقع يوميًا خلال الفترة 28 طلبًا.",
-        reason_ar: "استنادًا إلى السجل التاريخي للمطعم بتوقيت اليمن.",
-        expected_impact_ar: "يساعد في التركيز على الأصناف الأعلى طلبًا خلال نافذة الذروة.",
+        title_ar: "استعد لزحمة الغداء",
+        summary_ar: "المتوقع نحو 28 طلبًا في هذه الفترة.",
+        reason_ar: "حسب طلبات آخر 180 يومًا.",
+        expected_impact_ar: "جهّز هذه الأصناف قبل بداية الفترة.",
         target_route: "/forecasting",
         target_entity_type: "BRANCH",
         target_entity_id: branchId,
@@ -3813,10 +3817,11 @@ export class MockApiClient implements OrduraApiClient {
       {
         id: `d5000000-0000-4000-8000-${branchId.slice(-12)}`,
         decision_type: "PROMO_RECOMMENDATION",
+        evidence: { kind: "DISCOUNT", current: 10, dishes: [{ name: "زربيان دجاج" }] },
         source_type: "RULES_FIRST_V1",
         status: "PENDING",
         priority_score: "73.50",
-        title_ar: "توصية عرض: صنف تراجع طلبه",
+        title_ar: "جرّب عرضًا على زربيان دجاج",
         summary_ar: "توصية عرض ترويجي بنسبة 10% — تتطلب موافقة قبل النشر.",
         reason_ar: "اجتاز الصنف حاجز الهامش التحفظي لدى وصّلي؛ لا يُنشر أي عرض تلقائيًا.",
         expected_impact_ar: "مراجعة العرض يدويًا وتجميد لقطة خط الأساس قبل الإطلاق.",
@@ -3882,8 +3887,8 @@ export class MockApiClient implements OrduraApiClient {
     this.seedMockDecisions(user.tenant_id, params.branch_id, user.role);
     const allowedActions: ActionFeedItemDTO["allowed_actions"] =
       user.role === "RESTAURANT_ADMIN"
-        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
-        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+        ? ["PENDING", "REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["PENDING", "REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
     const nowIso = new Date().toISOString();
     const nowMs = Date.now();
     const allItems: ActionFeedItemDTO[] = [...this.mockDecisionItems.values()]
@@ -3994,8 +3999,8 @@ export class MockApiClient implements OrduraApiClient {
     }
     const allowedActions: ActionFeedItemDTO["allowed_actions"] =
       user.role === "RESTAURANT_ADMIN"
-        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
-        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+        ? ["PENDING", "REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["PENDING", "REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
     if (!allowedActions.includes(payload.to_status)) {
       throw new ApiError({
         status: 403,

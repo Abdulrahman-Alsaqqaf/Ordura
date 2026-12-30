@@ -41,6 +41,13 @@ from backend.app.models.ingestion_models import (
     SourceStatusMappingEntry,
     SourceStatusMappingVersion,
 )
+from backend.app.models.intelligence_models import (
+    CategoryMarginDefault,
+    DecisionAuditEvent,
+    DecisionItem,
+    ItemUnitEconomics,
+    PartnerCommissionTerm,
+)
 from backend.app.models.menu_models import (
     MenuItem,
     PartnerMenuItemMapping,
@@ -137,4 +144,10 @@ __all__ = [
     "PartnerSyncState",
     "PartnerCircuitBreaker",
     "PartnerSyncReconciliationRun",
+    # Unit Economics & Decision Lifecycle Store (5 active — ORD-IE-REQ-001 v0.3 / Migration 016, Slice M2a)
+    "PartnerCommissionTerm",
+    "CategoryMarginDefault",
+    "ItemUnitEconomics",
+    "DecisionItem",
+    "DecisionAuditEvent",
 ]

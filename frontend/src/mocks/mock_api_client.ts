@@ -14,8 +14,12 @@ import type {
   CatalogMappingHealthResponse,
   CatalogMappingsListQuery,
   CatalogStoresListQuery,
+  CategoryMarginDefaultDTO,
+  CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
   HealthResponse,
+  ItemPartnerContributionDTO,
+  ItemUnitEconomicsDTO,
   LoginRequest,
   LogoutResponse,
   MenuItemCreateRequest,
@@ -29,11 +33,17 @@ import type {
   PaginatedOrdersResponse,
   PaginatedPartnerMappingsResponse,
   PartnerCommercialScorecardResponse,
+  PartnerCommissionTermDTO,
   PartnerMappingCreateRequest,
   PartnerMappingDTO,
   PartnerMappingUpdateRequest,
+  PriceOverrideSuggestionDTO,
   TokenResponse,
   TrustedStoreDTO,
+  UnitEconomicsOverviewResponse,
+  UnitEconomicsPartnerSummaryDTO,
+  UpsertCategoryMarginDefaultRequest,
+  UpsertItemUnitEconomicsRequest,
 } from "@/api/api_types";
 import type {
   EffectivePermissionsResponse,
@@ -3081,5 +3091,352 @@ export class MockApiClient implements OrduraApiClient {
         channels,
       },
     });
+  }
+
+  /* M2a Unit Economics in-memory mock store (isolated demo mode only) */
+  private mockItemEconomics = new Map<string, { id: string; menu_item_id: string; estimated_cost_yer: string | null; margin_override_pct: string | null; notes: string | null; updated_at: string }>();
+  private mockCategoryMargins = new Map<string, { id: string; category_id: string; default_margin_pct: string; notes: string | null; updated_at: string }>();
+  private mockCommissionTerms: Array<PartnerCommissionTermDTO & { tenantId: string }> = [];
+
+  private toMicro(v: string): bigint {
+    const clean = v.trim();
+    const neg = clean.startsWith("-");
+    const abs = neg ? clean.slice(1) : clean;
+    const [w = "0", f = ""] = abs.split(".");
+    const out = BigInt(w) * 1000n + BigInt(f.padEnd(3, "0").slice(0, 3));
+    return neg ? -out : out;
+  }
+
+  private fromMicro(v: bigint): string {
+    const neg = v < 0n;
+    const abs = neg ? -v : v;
+    return `${neg ? "-" : ""}${abs / 1000n}.${(abs % 1000n).toString().padStart(3, "0")}`;
+  }
+
+  private rateToBp(v: string): bigint {
+    const [w = "0", f = ""] = v.trim().split(".");
+    return BigInt(w) * 10000n + BigInt(f.padEnd(4, "0").slice(0, 4));
+  }
+
+  private pctToBp(v: string): bigint {
+    const [w = "0", f = ""] = v.trim().split(".");
+    return BigInt(w) * 100n + BigInt(f.padEnd(2, "0").slice(0, 2));
+  }
+
+  private formatBpAsPct(bp: bigint): string {
+    const neg = bp < 0n;
+    const abs = neg ? -bp : bp;
+    return `${neg ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+  }
+
+  async get_unit_economics_overview(
+    params?: { readonly branch_id?: string; readonly as_of?: string },
+    options?: RequestControlOptions,
+  ): Promise<UnitEconomicsOverviewResponse> {
+    assert_not_aborted(options?.signal);
+    const user = this.require_restaurant_user("/api/v1/unit-economics/overview");
+    if (user.role === "CASHIER") {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint: "/api/v1/unit-economics/overview",
+        detail: "Unit economics are restricted to RESTAURANT_ADMIN and BRANCH_SUPERVISOR.",
+      });
+    }
+    const asOfIso = params?.as_of ?? new Date().toISOString();
+    const asOfMs = Date.parse(asOfIso);
+    const integrations = this.dataset.integrations
+      .filter((e) => e.tenantId === user.tenant_id && e.integration.is_active)
+      .map((e) => e.integration);
+    const pricingRows = (this.dataset.pricing ?? [])
+      .filter((r) => r.tenantId === user.tenant_id)
+      .map((r) => r.item);
+    const tenantTerms = this.mockCommissionTerms.filter((t) => t.tenantId === user.tenant_id);
+
+    const partnerComm = new Map<string, { rate: string | null; rateBp: bigint | null; src: "COMMISSION_TERMS" | "UNAVAILABLE"; basis: PartnerCommissionTermDTO["calculation_basis"] | null }>();
+    const partners: UnitEconomicsPartnerSummaryDTO[] = integrations.map((integ) => {
+      const matching = tenantTerms
+        .filter((t) => t.integration_id === integ.integration_id && Date.parse(t.effective_from) <= asOfMs && (!t.effective_to || Date.parse(t.effective_to) > asOfMs))
+        .sort((a, b) => Date.parse(b.effective_from) - Date.parse(a.effective_from));
+      if (matching.length > 0) {
+        const chosen = matching[0]!;
+        const bp = this.rateToBp(chosen.commission_rate);
+        partnerComm.set(integ.integration_id, { rate: chosen.commission_rate, rateBp: bp, src: "COMMISSION_TERMS", basis: chosen.calculation_basis });
+        return {
+          integration_id: integ.integration_id,
+          source_code: integ.source_code,
+          source_name: integ.source_name,
+          effective_commission_rate: chosen.commission_rate,
+          effective_commission_rate_pct: this.formatBpAsPct(bp),
+          commission_source: "COMMISSION_TERMS",
+          calculation_basis: chosen.calculation_basis,
+        };
+      }
+      partnerComm.set(integ.integration_id, { rate: null, rateBp: null, src: "UNAVAILABLE", basis: null });
+      return {
+        integration_id: integ.integration_id,
+        source_code: integ.source_code,
+        source_name: integ.source_name,
+        effective_commission_rate: null,
+        effective_commission_rate_pct: null,
+        commission_source: "UNAVAILABLE",
+        calculation_basis: null,
+      };
+    });
+
+    const contributions: ItemPartnerContributionDTO[] = [];
+    const alerts: PriceOverrideSuggestionDTO[] = [];
+    let est = 0;
+    let unavail = 0;
+    let neg = 0;
+    let weak = 0;
+    let healthy = 0;
+
+    for (const item of pricingRows) {
+      if (!item.is_active) continue;
+      const ie = this.mockItemEconomics.get(`${user.tenant_id}:${item.id}`);
+      const cm = item.category_id ? this.mockCategoryMargins.get(`${user.tenant_id}:${item.category_id}`) : undefined;
+      for (const integ of integrations) {
+        const pp = item.partner_prices.find((p) => p.integration_id === integ.integration_id);
+        const effPriceStr = pp?.override_price ?? item.base_price;
+        const priceMicro = this.toMicro(effPriceStr);
+        const priceSource = pp?.override_price ? "PARTNER_OVERRIDE" : "BASE_PRICE";
+
+        let costMicro: bigint | null = null;
+        let costSource: ItemPartnerContributionDTO["cost_source"] = "UNAVAILABLE";
+        if (ie?.estimated_cost_yer != null) {
+          costMicro = this.toMicro(ie.estimated_cost_yer);
+          costSource = "ITEM_COST";
+        } else if (ie?.margin_override_pct != null) {
+          const mBp = this.pctToBp(ie.margin_override_pct);
+          costMicro = (priceMicro * (10000n - mBp) + 5000n) / 10000n;
+          costSource = "ITEM_MARGIN_OVERRIDE";
+        } else if (cm) {
+          const mBp = this.pctToBp(cm.default_margin_pct);
+          costMicro = (priceMicro * (10000n - mBp) + 5000n) / 10000n;
+          costSource = "CATEGORY_DEFAULT_MARGIN";
+        }
+
+        const pc = partnerComm.get(integ.integration_id)!;
+        const missing: string[] = [];
+        if (costMicro === null) missing.push("COST_OR_MARGIN");
+        if (pc.rateBp === null) missing.push("PARTNER_COMMISSION");
+        if (priceMicro <= 0n) missing.push("POSITIVE_ITEM_PRICE");
+
+        if (missing.length > 0 || costMicro === null || pc.rateBp === null || !pc.basis) {
+          unavail += 1;
+          contributions.push({
+            menu_item_id: item.id,
+            internal_sku: item.internal_sku,
+            canonical_name_ar: item.canonical_name_ar,
+            category_id: item.category_id ?? null,
+            category_name_ar: item.category ?? null,
+            integration_id: integ.integration_id,
+            source_code: integ.source_code,
+            source_name: integ.source_name,
+            currency: item.currency,
+            eligible_item_price_yer: this.fromMicro(priceMicro),
+            price_source: priceSource,
+            merchant_discount_share_yer: "0.000",
+            estimated_cost_yer: costMicro !== null ? this.fromMicro(costMicro) : null,
+            cost_source: costSource,
+            commission_rate: pc.rate,
+            commission_rate_pct: pc.rateBp !== null ? this.formatBpAsPct(pc.rateBp) : null,
+            commission_source: pc.src,
+            calculation_basis: pc.basis,
+            allocated_partner_commission_yer: null,
+            estimated_contribution_yer: null,
+            net_margin_pct: null,
+            estimation_status: "UNAVAILABLE",
+            missing_inputs: missing,
+            alert_level: "UNAVAILABLE",
+            formula_summary: "غير متاح لعدم اكتمال المدخلات (التكلفة/الهامش أو عمولة الشريك).",
+            price_override_suggestion: null,
+          });
+          continue;
+        }
+
+        est += 1;
+        const commMicro = (priceMicro * pc.rateBp + 5000n) / 10000n;
+        const contribMicro = priceMicro - commMicro - costMicro;
+        const marginBp = (contribMicro * 10000n) / priceMicro;
+        let alertLevel: ItemPartnerContributionDTO["alert_level"] = "HEALTHY";
+        let suggestion: PriceOverrideSuggestionDTO | null = null;
+        if (contribMicro <= 0n) {
+          alertLevel = "NEGATIVE_MARGIN";
+          neg += 1;
+        } else if (marginBp < 1000n) {
+          alertLevel = "WEAK_MARGIN";
+          weak += 1;
+        } else {
+          healthy += 1;
+        }
+        if (alertLevel === "NEGATIVE_MARGIN" || alertLevel === "WEAK_MARGIN") {
+          const denomBp = 10000n - pc.rateBp - 1500n;
+          const sugMicro = costSource === "ITEM_COST" && denomBp > 0n
+            ? (costMicro * 10000n + denomBp / 2n) / denomBp
+            : null;
+          suggestion = {
+            menu_item_id: item.id,
+            integration_id: integ.integration_id,
+            alert_level: alertLevel,
+            current_price_yer: this.fromMicro(priceMicro),
+            suggested_price_yer: sugMicro !== null ? this.fromMicro(sugMicro > priceMicro ? sugMicro : priceMicro) : null,
+            target_margin_pct: "15.00",
+            reason_ar: `هامش الصنف «${item.canonical_name_ar}» لدى ${integ.source_name} ${alertLevel === "NEGATIVE_MARGIN" ? "سالب" : "ضعيف"}. يُقترح مراجعة Price Override يدويًا.`,
+            target_route: "/catalog/pricing",
+          };
+          alerts.push(suggestion);
+        }
+        contributions.push({
+          menu_item_id: item.id,
+          internal_sku: item.internal_sku,
+          canonical_name_ar: item.canonical_name_ar,
+          category_id: item.category_id ?? null,
+          category_name_ar: item.category ?? null,
+          integration_id: integ.integration_id,
+          source_code: integ.source_code,
+          source_name: integ.source_name,
+          currency: item.currency,
+          eligible_item_price_yer: this.fromMicro(priceMicro),
+          price_source: priceSource,
+          merchant_discount_share_yer: "0.000",
+          estimated_cost_yer: this.fromMicro(costMicro),
+          cost_source: costSource,
+          commission_rate: pc.rate,
+          commission_rate_pct: this.formatBpAsPct(pc.rateBp),
+          commission_source: pc.src,
+          calculation_basis: pc.basis,
+          allocated_partner_commission_yer: this.fromMicro(commMicro),
+          estimated_contribution_yer: this.fromMicro(contribMicro),
+          net_margin_pct: this.formatBpAsPct(marginBp),
+          estimation_status: "ESTIMATED",
+          missing_inputs: [],
+          alert_level: alertLevel,
+          formula_summary: `${this.fromMicro(priceMicro)} - 0.000 - ${this.fromMicro(commMicro)} - ${this.fromMicro(costMicro)} = ${this.fromMicro(contribMicro)} ${item.currency} (excl. delivery_fee)`,
+          price_override_suggestion: suggestion,
+        });
+      }
+    }
+
+    return clone_value({
+      branch_id: params?.branch_id ?? null,
+      as_of: asOfIso,
+      weak_margin_threshold_pct: "10.00",
+      target_margin_pct: "15.00",
+      disclaimer_ar: "تقديرية لمساعدة القرار وليست ربحًا محاسبيًا نهائيًا. تُستبعد رسوم التوصيل دائمًا من مبيعات المطعم، ولا يُفترض تحمل أي خصم ترويجي غير مسجل.",
+      summary: {
+        total_pairs: contributions.length,
+        estimated_pairs: est,
+        unavailable_pairs: unavail,
+        negative_margin_count: neg,
+        weak_margin_count: weak,
+        healthy_count: healthy,
+      },
+      partners,
+      commission_terms: tenantTerms.map(({ tenantId: _t, ...rest }) => rest),
+      category_margin_defaults: [...this.mockCategoryMargins.entries()]
+        .filter(([k]) => k.startsWith(`${user.tenant_id}:`))
+        .map(([, v]) => ({ ...v, category_name_ar: "" })),
+      item_unit_economics: [...this.mockItemEconomics.entries()]
+        .filter(([k]) => k.startsWith(`${user.tenant_id}:`))
+        .map(([, v]) => {
+          const item = pricingRows.find((r) => r.id === v.menu_item_id);
+          return {
+            ...v,
+            internal_sku: item?.internal_sku ?? "",
+            canonical_name_ar: item?.canonical_name_ar ?? "",
+            category_id: item?.category_id ?? null,
+            category_name_ar: item?.category ?? null,
+          };
+        }),
+      contributions,
+      alerts,
+    });
+  }
+
+  async upsert_item_unit_economics(
+    menuItemId: string,
+    payload: UpsertItemUnitEconomicsRequest,
+  ): Promise<ItemUnitEconomicsDTO> {
+    const user = this.require_restaurant_user(`/api/v1/unit-economics/items/${menuItemId}`);
+    if (user.role !== "RESTAURANT_ADMIN") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: `/api/v1/unit-economics/items/${menuItemId}`, detail: "RESTAURANT_ADMIN required" });
+    }
+    const item = (this.dataset.pricing ?? []).find((r) => r.tenantId === user.tenant_id && r.item.id === menuItemId)?.item;
+    if (!item) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: `/api/v1/unit-economics/items/${menuItemId}`, detail: "Menu item not found" });
+    }
+    const now = new Date().toISOString();
+    const rec = {
+      id: `iue-${menuItemId}`,
+      menu_item_id: menuItemId,
+      estimated_cost_yer: payload.estimated_cost_yer != null ? this.fromMicro(this.toMicro(String(payload.estimated_cost_yer))) : null,
+      margin_override_pct: payload.margin_override_pct != null ? this.formatBpAsPct(this.pctToBp(String(payload.margin_override_pct))) : null,
+      notes: payload.notes ?? null,
+      updated_at: now,
+    };
+    this.mockItemEconomics.set(`${user.tenant_id}:${menuItemId}`, rec);
+    return { ...rec, internal_sku: item.internal_sku, canonical_name_ar: item.canonical_name_ar, category_id: item.category_id ?? null, category_name_ar: item.category ?? null };
+  }
+
+  async upsert_category_margin_default(
+    categoryId: string,
+    payload: UpsertCategoryMarginDefaultRequest,
+  ): Promise<CategoryMarginDefaultDTO> {
+    const user = this.require_restaurant_user(`/api/v1/unit-economics/categories/${categoryId}`);
+    if (user.role !== "RESTAURANT_ADMIN") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: `/api/v1/unit-economics/categories/${categoryId}`, detail: "RESTAURANT_ADMIN required" });
+    }
+    const now = new Date().toISOString();
+    const rec = {
+      id: `cmd-${categoryId}`,
+      category_id: categoryId,
+      default_margin_pct: this.formatBpAsPct(this.pctToBp(String(payload.default_margin_pct))),
+      notes: payload.notes ?? null,
+      updated_at: now,
+    };
+    this.mockCategoryMargins.set(`${user.tenant_id}:${categoryId}`, rec);
+    return { ...rec, category_name_ar: "" };
+  }
+
+  async create_commission_term(
+    payload: CreatePartnerCommissionTermRequest,
+  ): Promise<PartnerCommissionTermDTO> {
+    const user = this.require_restaurant_user("/api/v1/unit-economics/commission-terms");
+    if (user.role !== "RESTAURANT_ADMIN" || !user.tenant_id) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint: "/api/v1/unit-economics/commission-terms", detail: "RESTAURANT_ADMIN required" });
+    }
+    const integ = this.dataset.integrations.find((e) => e.tenantId === user.tenant_id && e.integration.integration_id === payload.integration_id)?.integration;
+    if (!integ) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint: "/api/v1/unit-economics/commission-terms", detail: "Integration not found" });
+    }
+    const now = new Date().toISOString();
+    const rateStr = String(payload.commission_rate);
+    const bp = this.rateToBp(rateStr);
+    const term: PartnerCommissionTermDTO & { tenantId: string } = {
+      tenantId: user.tenant_id,
+      id: `pct-${Date.now()}`,
+      integration_id: integ.integration_id,
+      source_code: integ.source_code,
+      source_name: integ.source_name,
+      commission_rate: `${bp / 10000n}.${(bp % 10000n).toString().padStart(4, "0")}`,
+      commission_rate_pct: this.formatBpAsPct(bp),
+      calculation_basis: payload.calculation_basis ?? "RESTAURANT_SALES_EXCL_DELIVERY",
+      effective_from: payload.effective_from,
+      effective_to: payload.effective_to ?? null,
+      notes: payload.notes ?? null,
+      created_at: now,
+      updated_at: now,
+    };
+    const fromMs = Date.parse(term.effective_from);
+    for (const prev of this.mockCommissionTerms) {
+      if (prev.tenantId === user.tenant_id && prev.integration_id === term.integration_id && !prev.effective_to && Date.parse(prev.effective_from) < fromMs) {
+        prev.effective_to = term.effective_from;
+      }
+    }
+    this.mockCommissionTerms.unshift(term);
+    const { tenantId: _t, ...dto } = term;
+    return dto;
   }
 }

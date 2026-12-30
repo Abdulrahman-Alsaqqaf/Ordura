@@ -100,3 +100,18 @@ export function format_time_only_ar(
 
   return formatter.format(new Date(parsedMs));
 }
+
+/** Time only for today's orders; older orders also show their date. */
+export function format_queue_time(isoDatetime: string, now: Date = new Date()): string {
+  const placed = new Date(isoDatetime);
+  if (Number.isNaN(placed.getTime())) return "—";
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: DEFAULT_TIMEZONE_YE });
+  const time = format_time_only_ar(isoDatetime);
+  if (day.format(placed) === day.format(now)) return time;
+  const date = new Intl.DateTimeFormat(DEFAULT_LOCALE_YE, {
+    day: "numeric",
+    month: "long",
+    timeZone: DEFAULT_TIMEZONE_YE,
+  }).format(placed);
+  return `${date} ${time}`;
+}

@@ -119,9 +119,9 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /أصناف الكتالوج الموحد/i }),
+      await screen.findByRole("heading", { level: 1, name: /^قائمة الأصناف$/i }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
     // Verify desktop table preserves exact Backend order:
     // (is_active DESC, canonical_name_ar ASC [Unicode code-point], id ASC)
@@ -188,7 +188,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     expect(listSpy.mock.calls.length).toBe(callsBeforeTyping + 1);
   });
 
-  it("applies exact category filter explicitly via Enter or Apply button with current-page-only datalist suggestions", async () => {
+  it("applies exact category filter explicitly from the category list with current-page-only datalist suggestions", async () => {
     const user = userEvent.setup();
     const mockClient = new MockApiClient({ initialUser: ALPHA_ADMIN });
     const listSpy = vi.spyOn(mockClient, "list_catalog_items");
@@ -198,42 +198,27 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
       apiClient: mockClient,
     });
 
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
-    // Verify datalist contains current-page categories and helper clearly states current-page-only scope
-    const datalist = document.getElementById("catalog-current-page-categories");
-    expect(datalist).not.toBeNull();
-    expect(datalist?.querySelectorAll("option").length).toBeGreaterThan(0);
-    expect(
-      screen.getByText(/تصنيفات الصفحة الحالية فقط وليست قائمة تصنيفات كاملة من الخادم/i),
-    ).toBeInTheDocument();
-
-    const categoryInput = screen.getByLabelText(/التصنيف \(مطابقة تامة\)/i);
-    const callsBeforeCategoryTyping = listSpy.mock.calls.length;
-
-    // Typing alone must NOT fire an API call (explicit apply only)
-    await user.type(categoryInput, "البر");
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    expect(listSpy.mock.calls.length).toBe(callsBeforeCategoryTyping);
-
-    // Clicking Apply submits exact match `"البر"` -> 0 results (exact match, not substring)
-    await user.click(screen.getByRole("button", { name: /^تطبيق$/i }));
-    expect(
-      await screen.findByText(/لا توجد أصناف مطابقة لمعايير البحث أو التصفية/i),
-    ).toBeInTheDocument();
-    expect(router.state.location.search).toContain("category=");
-
-    // Enter with exact category `"الأطباق الرئيسية"` -> returns 1 exact matching item
-    await user.clear(categoryInput);
-    await user.type(categoryInput, "الأطباق الرئيسية{Enter}");
+    // Choosing a category from the list applies it at once as an exact match
+    const categorySelect = screen.getByLabelText(/^التصنيف$/);
+    expect(within(categorySelect).getAllByRole("option").length).toBeGreaterThan(1);
+    await user.selectOptions(categorySelect, "الأطباق الرئيسية");
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: "الأطباق الرئيسية", page: 1 }),
+        expect.anything(),
+      );
+    });
+    expect(new URLSearchParams(router.state.location.search).get("category")).toBe("الأطباق الرئيسية");
 
     const table = await screen.findByRole("table");
     expect(within(table).getByText("برمة لحم بلدي")).toBeInTheDocument();
-    expect(within(table).getAllByRole("row").length).toBe(2);
+    await waitFor(() => expect(within(table).getAllByRole("row").length).toBe(2));
 
-    // Quick clear restores full list
-    await user.click(screen.getByRole("button", { name: /مسح فلتر التصنيف/i }));
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    // Choosing every category restores the full list
+    await user.selectOptions(categorySelect, "");
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
   });
 
   it("preserves non-standard valid page_size (e.g. 15) across filter changes and supports Back/Forward navigation", async () => {
@@ -246,10 +231,10 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
       apiClient: mockClient,
     });
 
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
     // Non-standard page_size=15 is preserved in <select> and sent to API without silent override
-    const pageSizeSelect = screen.getByLabelText(/عدد العناصر بالصفحة/i) as HTMLSelectElement;
+    const pageSizeSelect = screen.getByLabelText(/عدد الأصناف في الصفحة/i) as HTMLSelectElement;
     expect(pageSizeSelect.value).toBe("15");
     expect(listSpy).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, page_size: 15 }),
@@ -257,13 +242,13 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     );
 
     // Changing status filter keeps page_size=15 intact and pushes history
-    const statusSelect = screen.getByLabelText(/حالة التفعيل/i);
+    const statusSelect = screen.getByLabelText(/^الحالة$/);
     await user.selectOptions(statusSelect, "false");
 
     await waitFor(() => {
       expect(router.state.location.search).toBe("?page_size=15&is_active=false");
     });
-    expect(await screen.findByText(/2 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/صنفان/i)).toBeInTheDocument();
     expect(pageSizeSelect.value).toBe("15");
 
     // Browser Back returns to unfiltered ?page_size=15
@@ -273,7 +258,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     await waitFor(() => {
       expect(router.state.location.search).toBe("?page_size=15");
     });
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
     // Browser Forward restores ?page_size=15&is_active=false
     await act(async () => {
@@ -282,7 +267,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     await waitFor(() => {
       expect(router.state.location.search).toBe("?page_size=15&is_active=false");
     });
-    expect(await screen.findByText(/2 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/صنفان/i)).toBeInTheDocument();
   });
 
   it("displays all 8 MenuItemDTO fields, handles null optionals, preserves returnSearch, and sends ZERO API calls for invalid UUIDs", async () => {
@@ -295,7 +280,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
       apiClient: mockClient,
     });
 
-    expect(await screen.findByText(/7 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/7 أصناف/i)).toBeInTheDocument();
 
     // Navigate to item detail from desktop table link
     const table = screen.getByRole("table");
@@ -378,7 +363,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     await waitFor(() => {
       expect(router.state.location.search).toBe("?page_size=5");
     });
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
     // Deferred Promise verifies isPlaceholderData hides stale count badge and shows status banner
     const deferredNext = create_deferred<PaginatedMenuItemsResponse>();
@@ -390,7 +375,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     expect(
       await screen.findByText(/البيانات المعروضة مؤقتة من الطلب السابق/i),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/9 صنف/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/9 أصناف/i)).not.toBeInTheDocument();
 
     await act(async () => {
       deferredNext.resolve({
@@ -411,11 +396,11 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
         detail: "Internal server error",
       }),
     );
-    await user.selectOptions(screen.getByLabelText(/حالة التفعيل/i), "true");
+    await user.selectOptions(screen.getByLabelText(/^الحالة$/), "true");
     expect(await screen.findByText(/تعذّر تحميل أصناف الكتالوج/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
-    expect(await screen.findByText(/7 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/7 أصناف/i)).toBeInTheDocument();
   });
 
   it("enforces BRANCH_SUPERVISOR read-only tenant-wide access (even with zero branches) and PLATFORM_SUPER_ADMIN 0-call isolation", async () => {
@@ -427,10 +412,10 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /أصناف الكتالوج الموحد/i }),
+      await screen.findByRole("heading", { level: 1, name: /^قائمة الأصناف$/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/للقراءة فقط \(مشرف فرع\)/i)).toBeInTheDocument();
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
     // BRANCH_SUPERVISOR must see ZERO write controls
     expect(
       screen.queryByRole("button", { name: /إضافة|إنشاء|تعديل|حذف|تعطيل|تفعيل|إيقاف/i }),
@@ -448,14 +433,14 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     });
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/platform-unavailable");
+      expect(router.state.location.pathname).toBe("/platform");
     });
 
     await act(async () => {
       await router.navigate(`/catalog/items/${MOCK_IDS.menuAlphaClassicBurger}`);
     });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/platform-unavailable");
+      expect(router.state.location.pathname).toBe("/platform");
     });
 
     expect(listSpy).not.toHaveBeenCalled();
@@ -641,7 +626,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     }
   });
 
-  it("uses valid tablet 12-column grid layout (F3.2-MIN-2), filters by clicking table/mobile category badges without duplicate history, and provides accessible mobile detail labels", async () => {
+  it("filters by clicking table/mobile category badges without duplicate history, and provides accessible mobile detail labels", async () => {
     const user = userEvent.setup();
     const mockClient = new MockApiClient({ initialUser: ALPHA_ADMIN });
 
@@ -652,31 +637,6 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
 
     const table = await screen.findByRole("table");
     expect(within(table).getByText("برمة لحم بلدي")).toBeInTheDocument();
-
-    // F3.2-MIN-2: Validate tablet responsive grid structure (no implicit grid tracks at 640px-1023px)
-    const searchFieldWrapper = screen
-      .getByLabelText(/البحث في الأصناف/i)
-      .closest("div.space-y-1\\.5");
-    const categoryFormWrapper = screen
-      .getByLabelText(/التصنيف \(مطابقة تامة\)/i)
-      .closest("form");
-    const statusFieldWrapper = screen
-      .getByLabelText(/حالة التفعيل/i)
-      .closest("div.space-y-1\\.5");
-    const pageSizeFieldWrapper = screen
-      .getByLabelText(/عدد العناصر بالصفحة/i)
-      .closest("div.space-y-1\\.5");
-    const gridContainer = searchFieldWrapper?.parentElement;
-
-    expect(gridContainer?.className).toContain("sm:grid-cols-12");
-    expect(searchFieldWrapper?.className).toContain("sm:col-span-12");
-    expect(searchFieldWrapper?.className).toContain("lg:col-span-4");
-    expect(categoryFormWrapper?.className).toContain("sm:col-span-12");
-    expect(categoryFormWrapper?.className).toContain("lg:col-span-4");
-    expect(statusFieldWrapper?.className).toContain("sm:col-span-6");
-    expect(statusFieldWrapper?.className).toContain("lg:col-span-2");
-    expect(pageSizeFieldWrapper?.className).toContain("sm:col-span-6");
-    expect(pageSizeFieldWrapper?.className).toContain("lg:col-span-2");
 
     // F3.2-OBS-2: Both desktop and mobile detail links carry item-specific aria-labels
     const burgerDetailLinks = screen.getAllByRole("link", {
@@ -832,24 +792,24 @@ describe("F5.3.2-R1 — Catalog UX Simplification (Minimal Header, 5-Column Tabl
     });
 
     const header = (
-      await screen.findByRole("heading", { level: 1, name: /أصناف الكتالوج الموحد/i })
+      await screen.findByRole("heading", { level: 1, name: /^قائمة الأصناف$/i })
     ).closest("header");
     expect(header).not.toBeNull();
 
     // No summary cards region, no duplicated Mock Mode badge or count badge inside header
     expect(screen.queryByRole("region", { name: /ملخص أصناف الكتالوج/i })).not.toBeInTheDocument();
     expect(within(header!).queryByText("Mock Mode")).not.toBeInTheDocument();
-    expect(within(header!).queryByText(/9 صنف/)).not.toBeInTheDocument();
+    expect(within(header!).queryByText(/9 أصناف/)).not.toBeInTheDocument();
     // Single primary action inside header
     expect(within(header!).getAllByRole("button").length).toBe(1);
     expect(within(header!).getByRole("button", { name: /إضافة صنف جديد/i })).toBeInTheDocument();
 
-    // Exactly 5 columns: SKU, اسم الصنف, التصنيف, الحالة, الإجراءات
+    // Exactly 5 columns, with the price beside the item
     const table = await screen.findByRole("table");
     const columnHeaders = within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent?.trim());
-    expect(columnHeaders).toEqual(["SKU", "اسم الصنف", "التصنيف", "الحالة", "الإجراءات"]);
+    expect(columnHeaders).toEqual(["الصنف", "التصنيف", "السعر", "الحالة", "الإجراءات"]);
 
     // No noisy "بلا اسم إنجليزي" placeholder text when English name is null
     expect(screen.queryByText("بلا اسم إنجليزي")).not.toBeInTheDocument();

@@ -138,8 +138,8 @@ export function CashierAvailabilityDrawer({
       setBanner({
         tone: "success",
         text: nextAvailable
-          ? `تمت إعادة «${itemName}» إلى متاح وإدراج التحديث في طابور المزامنة مع الشركاء.`
-          : `تم إيقاف «${itemName}» مؤقتاً (نافد) وإدراج التحديث في طابور المزامنة مع الشركاء.`,
+          ? `تمت إعادة «${itemName}» إلى متاح وجارٍ إبلاغ تطبيقات التوصيل.`
+          : `تم إيقاف «${itemName}» مؤقتاً (نافد) وجارٍ إبلاغ تطبيقات التوصيل.`,
       });
     } catch {
       setBanner({

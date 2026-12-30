@@ -318,7 +318,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     expect(
       await screen.findByRole(
         "heading",
-        { level: 1, name: /روابط الشركاء/i },
+        { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i },
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
@@ -1390,10 +1390,10 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /روابط الشركاء/i }, { timeout: 5000 }),
+      await screen.findByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i }, { timeout: 5000 }),
     ).toBeInTheDocument();
     // F5.3.3 simplification guard: no duplicate Mock Mode badge in page header
-    const pageHeader = screen.getByRole("heading", { level: 1, name: /روابط الشركاء/i }).closest("header");
+    const pageHeader = screen.getByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i }).closest("header");
     expect(pageHeader).not.toBeNull();
     expect(pageHeader!.textContent ?? "").not.toMatch(/Mock Mode|وضع البيانات التجريبية/i);
 
@@ -1600,7 +1600,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       apiClient: platformClient,
     });
     await waitFor(() => {
-      expect(view4.router.state.location.pathname).toBe("/platform-unavailable");
+      expect(view4.router.state.location.pathname).toBe("/platform");
     });
     for (const spy of tenantSpies) {
       expect(spy).not.toHaveBeenCalled();
@@ -1621,7 +1621,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       </AppProviders>,
     );
     await waitFor(() => {
-      expect(screen.getByRole("heading", { level: 1, name: /روابط الشركاء/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i })).toBeInTheDocument();
     });
     for (const spy of tenantSpies) {
       expect(spy).not.toHaveBeenCalled();

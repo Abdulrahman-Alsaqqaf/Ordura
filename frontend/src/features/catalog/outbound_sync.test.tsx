@@ -207,15 +207,15 @@ describe("ORDURA S6 Outbound Catalog Synchronization UI", () => {
 
     render_sync(client);
 
-    expect(await screen.findByText("مغلق (سليم)")).toBeInTheDocument();
-    expect(screen.getByText("مفتوح (متوقف مؤقتاً)")).toBeInTheDocument();
-    expect(screen.getAllByText("متزامن (مؤكد)").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("يلزم الربط أولاً")).toBeInTheDocument();
+    expect(await screen.findByText("متصل")).toBeInTheDocument();
+    expect(screen.getByText("متوقف مؤقتاً")).toBeInTheDocument();
+    expect(screen.getAllByText("وصل وتأكد").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("غير مربوط").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
     await waitFor(() => expect(retrySpy).toHaveBeenCalledWith("ev-failed"));
 
-    await user.click(screen.getByRole("button", { name: /مطابقة الآن/i }));
+    await user.click(screen.getByRole("button", { name: /قارن مع التطبيقات الآن/i }));
     await waitFor(() => expect(reconcileSpy).toHaveBeenCalledTimes(1));
   });
 
@@ -261,6 +261,6 @@ describe("ORDURA S6 Outbound Catalog Synchronization UI", () => {
     render_sync(client);
     await screen.findByText(/outage/i);
     expect(screen.queryByRole("button", { name: /إعادة المحاولة/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /مطابقة الآن/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /قارن مع التطبيقات الآن/i })).not.toBeInTheDocument();
   });
 });

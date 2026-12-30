@@ -100,7 +100,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
       apiClient: mockClient,
     });
 
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
 
     // Open Create dialog
     await user.click(screen.getByRole("button", { name: /إضافة صنف جديد/i }));
@@ -170,7 +170,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(await screen.findByText(/تم إنشاء الصنف «برجر دجاج جديد» بنجاح/i)).toBeInTheDocument();
-    expect(await screen.findByText(/10 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/10 أصناف/i)).toBeInTheDocument();
 
     const table = screen.getByRole("table");
     expect(within(table).getByText("برجر دجاج جديد")).toBeInTheDocument();
@@ -413,7 +413,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
       apiClient: platformClient,
     });
     await waitFor(() => {
-      expect(platView.router.state.location.pathname).toBe("/platform-unavailable");
+      expect(platView.router.state.location.pathname).toBe("/platform");
     });
     expect(platCreateSpy).not.toHaveBeenCalled();
     expect(platUpdateSpy).not.toHaveBeenCalled();
@@ -426,7 +426,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
         new MockApiClient({ initialUser: ALPHA_ADMIN, onSessionInvalidated }),
     });
 
-    expect(await screen.findByText(/9 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/9 أصناف/i)).toBeInTheDocument();
     // RESTAURANT_ADMIN NEVER sees DELETE button
     expect(screen.queryByRole("button", { name: /حذف/i })).not.toBeInTheDocument();
 
@@ -441,7 +441,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(await screen.findByText(/10 صنف/i)).toBeInTheDocument();
+    expect(await screen.findByText(/10 أصناف/i)).toBeInTheDocument();
 
     // Logout Alpha via account menu and login Beta -> newly created Alpha item NEVER leaks into Beta
     await user.click(screen.getByRole("button", { name: /قائمة حساب المستخدم/i }));

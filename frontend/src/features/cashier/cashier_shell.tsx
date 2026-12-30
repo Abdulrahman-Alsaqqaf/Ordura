@@ -16,7 +16,7 @@ import { format_time_only_ar } from "@/lib/format_datetime";
 const CASHIER_TABS = [
   { to: "/cashier", labelAr: "الطلبات والتشغيل", icon: ListOrdered, end: true },
   { to: "/cashier/exceptions", icon: BellRing, labelAr: "الملغاة والتنبيهات", end: false },
-  { to: "/cashier/settlements", icon: Wallet, labelAr: "التسويات المالية", end: false },
+  { to: "/cashier/settlements", icon: Wallet, labelAr: "المستحقات", end: false },
 ] as const;
 
 const CLOCK_REFRESH_MS = 15_000;
@@ -212,10 +212,10 @@ export function CashierShell() {
       >
         <span className="inline-flex items-center gap-1.5">
           <ReceiptText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع (POS).
+          هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم.
         </span>
         <span className="text-xs font-medium">
-          تحديثات حالة الطلب تُرسَل تلقائياً إلى شركة التوصيل عبر طابور المزامنة
+          كل تغيير في حالة الطلب يصل إلى تطبيق التوصيل تلقائياً
         </span>
       </div>
 

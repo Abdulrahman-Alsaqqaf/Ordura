@@ -41,7 +41,7 @@ export interface PartnerMappingsFilterBarProps {
 
 const MATCH_METHOD_LABELS_AR: Readonly<Record<PartnerMatchMethod, string>> = {
   EXTERNAL_ID: "بمعرّف الصنف",
-  NORMALIZED_NAME: "اسم مطبّع (NORMALIZED_NAME)",
+  NORMALIZED_NAME: "باسم الصنف",
 };
 
 interface IntegrationOption {
@@ -207,19 +207,23 @@ export function PartnerMappingsFilterBar({
     onFiltersChange(DEFAULT_PARTNER_MAPPING_FILTER_STATE);
   };
 
+  const secondaryFiltersActive = Boolean(
+    filters.branch_id || filters.external_store_id || filters.match_method,
+  );
+
   return (
     <div
       role="search"
-      aria-label="تصفية روابط الشركاء"
+      aria-label="تصفية الروابط"
       className={cn(
         "space-y-3 p-4 sm:p-5",
         !embedded &&
           "rounded-[var(--comp-card-radius)] border border-[var(--color-border-subtle)] bg-[var(--comp-card-bg)] shadow-[var(--elevation-surface)]",
       )}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* 1. Integration Filter (`integration_id`) */}
-        <div className="space-y-1.5 lg:col-span-3">
+        <div className="space-y-1.5">
           <Label htmlFor="mappings-filter-integration" className="text-xs font-medium text-[var(--color-text-secondary)]">
             شركة التوصيل
           </Label>
@@ -233,23 +237,106 @@ export function PartnerMappingsFilterBar({
               })
             }
           >
-            <option value="">جميع الشركات</option>
+            <option value="">جميع التطبيقات</option>
             {hasUnlistedIntegration ? (
               <option value={normalizedIntegrationFilter}>
-                تكامل من الرابط ({normalizedIntegrationFilter.slice(0, 8)}…)
+                تطبيق من الرابط ({normalizedIntegrationFilter.slice(0, 8)}…)
               </option>
             ) : null}
             {integrationOptions.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.sourceName} ({option.sourceCode})
-                {!option.isActive ? " — غير نشط" : ""}
+                {option.sourceName}
+                {!option.isActive ? " (غير نشط)" : ""}
               </option>
             ))}
           </Select>
         </div>
 
+        {/* 4. Target Canonical Catalog Item Filter (`menu_item_id`) */}
+        <div className="space-y-1.5">
+          <Label htmlFor="mappings-filter-menu-item" className="text-xs font-medium text-[var(--color-text-secondary)]">
+            الصنف
+          </Label>
+          <Select
+            id="mappings-filter-menu-item"
+            value={normalizedMenuItemFilter}
+            disabled={menuItemsLoading && menuItems.length === 0 && !hasUnlistedMenuItem}
+            aria-describedby={menuItemsTruncated ? "mappings-filter-menu-item-hint" : undefined}
+            onChange={(event) =>
+              updateFilter({
+                menu_item_id: event.target.value || null,
+              })
+            }
+          >
+            <option value="">جميع الأصناف</option>
+            {hasUnlistedMenuItem ? (
+              <option value={normalizedMenuItemFilter}>
+                صنف من الرابط ({normalizedMenuItemFilter.slice(0, 8)}…)
+              </option>
+            ) : null}
+            {menuItems.map((item) => {
+              const normalizedItemId = item.id.toLowerCase();
+              return (
+                <option key={normalizedItemId} value={normalizedItemId}>
+                  {item.canonical_name_ar}
+                  {!item.is_active ? " (غير نشط)" : ""}
+                </option>
+              );
+            })}
+          </Select>
+          {menuItemsTruncated ? (
+            <p
+              id="mappings-filter-menu-item-hint"
+              className="m-0 text-xs text-[var(--color-text-muted)]"
+            >
+              تُعرض أول {menuItems.length} صنف من إجمالي {menuItemsTotal} في القائمة.
+            </p>
+          ) : null}
+        </div>
+
+        {/* 6. Mapping Active Status Filter (`is_active`) */}
+        <div className="space-y-1.5">
+          <Label htmlFor="mappings-filter-status" className="text-xs font-medium text-[var(--color-text-secondary)]">
+            حالة الربط
+          </Label>
+          <Select
+            id="mappings-filter-status"
+            value={bool_filter_to_select_value(filters.is_active)}
+            onChange={(event) =>
+              updateFilter({
+                is_active: select_value_to_bool_filter(event.target.value),
+              })
+            }
+          >
+            <option value="">الكل</option>
+            <option value="true">نشط فقط</option>
+            <option value="false">غير نشط فقط</option>
+          </Select>
+        </div>
+
+        {/* Reset action aligned cleanly on the filter row when active */}
+        {activeFiltersExist ? (
+          <div className="flex items-end ">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleReset}
+              className="min-h-[var(--comp-input-height)] w-full sm:w-auto"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              إعادة ضبط الفلاتر
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <details open={secondaryFiltersActive || undefined}>
+        <summary className="w-fit cursor-pointer text-xs font-semibold text-[var(--color-text-brand)]">
+          فلاتر إضافية
+        </summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* 2. Branch Filter (`branch_id`) */}
-        <div className="space-y-1.5 lg:col-span-3">
+        <div className="space-y-1.5">
           <Label htmlFor="mappings-filter-branch" className="text-xs font-medium text-[var(--color-text-secondary)]">
             الفرع
           </Label>
@@ -271,17 +358,17 @@ export function PartnerMappingsFilterBar({
             ) : null}
             {branchOptions.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.branchName} ({option.branchCode})
-                {!option.isActive ? " — غير نشط" : ""}
+                {option.branchName}
+                {!option.isActive ? " (غير نشط)" : ""}
               </option>
             ))}
           </Select>
         </div>
 
         {/* 3. Trusted Store Filter (`external_store_id`) */}
-        <div className="space-y-1.5 lg:col-span-3">
+        <div className="space-y-1.5">
           <Label htmlFor="mappings-filter-store" className="text-xs font-medium text-[var(--color-text-secondary)]">
-            المتجر الخارجي
+            المتجر في التطبيق
           </Label>
           <Select
             id="mappings-filter-store"
@@ -307,50 +394,8 @@ export function PartnerMappingsFilterBar({
           </Select>
         </div>
 
-        {/* 4. Target Canonical Catalog Item Filter (`menu_item_id`) */}
-        <div className="space-y-1.5 lg:col-span-3">
-          <Label htmlFor="mappings-filter-menu-item" className="text-xs font-medium text-[var(--color-text-secondary)]">
-            الصنف الموحّد
-          </Label>
-          <Select
-            id="mappings-filter-menu-item"
-            value={normalizedMenuItemFilter}
-            disabled={menuItemsLoading && menuItems.length === 0 && !hasUnlistedMenuItem}
-            aria-describedby={menuItemsTruncated ? "mappings-filter-menu-item-hint" : undefined}
-            onChange={(event) =>
-              updateFilter({
-                menu_item_id: event.target.value || null,
-              })
-            }
-          >
-            <option value="">جميع الأصناف</option>
-            {hasUnlistedMenuItem ? (
-              <option value={normalizedMenuItemFilter}>
-                صنف من الرابط ({normalizedMenuItemFilter.slice(0, 8)}…)
-              </option>
-            ) : null}
-            {menuItems.map((item) => {
-              const normalizedItemId = item.id.toLowerCase();
-              return (
-                <option key={normalizedItemId} value={normalizedItemId}>
-                  {item.canonical_name_ar} ({item.internal_sku})
-                  {!item.is_active ? " — غير نشط" : ""}
-                </option>
-              );
-            })}
-          </Select>
-          {menuItemsTruncated ? (
-            <p
-              id="mappings-filter-menu-item-hint"
-              className="m-0 text-xs text-[var(--color-text-muted)]"
-            >
-              تُعرض أول {menuItems.length} صنف من إجمالي {menuItemsTotal} في القائمة.
-            </p>
-          ) : null}
-        </div>
-
         {/* 5. Match Method Filter (`match_method`) */}
-        <div className={activeFiltersExist ? "space-y-1.5 lg:col-span-4" : "space-y-1.5 lg:col-span-5"}>
+        <div className="space-y-1.5">
           <Label htmlFor="mappings-filter-match-method" className="text-xs font-medium text-[var(--color-text-secondary)]">
             طريقة المطابقة
           </Label>
@@ -373,28 +418,8 @@ export function PartnerMappingsFilterBar({
           </Select>
         </div>
 
-        {/* 6. Mapping Active Status Filter (`is_active`) */}
-        <div className={activeFiltersExist ? "space-y-1.5 lg:col-span-3" : "space-y-1.5 lg:col-span-4"}>
-          <Label htmlFor="mappings-filter-status" className="text-xs font-medium text-[var(--color-text-secondary)]">
-            حالة الربط
-          </Label>
-          <Select
-            id="mappings-filter-status"
-            value={bool_filter_to_select_value(filters.is_active)}
-            onChange={(event) =>
-              updateFilter({
-                is_active: select_value_to_bool_filter(event.target.value),
-              })
-            }
-          >
-            <option value="">الكل</option>
-            <option value="true">نشط فقط</option>
-            <option value="false">غير نشط فقط</option>
-          </Select>
-        </div>
-
         {/* 7. Page Size Selector (`page_size` — preserves every valid URL value 1..100) */}
-        <div className={activeFiltersExist ? "space-y-1.5 lg:col-span-2" : "space-y-1.5 lg:col-span-3"}>
+        <div className="space-y-1.5">
           <Label htmlFor="mappings-filter-page-size" className="text-xs font-medium text-[var(--color-text-secondary)]">
             عدد العناصر بالصفحة
           </Label>
@@ -425,22 +450,8 @@ export function PartnerMappingsFilterBar({
           </Select>
         </div>
 
-        {/* Reset action aligned cleanly on the filter row when active */}
-        {activeFiltersExist ? (
-          <div className="flex items-end sm:col-span-2 lg:col-span-3 lg:justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleReset}
-              className="min-h-[var(--comp-input-height)] w-full sm:w-auto"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              إعادة ضبط الفلاتر
-            </Button>
-          </div>
-        ) : null}
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

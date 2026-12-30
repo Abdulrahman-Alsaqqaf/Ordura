@@ -9,6 +9,7 @@
  *
  * Explicitly excludes `DELIVERED` — operational responsibility ends at `HANDED_TO_COURIER`.
  */
+import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 import { is_api_error } from "@/api/api_error";
 import type { OperationalOrderStatus, PermissionKey } from "@/api/order_ops_types";
 import type { BadgeProps } from "@/components/ui/badge";
@@ -336,4 +337,15 @@ export function play_new_order_chime(): boolean {
   } catch {
     return false;
   }
+}
+
+/** "3× شاورما، 1× بيبسي" with at most two names, so a row stays one or two lines high. */
+export function summarize_lines_ar(
+  lines: readonly { readonly item_name: string; readonly quantity: number }[],
+): string {
+  if (lines.length === 0) return "—";
+  const shown = lines.slice(0, 2).map((line) => `${line.quantity}× ${line.item_name}`).join("، ");
+  const hidden = lines.length - 2;
+  if (hidden <= 0) return shown;
+  return `${shown}، و${count_ar(hidden, ITEM_FORMS).replace("صنف واحد", "صنف آخر")}`;
 }

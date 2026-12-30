@@ -127,7 +127,7 @@ describe("CashierAvailabilityDrawer (quick out-of-stock inside /cashier)", () =>
     const listPricingSpy = vi.spyOn(client, "list_items_pricing");
 
     render_cashier_with(client);
-    await screen.findByText(/طلبات شركات التوصيل فقط/);
+    await screen.findByText(/هنا طلبات تطبيقات التوصيل فقط/);
     await waitFor(() => {
       expect(client.get_my_permissions).toHaveBeenCalled();
     });
@@ -172,9 +172,9 @@ describe("CashierAvailabilityDrawer (quick out-of-stock inside /cashier)", () =>
 
     // Per-partner sync confirmation badges are visible.
     expect(within(card).getByText("وصّلي:")).toBeInTheDocument();
-    expect(within(card).getByText("متزامن (مؤكد)")).toBeInTheDocument();
+    expect(within(card).getByText("وصل وتأكد")).toBeInTheDocument();
     expect(within(card).getByText("لقمة:")).toBeInTheDocument();
-    expect(within(card).getByText("بحاجة لإعادة محاولة")).toBeInTheDocument();
+    expect(within(card).getByText("لم يصل")).toBeInTheDocument();
 
     // Manual resync targets ONLY the failed integration (int-b).
     await user.click(within(card).getByRole("button", { name: "إعادة مزامنة" }));

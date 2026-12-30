@@ -721,6 +721,8 @@ async def test_get_action_feed_real_dtos_daypart_mapping_health_and_iso_freshnes
     stored_items: list[SimpleNamespace] = []
 
     async def _fake_upsert(db, **kwargs):
+        # Two pages opened together must not insert the same signal twice.
+        assert db.branch_locked
         row = SimpleNamespace(
             id=uuid.uuid4(),
             tenant_id=kwargs["tenant_id"],
@@ -748,6 +750,11 @@ async def test_get_action_feed_real_dtos_daypart_mapping_health_and_iso_freshnes
         return SimpleNamespace(item=row, outcome="CREATED")
 
     class _FakeFeedDB:
+        branch_locked = False
+
+        async def execute(self, stmt):
+            self.branch_locked = "pg_advisory_xact_lock" in str(stmt)
+
         async def scalars(self, stmt):
             return SimpleNamespace(all=lambda: stored_items)
 
@@ -840,6 +847,8 @@ async def test_get_action_feed_gracefully_isolates_subsignal_failures() -> None:
     stored_items: list[SimpleNamespace] = []
 
     async def _fake_upsert(db, **kwargs):
+        # Two pages opened together must not insert the same signal twice.
+        assert db.branch_locked
         row = SimpleNamespace(
             id=uuid.uuid4(),
             tenant_id=kwargs["tenant_id"],
@@ -867,6 +876,11 @@ async def test_get_action_feed_gracefully_isolates_subsignal_failures() -> None:
         return SimpleNamespace(item=row, outcome="CREATED")
 
     class _FakeFeedDB:
+        branch_locked = False
+
+        async def execute(self, stmt):
+            self.branch_locked = "pg_advisory_xact_lock" in str(stmt)
+
         async def scalars(self, stmt):
             return SimpleNamespace(all=lambda: stored_items)
 

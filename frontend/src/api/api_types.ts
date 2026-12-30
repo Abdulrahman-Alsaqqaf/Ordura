@@ -19,6 +19,10 @@ export type CurrentUserResponse = components["schemas"]["CurrentUserResponse"];
 
 /* Branches & Active Integrations */
 export type BranchSummaryDTO = components["schemas"]["BranchSummaryDTO"];
+export type PlatformOverviewDTO = components["schemas"]["PlatformOverviewDTO"];
+export type PlatformRestaurantDTO = components["schemas"]["PlatformRestaurantDTO"];
+export type PlatformAuditEventDTO = components["schemas"]["PlatformAuditEventDTO"];
+export type PartnerSettlementCyclesDTO = components["schemas"]["PartnerSettlementCyclesDTO"];
 export type ActiveIntegrationSummaryDTO = components["schemas"]["ActiveIntegrationSummaryDTO"];
 
 /* Orders */

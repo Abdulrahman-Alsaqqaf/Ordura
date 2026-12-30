@@ -133,7 +133,7 @@ describe("App Foundation, Providers & SPA Fallback", () => {
     );
     restaurantView.unmount();
 
-    // Authenticated PLATFORM_SUPER_ADMIN `*` -> 404 with link to /platform-unavailable
+    // Authenticated PLATFORM_SUPER_ADMIN `*` -> 404 with link to /platform
     const platformClient = new MockApiClient({
       initialUser: {
         id: MOCK_IDS.userPlatformSuperAdmin,
@@ -152,7 +152,7 @@ describe("App Foundation, Providers & SPA Fallback", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /العودة إلى الرئيسية/i })).toHaveAttribute(
       "href",
-      "/platform-unavailable",
+      "/platform",
     );
   });
 

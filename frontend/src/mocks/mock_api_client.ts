@@ -624,6 +624,27 @@ export class MockApiClient implements OrduraApiClient {
     this.accessToken = user ? `mock-token-${user.id}` : null;
   }
 
+  async get_platform_overview(): Promise<import("@/api/api_types").PlatformOverviewDTO> {
+    return {
+      restaurants: ["حازم", "كاسل"].map((name, index) => ({
+        id: `platform-restaurant-${index}`,
+        name,
+        is_active: true,
+        created_at: "2026-06-01T00:00:00Z",
+        branches: [{ id: `platform-branch-${index}`, name: `فرع ${name}`, code: `B${index}`, district: "حدة", is_active: true }],
+        apps: [{ source_code: "mock_partner_a", source_name: "وصّلي", is_active: index === 0 }],
+        active_users_by_role: { RESTAURANT_ADMIN: 1, CASHIER: 2 },
+      })),
+    };
+  }
+
+  async list_platform_audit_events(): Promise<import("@/api/api_types").PlatformAuditEventDTO[]> {
+    return [
+      { id: "audit-1", created_at: "2026-12-30T09:00:00Z", action: "USER_LOGIN_FAILED", status: "FAILURE", restaurant_name: "حازم" },
+      { id: "audit-2", created_at: "2026-12-30T08:00:00Z", action: "SETTLEMENT_CREATED", status: "SUCCESS", restaurant_name: "كاسل" },
+    ];
+  }
+
   async get_health(options?: RequestControlOptions): Promise<HealthResponse> {
     assert_not_aborted(options?.signal);
     return {
@@ -2187,6 +2208,13 @@ export class MockApiClient implements OrduraApiClient {
           overdue_seconds: isOverdue
             ? Math.max(0, Math.floor((Date.now() - Date.parse(st.accept_deadline_at)) / 1000))
             : 0,
+          source_code: entry.detail.source_code,
+          source_name: entry.detail.source_name,
+          placed_at: entry.detail.placed_at,
+          currency: entry.detail.currency,
+          total_amount: entry.detail.total_amount,
+          delivery_fee: entry.detail.delivery_fee,
+          lines: (entry.detail.items ?? []).map(({ item_name, quantity }) => ({ item_name, quantity })),
         };
       })
       .filter((st) =>

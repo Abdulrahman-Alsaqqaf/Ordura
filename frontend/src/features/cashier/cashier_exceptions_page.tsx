@@ -58,7 +58,7 @@ export function CashierExceptionsPage() {
             الملغاة والتنبيهات
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            طلبات التوصيل الملغاة أو التي تحمل تنبيه جودة أو تعارض حالة.
+            الطلبات الملغاة، والطلبات التي وصلت ببيانات ناقصة أو بحالة تختلف بين المطعم والتطبيق.
           </p>
         </div>
 
@@ -71,8 +71,8 @@ export function CashierExceptionsPage() {
             {(
               [
                 { id: "cancelled", label: "ملغاة" },
-                { id: "quality", label: "تحذير جودة" },
-                { id: "conflict", label: "تعارض حالة" },
+                { id: "quality", label: "بيانات ناقصة" },
+                { id: "conflict", label: "حالة مختلفة" },
               ] as const
             ).map((tab) => (
               <button
@@ -124,7 +124,7 @@ export function CashierExceptionsPage() {
             <EmptyState
               icon={<AlertTriangle className="h-6 w-6" aria-hidden="true" />}
               title="لا توجد حالات في هذا التصنيف"
-              description="لا توجد طلبات توصيل تطابق هذا الفلتر حالياً."
+              description="كل الطلبات سليمة هنا، ولا يلزمك أي إجراء."
             />
           </div>
         ) : (

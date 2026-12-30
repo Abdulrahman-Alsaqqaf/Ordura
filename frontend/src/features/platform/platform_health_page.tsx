@@ -24,16 +24,15 @@ export function PlatformHealthPage() {
   const health = healthQuery.data;
   const errorDescription = is_api_error(healthQuery.error)
     ? healthQuery.error.userMessageAr
-    : "تعذّر الوصول إلى مسار فحص الصحة حالياً.";
+    : "تعذّر الوصول إلى الخادم حالياً.";
 
   return (
-    <div className="space-y-5">
+    <div className="grid min-w-0 gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-border-default)] pb-4">
         <div className="space-y-1">
-          <h1 className="m-0 text-xl font-bold text-[var(--color-text-primary)]">صحة النظام</h1>
+          <h1 className="m-0 text-2xl font-bold text-[var(--color-text-primary)]">صحة النظام</h1>
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            فحص حي غير مقيّد بمستأجر عبر{" "}
-            <span className="ltr-isolate font-mono whitespace-nowrap">GET /api/v1/health</span>
+            فحص مباشر لعمل خادم المنصة وقاعدة البيانات.
           </p>
         </div>
 
@@ -65,7 +64,7 @@ export function PlatformHealthPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1">
-              <p className="m-0 text-xs text-[var(--color-text-muted)]">حالة الخدمة</p>
+              <p className="m-0 text-xs text-[var(--color-text-muted)]">الخادم</p>
               <Badge
                 variant={
                   health.status === "ok" || health.status === "healthy" ? "success" : "warning"
@@ -73,21 +72,19 @@ export function PlatformHealthPage() {
                 dot
               >
                 <Activity className="h-3 w-3" aria-hidden="true" />
-                <span className="ltr-isolate font-mono">{health.status}</span>
+                {health.status === "ok" || health.status === "healthy" ? "يعمل" : "يعمل جزئياً"}
               </Badge>
             </div>
             <div className="space-y-1">
-              <p className="m-0 text-xs text-[var(--color-text-muted)]">البيئة</p>
+              <p className="m-0 text-xs text-[var(--color-text-muted)]">إصدار النظام</p>
               <p className="m-0 text-sm font-semibold text-[var(--color-text-primary)]">
-                <span className="ltr-isolate font-mono">{health.environment}</span>
+                <span className="ltr-isolate">{health.version}</span>
               </p>
             </div>
             <div className="space-y-1">
-              <p className="m-0 text-xs text-[var(--color-text-muted)]">اتصال قاعدة البيانات</p>
+              <p className="m-0 text-xs text-[var(--color-text-muted)]">قاعدة البيانات</p>
               <Badge variant={health.database.connected ? "success" : "danger"} dot>
-                <span className="ltr-isolate font-mono">
-                  {health.database.connected ? "connected" : "disconnected"}
-                </span>
+                {health.database.connected ? "متصلة" : "غير متصلة"}
               </Badge>
             </div>
           </div>

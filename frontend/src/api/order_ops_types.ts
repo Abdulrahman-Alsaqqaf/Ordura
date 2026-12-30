@@ -83,12 +83,23 @@ export interface OrderOperationsStateDTO {
   readonly updated_at: string;
 }
 
+/** The new fields are optional because the site and the API deploy at different times. */
+export interface OrderOpsQueueItemDTO extends OrderOperationsStateDTO {
+  readonly source_code?: string;
+  readonly source_name?: string;
+  readonly placed_at?: string;
+  readonly currency?: string;
+  readonly total_amount?: string;
+  readonly delivery_fee?: string | null;
+  readonly lines?: readonly { readonly item_name: string; readonly quantity: number }[];
+}
+
 export interface OrderOperationsDetailDTO extends OrderOperationsStateDTO {
   readonly events: OrderOperationEventDTO[];
 }
 
 export interface PaginatedOrderOpsResponse {
-  readonly items: OrderOperationsStateDTO[];
+  readonly items: OrderOpsQueueItemDTO[];
   readonly total: number;
   readonly page: number;
   readonly page_size: number;

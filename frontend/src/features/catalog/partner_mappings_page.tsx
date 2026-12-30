@@ -8,6 +8,7 @@ import type {
 } from "@/api/api_types";
 import { Button } from "@/components/ui/button";
 import { Card, CardFooter } from "@/components/ui/card";
+import { count_ar, LINK_FORMS } from "@/lib/plural_ar";
 import { use_auth } from "@/features/auth/auth_context";
 import {
   can_write_catalog,
@@ -230,7 +231,7 @@ export function PartnerMappingsPage() {
     );
     setFeedbackBanner({
       tone: "info",
-      messageAr: `تمت تصفية الجدول على المتجر «${scope.external_store_id}» بطريقة المطابقة ${scope.match_method} (شاملاً الروابط النشطة وغير النشطة) لمراجعة الربط القائم وتعديله أو إعادة تفعيله.`,
+      messageAr: `تمت تصفية الجدول على المتجر «${scope.external_store_id}» (شاملاً الروابط النشطة وغير النشطة) لمراجعة الربط القائم وتعديله أو إعادة تفعيله.`,
     });
   };
 
@@ -312,22 +313,22 @@ export function PartnerMappingsPage() {
   return (
     <div className="space-y-5">
       {/* Minimal Page Header: title, concise description, single primary CTA */}
-      <nav aria-label="أقسام المزامنة وربط الشركاء" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
+      <nav aria-label="أقسام المزامنة وربط الأصناف" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
         <Link to="/catalog/sync" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
           حالة المزامنة
         </Link>
         <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
-          ربط الشركاء
+          ربط الأصناف
         </span>
       </nav>
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            روابط الشركاء
+            ربط الأصناف بتطبيقات التوصيل
           </h1>
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            ربط متاجر وأصناف شركات التوصيل بفروع المطعم والكتالوج الموحد.
+            كل صنف في التطبيق مربوط بصنفه هنا، فتصل الأسعار والتوفر صحيحة وتُحسب المبيعات على الصنف الصحيح.
             {isReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}
           </p>
         </div>
@@ -417,7 +418,7 @@ export function PartnerMappingsPage() {
             <div className="min-h-[1.25rem]">
               {hasFreshResults ? (
                 <span className="text-sm font-medium tabular-nums text-[var(--color-text-secondary)]">
-                  {mappingsQuery.data.total} ربط
+                  {count_ar(mappingsQuery.data.total, LINK_FORMS)}
                 </span>
               ) : null}
             </div>

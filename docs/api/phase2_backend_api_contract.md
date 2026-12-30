@@ -1,6 +1,6 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `78` total operations: `2` operational probes + `76` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `81` total operations: `2` operational probes + `79` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–017` (`a3b45f661717`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `76` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 76`) | `78` | Yes |
+| `functional_business_routes` | Functional Business APIs | `79` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 79`) | `81` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -96,7 +96,10 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `POST` | `/api/v1/order-ops/{order_id}/transitions` | Order Operations (`ADR-008`) | Bearer Access JWT (`orders.accept` / `orders.reject` / `orders.update_status`) | Tenant-scoped + branch-scoped RLS | Authorized restaurant staff on order branch (`403` for `PLATFORM_SUPER_ADMIN`) | Apply validated operational transition with optimistic `version` locking and `idempotency_key` |
 | `GET` | `/api/v1/insights/items` | Item insights | Bearer Access JWT (`orders.read`) | Current tenant and authorized active `branch_id` | Restaurant admin or assigned supervisor | Last 180 local dates, mapped active items handed to courier excluding cancellations. Optional include_training=true adds in-window training sales for the mapped admin and exact branch, grouped by SKU. Returns per-item forecast, classification and promotional guidance. `orders_forecast.backtest` lists each past day the model predicted before seeing it, and `orders_forecast.effects` the learned calendar effects (empty when a simple method wins). Requests wait up to 25 s for their turn before `503`. |
 | `GET` | `/api/v1/settlements/agreements` | Settlements | Bearer Access JWT | Tenant RLS | Restaurant admin with settlements.create | List agreements and exclusive close times |
+| `GET` | `/api/v1/settlements/history` | Settlements | Bearer Access JWT | Tenant RLS | Restaurant admin with settlements.create | Past payout cycles of the simulated operation under the current agreements (`data_mode=training`); never part of the real statements |
 | `PUT` | `/api/v1/settlements/agreements` | Settlements | Bearer Access JWT | Tenant RLS | Restaurant admin with settlements.create | Set integration_id, rate (%), day (0 for 15th and month-end, 1–31 monthly clamped), enabled, version (0 to create). Only open windows change. Activation starts now. Disabling leaves unclaimed orders for manual settlement. |
+| `GET` | `/api/v1/admin/overview` | Platform administration | Bearer Access JWT | Platform context under existing RLS | `PLATFORM_SUPER_ADMIN` only | Restaurants with branches, connected delivery apps and active user counts by role. No orders, sales, settlements, people or credentials |
+| `GET` | `/api/v1/admin/audit-events` | Platform administration | Bearer Access JWT | Platform context under existing RLS | `PLATFORM_SUPER_ADMIN` only | Latest security events (`limit` 1–200) with action, status, time and restaurant name. No address, device, actor or stored details |
 | `GET` | `/api/v1/settlements/eligible-orders` | Settlements (`S4`) | Bearer Access JWT (`settlements.read` or `settlements.create`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Preview eligible `HANDED_TO_COURIER` un-settled orders and exact `Decimal` gross total for period |
 | `GET` | `/api/v1/settlements` | Settlements (`S4`) | Bearer Access JWT (`settlements.read`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Paginated periodic partner settlements (`MONTHLY`, `BIWEEKLY_15D`, `CUSTOM`) |
 | `POST` | `/api/v1/settlements` | Settlements (`S4`) | Bearer Access JWT (`settlements.create`) | Tenant-scoped + branch-scoped RLS | Authorized branch users (`403` for `PLATFORM_SUPER_ADMIN`) | Create `DRAFT` settlement claiming eligible orders atomically with `idempotency_key` |

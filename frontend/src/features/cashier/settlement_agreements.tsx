@@ -1,5 +1,5 @@
 import { trainingSlug } from "@/features/forecasting/connected_history";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import type { Agreement, AgreementInput } from "@/api/settlement_types";
@@ -9,9 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { aden_day } from "./settlement_constants";
-
-const TrainingSettlements = lazy(() => import("@/features/forecasting/training_settlements")
-  .then(module => ({ default: module.TrainingSettlements })));
+import { SettlementHistory } from "./settlement_history";
 
 type Channel = { integration_id: string; source_name: string; source_code: string };
 
@@ -85,11 +83,11 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
   if (!available) return null;
   return (
     <>
+    {slug && rules.data && <SettlementHistory scope={scope} terms={rules.data.map(rule => `${rule.integration_id}:${rule.version}`).join()} />}
     <details className="px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-bold text-[var(--color-text-brand)]">إعداد العمولة ومواعيد السداد</summary>
-      <p className="my-2 leading-6">يشمل الاتفاق كل الفروع من لحظة التفعيل. تسري التعديلات على الفترة المفتوحة.
-        يُعتمد آخر يوم متاح في الأشهر القصيرة. بعد الإقفال بتوقيت صنعاء، راجع المسودة واعتمدها.
-        عند الإيقاف تبقى الطلبات غير المشمولة في كشف للتسوية اليدوية.</p>
+      <p className="my-2 leading-6">العمولة وموعد السداد لكل تطبيق، وتشمل كل الفروع. أي تعديل يبدأ من الدورة المفتوحة.
+        عند انتهاء الدورة يجهز الكشف كمسودة لتراجعه وتعتمده.</p>
       {rules.isError && <p role="alert">تعذّر تحميل الاتفاقات.</p>}
       {rules.isLoading && <p>جارٍ تحميل الاتفاقات…</p>}
       {rules.data && channels.map(channel => {
@@ -98,15 +96,6 @@ export function SettlementAgreements({ channels }: { channels: readonly Channel[
           channel={channel} current={current} refresh={rules.refetch} />;
       })}
     </details>
-    {slug && <details className="px-4 py-3 text-sm">
-      <summary className="cursor-pointer font-bold">سجل التسويات والدفعات التاريخية · 180 يومًا</summary>
-      {rules.isError && <p role="alert">تعذّر تحميل الاتفاقات.</p>}
-      {rules.isLoading && <p>جارٍ التحميل…</p>}
-      {rules.data && !rules.data.some(rule => rule.enabled) && <p>فعّل اتفاقًا لعرض السجل التاريخي.</p>}
-      {rules.data && !rules.isError && <Suspense fallback={<p>جارٍ احتساب السجل التاريخي…</p>}>
-        <TrainingSettlements slug={slug} channels={channels} rules={rules.data} />
-      </Suspense>}
-    </details>}
     </>
   );
 }

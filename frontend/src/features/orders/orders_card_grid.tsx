@@ -65,9 +65,6 @@ export function OrdersCardGrid({
                       <span className="font-medium text-[var(--color-text-primary)]">
                         {order.source_name}
                       </span>
-                      <span className="ltr-isolate block truncate font-mono text-[var(--color-text-muted)]" title={order.source_code}>
-                        {order.source_code}
-                      </span>
                     </div>
                   </div>
                 </div>
@@ -91,9 +88,6 @@ export function OrdersCardGrid({
                 <div className="min-w-0 leading-snug">
                   <span className="font-medium text-[var(--color-text-primary)]">
                     {order.branch_name}
-                  </span>{" "}
-                  <span className="ltr-isolate inline-block whitespace-nowrap font-mono text-[var(--color-text-muted)]">
-                    ({order.branch_code})
                   </span>
                 </div>
               </div>

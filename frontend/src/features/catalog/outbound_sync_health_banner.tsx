@@ -65,12 +65,12 @@ export function OutboundSyncHealthBanner({
   const summaryParts: string[] = [];
   if (openBreakers.length > 0) {
     summaryParts.push(
-      `إيقاف مؤقت للمزامنة لعدد ${openBreakers.length} قناة`,
+      `توقف الإرسال مؤقتاً إلى ${openBreakers.length === 1 ? "تطبيق واحد" : `${openBreakers.length} تطبيقات`}`,
     );
   }
   if (failedEvents.length > 0) {
     summaryParts.push(
-      `${failedEvents.length} حدث مزامنة بحاجة لإعادة محاولة`,
+      `${failedEvents.length} من التحديثات لم يصل إلى التطبيقات`,
     );
   }
 
@@ -90,13 +90,13 @@ export function OutboundSyncHealthBanner({
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 space-y-0.5">
           <p className="m-0 font-bold">
-            تنبيه مزامنة الشركاء: {summaryParts.join(" · ")}
+            {summaryParts.join("، و")}
           </p>
           {affectedPartnerNames.length > 0 ? (
             <p className="m-0 text-xs opacity-90">
-              القنوات المتأثرة:{" "}
+              التطبيقات المتأثرة:{" "}
               <span className="font-semibold">{affectedPartnerNames.join("، ")}</span>
-              {" — "}لا تتأثر الطلبات أو القنوات الأخرى؛ راجع مراقب المزامنة لإعادة المحاولة.
+              {". "}استقبال الطلبات يعمل كالمعتاد، ويمكنك إعادة الإرسال من صفحة المزامنة.
             </p>
           ) : null}
         </div>
@@ -118,7 +118,7 @@ export function OutboundSyncHealthBanner({
         </Button>
         <Button asChild variant="primary" size="sm">
           <Link to="/catalog/sync">
-            فتح مراقب المزامنة
+            فتح صفحة المزامنة
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </Button>

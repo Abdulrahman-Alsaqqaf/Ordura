@@ -19,6 +19,13 @@ import {
 import { use_branches_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 
+const PERMISSION_GROUPS: readonly { readonly titleAr: string; readonly prefixes: readonly string[] }[] = [
+  { titleAr: "الطلبات", prefixes: ["orders"] },
+  { titleAr: "الأصناف والأسعار والعروض", prefixes: ["catalog", "menu", "promotions"] },
+  { titleAr: "المستحقات", prefixes: ["settlements"] },
+  { titleAr: "المستخدمون", prefixes: ["users", "permissions"] },
+];
+
 /**
  * **ORDURA Parallel Track — Users, `CASHIER` Role & Live `Toggle Permissions` Console (`/settings/users`)**
  * Connected strictly to `/api/v1/users` and `/api/v1/permissions/*` (`v1.1 §5.3`).
@@ -80,7 +87,7 @@ export function UsersPermissionsPage() {
       setSelectedUserId(created.id);
       setBanner({ tone: "success", text: `تم إنشاء المستخدم ${created.full_name} بدور ${get_role_label_ar(created.role)}.` });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر إنشاء المستخدم (تحقق من البريد وكلمة المرور >= 8 أحرف)." });
+      setBanner({ tone: "error", text: "تعذّر إنشاء المستخدم (تحقق من البريد، ومن أن كلمة المرور 8 أحرف أو أكثر)." });
     }
   };
 
@@ -98,10 +105,10 @@ export function UsersPermissionsPage() {
       });
       setBanner({
         tone: "success",
-        text: `تم ${nextGranted ? "منح" : "منع"} الصلاحية ${permKey} بنجاح وتسجيلها في سجل التدقيق.`,
+        text: `تم ${nextGranted ? "منح" : "منع"} صلاحية «${defs.find((d) => d.key === permKey)?.description_ar ?? permKey}».`,
       });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر تحديث الصلاحية (تحقق من إسناد الفرع أو قاعدة منع القفل الذاتي)." });
+      setBanner({ tone: "error", text: "تعذّر تحديث الصلاحية. لا يمكنك إزالة صلاحية إدارة المستخدمين عن نفسك، ويجب أن يكون الفرع مسنداً للمستخدم." });
     }
   };
 
@@ -111,11 +118,10 @@ export function UsersPermissionsPage() {
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
             <Users className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            المستخدمون والصلاحيات الديناميكية
+            المستخدمون والصلاحيات
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            إدارة أدوار الكاشير ومشرفي الفروع والمدراء مع مفاتيح التبديل الفورية (Toggle Permissions)
-            المحمية تلقائيًا على مستوى النظام وعزل بيانات المطعم.
+            من يدخل إلى حساب المطعم، وما يستطيع كل شخص فعله. أي تغيير يسري فوراً.
           </p>
         </div>
         <Button type="button" variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
@@ -148,7 +154,7 @@ export function UsersPermissionsPage() {
       ) : usersQuery.isError ? (
         <ErrorState
           title="لا تملك صلاحية إدارة المستخدمين"
-          description="تتطلب هذه الشاشة صلاحية users.manage وpermissions.manage."
+          description="اطلب من مدير المطعم منحك صلاحية إدارة المستخدمين."
           onRetry={() => void usersQuery.refetch()}
         />
       ) : (
@@ -196,7 +202,14 @@ export function UsersPermissionsPage() {
                       صلاحيات {activeUser.full_name}
                     </h2>
                     <p className="m-0 text-[var(--color-text-muted)]">
-                      الفروع المسندة: {activeUser.assigned_branch_ids.length}
+                      {activeUser.role === "RESTAURANT_ADMIN"
+                        ? "يصل إلى كل الفروع"
+                        : `الفروع: ${
+                            branches
+                              .filter((b) => activeUser.assigned_branch_ids.includes(b.id))
+                              .map((b) => b.name)
+                              .join("، ") || "لم يُسند له أي فرع"
+                          }`}
                     </p>
                   </div>
                   <Select
@@ -206,7 +219,7 @@ export function UsersPermissionsPage() {
                     onChange={(e) => setScopeBranchId(e.target.value)}
                     className="h-8 text-xs"
                   >
-                    <option value="">نطاق المطعم بالكامل</option>
+                    <option value="">كل المطعم</option>
                     {branches
                       .filter((b) =>
                         activeUser.role === "RESTAURANT_ADMIN"
@@ -221,17 +234,24 @@ export function UsersPermissionsPage() {
                   </Select>
                 </div>
 
+                {PERMISSION_GROUPS.map((group) => ({
+                  ...group,
+                  defs: defs.filter((d) => group.prefixes.includes(d.key.split(".")[0]!)),
+                }))
+                  .filter((group) => group.defs.length > 0)
+                  .map((group) => (
+                <div key={group.titleAr}>
+                <h3 className="m-0 pt-2 text-xs font-bold text-[var(--color-text-secondary)]">
+                  {group.titleAr}
+                </h3>
                 <div className="divide-y divide-[var(--color-border-subtle)]">
-                  {defs.map((d) => {
+                  {group.defs.map((d) => {
                     const granted = effectiveSet.has(d.key);
                     return (
                       <div key={d.key} className="flex items-center justify-between gap-3 py-2.5">
                         <div>
                           <p className="m-0 font-semibold text-[var(--color-text-primary)]">
                             {d.description_ar}
-                          </p>
-                          <p className="ltr-isolate m-0 text-right font-mono text-[11px] text-[var(--color-text-muted)]">
-                            {d.key}
                           </p>
                         </div>
                         <button
@@ -254,6 +274,8 @@ export function UsersPermissionsPage() {
                     );
                   })}
                 </div>
+                </div>
+                  ))}
               </>
             )}
           </section>
@@ -288,9 +310,9 @@ export function UsersPermissionsPage() {
           <div className="space-y-1">
             <Label htmlFor="usr-role">الدور</Label>
             <Select id="usr-role" value={role} onChange={(e) => setRole(e.target.value as TenantManageableRole)}>
-              <option value="CASHIER">كاشير (CASHIER)</option>
-              <option value="BRANCH_SUPERVISOR">مشرف فرع (BRANCH_SUPERVISOR)</option>
-              <option value="RESTAURANT_ADMIN">مدير المطعم (RESTAURANT_ADMIN)</option>
+              <option value="CASHIER">كاشير</option>
+              <option value="BRANCH_SUPERVISOR">مشرف فرع</option>
+              <option value="RESTAURANT_ADMIN">مدير المطعم</option>
             </Select>
           </div>
           <div className="space-y-1">

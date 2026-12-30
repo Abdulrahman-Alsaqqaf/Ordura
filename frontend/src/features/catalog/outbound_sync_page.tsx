@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import type { OutboundSyncStatus } from "@/api/outbound_sync_types";
+import type { OutboundSyncStatus, PartnerSyncStateDTO } from "@/api/outbound_sync_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Badge } from "@/components/ui/badge";
@@ -27,8 +27,19 @@ import {
   use_sync_mutations,
   use_sync_states_query,
 } from "@/features/catalog/use_outbound_sync_queries";
+import { use_items_pricing_query } from "@/features/catalog/use_catalog_s5_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
+import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
+
+/** Counts what the app confirmed, so one line replaces a list of internal versions. */
+function confirmed_label(states: readonly PartnerSyncStateDTO[]): string {
+  if (states.length === 0) return "لم تُرسل إليه أي تعديلات بعد";
+  const waiting = states.filter((state) => state.sync_status !== "SYNCED").length;
+  return waiting === 0
+    ? "وصلته كل التعديلات وأكّد استلامها"
+    : `${waiting} من ${states.length} تعديلات لم يؤكدها بعد`;
+}
 
 /**
  * **ORDURA S6 — Outbound Catalog Synchronization Monitor (`/catalog/sync`)**
@@ -50,6 +61,11 @@ export function OutboundSyncPage() {
   const statesQuery = use_sync_states_query();
   const breakersQuery = use_circuit_breakers_query();
   const runsQuery = use_reconciliation_runs_query();
+  const itemsQuery = use_items_pricing_query(canSeeMappings);
+  const itemNames = useMemo(
+    () => new Map((itemsQuery.data ?? []).map((item) => [item.id, item.canonical_name_ar])),
+    [itemsQuery.data],
+  );
   const mutations = use_sync_mutations();
 
   const perms = useMemo(
@@ -73,9 +89,9 @@ export function OutboundSyncPage() {
     setBanner(null);
     try {
       await mutations.retryEvent.mutateAsync(eventId);
-      setBanner({ tone: "success", text: "أُعيدت جدولة الحدث للمزامنة مع الشريك (PENDING)." });
+      setBanner({ tone: "success", text: "سيُرسل التحديث إلى التطبيق من جديد خلال لحظات." });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر إعادة المحاولة (تحقق من الصلاحيات أو حالة الحدث)." });
+      setBanner({ tone: "error", text: "تعذّرت إعادة الإرسال. حدّث الصفحة ثم حاول مرة أخرى." });
     }
   };
 
@@ -89,10 +105,12 @@ export function OutboundSyncPage() {
       );
       setBanner({
         tone: "success",
-        text: `اكتملت المطابقة (Reconciliation) لـ ${result.length} قناة — الاختلافات المكتشفة: ${drifted}.`,
+        text: drifted > 0
+          ? `اكتملت المقارنة. وجدنا ${drifted} من الاختلافات، وتفاصيلها في سجل المقارنات أسفل الصفحة.`
+          : "اكتملت المقارنة. القائمة والأسعار في التطبيقات مطابقة لما هنا.",
       });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر تنفيذ المطابقة مع الشركاء حالياً." });
+      setBanner({ tone: "error", text: "تعذّرت المقارنة مع التطبيقات الآن. حاول بعد دقائق." });
     }
   };
 
@@ -106,12 +124,12 @@ export function OutboundSyncPage() {
   return (
     <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
       {canSeeMappings ? (
-        <nav aria-label="أقسام المزامنة وربط الشركاء" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
+        <nav aria-label="أقسام المزامنة وربط الأصناف" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
           <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
             حالة المزامنة
           </span>
           <Link to="/catalog/mappings" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
-            ربط الشركاء
+            ربط الأصناف
           </Link>
         </nav>
       ) : null}
@@ -120,11 +138,11 @@ export function OutboundSyncPage() {
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
             <Activity className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            مزامنة الكتالوج الصادرة مع الشركاء
+            المزامنة مع تطبيقات التوصيل
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            طابور المزامنة التلقائية مع التطبيقات للكتالوج والعروض وحالات الطلبات مع إعادة المحاولة والإيقاف المؤقت للمزامنة والمطابقة — لا تُعرض حالة «متزامن (مؤكد)»
-            إلا بعد استلام تأكيد فعلي من تطبيق الشريك.
+            كل تعديل على الأصناف والأسعار والعروض وحالات الطلبات يصل إلى التطبيقات تلقائياً، ويظهر هنا
+            إن أكّد التطبيق استلامه.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +155,7 @@ export function OutboundSyncPage() {
               onClick={() => void handleReconcile()}
             >
               <GitCompare className="h-4 w-4" aria-hidden="true" />
-              مطابقة الآن (Reconcile)
+              قارن مع التطبيقات الآن
             </Button>
           ) : null}
           <Button
@@ -193,13 +211,17 @@ export function OutboundSyncPage() {
                     {meta.labelAr}
                   </Badge>
                 </div>
-                <p className="m-0 mt-1.5 text-[var(--color-text-muted)]">
-                  الإخفاقات المتتالية: {cb.consecutive_failures} / {cb.failure_threshold}
-                  {cb.last_error_code ? ` · آخر رمز: ${cb.last_error_code}` : ""}
+                <p className="m-0 mt-1.5 text-[var(--color-text-secondary)]">
+                  {confirmed_label(states.filter((s) => s.integration_id === cb.integration_id))}
                 </p>
+                {cb.consecutive_failures > 0 ? (
+                  <p className="m-0 mt-0.5 text-[var(--color-status-danger-fg)]">
+                    فشلت آخر {cb.consecutive_failures} من محاولات الإرسال
+                  </p>
+                ) : null}
                 {cb.last_success_at ? (
                   <p className="m-0 mt-0.5 tabular-nums text-[var(--color-text-muted)]">
-                    آخر نجاح: {format_datetime_ar(cb.last_success_at)}
+                    آخر إرسال ناجح: {format_datetime_ar(cb.last_success_at)}
                   </p>
                 ) : null}
               </div>
@@ -211,7 +233,7 @@ export function OutboundSyncPage() {
       {/* Outbox Events Table */}
       <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] px-4 py-2.5">
-          <h2 className="m-0 text-sm font-bold">سجل أحداث طابور المزامنة</h2>
+          <h2 className="m-0 text-sm font-bold">آخر التحديثات المرسلة</h2>
           <Select
             aria-label="تصفية حسب حالة المزامنة"
             wrapperClassName="w-auto min-w-[11rem]"
@@ -238,7 +260,7 @@ export function OutboundSyncPage() {
         ) : eventsQuery.isError ? (
           <div className="p-6">
             <ErrorState
-              title="تعذّر تحميل أحداث المزامنة"
+              title="تعذّر تحميل التحديثات"
               description="أعد المحاولة لجلب البيانات."
               onRetry={() => void eventsQuery.refetch()}
             />
@@ -247,8 +269,8 @@ export function OutboundSyncPage() {
           <div className="p-6">
             <EmptyState
               icon={<Activity className="h-6 w-6" aria-hidden="true" />}
-              title="لا توجد أحداث مزامنة صادرة"
-              description="عند تعديل صنف أو سعر أو عرض أو توفر سيظهر الحدث هنا تلقائياً."
+              title="لم يُرسل أي تحديث بعد"
+              description="عدّل سعر صنف أو توفره وسيظهر إرساله إلى التطبيقات هنا."
             />
           </div>
         ) : (
@@ -256,11 +278,9 @@ export function OutboundSyncPage() {
             <table className="w-full border-collapse text-start text-xs">
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
-                  <th className="px-3 py-2 text-start">الشريك / العملية</th>
+                  <th className="px-3 py-2 text-start">التحديث</th>
                   <th className="px-3 py-2 text-start">الحالة</th>
-                  <th className="px-3 py-2 text-end">النسخة</th>
-                  <th className="px-3 py-2 text-end">المحاولات</th>
-                  <th className="px-3 py-2 text-start">آخر نجاح / خطأ</th>
+                  <th className="px-3 py-2 text-start">النتيجة</th>
                   <th className="px-3 py-2 text-start">إجراء</th>
                 </tr>
               </thead>
@@ -289,10 +309,12 @@ export function OutboundSyncPage() {
                     <tr key={ev.id}>
                       <td className="px-3 py-2.5">
                         <p className="m-0 font-semibold text-[var(--color-text-primary)]">
-                          {(breakersQuery.data ?? []).find((cb) => cb.integration_id === ev.integration_id)?.source_name ?? ev.source_code}
+                          {itemNames.has(ev.entity_id)
+                            ? `${opLabel}: ${itemNames.get(ev.entity_id)}`
+                            : opLabel}
                         </p>
-                        <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                          {opLabel}
+                        <p className="m-0 text-[var(--color-text-secondary)]">
+                          {(breakersQuery.data ?? []).find((cb) => cb.integration_id === ev.integration_id)?.source_name ?? ev.source_code}
                         </p>
                       </td>
                       <td className="px-3 py-2.5">
@@ -300,22 +322,15 @@ export function OutboundSyncPage() {
                           {meta.labelAr}
                         </Badge>
                       </td>
-                      <td className="px-3 py-2.5 text-end font-mono tabular-nums">
-                        v{ev.catalog_version}
-                      </td>
-                      <td className="px-3 py-2.5 text-end tabular-nums">
-                        {ev.attempt_count} / {ev.max_attempts}
-                      </td>
                       <td className="px-3 py-2.5">
                         {ev.synced_at ? (
                           <span className="tabular-nums text-[var(--color-status-success-fg)]">
                             {format_datetime_ar(ev.synced_at)}
-                            {ev.partner_ack_outcome ? ` (${ev.partner_ack_outcome})` : ""}
                           </span>
                         ) : ev.last_error_message ? (
                           <span className="text-[var(--color-status-danger-fg)]">
-                            {ev.last_error_code ? `[${ev.last_error_code}] ` : ""}
                             {ev.last_error_message}
+                            {` (المحاولة ${ev.attempt_count} من ${ev.max_attempts})`}
                           </span>
                         ) : (
                           <span className="text-[var(--color-text-muted)]">—</span>
@@ -335,7 +350,7 @@ export function OutboundSyncPage() {
                           </Button>
                         ) : ev.sync_status === "UNMAPPED" ? (
                           <span className="text-[11px] text-[var(--color-status-warning-fg)]">
-                            يلزم الربط أولاً
+                            اربط الصنف أولاً
                           </span>
                         ) : (
                           <span className="text-[var(--color-text-muted)]">—</span>
@@ -350,47 +365,15 @@ export function OutboundSyncPage() {
         )}
       </section>
 
-      {/* Per-Entity Sync States & Reconciliation Runs */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {/* Reconciliation runs */}
+      <div>
         <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
           <div className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] px-4 py-2.5">
-            <h2 className="m-0 text-sm font-bold">حالة النسخة لكل شريك</h2>
-          </div>
-          {states.length === 0 ? (
-            <p className="m-0 p-4 text-xs text-[var(--color-text-muted)]">لا توجد حالات مسجّلة بعد.</p>
-          ) : (
-            <div className="divide-y divide-[var(--color-border-subtle)] text-xs">
-              {states.slice(0, 12).map((s) => {
-                const meta = SYNC_STATUS_META[s.sync_status] ?? {
-                  labelAr: s.sync_status,
-                  variant: "neutral" as const,
-                };
-                return (
-                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-                    <div>
-                      <p className="m-0 font-semibold">{s.source_name}</p>
-                      <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                        {s.entity_type} · محلي v{s.local_version} · مؤكد لدى الشريك{" "}
-                        {s.partner_confirmed_version ? `v${s.partner_confirmed_version}` : "—"}
-                      </p>
-                    </div>
-                    <Badge variant={meta.variant} dot>
-                      {meta.labelAr}
-                    </Badge>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
-          <div className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] px-4 py-2.5">
-            <h2 className="m-0 text-sm font-bold">سجل عمليات المطابقة (Reconciliation)</h2>
+            <h2 className="m-0 text-sm font-bold">سجل المقارنات مع التطبيقات</h2>
           </div>
           {runs.length === 0 ? (
             <p className="m-0 p-4 text-xs text-[var(--color-text-muted)]">
-              لم تُنفَّذ أي مطابقة مع الشركاء بعد.
+              لم تُجرَ أي مقارنة بعد. اضغط «قارن مع التطبيقات الآن» للتأكد من تطابق القائمة والأسعار.
             </p>
           ) : (
             <div className="divide-y divide-[var(--color-border-subtle)] text-xs">
@@ -411,12 +394,11 @@ export function OutboundSyncPage() {
                         ? "متطابق"
                         : r.status === "PARTIAL"
                           ? "اختلافات مكتشفة"
-                          : "فشل المطابقة"}
+                          : "لم تكتمل"}
                     </Badge>
                   </div>
                   <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                    الأصناف: {r.checked_items_count} (اختلاف: {r.drifted_items_count}) · العروض:{" "}
-                    {r.checked_promotions_count} (اختلاف: {r.drifted_promotions_count}) ·{" "}
+                    {`${count_ar(r.checked_items_count, ITEM_FORMS)}، منها ${r.drifted_items_count} مختلف. العروض ${r.checked_promotions_count}، منها ${r.drifted_promotions_count} مختلف. `}
                     {format_datetime_ar(r.created_at)}
                   </p>
                   {r.error_message ? (

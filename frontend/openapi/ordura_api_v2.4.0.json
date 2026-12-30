@@ -4940,6 +4940,238 @@
         "title": "OrderOperationsStateDTO",
         "type": "object"
       },
+      "OrderOpsQueueItemDTO": {
+        "additionalProperties": false,
+        "description": "Queue row with what the cashier needs to decide: the app, the items, and the value.",
+        "properties": {
+          "accept_deadline_at": {
+            "format": "date-time",
+            "title": "Accept Deadline At",
+            "type": "string"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "cancelled_exception_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Exception At"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "example": "80.000",
+                "pattern": "^\\d{1,11}\\.\\d{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.",
+            "title": "Delivery Fee"
+          },
+          "external_order_id": {
+            "title": "External Order Id",
+            "type": "string"
+          },
+          "handed_to_courier_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed To Courier At"
+          },
+          "is_acceptance_overdue": {
+            "title": "Is Acceptance Overdue",
+            "type": "boolean"
+          },
+          "last_actor_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Actor User Id"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderOpsQueueLineDTO"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "operational_status": {
+            "enum": [
+              "PENDING_RESTAURANT",
+              "ACCEPTED",
+              "PREPARING",
+              "READY_FOR_PICKUP",
+              "HANDED_TO_COURIER",
+              "REJECTED",
+              "CANCELLED_EXCEPTION"
+            ],
+            "title": "Operational Status",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "overdue_seconds": {
+            "title": "Overdue Seconds",
+            "type": "integer"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "preparing_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preparing Started At"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "total_amount": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Total Amount",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "external_order_id",
+          "branch_id",
+          "operational_status",
+          "version",
+          "accept_deadline_at",
+          "is_acceptance_overdue",
+          "overdue_seconds",
+          "updated_at",
+          "source_code",
+          "source_name",
+          "placed_at",
+          "currency",
+          "total_amount"
+        ],
+        "title": "OrderOpsQueueItemDTO",
+        "type": "object"
+      },
+      "OrderOpsQueueLineDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_name",
+          "quantity"
+        ],
+        "title": "OrderOpsQueueLineDTO",
+        "type": "object"
+      },
       "OrderPartnerCountDTO": {
         "additionalProperties": false,
         "description": "Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`.",
@@ -5895,12 +6127,12 @@
         "title": "PaginatedResponse[MenuItemDTO]",
         "type": "object"
       },
-      "PaginatedResponse_OrderOperationsStateDTO_": {
+      "PaginatedResponse_OrderOpsQueueItemDTO_": {
         "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/OrderOperationsStateDTO"
+              "$ref": "#/components/schemas/OrderOpsQueueItemDTO"
             },
             "title": "Items",
             "type": "array"
@@ -5934,7 +6166,7 @@
           "page_size",
           "total_pages"
         ],
-        "title": "PaginatedResponse[OrderOperationsStateDTO]",
+        "title": "PaginatedResponse[OrderOpsQueueItemDTO]",
         "type": "object"
       },
       "PaginatedResponse_OrderSummaryDTO_": {
@@ -6767,6 +6999,51 @@
         "title": "PartnerScorecardRowDTO",
         "type": "object"
       },
+      "PartnerSettlementCyclesDTO": {
+        "additionalProperties": false,
+        "description": "Payout cycles of one delivery app, newest first, from simulated orders (`data_mode`).",
+        "properties": {
+          "cycles": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementCycleDTO"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
+          "data_mode": {
+            "const": "training",
+            "default": "training",
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "integration_id",
+          "source_code",
+          "source_name",
+          "rate",
+          "cycles"
+        ],
+        "title": "PartnerSettlementCyclesDTO",
+        "type": "object"
+      },
       "PartnerSyncStateDTO": {
         "additionalProperties": false,
         "properties": {
@@ -6977,6 +7254,187 @@
           "description_ar"
         ],
         "title": "PermissionDefinitionDTO",
+        "type": "object"
+      },
+      "PlatformAuditEventDTO": {
+        "additionalProperties": false,
+        "description": "A security event without the address, device, or stored details of the person behind it.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "restaurant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restaurant Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "action",
+          "status"
+        ],
+        "title": "PlatformAuditEventDTO",
+        "type": "object"
+      },
+      "PlatformBranchDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "is_active"
+        ],
+        "title": "PlatformBranchDTO",
+        "type": "object"
+      },
+      "PlatformConnectedAppDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "source_name",
+          "is_active"
+        ],
+        "title": "PlatformConnectedAppDTO",
+        "type": "object"
+      },
+      "PlatformOverviewDTO": {
+        "additionalProperties": false,
+        "description": "Restaurants with their branches, connected delivery apps, and number of active users by role.",
+        "properties": {
+          "restaurants": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformRestaurantDTO"
+            },
+            "title": "Restaurants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "restaurants"
+        ],
+        "title": "PlatformOverviewDTO",
+        "type": "object"
+      },
+      "PlatformRestaurantDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "active_users_by_role": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Active Users By Role",
+            "type": "object"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformConnectedAppDTO"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformBranchDTO"
+            },
+            "title": "Branches",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_active",
+          "created_at",
+          "branches",
+          "apps",
+          "active_users_by_role"
+        ],
+        "title": "PlatformRestaurantDTO",
         "type": "object"
       },
       "PriceOverrideSuggestionDTO": {
@@ -8165,6 +8623,55 @@
           "occurred_at"
         ],
         "title": "SettlementAuditEventDTO",
+        "type": "object"
+      },
+      "SettlementCycleDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "commission_amount": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Commission Amount",
+            "type": "string"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "gross_amount": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Gross Amount",
+            "type": "string"
+          },
+          "is_paid": {
+            "title": "Is Paid",
+            "type": "boolean"
+          },
+          "net_amount": {
+            "description": "Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.",
+            "example": "95.500",
+            "pattern": "^\\d{1,11}\\.\\d{3}$",
+            "title": "Net Amount",
+            "type": "string"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ends_on",
+          "orders_count",
+          "gross_amount",
+          "commission_amount",
+          "net_amount",
+          "is_paid"
+        ],
+        "title": "SettlementCycleDTO",
         "type": "object"
       },
       "SettlementDetailDTO": {
@@ -10148,6 +10655,86 @@
         "summary": "Record a human decision action (review, accept, dismiss with cooldown, snooze, resolve)",
         "tags": [
           "Action Feed"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-events": {
+      "get": {
+        "operationId": "list_platform_audit_events_api_v1_admin_audit_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformAuditEventDTO"
+                  },
+                  "title": "Response List Platform Audit Events Api V1 Admin Audit Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Latest security events across the platform",
+        "tags": [
+          "Platform Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "operationId": "get_platform_overview_api_v1_admin_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOverviewDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restaurants, branches, connected apps and user counts",
+        "tags": [
+          "Platform Administration"
         ]
       }
     },
@@ -12579,7 +13166,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResponse_OrderOperationsStateDTO_"
+                  "$ref": "#/components/schemas/PaginatedResponse_OrderOpsQueueItemDTO_"
                 }
               }
             },
@@ -14143,6 +14730,36 @@
           }
         ],
         "summary": "Preview eligible HANDED_TO_COURIER orders for a settlement period",
+        "tags": [
+          "Settlements"
+        ]
+      }
+    },
+    "/api/v1/settlements/history": {
+      "get": {
+        "operationId": "get_settlement_history_api_v1_settlements_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerSettlementCyclesDTO"
+                  },
+                  "title": "Response Get Settlement History Api V1 Settlements History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Past payout cycles of the simulated operation under the current agreements",
         "tags": [
           "Settlements"
         ]

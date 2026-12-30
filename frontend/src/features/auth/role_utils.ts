@@ -37,7 +37,7 @@ const ROLE_LABELS_AR: Readonly<Record<OfficialRole, string>> = {
 const NON_DEEP_LINK_PATHS = new Set([
   "/",
   "/login",
-  "/platform-unavailable",
+  "/platform",
   "/forbidden",
 ]);
 
@@ -64,7 +64,7 @@ export function can_write_catalog(role: string | null | undefined): boolean {
 /**
  * Fail-closed default landing route per official role:
  * - RESTAURANT_ADMIN / BRANCH_SUPERVISOR -> /dashboard
- * - PLATFORM_SUPER_ADMIN -> /platform-unavailable
+ * - PLATFORM_SUPER_ADMIN -> /platform
  * - Any unrecognized role -> /forbidden
  */
 export function get_default_route_for_role(role: string | null | undefined): string {
@@ -75,7 +75,7 @@ export function get_default_route_for_role(role: string | null | undefined): str
     return "/dashboard";
   }
   if (is_platform_super_admin(role)) {
-    return "/platform-unavailable";
+    return "/platform";
   }
   return "/forbidden";
 }
@@ -89,7 +89,7 @@ export function get_role_label_ar(role: string | null | undefined): string {
 
 /**
  * Resolves the post-login destination safely:
- * - PLATFORM_SUPER_ADMIN ALWAYS lands on /platform-unavailable (never tenant routes).
+ * - PLATFORM_SUPER_ADMIN ALWAYS lands on /platform (never tenant routes).
  * - Unrecognized roles ALWAYS land on /forbidden (fail-closed).
  * - Restaurant roles may resume a sanitized internal deep link, defaulting to /dashboard.
  */
@@ -98,7 +98,7 @@ export function resolve_post_login_redirect(
   requestedFrom?: string | null,
 ): string {
   if (is_platform_super_admin(role)) {
-    return "/platform-unavailable";
+    return "/platform";
   }
   if (!is_restaurant_role(role)) {
     return "/forbidden";

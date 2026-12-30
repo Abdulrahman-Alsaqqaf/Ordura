@@ -174,20 +174,21 @@
     grid-column: 1 / -1;
   }
 
-  .cashier-orders td:nth-child(2) {
+  .cashier-orders td:nth-child(4) {
+    grid-area: 1 / 2;
     text-align: end;
   }
 
-  .cashier-orders td:nth-child(4) {
+  .cashier-orders td:nth-child(3) {
     grid-area: 2 / 2;
   }
 
-  .cashier-orders td:nth-child(5) {
+  .cashier-orders td:nth-child(2) {
     grid-area: 2 / 1;
     text-align: start;
   }
 
-  .cashier-orders td:nth-child(3) {
+  .cashier-orders td:nth-child(5) {
     grid-column: 1 / -1;
   }
 
@@ -241,10 +242,6 @@
 
   .cashier-orders[data-cards="true"] td:nth-child(4) {
     text-align: start;
-  }
-
-  .cashier-orders[data-cards="true"] td:last-child span {
-    display: inline;
   }
 }
 

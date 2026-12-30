@@ -24,11 +24,15 @@ import { SYNC_STATUS_META } from "@/features/catalog/use_outbound_sync_queries";
 import { use_active_integrations_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 import { format_datetime_ar } from "@/lib/format_datetime";
+import { format_money } from "@/lib/format_money";
+import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 
-function default_iso_utc(daysOffset: number): string {
-  const d = new Date(Date.now() + daysOffset * 86400_000);
-  return d.toISOString().slice(0, 16);
+/** The form shows and reads Sanaa time, whatever the time zone of the device. */
+function default_sanaa_input(daysOffset: number): string {
+  return new Date(Date.now() + daysOffset * 86_400_000 + 3 * 3_600_000).toISOString().slice(0, 16);
 }
+
+const sanaa_input_to_iso = (value: string) => new Date(`${value}:00+03:00`).toISOString();
 
 /**
  * **ORDURA S5 — Targeted Promotions (`/catalog/promotions`)**
@@ -52,10 +56,10 @@ export function PromotionsPage() {
   const [titleAr, setTitleAr] = useState("");
   const [descAr, setDescAr] = useState("");
   const [discountType, setDiscountType] = useState<PromotionDiscountType>("PERCENTAGE");
-  const [discountValue, setDiscountValue] = useState("10.000");
+  const [discountValue, setDiscountValue] = useState("10");
   const [currency, setCurrency] = useState("YER");
-  const [startsAt, setStartsAt] = useState(default_iso_utc(0));
-  const [endsAt, setEndsAt] = useState(default_iso_utc(7));
+  const [startsAt, setStartsAt] = useState(default_sanaa_input(0));
+  const [endsAt, setEndsAt] = useState(default_sanaa_input(7));
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [selectedInts, setSelectedInts] = useState<string[]>([]);
   const [guardrail, setGuardrail] = useState<PromoGuardrailPreviewResponse | null>(null);
@@ -66,7 +70,7 @@ export function PromotionsPage() {
   const handleGuardrailPreview = async () => {
     if (!api.preview_promo_guardrail) return;
     if (selectedItems.length === 0 || selectedInts.length === 0) {
-      setGuardrailError("اختر صنفًا واحدًا وشريكًا واحدًا على الأقل لمعاينة حاجز الهامش.");
+      setGuardrailError("اختر صنفًا وتطبيقًا على الأقل لفحص الربح.");
       return;
     }
     setGuardrailError(null);
@@ -78,14 +82,14 @@ export function PromotionsPage() {
         ...(discountType === "FIXED_AMOUNT" ? { currency: currency.trim().toUpperCase() } : { currency: "YER" }),
         item_ids: selectedItems,
         integration_ids: selectedInts,
-        starts_at: new Date(`${startsAt}Z`).toISOString(),
-        ends_at: new Date(`${endsAt}Z`).toISOString(),
+        starts_at: sanaa_input_to_iso(startsAt),
+        ends_at: sanaa_input_to_iso(endsAt),
       });
       setGuardrail(res);
     } catch (err) {
       setGuardrail(null);
       setGuardrailError(
-        is_api_error(err) ? err.detail || "تعذّر حساب معاينة حاجز الهامش." : "تعذّر حساب معاينة حاجز الهامش.",
+        is_api_error(err) ? err.detail || "تعذّر فحص الربح الآن. حاول مرة أخرى." : "تعذّر فحص الربح الآن. حاول مرة أخرى.",
       );
     } finally {
       setIsCheckingGuardrail(false);
@@ -110,8 +114,8 @@ export function PromotionsPage() {
         discount_type: discountType,
         discount_value: discountValue.trim(),
         ...(discountType === "FIXED_AMOUNT" ? { currency: currency.trim().toUpperCase() } : {}),
-        starts_at: new Date(`${startsAt}Z`).toISOString(),
-        ends_at: new Date(`${endsAt}Z`).toISOString(),
+        starts_at: sanaa_input_to_iso(startsAt),
+        ends_at: sanaa_input_to_iso(endsAt),
         item_ids: selectedItems,
         integration_ids: selectedInts,
       });
@@ -124,10 +128,10 @@ export function PromotionsPage() {
       setGuardrailError(null);
       setBanner({
         tone: "success",
-        text: "تم حفظ العرض وإدراجه في طابور المزامنة التلقائية مع التطبيقات.",
+        text: "تم حفظ العرض، ويجري إرساله إلى التطبيقات.",
       });
     } catch {
-      setBanner({ tone: "error", text: "تحقق من قيمة الخصم وصلاحية الفترة الزمنية (بتوقيت عالمي)." });
+      setBanner({ tone: "error", text: "تعذّر حفظ العرض. تأكد من قيمة الخصم، ومن أن النهاية بعد البداية، ومن اختيار صنف وتطبيق على الأقل." });
     }
   };
 
@@ -137,11 +141,10 @@ export function PromotionsPage() {
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
             <Percent className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            العروض والخصومات الموجّهة
+            العروض والخصومات
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            لا يفترض النظام الجهة التي تتحمل قيمة الخصم (قرار تجاري مؤجّل) — تُرسل العروض تلقائياً
-            للشركاء المستهدفين عبر المزامنة التلقائية مع التطبيقات.
+            خصم على أصناف تختارها، في التطبيقات والفترة التي تحددها. يظهر للزبائن تلقائياً بعد الحفظ.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -200,8 +203,8 @@ export function PromotionsPage() {
           <div className="p-6">
             <EmptyState
               icon={<Percent className="h-6 w-6" aria-hidden="true" />}
-              title="لا توجد عروض مسجّلة حالياً"
-              description="أنشئ عرضاً موجّهاً لأصناف وشركاء محددين بفترة زمنية واضحة."
+              title="لا توجد عروض الآن"
+              description="أنشئ أول عرض لتنشيط الأصناف التي هدأ طلبها."
             />
           </div>
         ) : (
@@ -211,7 +214,7 @@ export function PromotionsPage() {
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]">
                   <th className="px-3 py-2.5 text-start">العرض</th>
                   <th className="px-3 py-2.5 text-start">الخصم</th>
-                  <th className="px-3 py-2.5 text-start">الفترة (توقيت عالمي)</th>
+                  <th className="px-3 py-2.5 text-start">الفترة</th>
                   <th className="px-3 py-2.5 text-start">النطاق</th>
                   <th className="px-3 py-2.5 text-start">الحالة</th>
                   <th className="px-3 py-2.5 text-end">إجراء</th>
@@ -223,23 +226,30 @@ export function PromotionsPage() {
                     <td className="px-3 py-2.5">
                       <p className="m-0 font-semibold">{p.title_ar}</p>
                       <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                        {SYNC_STATUS_META[p.sync_status]?.labelAr ?? p.sync_status} · v{p.version}
+                        {SYNC_STATUS_META[p.sync_status]?.labelAr ?? p.sync_status}
                       </p>
                     </td>
                     <td className="px-3 py-2.5 font-bold tabular-nums">
                       {p.discount_type === "PERCENTAGE"
-                        ? `${p.discount_value}%`
-                        : `${p.discount_value} ${p.currency ?? ""}`}
+                        ? `${Number(p.discount_value)}%`
+                        : format_money(p.discount_value, { currency: p.currency ?? "YER" })}
                     </td>
                     <td className="px-3 py-2.5 text-[11px] tabular-nums">
-                      {format_datetime_ar(p.starts_at)} ← {format_datetime_ar(p.ends_at)}
+                      من {format_datetime_ar(p.starts_at)}
+                      <span className="block">إلى {format_datetime_ar(p.ends_at)}</span>
                     </td>
                     <td className="px-3 py-2.5">
-                      {p.item_ids.length} صنف · {p.integration_ids.length} شريك
+                      {count_ar(p.item_ids.length, ITEM_FORMS)}
+                      <span className="block text-[var(--color-text-muted)]">
+                        {integrations
+                          .filter((i) => p.integration_ids.includes(i.integration_id))
+                          .map((i) => i.source_name)
+                          .join("، ")}
+                      </span>
                     </td>
                     <td className="px-3 py-2.5">
                       <Badge variant={p.is_active ? "success" : "neutral"} dot>
-                        {p.is_active ? "مفعّل محلياً" : "متوقف"}
+                        {p.is_active ? "مفعّل" : "متوقف"}
                       </Badge>
                     </td>
                     <td className="px-3 py-2.5 text-end">
@@ -270,8 +280,8 @@ export function PromotionsPage() {
       <ModalDialog
         open={open}
         onOpenChange={setOpen}
-        title="إنشاء عرض موجّه جديد"
-        description="حدّد نسبة أو مبلغ الخصم والأصناف والشركاء المستهدفين بدون افتراض الجهة المتحملة للخصم."
+        title="عرض جديد"
+        description="اختر الخصم والأصناف والتطبيقات والفترة."
         maxWidthClassName="max-w-xl"
         footer={
           <>
@@ -306,16 +316,16 @@ export function PromotionsPage() {
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="promo-start">يبدأ في (توقيت عالمي)</Label>
+              <Label htmlFor="promo-start">يبدأ في (بتوقيت صنعاء)</Label>
               <Input id="promo-start" dir="ltr" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="promo-end">ينتهي في (توقيت عالمي)</Label>
+              <Label htmlFor="promo-end">ينتهي في (بتوقيت صنعاء)</Label>
               <Input id="promo-end" dir="ltr" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1">
-            <p className="m-0 font-semibold">الشركاء المستهدفون:</p>
+            <p className="m-0 font-semibold">التطبيقات:</p>
             <div className="flex flex-wrap gap-3">
               {integrations.map((i) => (
                 <label key={i.integration_id} className="flex items-center gap-1.5 cursor-pointer">
@@ -336,7 +346,7 @@ export function PromotionsPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <p className="m-0 font-semibold">الأصناف المستهدفة:</p>
+            <p className="m-0 font-semibold">الأصناف:</p>
             <div className="max-h-32 space-y-1 overflow-y-auto rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] p-2">
               {items.map((it) => (
                 <label key={it.id} className="flex items-center gap-1.5 cursor-pointer">
@@ -361,7 +371,7 @@ export function PromotionsPage() {
           <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-[var(--color-text-primary)]">
-                فحص حاجز الهامش وقدرات الشركاء (قراءة فقط)
+                هل يبقى العرض مربحاً؟
               </span>
               <Button
                 type="button"
@@ -371,11 +381,11 @@ export function PromotionsPage() {
                 onClick={() => void handleGuardrailPreview()}
               >
                 {!isCheckingGuardrail ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                معاينة حاجز الهامش
+                افحص الربح قبل الحفظ
               </Button>
             </div>
             <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-              تذكير: بعد حفظ العرض، جمّد لقطة خط الأساس قبل الإطلاق من تبويب «أثر العروض» في شاشة التنبؤ والأداء.
+              بعد الحفظ، افتح «أثر العروض» في صفحة التوقعات لتعرف هل زاد العرض مبيعاتك فعلاً.
             </p>
             {guardrailError ? (
               <p role="alert" className="m-0 text-[11px] font-medium text-[var(--color-status-danger-fg)]">
@@ -395,12 +405,12 @@ export function PromotionsPage() {
                     }
                   >
                     {guardrail.guardrail_status === "MARGIN_SAFE"
-                      ? "آمن تحفظيًا"
+                      ? "الربح آمن"
                       : guardrail.guardrail_status === "BLOCKED_NEGATIVE_MARGIN"
-                        ? "تحذير: هامش سالب"
-                        : "يتطلب مراجعة لغياب بيانات"}
+                        ? "خسارة متوقعة"
+                        : "تنقص بيانات التكلفة"}
                   </Badge>
-                  <span>آمن: {guardrail.safe_count} · محجوب: {guardrail.blocked_count} · مراجعة: {guardrail.review_required_count}</span>
+                  <span>{`مربح ${guardrail.safe_count}، خاسر ${guardrail.blocked_count}، يحتاج بيانات ${guardrail.review_required_count}`}</span>
                 </div>
                 <p className="m-0 text-[var(--color-text-secondary)]">{guardrail.conservative_assumption_ar}</p>
                 <div className="flex flex-wrap gap-1.5">

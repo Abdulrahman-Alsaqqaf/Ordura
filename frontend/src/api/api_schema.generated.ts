@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest security events across the platform */
+        get: operations["list_platform_audit_events_api_v1_admin_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restaurants, branches, connected apps and user counts */
+        get: operations["get_platform_overview_api_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1068,6 +1102,23 @@ export interface paths {
         };
         /** Preview eligible HANDED_TO_COURIER orders for a settlement period */
         get: operations["preview_eligible_orders_api_v1_settlements_eligible_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Past payout cycles of the simulated operation under the current agreements */
+        get: operations["get_settlement_history_api_v1_settlements_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3147,6 +3198,92 @@ export interface components {
             version: number;
         };
         /**
+         * OrderOpsQueueItemDTO
+         * @description Queue row with what the cashier needs to decide: the app, the items, and the value.
+         */
+        OrderOpsQueueItemDTO: {
+            /**
+             * Accept Deadline At
+             * Format: date-time
+             */
+            accept_deadline_at: string;
+            /** Accepted At */
+            accepted_at?: string | null;
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Cancelled Exception At */
+            cancelled_exception_at?: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Delivery Fee
+             * @description Optional exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string or null.
+             */
+            delivery_fee?: string | null;
+            /** External Order Id */
+            external_order_id: string;
+            /** Handed To Courier At */
+            handed_to_courier_at?: string | null;
+            /** Is Acceptance Overdue */
+            is_acceptance_overdue: boolean;
+            /** Last Actor User Id */
+            last_actor_user_id?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["OrderOpsQueueLineDTO"][];
+            /**
+             * Operational Status
+             * @enum {string}
+             */
+            operational_status: "PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION";
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Overdue Seconds */
+            overdue_seconds: number;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            /** Preparing Started At */
+            preparing_started_at?: string | null;
+            /** Ready At */
+            ready_at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Rejected At */
+            rejected_at?: string | null;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Total Amount
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            total_amount: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** OrderOpsQueueLineDTO */
+        OrderOpsQueueLineDTO: {
+            /** Item Name */
+            item_name: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
          * OrderPartnerCountDTO
          * @description Per-partner share across ALL matching orders in `GET /api/v1/orders/summary`.
          */
@@ -3555,10 +3692,10 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
-        /** PaginatedResponse[OrderOperationsStateDTO] */
-        PaginatedResponse_OrderOperationsStateDTO_: {
+        /** PaginatedResponse[OrderOpsQueueItemDTO] */
+        PaginatedResponse_OrderOpsQueueItemDTO_: {
             /** Items */
-            items: components["schemas"]["OrderOperationsStateDTO"][];
+            items: components["schemas"]["OrderOpsQueueItemDTO"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -3935,6 +4072,31 @@ export interface components {
             restaurant_sales_yer: string | null;
             unsettled_balance_aging: components["schemas"]["UnsettledBalanceAgingDTO"];
         };
+        /**
+         * PartnerSettlementCyclesDTO
+         * @description Payout cycles of one delivery app, newest first, from simulated orders (`data_mode`).
+         */
+        PartnerSettlementCyclesDTO: {
+            /** Cycles */
+            cycles: components["schemas"]["SettlementCycleDTO"][];
+            /**
+             * Data Mode
+             * @default training
+             * @constant
+             */
+            data_mode: "training";
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Rate */
+            rate: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
         /** PartnerSyncStateDTO */
         PartnerSyncStateDTO: {
             /**
@@ -4011,6 +4173,86 @@ export interface components {
             description_ar: string;
             /** Key */
             key: string;
+        };
+        /**
+         * PlatformAuditEventDTO
+         * @description A security event without the address, device, or stored details of the person behind it.
+         */
+        PlatformAuditEventDTO: {
+            /** Action */
+            action: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Restaurant Name */
+            restaurant_name?: string | null;
+            /** Status */
+            status: string;
+        };
+        /** PlatformBranchDTO */
+        PlatformBranchDTO: {
+            /** Code */
+            code: string;
+            /** District */
+            district?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+        };
+        /** PlatformConnectedAppDTO */
+        PlatformConnectedAppDTO: {
+            /** Is Active */
+            is_active: boolean;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
+         * PlatformOverviewDTO
+         * @description Restaurants with their branches, connected delivery apps, and number of active users by role.
+         */
+        PlatformOverviewDTO: {
+            /** Restaurants */
+            restaurants: components["schemas"]["PlatformRestaurantDTO"][];
+        };
+        /** PlatformRestaurantDTO */
+        PlatformRestaurantDTO: {
+            /** Active Users By Role */
+            active_users_by_role: {
+                [key: string]: number;
+            };
+            /** Apps */
+            apps: components["schemas"]["PlatformConnectedAppDTO"][];
+            /** Branches */
+            branches: components["schemas"]["PlatformBranchDTO"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
         };
         /** PriceOverrideSuggestionDTO */
         PriceOverrideSuggestionDTO: {
@@ -4448,6 +4690,36 @@ export interface components {
             to_status: "DRAFT" | "APPROVED" | "PARTIALLY_PAID" | "SETTLED" | "CANCELLED";
             /** Version After */
             version_after: number;
+        };
+        /** SettlementCycleDTO */
+        SettlementCycleDTO: {
+            /**
+             * Commission Amount
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            commission_amount: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Gross Amount
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            gross_amount: string;
+            /** Is Paid */
+            is_paid: boolean;
+            /**
+             * Net Amount
+             * @description Exact NUMERIC(14, 3) monetary amount serialized as a fixed 3-decimal JSON string.
+             * @example 95.500
+             */
+            net_amount: string;
+            /** Orders Count */
+            orders_count: number;
         };
         /** SettlementDetailDTO */
         SettlementDetailDTO: {
@@ -5234,6 +5506,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_platform_audit_events_api_v1_admin_audit_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditEventDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOverviewDTO"];
+                };
             };
         };
     };
@@ -6721,7 +7044,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponse_OrderOperationsStateDTO_"];
+                    "application/json": components["schemas"]["PaginatedResponse_OrderOpsQueueItemDTO_"];
                 };
             };
             /** @description Validation Error */
@@ -7577,6 +7900,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settlement_history_api_v1_settlements_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSettlementCyclesDTO"][];
                 };
             };
         };

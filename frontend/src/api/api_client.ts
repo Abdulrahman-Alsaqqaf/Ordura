@@ -305,6 +305,9 @@ export interface OrduraApiClient {
 
   /* Periodic Partner Settlements (Slice S4 — Migration 009) */
   list_agreements?(): Promise<import("./settlement_types").Agreement[]>;
+  get_platform_overview?(options?: RequestControlOptions): Promise<import("./api_types").PlatformOverviewDTO>;
+  list_platform_audit_events?(options?: RequestControlOptions): Promise<import("./api_types").PlatformAuditEventDTO[]>;
+  list_settlement_history?(): Promise<import("./api_types").PartnerSettlementCyclesDTO[]>;
   save_agreement?(payload: import("./settlement_types").AgreementInput): Promise<import("./settlement_types").Agreement>;
   preview_eligible_settlement_orders(
     query: EligibleOrdersPreviewQuery,

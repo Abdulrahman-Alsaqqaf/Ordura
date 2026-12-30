@@ -1029,6 +1029,13 @@ class ActionFeedService:
         )
         signals.extend(promo_signals)
 
+        # Two pages opened together build the same signals. Without this lock both find a signal missing,
+        # both insert it, and the second request fails on uq_decision_items_fingerprint.
+        if signals:
+            await db.execute(
+                select(func.pg_advisory_xact_lock(func.hashtextextended(f"decision-feed:{branch_id}", 0)))
+            )
+
         # Upsert all signals through DecisionStoreService (enforces Feedback Cooldown 14-30d)
         suppressed_count = 0
         for sig in signals:

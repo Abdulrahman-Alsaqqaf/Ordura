@@ -37,6 +37,7 @@ import {
   type OpsActionSpec,
   type OpsErrorNotice,
   play_new_order_chime,
+  summarize_lines_ar,
 } from "@/features/cashier/order_ops_constants";
 import {
   ORDER_OPS_POLL_INTERVAL_MS,
@@ -52,7 +53,7 @@ import {
   use_order_detail_query,
 } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
-import { format_datetime_ar, format_time_only_ar } from "@/lib/format_datetime";
+import { format_datetime_ar, format_queue_time, format_time_only_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
 
 const CASHIER_PAGE_SIZE = 20;
@@ -101,7 +102,6 @@ export function CashierInvoicesPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [showFullPrecision, setShowFullPrecision] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [newOrderAlertCount, setNewOrderAlertCount] = useState(0);
   const [feedbackBanner, setFeedbackBanner] = useState<{
@@ -241,7 +241,6 @@ export function CashierInvoicesPage() {
 
   const moneyOptions = (currency: string) => ({
     currency,
-    ...(showFullPrecision ? { fractionDigits: 3 as const } : {}),
   });
 
   const handleRefreshAll = useCallback(() => {
@@ -589,17 +588,6 @@ export function CashierInvoicesPage() {
 
             <Button
               type="button"
-              variant={showFullPrecision ? "primary" : "outline"}
-              size="sm"
-              aria-pressed={showFullPrecision}
-              onClick={() => setShowFullPrecision((prev) => !prev)}
-              className="h-8 text-xs"
-            >
-              {showFullPrecision ? "3 خانات ✓" : "3 خانات"}
-            </Button>
-
-            <Button
-              type="button"
               variant="ghost"
               size="sm"
               aria-label="تحديث الطلبات"
@@ -687,19 +675,19 @@ export function CashierInvoicesPage() {
               <thead>
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] font-semibold text-[var(--color-text-secondary)]">
                   <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    رقم الطلب
+                    الطلب والشركة
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    الحالة التشغيلية
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                    مهلة القبول / التنبيه
+                  <th scope="col" className="px-3 py-2.5 text-start">
+                    الأصناف
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
-                    الإصدار
+                    القيمة
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
-                    آخر تحديث
+                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                    الحالة
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                    مهلة القبول
                   </th>
                 </tr>
               </thead>
@@ -736,6 +724,25 @@ export function CashierInvoicesPage() {
                         <span className="ltr-isolate font-mono text-sm font-bold text-[var(--color-text-primary)]">
                           {item.external_order_id}
                         </span>
+                        <span className="block text-[var(--color-text-secondary)]">
+                          {[item.source_name, item.placed_at && format_queue_time(item.placed_at)]
+                            .filter(Boolean)
+                            .join("، ")}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 leading-relaxed text-[var(--color-text-secondary)]">
+                        {summarize_lines_ar(item.lines ?? [])}
+                      </td>
+                      <td className="px-3 py-3 text-end font-bold tabular-nums whitespace-nowrap text-[var(--color-text-primary)]">
+                        {item.total_amount
+                          ? format_money(
+                              restaurant_amount({
+                                total_amount: item.total_amount,
+                                delivery_fee: item.delivery_fee ?? null,
+                              }),
+                              { currency: item.currency ?? "YER" },
+                            )
+                          : "—"}
                       </td>
                       <td className="px-3 py-3">
                         <OpsStatusBadge status={item.operational_status} />
@@ -754,13 +761,6 @@ export function CashierInvoicesPage() {
                         ) : (
                           <span className="text-[var(--color-text-muted)]">—</span>
                         )}
-                      </td>
-                      <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap text-[var(--color-text-secondary)]">
-                        <span className="ltr-isolate font-mono">v{item.version}</span>
-                      </td>
-                      <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap text-[var(--color-text-muted)]">
-                        <span className="sm:hidden">آخر تحديث </span>
-                        {format_time_only_ar(item.updated_at)}
                       </td>
                     </tr>
                   );
@@ -803,7 +803,7 @@ export function CashierInvoicesPage() {
                   لوحة عمليات الطلب
                 </h1>
                 <p className="ltr-isolate m-0 truncate font-mono text-xs text-[var(--color-text-muted)]">
-                  {activeOps.external_order_id} · v{activeOps.version}
+                  {activeOps.external_order_id}
                 </p>
               </div>
               <OpsStatusBadge status={activeOps.operational_status} />
@@ -956,8 +956,8 @@ export function CashierInvoicesPage() {
                         />
                         {orderDetail.source_name}
                       </span>
-                      <span className="ltr-isolate font-mono text-[var(--color-text-muted)]">
-                        {orderDetail.branch_code}
+                      <span className="text-[var(--color-text-muted)]">
+                        {orderDetail.branch_name}
                       </span>
                     </div>
 
@@ -1145,9 +1145,6 @@ export function CashierInvoicesPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[var(--color-text-primary)]">
                             {OPERATIONAL_STATUS_META[ev.to_status].labelAr}
-                          </span>
-                          <span className="ltr-isolate font-mono text-[11px] text-[var(--color-text-muted)]">
-                            v{ev.version_after}
                           </span>
                         </div>
                         <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">

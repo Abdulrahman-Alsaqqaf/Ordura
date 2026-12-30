@@ -120,7 +120,7 @@ describe("OutboundSyncHealthBanner", () => {
     render_banner(client);
     const alert = await screen.findByTestId("outbound-sync-health-banner");
     expect(alert).toHaveAttribute("role", "alert");
-    expect(alert).toHaveTextContent("قاطع الدائرة غير مغلق لعدد 1 قناة");
+    expect(alert).toHaveTextContent("إيقاف مؤقت للمزامنة لعدد 1 قناة");
     expect(alert).toHaveTextContent("1 حدث مزامنة فاشل (Dead Letter)");
     expect(alert).toHaveTextContent("وصّلي");
     expect(alert).toHaveTextContent("mock_partner_b");

@@ -162,7 +162,7 @@ export function DecisionActionDialog({
           </>
         ) : (
           <div className="space-y-1">
-            <Label htmlFor="decision-snooze-until">مؤجلة حتى (بتوقيت صنعاء UTC+3)</Label>
+            <Label htmlFor="decision-snooze-until">تأجيل حتى (بتوقيت صنعاء)</Label>
             <Input
               id="decision-snooze-until"
               dir="ltr"

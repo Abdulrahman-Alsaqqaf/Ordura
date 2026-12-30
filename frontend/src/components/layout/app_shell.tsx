@@ -56,29 +56,40 @@ interface BreadcrumbEntry {
   readonly to?: string;
 }
 
-const PRIMARY_NAV_ITEMS: readonly ShellNavItem[] = [
+const DAILY_OPS_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/dashboard", labelAr: "نظرة عامة", icon: LayoutDashboard },
   { to: "/actions", labelAr: "مركز القرار", icon: Inbox },
   { to: "/orders", labelAr: "الطلبات", icon: ClipboardList },
-  { to: "/forecasting", labelAr: "التنبؤ بالطلب", icon: TrendingUp },
-  { to: "/catalog/items", labelAr: "الكتالوج الموحد", icon: BookOpen },
-  { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
+];
+
+const MENU_PRICING_NAV_ITEMS: readonly ShellNavItem[] = [
+  { to: "/catalog/items", labelAr: "الأصناف", icon: BookOpen },
+  { to: "/catalog/pricing", labelAr: "الأسعار والهوامش", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
-  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
-  { to: "/catalog/mappings", labelAr: "روابط الشركاء", icon: Link2 },
+  { to: "/catalog/mappings", labelAr: "ربط الشركاء", icon: Link2 },
+  { to: "/catalog/sync", labelAr: "حالة المزامنة", icon: Activity },
+];
+
+const REPORTS_FORECAST_NAV_ITEMS: readonly ShellNavItem[] = [
+  { to: "/forecasting", labelAr: "التنبؤ بالطلب", icon: TrendingUp },
+  { to: "/analytics", labelAr: "تحليل الأصناف", icon: BarChart3 },
+];
+
+const FINANCE_ADMIN_BASE_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/branches", labelAr: "الفروع", icon: Building2 },
-  { to: "/integrations", labelAr: "القنوات النشطة", icon: Radio },
+  { to: "/integrations", labelAr: "تطبيقات التوصيل", icon: Radio },
   { to: "/settings/users", labelAr: "المستخدمون والصلاحيات", icon: Users },
+];
+
+const FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS: readonly ShellNavItem[] = [
+  { to: "/cashier/settlements", labelAr: "مستحقات التوصيل", icon: ReceiptText },
+  ...FINANCE_ADMIN_BASE_NAV_ITEMS,
 ];
 
 const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
   { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
-];
-
-const UPCOMING_NAV_ITEMS: readonly ShellNavItem[] = [
-  { to: "/analytics", labelAr: "التحليلات", icon: BarChart3 },
 ];
 
 function read_sidebar_collapsed(): boolean {
@@ -105,57 +116,57 @@ function write_sidebar_collapsed(collapsed: boolean): void {
 
 function resolve_route_breadcrumbs(pathname: string): readonly BreadcrumbEntry[] {
   if (pathname === "/dashboard") {
-    return [{ labelAr: "إدارة المطعم" }, { labelAr: "نظرة عامة" }];
+    return [{ labelAr: "التشغيل اليومي" }, { labelAr: "نظرة عامة" }];
   }
   if (pathname === "/actions") {
-    return [{ labelAr: "إدارة المطعم" }, { labelAr: "مركز القرار" }];
+    return [{ labelAr: "التشغيل اليومي" }, { labelAr: "مركز القرار" }];
   }
   if (pathname === "/orders") {
-    return [{ labelAr: "العمليات" }, { labelAr: "الطلبات الموحدة" }];
+    return [{ labelAr: "التشغيل اليومي" }, { labelAr: "الطلبات" }];
   }
   if (pathname.startsWith("/orders/")) {
     return [
-      { labelAr: "العمليات" },
-      { labelAr: "الطلبات الموحدة", to: "/orders" },
+      { labelAr: "التشغيل اليومي" },
+      { labelAr: "الطلبات", to: "/orders" },
       { labelAr: "تفاصيل الطلب" },
     ];
   }
   if (pathname === "/catalog/items") {
-    return [{ labelAr: "الكتالوج" }, { labelAr: "الأصناف الموحدة" }];
+    return [{ labelAr: "القائمة والأسعار" }, { labelAr: "الأصناف" }];
   }
   if (pathname.startsWith("/catalog/items/")) {
     return [
-      { labelAr: "الكتالوج" },
-      { labelAr: "الأصناف الموحدة", to: "/catalog/items" },
+      { labelAr: "القائمة والأسعار" },
+      { labelAr: "الأصناف", to: "/catalog/items" },
       { labelAr: "تفاصيل الصنف" },
     ];
   }
   if (pathname === "/catalog/pricing") {
-    return [{ labelAr: "الكتالوج" }, { labelAr: "الأسعار والتوفر" }];
+    return [{ labelAr: "القائمة والأسعار" }, { labelAr: "الأسعار والهوامش" }];
   }
   if (pathname === "/catalog/promotions") {
-    return [{ labelAr: "الكتالوج" }, { labelAr: "العروض" }];
-  }
-  if (pathname === "/catalog/sync") {
-    return [{ labelAr: "الكتالوج" }, { labelAr: "مزامنة الشركاء" }];
+    return [{ labelAr: "القائمة والأسعار" }, { labelAr: "العروض" }];
   }
   if (pathname === "/catalog/mappings") {
-    return [{ labelAr: "الكتالوج" }, { labelAr: "روابط الشركاء" }];
+    return [{ labelAr: "القائمة والأسعار" }, { labelAr: "ربط الشركاء" }];
   }
-  if (pathname === "/settings/users") {
-    return [{ labelAr: "الإدارة" }, { labelAr: "المستخدمون والصلاحيات" }];
-  }
-  if (pathname === "/branches") {
-    return [{ labelAr: "المطعم" }, { labelAr: "الفروع" }];
-  }
-  if (pathname === "/integrations") {
-    return [{ labelAr: "المطعم" }, { labelAr: "القنوات النشطة" }];
-  }
-  if (pathname === "/analytics") {
-    return [{ labelAr: "التحليلات" }];
+  if (pathname === "/catalog/sync") {
+    return [{ labelAr: "القائمة والأسعار" }, { labelAr: "حالة المزامنة" }];
   }
   if (pathname === "/forecasting") {
-    return [{ labelAr: "المطعم" }, { labelAr: "التنبؤ بالطلب" }];
+    return [{ labelAr: "التقارير والتوقعات" }, { labelAr: "التنبؤ بالطلب" }];
+  }
+  if (pathname === "/analytics") {
+    return [{ labelAr: "التقارير والتوقعات" }, { labelAr: "تحليل الأصناف" }];
+  }
+  if (pathname === "/branches") {
+    return [{ labelAr: "المالية والإدارة" }, { labelAr: "الفروع" }];
+  }
+  if (pathname === "/integrations") {
+    return [{ labelAr: "المالية والإدارة" }, { labelAr: "تطبيقات التوصيل" }];
+  }
+  if (pathname === "/settings/users") {
+    return [{ labelAr: "المالية والإدارة" }, { labelAr: "المستخدمون والصلاحيات" }];
   }
   return [{ labelAr: "إدارة المطعم" }];
 }
@@ -362,24 +373,39 @@ export function AppShell() {
             isCompactRail ? "space-y-2 overflow-visible px-2" : "space-y-5 overflow-y-auto px-3",
           )}
         >
-          {renderNavSection(
-            "operations",
-            "العمليات والكتالوج",
-            user?.role === "CASHIER" ? CASHIER_ACCESSIBLE_NAV_ITEMS : PRIMARY_NAV_ITEMS,
-            isCompactRail,
+          {user?.role === "CASHIER" ? (
+            renderNavSection(
+              "operations",
+              "العمليات والكتالوج",
+              CASHIER_ACCESSIBLE_NAV_ITEMS,
+              isCompactRail,
+            )
+          ) : (
+            <>
+              {renderNavSection("daily_ops", "التشغيل اليومي", DAILY_OPS_NAV_ITEMS, isCompactRail)}
+              {renderNavSection(
+                "menu_pricing",
+                "القائمة والأسعار",
+                MENU_PRICING_NAV_ITEMS,
+                isCompactRail,
+              )}
+              {renderNavSection(
+                "reports_forecast",
+                "التقارير والتوقعات",
+                REPORTS_FORECAST_NAV_ITEMS,
+                isCompactRail,
+              )}
+              {renderNavSection(
+                "finance_admin",
+                "المالية والإدارة",
+                user?.role === "RESTAURANT_ADMIN"
+                  ? FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS
+                  : FINANCE_ADMIN_BASE_NAV_ITEMS,
+                isCompactRail,
+              )}
+            </>
           )}
-          {user?.role === "CASHIER"
-            ? null
-            : renderNavSection("upcoming", "مراحل قادمة", UPCOMING_NAV_ITEMS, isCompactRail)}
         </nav>
-
-        {user?.role === "RESTAURANT_ADMIN" && (
-          <Link to="/cashier/settlements" aria-label="مستحقات شركات التوصيل"
-            className="flex items-center justify-center gap-2 p-3 text-sm font-semibold text-[var(--color-text-brand)] hover:underline">
-            <ReceiptText className="h-5 w-5" aria-hidden="true" />
-            {!isCompactRail && "مستحقات شركات التوصيل"}
-          </Link>
-        )}
 
         {/* Product Switcher to Independent Cashier Workspace + Collapse Toggle */}
         <div
@@ -640,8 +666,8 @@ export function AppShell() {
         >
           {/* Central identity-scope remount boundary for all tenant pages */}
           {import.meta.env.BASE_URL === "/demo/" && (
-            <div className="mb-3 flex flex-wrap justify-between gap-2 rounded-lg bg-[var(--color-bg-brand-subtle)] p-3 text-sm">
-              <span>نسخة العرض · بيانات تجريبية لمدة ١٨٠ يومًا، والتعديلات مؤقتة</span>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--color-bg-brand-subtle)] px-3 py-1.5 text-xs">
+              <span>وضع المعاينة · التعديلات مؤقتة ولا تؤثر على البيانات الحية</span>
               <a href="/" className="underline">العودة إلى المنصة المتصلة</a>
             </div>
           )}

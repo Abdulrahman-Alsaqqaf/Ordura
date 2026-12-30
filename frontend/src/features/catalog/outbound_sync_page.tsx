@@ -108,7 +108,7 @@ export function OutboundSyncPage() {
             مزامنة الكتالوج الصادرة مع الشركاء
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            طابور Outbox دائم للكتالوج والعروض وحالات الطلبات مع إعادة المحاولة وقاطع الدائرة والمطابقة — لا تُعرض حالة «متزامن (مؤكد)»
+            طابور المزامنة التلقائية مع التطبيقات للكتالوج والعروض وحالات الطلبات مع إعادة المحاولة والإيقاف المؤقت للمزامنة والمطابقة — لا تُعرض حالة «متزامن (مؤكد)»
             إلا بعد استلام تأكيد فعلي من تطبيق الشريك.
           </p>
         </div>
@@ -164,7 +164,7 @@ export function OutboundSyncPage() {
 
       {/* Circuit Breakers Strip */}
       {breakers.length > 0 ? (
-        <section aria-label="قواطع الدائرة للشركاء" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="حالات الإيقاف المؤقت للمزامنة" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {breakers.map((cb) => {
             const meta = CIRCUIT_STATE_META[cb.state] ?? { labelAr: cb.state, variant: "warning" as const };
             return (
@@ -196,7 +196,7 @@ export function OutboundSyncPage() {
       {/* Outbox Events Table */}
       <section className="overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] px-4 py-2.5">
-          <h2 className="m-0 text-sm font-bold">سجل أحداث المزامنة الصادرة (Outbox)</h2>
+          <h2 className="m-0 text-sm font-bold">سجل أحداث طابور المزامنة</h2>
           <Select
             aria-label="تصفية حسب حالة المزامنة"
             wrapperClassName="w-auto min-w-[11rem]"

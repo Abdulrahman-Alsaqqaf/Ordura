@@ -188,7 +188,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
     expect(screen.queryByText(/الشيباني جولدن/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: /التحليلات/i }));
+    await user.click(screen.getByRole("link", { name: /تحليل الأصناف/i }));
     expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
     expect(screen.queryByText(/قيمة الأصناف المطلوبة/)).not.toBeInTheDocument();
 

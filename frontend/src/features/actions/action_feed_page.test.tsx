@@ -64,7 +64,7 @@ describe("ActionFeedPage (Slice M2b)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("owner-daily-brief-card")).toBeInTheDocument();
     });
-    expect(screen.getByText(/قواعد حتمية \(بلا LLM\)/)).toBeInTheDocument();
+    expect(screen.getByText("ملخص يومي تلقائي")).toBeInTheDocument();
     expect(screen.getByText("أداء أمس")).toBeInTheDocument();
     expect(screen.getByText("أهم تنبيه")).toBeInTheDocument();
     expect(screen.getByText("الذروة المتوقعة")).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("ActionFeedPage (Slice M2b)", () => {
     expect(actSpy.mock.calls[0]?.[1].snoozed_until).toMatch(/\+03:00$/);
   });
 
-  it("renders isolated error state mentioning Migration 016 when API fails", async () => {
+  it("renders isolated error state without exposing Migration 016 when API fails", async () => {
     const client = make_client("RESTAURANT_ADMIN");
     vi.spyOn(client, "get_action_feed").mockRejectedValue(
       new ApiError({
@@ -154,6 +154,7 @@ describe("ActionFeedPage (Slice M2b)", () => {
     await waitFor(() => {
       expect(screen.getByText(/تعذّر تحميل مركز القرار حاليًا/)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Migration 016/)).toBeInTheDocument();
+    expect(screen.getByText(/تعذّر تحميل التوصيات حاليًا/)).toBeInTheDocument();
+    expect(screen.queryByText(/Migration 016/)).not.toBeInTheDocument();
   });
 });

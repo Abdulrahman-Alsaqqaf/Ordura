@@ -65,7 +65,7 @@ export function OutboundSyncHealthBanner({
   const summaryParts: string[] = [];
   if (openBreakers.length > 0) {
     summaryParts.push(
-      `قاطع الدائرة غير مغلق لعدد ${openBreakers.length} قناة`,
+      `إيقاف مؤقت للمزامنة لعدد ${openBreakers.length} قناة`,
     );
   }
   if (failedEvents.length > 0) {

@@ -39,7 +39,7 @@ export function OwnerDailyBriefCard({ brief }: OwnerDailyBriefCardProps) {
           </div>
           <Badge variant="brand">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
-            قواعد حتمية (بلا LLM)
+            ملخص يومي تلقائي
           </Badge>
         </div>
       </CardHeader>

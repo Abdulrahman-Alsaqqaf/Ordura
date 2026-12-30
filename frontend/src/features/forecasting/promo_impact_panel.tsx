@@ -128,7 +128,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
               </option>
             ))}
           </Select>
-          {isDemoMode ? <Badge variant="info">وضع محاكاة (Demo)</Badge> : null}
+          {isDemoMode ? <Badge variant="info">معاينة</Badge> : null}
         </div>
         <Button
           type="button"
@@ -166,7 +166,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
       ) : impactQuery.isError ? (
         <ErrorState
           title="تعذّر تحميل قياس أثر العرض"
-          description="إذا لم يُطبَّق ترحيل جداول اللقطة المجمّدة (Migration 017) بعد، فسيبقى هذا الخطأ معزولًا داخل هذا التبويب فقط."
+          description="تعذّر تحميل بيانات أثر العروض حاليًا."
           onRetry={() => void impactQuery.refetch()}
         />
       ) : impact ? (
@@ -210,8 +210,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
             {impact.baseline_status === "BASELINE_NOT_FROZEN" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] p-3">
                 <p className="m-0 text-[var(--color-text-secondary)]">
-                  لم تُحفظ لقطة <span className="font-mono">SeasonalNaive(7)</span> قبل هذا العرض بعد.
-                  التجميد يتم مرة واحدة فقط ولا يُعاد حسابه بمبيعات الحملة.
+                  لم تُحفظ قراءة ما قبل العرض بعد للمقارنة.
                 </p>
                 {isAdmin ? (
                   <Button

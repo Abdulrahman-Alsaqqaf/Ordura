@@ -57,7 +57,7 @@ const DECISION_STATUS_META: Record<
 
 const TARGET_ROUTE_LABELS_AR: Record<string, string> = {
   "/catalog/sync": "فتح مراقب المزامنة",
-  "/catalog/pricing": "مراجعة التسعير وPrice Override",
+  "/catalog/pricing": "مراجعة سعر الشريك",
   "/catalog/mappings": "مراجعة ربط الأصناف",
   "/forecasting": "فتح التوقعات والأداء",
   "/cashier": "فتح واجهة الكاشير",
@@ -167,7 +167,7 @@ export function ActionFeedPage() {
             <h1 className="m-0 text-2xl font-bold text-[var(--color-text-primary)]">
               مركز القرار
             </h1>
-            {env.dataMode !== "live" ? <Badge variant="info">وضع محاكاة (Demo)</Badge> : null}
+            {env.dataMode !== "live" ? <Badge variant="info">معاينة</Badge> : null}
           </div>
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
             توصيات وتنبيهات قابلة للتفسير تتطلب قرارًا بشريًا — لا يُنفّذ أي تغيير تلقائي على الأسعار أو التوفر أو الطلبات.
@@ -255,7 +255,7 @@ export function ActionFeedPage() {
         ) : (
           <ErrorState
             title="تعذّر تحميل مركز القرار حاليًا"
-            description="إذا لم يُطبَّق ترحيل جداول القرار (Migration 016) بعد في هذه البيئة، فسيبقى هذا الخطأ معزولًا دون التأثير على بقية الشاشات."
+            description="تعذّر تحميل التوصيات حاليًا. يُرجى المحاولة مجددًا بعد لحظات."
             onRetry={() => void feedQuery.refetch()}
           />
         )
@@ -344,7 +344,7 @@ export function ActionFeedPage() {
                             </Badge>
                             <Badge variant="neutral">أولوية: {item.priority_score}</Badge>
                             {item.engine_type === "RULES_FIRST_V1" || item.decision_type === "PROMO_RECOMMENDATION" ? (
-                              <Badge variant="info">قواعدية — Rules-First (ليست ML)</Badge>
+                              <Badge variant="info">توصية تشغيلية</Badge>
                             ) : null}
                             {item.guardrail_status ? (
                               <Badge variant={item.guardrail_status === "MARGIN_SAFE" ? "success" : "warning"}>

@@ -80,7 +80,7 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     ).toBeInTheDocument();
 
     expect(await screen.findByLabelText(/توزيع حالات الطلبات/i)).toBeInTheDocument();
-    expect(screen.getByText(/لا تشمل أوقات التحضير أو التقييمات أو التنبؤات/i)).toBeInTheDocument();
+    expect(screen.queryByText(/لا تشمل أوقات التحضير أو التقييمات أو التنبؤات/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/has_quality_warning/i)).not.toBeInTheDocument();
 
     const table = await screen.findByRole("table", {}, { timeout: 5000 });

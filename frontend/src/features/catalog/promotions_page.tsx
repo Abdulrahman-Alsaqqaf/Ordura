@@ -124,10 +124,10 @@ export function PromotionsPage() {
       setGuardrailError(null);
       setBanner({
         tone: "success",
-        text: "تم حفظ العرض وإدراجه في طابور المزامنة الصادرة للشركاء المستهدفين (Outbox).",
+        text: "تم حفظ العرض وإدراجه في طابور المزامنة التلقائية مع التطبيقات.",
       });
     } catch {
-      setBanner({ tone: "error", text: "تحقق من قيمة الخصم وصلاحية الفترة الزمنية (UTC)." });
+      setBanner({ tone: "error", text: "تحقق من قيمة الخصم وصلاحية الفترة الزمنية (بتوقيت عالمي)." });
     }
   };
 
@@ -141,7 +141,7 @@ export function PromotionsPage() {
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
             لا يفترض النظام الجهة التي تتحمل قيمة الخصم (قرار تجاري مؤجّل) — تُرسل العروض تلقائياً
-            للشركاء المستهدفين عبر Outbox دائم.
+            للشركاء المستهدفين عبر المزامنة التلقائية مع التطبيقات.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -211,7 +211,7 @@ export function PromotionsPage() {
                 <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]">
                   <th className="px-3 py-2.5 text-start">العرض</th>
                   <th className="px-3 py-2.5 text-start">الخصم</th>
-                  <th className="px-3 py-2.5 text-start">الفترة (UTC)</th>
+                  <th className="px-3 py-2.5 text-start">الفترة (توقيت عالمي)</th>
                   <th className="px-3 py-2.5 text-start">النطاق</th>
                   <th className="px-3 py-2.5 text-start">الحالة</th>
                   <th className="px-3 py-2.5 text-end">إجراء</th>
@@ -306,11 +306,11 @@ export function PromotionsPage() {
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="promo-start">يبدأ في (UTC)</Label>
+              <Label htmlFor="promo-start">يبدأ في (توقيت عالمي)</Label>
               <Input id="promo-start" dir="ltr" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="promo-end">ينتهي في (UTC)</Label>
+              <Label htmlFor="promo-end">ينتهي في (توقيت عالمي)</Label>
               <Input id="promo-end" dir="ltr" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
             </div>
           </div>

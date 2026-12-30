@@ -157,9 +157,9 @@ export function DaypartForecastPanel({
   const showDemoOrTrainingBadge = isDemoMode || data.is_training_overlay;
   const cc = data.channel_comparison;
   const modeBadgeLabel = isDemoMode
-    ? "تاريخ اصطناعي للعرض (SIM)"
+    ? "بيانات معاينة"
     : data.is_training_overlay
-      ? "سجل مشترك (أرشيف SIM + حي خارج الأرشيف)"
+      ? "سجل مشترك"
       : "بيانات حية متصلة";
 
   return (
@@ -210,19 +210,13 @@ export function DaypartForecastPanel({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="m-0">
-            <strong>
-              {isDemoMode
-                ? "تلخيص بيانات عرض اصطناعية (وضع /demo):"
-                : "سجل مشترك بفصل زمني غير متداخل (أرشيف SIM + حي):"}
-            </strong>{" "}
             {isDemoMode
-              ? "الأرقام وتوزيع ساعات الطلب هنا تلخيص لبيانات عرض اصطناعية وليست قياسًا ميدانيًا فعليًا؛ يظهر التنبؤ الحي الحقيقي لفترات العمل عند الاتصال ببيانات المطعم الفعلية."
+              ? "معاينة: الأرقام مبنية على بيانات عرض تاريخية، وتظهر التوقعات الحية عند اتصال الفرع."
               : (
                 <>
-                  يعتمد السجل المشترك بتوقيت اليمن الأرشيف التاريخي الاصطناعي (SIM) خلال فترته الثابتة (
-                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ← <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>
-                  ) ويضيف المبيعات الحية المتصلة خارجه فقط دون تداخل. الأرشيف الاصطناعي مرجع تحليلي لا يمثل مبيعات فعلية؛
-                  ولعرض المبيعات الحية وحدها (بما فيها أي طلبات داخل فترة الأرشيف) اختر «مبيعات الكاشير».
+                  سجل مشترك: يجمع المبيعات الحية مع السجل التاريخي (
+                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
+                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) بفصل زمني غير متداخل بتوقيت اليمن.
                 </>
               )}
           </p>

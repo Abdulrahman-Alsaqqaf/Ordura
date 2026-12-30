@@ -114,9 +114,9 @@ export function RestaurantDashboardPage() {
       </header>
       <OutboundSyncHealthBanner />
       {trainingSlug(user) && (
-        <Link to="/analytics" className="block rounded-lg border border-[var(--color-border-subtle)] p-4 text-sm">
-          <strong className="underline">تحليل السجل المشترك وتوقع الطلب</strong>
-          <span className="mt-1 block">الإجمالي يشمل الطلبات المتصلة وسجل التدريب المسلّم. طلبات SIM للعرض فقط ولا تدخل في الأرصدة.</span>
+        <Link to="/analytics" className="block rounded-lg border border-[var(--color-border-subtle)] px-4 py-2.5 text-sm text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-brand)] hover:text-[var(--color-text-primary)]">
+          <span className="font-semibold text-[var(--color-text-brand)] underline underline-offset-4">التحليلات وتوقعات الطلب</span>
+          {" · "}عرض المبيعات المتصلة مع السجل التاريخي للفرع
         </Link>
       )}
 
@@ -440,11 +440,6 @@ export function RestaurantDashboardPage() {
               </div>
             )}
           </section>
-
-          <p className="m-0 border-s-2 border-[var(--color-border-brand)] bg-[var(--color-bg-surface)] px-4 py-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-            تقتصر هذه الصفحة على بيانات الطلبات والفروع والقنوات المتاحة حالياً؛ لا تشمل أوقات
-            التحضير أو التقييمات أو التنبؤات.
-          </p>
         </>
       )}
     </div>

@@ -297,8 +297,8 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
 
     // Breadcrumb reflects current route cleanly
     const breadcrumbNav = screen.getByRole("navigation", { name: "مسار التنقل" });
-    expect(within(breadcrumbNav).getByText("الكتالوج")).toBeInTheDocument();
-    expect(within(breadcrumbNav).getByText("روابط الشركاء")).toBeInTheDocument();
+    expect(within(breadcrumbNav).getByText("القائمة والأسعار")).toBeInTheDocument();
+    expect(within(breadcrumbNav).getByText("ربط الشركاء")).toBeInTheDocument();
 
     // Collapse desktop rail -> persists in localStorage
     const collapseBtn = screen.getByRole("button", { name: "طي القائمة الجانبية" });

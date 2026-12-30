@@ -263,8 +263,8 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
     expect(screen.getAllByText("غير متاح").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("button", { name: "حفظ اقتصاديات الصنف" })).toBeInTheDocument();
 
-    // Clicking review Price Override returns to Pricing tab with ZERO price mutation
-    const reviewButtons = screen.getAllByRole("button", { name: /مراجعة Price Override/ });
+    // Clicking review partner price returns to Pricing tab with ZERO price mutation
+    const reviewButtons = screen.getAllByRole("button", { name: /مراجعة سعر الشريك/ });
     await user.click(reviewButtons[0]!);
     expect(await screen.findByText("السعر الأساسي (Base Price)")).toBeInTheDocument();
     expect(updatePriceSpy).not.toHaveBeenCalled();

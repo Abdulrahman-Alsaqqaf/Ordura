@@ -266,7 +266,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
     // Clicking review partner price returns to Pricing tab with ZERO price mutation
     const reviewButtons = screen.getAllByRole("button", { name: /مراجعة سعر الشريك/ });
     await user.click(reviewButtons[0]!);
-    expect(await screen.findByText("السعر الأساسي (Base Price)")).toBeInTheDocument();
+    expect(await screen.findByLabelText("السعر")).toBeInTheDocument();
     expect(updatePriceSpy).not.toHaveBeenCalled();
   });
 

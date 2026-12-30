@@ -364,7 +364,7 @@ describe("M1 Forecast & Performance Tabs (Quality, Partner Scorecard, Mapping He
       </AppProviders>,
     );
 
-    expect(await screen.findByRole("tab", { name: "التنبؤ وجودة النماذج" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "توقع الطلبات" })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "أداء الشركاء والمستحقات" }));
     expect(await screen.findByTestId("partner-scorecard-panel")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "صحة ربط الكتالوج" }));

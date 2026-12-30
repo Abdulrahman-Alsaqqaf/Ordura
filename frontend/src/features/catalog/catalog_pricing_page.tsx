@@ -46,6 +46,9 @@ const UnitEconomicsPanel = lazy(() =>
   })),
 );
 
+/** "1500.000" is stored; people type and read "1500". */
+const editable_price = (price: string) => price.replace(/\.000$/, "");
+
 /**
  * **ORDURA S5 — Centralized Catalog Pricing, Categories, Partner Overrides & Availability**
  * - Strictly manages LOCAL desired state (`LOCAL_SAVED` / `UNMAPPED`).
@@ -124,7 +127,7 @@ export function CatalogPricingPage() {
 
   useEffect(() => {
     if (!activeItem) return;
-    setBasePrice(activeItem.base_price);
+    setBasePrice(editable_price(activeItem.base_price));
     setCurrency(activeItem.currency);
     setCategoryId(activeItem.category_id ?? "");
     setDescAr(activeItem.description_ar ?? "");
@@ -173,7 +176,7 @@ export function CatalogPricingPage() {
         text: "تم حفظ السعر الأساسي وإدراجه في طابور المزامنة التلقائية مع التطبيقات.",
       });
     } catch {
-      setBanner({ tone: "error", text: "تحقق من صحة السعر العشري (3 خانات كحد أقصى) ورمز العملة ISO." });
+      setBanner({ tone: "error", text: "تحقق من صحة السعر العشري (3 خانات كحد أقصى) ورمز العملة." });
     }
   };
 
@@ -425,12 +428,12 @@ export function CatalogPricingPage() {
                           {it.canonical_name_ar}
                         </p>
                         <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                          {it.internal_sku} · v{it.catalog_version}
+                          {it.internal_sku}
                         </p>
                       </td>
                       <td className="px-3 py-2.5">{it.category ?? "—"}</td>
                       <td className="px-3 py-2.5 text-end font-bold tabular-nums whitespace-nowrap">
-                        {format_money(it.base_price, { currency: it.currency, fractionDigits: 3 })}
+                        {format_money(it.base_price, { currency: it.currency })}
                       </td>
                       <td className="px-3 py-2.5">
                         <Badge variant={it.is_available ? "success" : "danger"} dot>
@@ -460,7 +463,7 @@ export function CatalogPricingPage() {
                 <div>
                   <h2 className="m-0 text-sm font-bold">{activeItem.canonical_name_ar}</h2>
                   <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                    {activeItem.internal_sku} · v{activeItem.catalog_version}
+                    {activeItem.internal_sku}
                   </p>
                 </div>
                 {canManageInventory ? (
@@ -478,7 +481,7 @@ export function CatalogPricingPage() {
 
               {/* Base Price Editor */}
               <div className="space-y-2.5">
-                <p className="m-0 font-bold">السعر الأساسي (Base Price)</p>
+                <p className="m-0 font-bold">السعر الأساسي</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <Label htmlFor="s5-base-price">السعر</Label>
@@ -492,7 +495,7 @@ export function CatalogPricingPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="s5-currency">العملة (ISO)</Label>
+                    <Label htmlFor="s5-currency">العملة</Label>
                     <Input
                       id="s5-currency"
                       dir="ltr"
@@ -531,7 +534,7 @@ export function CatalogPricingPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="s5-image-url">رابط صورة الصنف (مصدر مركزي ORDURA)</Label>
+                  <Label htmlFor="s5-image-url">رابط صورة الصنف</Label>
                   <Input
                     id="s5-image-url"
                     dir="ltr"
@@ -550,10 +553,10 @@ export function CatalogPricingPage() {
                       checked={isPopular}
                       onChange={(e) => setIsPopular(e.target.checked)}
                     />
-                    <span>ضمن الأكثر طلباً (is_popular)</span>
+                    <span>ضمن الأكثر طلباً</span>
                   </label>
                   <span className="text-[11px] text-[var(--color-text-muted)]">
-                    الإضافات (Modifiers): {activeItem.modifiers?.length ?? 0}
+                    الإضافات: {activeItem.modifiers?.length ?? 0}
                   </span>
                 </div>
                 {canManagePrices ? (
@@ -605,7 +608,7 @@ export function CatalogPricingPage() {
                             ) : null}
                           </div>
                           <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
-                            الفعلي: {format_money(pp.effective_price, { currency: pp.currency, fractionDigits: 3 })} ·{" "}
+                            الفعلي: {format_money(pp.effective_price, { currency: pp.currency })} ·{" "}
                             <Badge variant={(SYNC_STATUS_META[pp.sync_status]?.variant ?? "neutral") as never}>
                               {SYNC_STATUS_META[pp.sync_status]?.labelAr ?? pp.sync_status}
                             </Badge>
@@ -660,7 +663,7 @@ export function CatalogPricingPage() {
                               size="sm"
                               onClick={() => {
                                 setOvTarget(pp);
-                                setOvPrice(pp.override_price ?? activeItem.base_price);
+                                setOvPrice(editable_price(pp.override_price ?? activeItem.base_price));
                                 setOvLocked(pp.is_override_locked || pp.override_price !== null);
                                 setOvAvailable(pp.is_available);
                                 setOvReason("");

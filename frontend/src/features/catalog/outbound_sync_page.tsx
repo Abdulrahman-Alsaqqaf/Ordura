@@ -288,11 +288,11 @@ export function OutboundSyncPage() {
                   return (
                     <tr key={ev.id}>
                       <td className="px-3 py-2.5">
-                        <p className="ltr-isolate m-0 text-right font-mono font-semibold text-[var(--color-text-primary)]">
-                          {ev.source_code}
+                        <p className="m-0 font-semibold text-[var(--color-text-primary)]">
+                          {(breakersQuery.data ?? []).find((cb) => cb.integration_id === ev.integration_id)?.source_name ?? ev.source_code}
                         </p>
                         <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                          {opLabel} ({ev.entity_type})
+                          {opLabel}
                         </p>
                       </td>
                       <td className="px-3 py-2.5">

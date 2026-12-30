@@ -18,6 +18,7 @@ from decimal import Decimal
 import os
 import uuid
 
+from fastapi import HTTPException
 import pytest
 
 from fastapi.testclient import TestClient
@@ -29,6 +30,7 @@ from backend.app.core.database import engine as app_engine_proxy
 from backend.app.main import app as fastapi_app
 from backend.app.ml.contracts import (
     BranchRecord,
+    DailySeriesPoint,
     MenuItemRecord,
     OrderItemRecord,
     OrderRecord,
@@ -1052,6 +1054,11 @@ def test_http_item_insights_includes_training_only_when_scope_succeeds(monkeypat
         assert [d["date"] for d in forecast["days"]][0] == "2026-12-29" and len(forecast["days"]) == 7
         assert all(0 <= d["low"] <= d["expected"] <= d["high"] for d in forecast["days"])
         assert forecast["wape"] <= forecast["baseline_wape"]
+        past = forecast["backtest"]
+        assert len(past) == forecast["evaluated_days"] == 90 and past[-1]["date"] == "2026-12-28"
+        shown_wape = sum(abs(d["actual"] - d["predicted"]) for d in past) / sum(d["actual"] for d in past)
+        assert shown_wape == pytest.approx(forecast["wape"], abs=0.01)
+        assert len(forecast["effects"]) >= 9
     finally:
         fastapi_app.dependency_overrides.clear()
 
@@ -1118,3 +1125,65 @@ def test_calendar_ridge_learns_weekly_and_early_month_pattern_without_future_val
         assert abs(value - actual) <= 0.12 * actual  # shrinkage keeps rare combinations slightly low
     with pytest.raises(ValueError):
         predict_calendar_ridge(points[:20], horizon_days=7)
+
+
+def test_calendar_effects_recover_the_pattern_in_the_history() -> None:
+    from backend.app.ml.calendar_regression import calendar_effects
+
+    start = date(2026, 7, 2)
+    days = [start + timedelta(days=i) for i in range(180)]
+    points = [
+        DailySeriesPoint(d, round(40 * (1.5 if d.weekday() == 3 else 1) * (1.2 if d.day <= 7 else 1)), 0, 0, 0)
+        for d in days
+    ]
+    effects = dict(calendar_effects(points))
+    assert max(effects, key=effects.get) == "THURSDAY" and effects["THURSDAY"] > 0.3
+    assert 0.1 < effects["EARLY_MONTH"] < 0.25
+    assert abs(effects["LATE_MONTH"]) < 0.05
+    assert "PUBLIC_HOLIDAY" in effects
+
+
+def test_insight_requests_wait_for_their_turn_and_reuse_a_finished_report(monkeypatch) -> None:
+    import asyncio
+
+    from backend.app.api.v1 import item_insights as api
+
+    monkeypatch.setattr(api, "_reports", api.OrderedDict())
+    runs = []
+
+    def build():
+        runs.append(1)
+        return {"n": len(runs)}
+
+    async def request(key):
+        async with api._analysis_turn():
+            return await api._cached_report(key, build)
+
+    async def scenario():
+        monkeypatch.setattr(api, "_capacity", asyncio.Semaphore(1))
+        same = await asyncio.gather(*(request(("tenant-a",)) for _ in range(4)))
+        assert same == [{"n": 1}] * 4
+        assert await request(("tenant-b",)) == {"n": 2}
+        monkeypatch.setattr(api, "_CAPACITY_WAIT_SECONDS", 0.01)
+        async with api._analysis_turn():
+            with pytest.raises(HTTPException) as busy:
+                await request(("tenant-a",))
+        assert busy.value.status_code == 503
+
+    asyncio.run(scenario())
+
+
+def test_no_discount_advice_agrees_with_the_recent_sales() -> None:
+    from types import SimpleNamespace
+
+    from backend.app.ml.promo_recommender import _organic_reason_ar
+
+    def advice(recent: int, prior: int) -> str:
+        return _organic_reason_ar(
+            SimpleNamespace(canonical_name_ar="فتة", recent_30d_quantity=recent, prior_30d_quantity=prior)
+        )
+
+    assert "انخفضت" in advice(107, 157) and "مستقر" not in advice(107, 157)
+    assert "مستقرة" in advice(150, 157)
+    assert "ارتفعت" in advice(200, 157)
+    assert "مستقرة" in advice(5, 0)

@@ -116,7 +116,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         >
           {(
             [
-              { id: "forecast", label: "التنبؤ وجودة النماذج" },
+              { id: "forecast", label: "توقع الطلبات" },
               { id: "dayparts", label: "فترات العمل والقنوات" },
               { id: "scorecard", label: "أداء الشركاء والمستحقات" },
               { id: "mapping", label: "صحة ربط الكتالوج" },

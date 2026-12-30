@@ -19,6 +19,9 @@ MIN_TRAINING_DAYS: int = 28
 HALF_LIFE_DAYS: float = 45.0
 RIDGE_PENALTY: float = 2.0
 RECENT_DAYS: int = 14
+WEEKDAY_CODES: tuple[str, ...] = (
+    "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY",
+)
 
 
 def calendar_features(day: date) -> tuple[float, ...]:
@@ -63,8 +66,8 @@ def _design(start: date, days: int):
     return rows, weights, _cholesky(gram)
 
 
-def predict_calendar_ridge(points: Sequence[DailySeriesPoint], *, horizon_days: int) -> list[float]:
-    """Fits on `points` (consecutive days) and predicts the following `horizon_days`, never below zero."""
+def _fit(points: Sequence[DailySeriesPoint]) -> list[float]:
+    """Learns one weight per calendar feature from `points` (consecutive days)."""
     if len(points) < MIN_TRAINING_DAYS:
         raise ValueError(f"{CALENDAR_RIDGE_MODEL} requires at least {MIN_TRAINING_DAYS} history days.")
     values = [float(p.value) for p in points]
@@ -77,6 +80,14 @@ def predict_calendar_ridge(points: Sequence[DailySeriesPoint], *, horizon_days: 
     beta = [0.0] * size
     for i in reversed(range(size)):
         beta[i] = (forward[i] - sum(lower[k][i] * beta[k] for k in range(i + 1, size))) / lower[i][i]
+    return beta
+
+
+def predict_calendar_ridge(points: Sequence[DailySeriesPoint], *, horizon_days: int) -> list[float]:
+    """Fits on `points` (consecutive days) and predicts the following `horizon_days`, never below zero."""
+    beta = _fit(points)
+    values = [float(p.value) for p in points]
+    rows = _design(points[0].local_date, len(points))[0]
 
     def fitted(row: Sequence[float]) -> float:
         return sum(b * x for b, x in zip(beta, row))
@@ -90,4 +101,24 @@ def predict_calendar_ridge(points: Sequence[DailySeriesPoint], *, horizon_days: 
     ]
 
 
-__all__ = ["CALENDAR_RIDGE_MODEL", "MIN_TRAINING_DAYS", "calendar_features", "predict_calendar_ridge"]
+def calendar_effects(points: Sequence[DailySeriesPoint]) -> list[tuple[str, float]]:
+    """
+    What the model learned, as `(code, change against an average day)`: 0.2 means 20% more orders.
+
+    Weekdays are compared with the average weekday. Other effects come on top of the weekday, and are left
+    out when the history holds fewer than two such days, because then nothing was learned about them.
+    """
+    beta = _fit(points)
+    rows = _design(points[0].local_date, len(points))[0]
+    mean_weekday = sum(beta[1:8]) / 7
+    average = beta[0] + mean_weekday
+    if average <= 0:
+        return []
+    effects = [(code, (beta[k] - mean_weekday) / average) for k, code in enumerate(WEEKDAY_CODES, 1)]
+    for code, k in (("PUBLIC_HOLIDAY", 11), ("EARLY_MONTH", 12), ("LATE_MONTH", 13)):
+        if sum(row[k] for row in rows) >= 2:
+            effects.append((code, beta[k] / average))
+    return effects
+
+
+__all__ = ["CALENDAR_RIDGE_MODEL", "MIN_TRAINING_DAYS", "calendar_effects", "calendar_features", "predict_calendar_ridge"]

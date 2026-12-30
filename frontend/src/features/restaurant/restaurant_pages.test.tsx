@@ -189,7 +189,8 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     expect(
       await screen.findByRole("heading", { level: 1, name: /القنوات النشطة/i }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("mock_partner_a")).toBeInTheDocument();
+    expect(await screen.findByText("تطبيق وصّلي")).toBeInTheDocument();
+    expect(screen.queryByText("mock_partner_a")).not.toBeInTheDocument();
     expect(screen.queryByText(/secret/i)).not.toBeInTheDocument();
   });
 });

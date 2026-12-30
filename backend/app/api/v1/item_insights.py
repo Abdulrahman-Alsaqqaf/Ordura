@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -50,7 +52,34 @@ from backend.app.services.permission_service import PermissionDeniedError, defau
 router = APIRouter()
 YEMEN_TIMEZONE = timezone(timedelta(hours=3))
 ADEN = YEMEN_TIMEZONE
+# One analysis runs at a time so the small API instance stays responsive. Others wait for their turn.
 _capacity = asyncio.Semaphore(1)
+_CAPACITY_WAIT_SECONDS = 25.0
+# Finished reports by exact input (tenant and branch included), so an unchanged branch is analysed once.
+_reports: OrderedDict[tuple, dict] = OrderedDict()
+_MAX_REPORTS = 14
+
+
+@asynccontextmanager
+async def _analysis_turn():
+    try:
+        await asyncio.wait_for(_capacity.acquire(), _CAPACITY_WAIT_SECONDS)
+    except TimeoutError:
+        raise HTTPException(503, "Analytics busy", headers={"Retry-After": "5"}) from None
+    try:
+        yield
+    finally:
+        _capacity.release()
+
+
+async def _cached_report(key: tuple, build) -> dict:
+    if key in _reports:
+        _reports.move_to_end(key)
+        return _reports[key]
+    report = _reports[key] = await asyncio.to_thread(build)
+    while len(_reports) > _MAX_REPORTS:
+        _reports.popitem(last=False)
+    return report
 
 
 def get_partner_scorecard_service() -> PartnerScorecardService:
@@ -203,9 +232,7 @@ async def item_insights(
     if not branch:
         await clear_rls_context(db)
         raise HTTPException(403, "Branch access denied")
-    if _capacity.locked():
-        raise HTTPException(503, "Analytics busy", headers={"Retry-After": "5"})
-    async with _capacity:
+    async with _analysis_turn():
         eligible_stmt = _build_eligible_item_insights_query(
             tenant_id=principal.tenant_id,
             branch_id=branch_id,
@@ -225,17 +252,16 @@ async def item_insights(
                 archive = tuple(training.samples(principal.tenant_id).values())
                 training_archive_bounds = training.archive_date_bounds()
                 training_archive_end = training_archive_bounds[1]
-        payload = await asyncio.to_thread(
-            _analyze,
-            rows,
-            str(principal.tenant_id),
-            str(branch_id),
-            branch,
-            start,
-            end,
-            archive,
-            training_archive_end,
-            training_archive_bounds,
+        key = (
+            str(principal.tenant_id), str(branch_id), tuple(branch.values()), end, training_archive_bounds,
+            sha256(repr([tuple(row.values()) for row in rows]).encode()).digest(),
+        )
+        payload = await _cached_report(
+            key,
+            lambda: _analyze(
+                rows, str(principal.tenant_id), str(branch_id), branch, start, end,
+                archive, training_archive_end, training_archive_bounds,
+            ),
         )
         return BranchItemInsightsResponse.model_validate(payload)
 
@@ -535,13 +561,7 @@ async def daypart_insights(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Daypart insights require RESTAURANT_ADMIN or BRANCH_SUPERVISOR role.",
         )
-    if _capacity.locked():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Analytics busy",
-            headers={"Retry-After": "5"},
-        )
-    async with _capacity:
+    async with _analysis_turn():
         try:
             return await service.get_daypart_insights(
                 db,

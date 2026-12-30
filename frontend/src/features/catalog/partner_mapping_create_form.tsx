@@ -683,7 +683,7 @@ export function PartnerMappingCreateForm({
               />
               <span className="space-y-0.5">
                 <span className="block text-xs font-semibold text-[var(--color-text-primary)]">
-                  معرّف خارجي (EXTERNAL_ID)
+                  معرّف خارجي لدى الشريك
                 </span>
                 <span className="block text-xs leading-relaxed text-[var(--color-text-secondary)]">
                   مطابقة بالمعرّف الدقيق للصنف لدى الشريك.

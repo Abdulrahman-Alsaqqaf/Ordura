@@ -325,12 +325,12 @@ export function PartnerMappingToggleDialog({
                 {isExternalId ? (
                   <Badge variant="accent" className="whitespace-nowrap">
                     <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    EXTERNAL_ID
+                    بمعرّف الصنف
                   </Badge>
                 ) : (
                   <Badge variant="info" className="whitespace-nowrap">
                     <Type className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    NORMALIZED_NAME
+                    باسم الصنف
                   </Badge>
                 )}
                 {isExternalId ? (

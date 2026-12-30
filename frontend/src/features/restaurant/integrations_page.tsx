@@ -83,9 +83,6 @@ export function IntegrationsPage() {
                     شركة التوصيل
                   </th>
                   <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
-                    رمز المصدر
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
                     الحالة
                   </th>
                 </tr>
@@ -104,11 +101,6 @@ export function IntegrationsPage() {
                           size="sm"
                         />
                         {integration.source_name}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className="ltr-isolate font-mono text-xs text-[var(--color-text-secondary)]">
-                        {integration.source_code}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">

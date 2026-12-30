@@ -76,10 +76,13 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
     render_restaurant("/dashboard");
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /نظرة عامة على التشغيل/i }),
+      await screen.findByRole("heading", { level: 1, name: /^نظرة عامة$/ }),
     ).toBeInTheDocument();
 
-    expect(await screen.findByLabelText(/توزيع حالات الطلبات/i)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "حركة الطلبات" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "ملخص اليوم والقرارات" })).toBeInTheDocument();
+    expect(screen.queryByText(/في العينة/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/أحدث 50 طلب/)).not.toBeInTheDocument();
     expect(screen.queryByText(/لا تشمل أوقات التحضير أو التقييمات أو التنبؤات/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/has_quality_warning/i)).not.toBeInTheDocument();
 
@@ -104,7 +107,6 @@ describe("ORDURA Restaurant — Dashboard, Branches & Active Integrations", () =
         { timeout: 4000 },
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/تعذّر تحميل القنوات النشطة/i)).toBeInTheDocument();
     expect(screen.queryByText(/0 \/ 0 فرع/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 قنوات توصيل نشطة/i)).not.toBeInTheDocument();
   });

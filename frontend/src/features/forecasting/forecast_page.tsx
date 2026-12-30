@@ -95,11 +95,11 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{analytics ? "تحليل الطلبات" : "التنبؤ بالطلب"}</h1>
             <Badge variant="info" data-testid="synthetic-history-badge">
-              {showM1DemoTabs ? "تاريخ اصطناعي للعرض (SIM)" : "تاريخ اصطناعي (SIM)"}
+              السجل التاريخي للمطعم
             </Badge>
           </div>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            سجل تاريخي اصطناعي ثابت (<bdi dir="ltr">{archiveStartIso}</bdi> ← <bdi dir="ltr">{archiveEndIso}</bdi>) لمعرفة ساعات الازدحام وتوزيع الفترات. {!analytics && "التوقع المرجعي للأسبوع التالي يعتمد على آخر سبعة أيام من السجل التاريخي ولا يمثل قياسًا ميدانيًا حديثًا."}
+            سجل تاريخي ثابت (<bdi dir="ltr">{archiveStartIso}</bdi> ← <bdi dir="ltr">{archiveEndIso}</bdi>) لمعرفة ساعات الازدحام وتوزيع الفترات. {!analytics && "التوقع المرجعي للأسبوع التالي يعتمد على آخر سبعة أيام من السجل التاريخي."}
           </p>
         </div>
         <Button variant="outline" onClick={() => downloadHistory(branch.label, startOffset, history)}>
@@ -179,8 +179,8 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
 
       {analytics && env.dataMode === "live" && <Card>
         <CardHeader>
-          <CardTitle>سجل المحاكاة · {restaurant.name}</CardTitle>
-          <CardDescription>طلبات مسلّمة في المحاكاة دون رسوم التوصيل. لا تُضاف إلى رصيد الكاشير.</CardDescription>
+          <CardTitle>السجل التاريخي · {restaurant.name}</CardTitle>
+          <CardDescription>طلبات السجل التاريخي دون رسوم التوصيل. لا تُضاف إلى رصيد الكاشير.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="max-h-72 overflow-auto">
@@ -207,7 +207,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
       {insight && <Card>
         <CardHeader>
           <CardTitle>أداء الصنف وتوقع الكمية</CardTitle>
-          <CardDescription>تحليل 180 يومًا حتى {dateFormat.format(dayAt(179))} وتوقع الوحدات للأسبوع التالي للمحاكاة</CardDescription>
+          <CardDescription>تحليل 180 يومًا حتى {dateFormat.format(dayAt(179))} وتوقع الوحدات للأسبوع التالي</CardDescription>
           <label className="grid gap-1 text-sm sm:max-w-sm">الصنف
             <select className={selectClass + " w-full min-w-0"} value={insight.sku ?? ""} onChange={event => setSku(event.target.value)}>
               {menu.map(item => <option key={item.id} value={item.sku}>{item.name}</option>)}

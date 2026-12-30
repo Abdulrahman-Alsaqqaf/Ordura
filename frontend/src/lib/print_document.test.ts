@@ -56,7 +56,7 @@ describe("print_document (on-demand browser Print/PDF)", () => {
 
     const html = build_order_detail_print_html(order, []);
     expect(html).toContain('dir="rtl"');
-    expect(html).toContain("سجل محاكاة تدريبية للقراءة فقط");
+    expect(html).toContain("سجل تاريخي للقراءة فقط");
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<b>زربيان</b>");
     expect(html).toContain("&lt;b&gt;زربيان&lt;/b&gt;");

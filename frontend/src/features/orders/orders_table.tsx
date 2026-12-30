@@ -154,7 +154,7 @@ export function OrdersTable({
                             state={{ returnSearch }}
                             className="ltr-isolate inline-flex items-center rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)]/70 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-text-brand)] transition-colors hover:bg-[var(--color-bg-brand-subtle)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] whitespace-nowrap"
                           >
-                            {order.external_order_id.startsWith("SIM-") && "تدريب · "}{order.external_order_id}
+                            {order.external_order_id}
                           </Link>
                         </div>
                         <div className="text-xs leading-snug text-[var(--color-text-secondary)]">
@@ -259,7 +259,7 @@ export function OrdersTable({
                       state={{ returnSearch }}
                       className="ltr-isolate inline-flex max-w-full items-center truncate rounded-[var(--primitive-radius-sm)] bg-[var(--color-bg-brand-subtle)]/75 px-2 py-0.5 font-mono text-sm font-semibold text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
                     >
-                      {order.external_order_id.startsWith("SIM-") && "تدريب · "}{order.external_order_id}
+                      {order.external_order_id}
                     </Link>
                   </div>
                   <OrderStatusBadge status={order.status} />

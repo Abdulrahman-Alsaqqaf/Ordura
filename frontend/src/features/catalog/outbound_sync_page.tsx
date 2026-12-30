@@ -8,6 +8,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { OutboundSyncStatus } from "@/api/outbound_sync_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -15,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { use_auth } from "@/features/auth/auth_context";
 import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queries";
 import {
   CIRCUIT_STATE_META,
@@ -38,6 +40,8 @@ import { format_datetime_ar } from "@/lib/format_datetime";
  *   manual retry (permission-gated), and live Reconciliation runs.
  */
 export function OutboundSyncPage() {
+  const { user } = use_auth();
+  const canSeeMappings = user?.role === "RESTAURANT_ADMIN" || user?.role === "BRANCH_SUPERVISOR";
   const [statusFilter, setStatusFilter] = useState<OutboundSyncStatus | "">("");
   const [banner, setBanner] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
@@ -101,6 +105,17 @@ export function OutboundSyncPage() {
 
   return (
     <div className="mx-auto w-full max-w-[var(--comp-layout-max-width)] space-y-4 p-4 sm:p-5">
+      {canSeeMappings ? (
+        <nav aria-label="أقسام المزامنة وربط الشركاء" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
+          <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
+            حالة المزامنة
+          </span>
+          <Link to="/catalog/mappings" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+            ربط الشركاء
+          </Link>
+        </nav>
+      ) : null}
+
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">

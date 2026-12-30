@@ -26,6 +26,12 @@ export interface PromoImpactPanelProps {
  * - Strictly non-causal disclosure (estimated uplift, NO A/B testing).
  * - Isolated error handling mentioning `Migration 017` if unapplied.
  */
+function format_impact_disclaimer(text: string): string {
+  return text.includes("بلا اختبارات A/B")
+    ? "تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا."
+    : text;
+}
+
 export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPanelProps) {
   const { user } = use_auth();
   const client = use_api_client();
@@ -204,7 +210,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
               data-testid="promo-causal-disclaimer"
               className="m-0 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-subtle)] p-2.5 font-medium text-[var(--color-text-primary)]"
             >
-              {impact.causal_disclaimer_ar}
+              {format_impact_disclaimer(impact.causal_disclaimer_ar)}
             </p>
 
             {impact.baseline_status === "BASELINE_NOT_FROZEN" ? (
@@ -278,7 +284,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
 
             <ul className="m-0 list-disc space-y-1 ps-5 text-[11px] text-[var(--color-text-secondary)]">
               {impact.limitations_ar.map((lim, idx) => (
-                <li key={idx}>{lim}</li>
+                <li key={idx}>{format_impact_disclaimer(lim)}</li>
               ))}
             </ul>
           </CardContent>

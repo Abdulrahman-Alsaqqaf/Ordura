@@ -1,6 +1,6 @@
 import { CheckCircle2, Info, Plus, RefreshCw, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type {
   MenuItemDTO,
   PartnerMappingDTO,
@@ -312,6 +312,15 @@ export function PartnerMappingsPage() {
   return (
     <div className="space-y-5">
       {/* Minimal Page Header: title, concise description, single primary CTA */}
+      <nav aria-label="أقسام المزامنة وربط الشركاء" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
+        <Link to="/catalog/sync" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+          حالة المزامنة
+        </Link>
+        <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
+          ربط الشركاء
+        </span>
+      </nav>
+
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">

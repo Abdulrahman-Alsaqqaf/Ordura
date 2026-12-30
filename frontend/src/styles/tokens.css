@@ -26,9 +26,9 @@
   --ordura-primary-700: #0b6670;
   --ordura-primary-500: #14b8a6;
   --ordura-accent-500: #f97316;
-  --ordura-bg: #f4f7f9;
+  --ordura-bg: #f8fafc;
   --ordura-surface: #ffffff;
-  --ordura-border: #e5e7eb;
+  --ordura-border: #e2e8f0;
   --ordura-text-secondary: #64748b;
 
   /* --------------------------------------------------------------------------
@@ -37,11 +37,11 @@
 
   /* Neutral & Cool Slate Scale */
   --primitive-neutral-0: var(--ordura-surface);
-  --primitive-slate-25: #f8fafc;
+  --primitive-slate-25: #fcfdfe;
   --primitive-slate-50: var(--ordura-bg);
-  --primitive-slate-100: #eaf0f4;
+  --primitive-slate-100: #f1f5f9;
   --primitive-slate-150: var(--ordura-border);
-  --primitive-slate-200: #d8e1e8;
+  --primitive-slate-200: #cbd5e1;
   --primitive-slate-300: #cbd5e1;
   /* Control border aligned with #64748B (WCAG SC 1.4.11 >= 3.0:1 across Light surfaces) */
   --primitive-neutral-450: var(--ordura-text-secondary);
@@ -188,11 +188,11 @@
   --primitive-radius-xl: 0.875rem;
   --primitive-radius-full: 9999px;
 
-  /* Shadow Primitives — Flat Discipline */
-  --primitive-shadow-xs: 0 1px 2px 0 rgb(11 46 59 / 0.04);
-  --primitive-shadow-sm: 0 2px 8px -2px rgb(11 46 59 / 0.08);
-  --primitive-shadow-md: 0 10px 26px -8px rgb(11 46 59 / 0.14), 0 2px 6px -2px rgb(11 46 59 / 0.06);
-  --primitive-shadow-lg: 0 22px 48px -14px rgb(11 46 59 / 0.22), 0 6px 14px -6px rgb(11 46 59 / 0.08);
+  /* Shadow Primitives — Stripe/Foodics Whisper-Soft Elevation */
+  --primitive-shadow-xs: 0 1px 3px 0 rgb(15 23 42 / 0.04), 0 1px 2px -1px rgb(15 23 42 / 0.03);
+  --primitive-shadow-sm: 0 4px 14px -4px rgb(15 23 42 / 0.07), 0 2px 6px -2px rgb(15 23 42 / 0.03);
+  --primitive-shadow-md: 0 12px 30px -8px rgb(15 23 42 / 0.12), 0 4px 10px -4px rgb(15 23 42 / 0.05);
+  --primitive-shadow-lg: 0 24px 52px -14px rgb(15 23 42 / 0.2), 0 8px 18px -8px rgb(15 23 42 / 0.08);
 
   /* Motion Primitives */
   --primitive-duration-fast: 140ms;
@@ -369,46 +369,46 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-bg-canvas: var(--primitive-navy-950);
-  --color-bg-sidebar: var(--primitive-navy-900);
-  --color-bg-surface: var(--ordura-primary-900);
-  --color-bg-elevated: var(--primitive-navy-700);
-  --color-bg-subtle: var(--primitive-navy-600);
-  --color-bg-brand-subtle: var(--primitive-teal-900);
+  --color-bg-canvas: #0b1218;
+  --color-bg-sidebar: #0e171f;
+  --color-bg-surface: #111c25;
+  --color-bg-elevated: #162430;
+  --color-bg-subtle: #192936;
+  --color-bg-brand-subtle: #0f2c33;
   --color-bg-accent-subtle: var(--primitive-orange-950);
-  --color-bg-overlay: rgb(4 14 20 / 0.74);
-  --color-scrollbar-thumb: #245a70;
+  --color-bg-overlay: rgb(4 10 16 / 0.76);
+  --color-scrollbar-thumb: #263d4f;
   --color-scrollbar-thumb-hover: var(--primitive-slate-450);
 
-  --color-rail-bg: var(--primitive-navy-950);
-  --color-rail-surface: var(--ordura-primary-900);
-  --color-rail-hover: var(--primitive-navy-600);
-  --color-rail-border: var(--primitive-navy-border-dark);
+  --color-rail-bg: #0b1218;
+  --color-rail-surface: #111c25;
+  --color-rail-hover: #192936;
+  --color-rail-border: #1e3140;
   --color-rail-fg: var(--ordura-bg);
-  --color-rail-muted: #a8c2ce;
+  --color-rail-muted: #9eb5c4;
   --color-rail-subtitle-admin: var(--primitive-teal-300);
   --color-rail-active-bg: var(--primitive-rail-active-bg);
   --color-rail-active-fg: var(--primitive-rail-active-fg);
   --color-rail-highlight: var(--primitive-orange-300);
 
-  --color-text-primary: var(--ordura-bg);
-  --color-text-secondary: var(--primitive-slate-300);
-  --color-text-muted: #a3b8c8;
-  --color-text-inverse: var(--primitive-navy-950);
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+  --color-text-inverse: #0b1218;
   --color-text-brand: var(--primitive-teal-300);
   --color-text-accent: var(--primitive-orange-300);
 
-  --color-border-subtle: #143f50;
-  --color-border-default: var(--primitive-navy-border-dark);
-  --color-border-control: var(--primitive-slate-450);
-  --color-border-brand: var(--primitive-teal-border-dark);
+  --color-border-subtle: #192a38;
+  --color-border-default: #223545;
+  --color-border-control: #5c7c96;
+  --color-border-brand: #1c5761;
   --color-border-accent: var(--primitive-orange-border-dark);
   --color-focus-ring: var(--ordura-primary-500);
 
   --elevation-surface: none;
-  --elevation-raised: 0 2px 10px -2px rgb(0 0 0 / 0.45);
-  --elevation-popover: 0 12px 30px -8px rgb(0 0 0 / 0.62), 0 0 0 1px var(--primitive-navy-border-dark);
-  --elevation-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.78), 0 0 0 1px var(--primitive-navy-border-dark);
+  --elevation-raised: 0 2px 10px -2px rgb(0 0 0 / 0.38);
+  --elevation-popover: 0 14px 34px -8px rgb(0 0 0 / 0.62), 0 0 0 1px #223545;
+  --elevation-dialog: 0 26px 64px -12px rgb(0 0 0 / 0.78), 0 0 0 1px #223545;
 
   /* Official ORDURA Logo Tokens (Dark Navy surface) */
   --color-logo-badge-bg: var(--primitive-navy-700);

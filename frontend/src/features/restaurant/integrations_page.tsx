@@ -1,4 +1,5 @@
 import { Radio, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
@@ -17,6 +18,15 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-5">
+      <nav aria-label="أقسام الفروع والقنوات" className="flex items-center gap-1 border-b border-[var(--color-border-default)]">
+        <Link to="/branches" className="border-b-2 border-transparent px-3.5 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]">
+          الفروع
+        </Link>
+        <span aria-current="page" className="border-b-2 border-[var(--color-action-primary)] px-3.5 py-2 text-sm font-semibold text-[var(--color-text-brand)]">
+          تطبيقات التوصيل
+        </span>
+      </nav>
+
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">

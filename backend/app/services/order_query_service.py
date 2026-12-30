@@ -34,10 +34,13 @@ Security & Architectural Guardrails:
 from __future__ import annotations
 
 import math
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Mapping, Optional
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.exceptions import OrduraDomainError
@@ -58,10 +61,16 @@ from backend.app.schemas.order import (
     OrderDetailDTO,
     OrderItemDTO,
     OrderListFilterParams,
+    OrderPartnerCountDTO,
     OrderStatusHistoryEntryDTO,
     OrderSummaryDTO,
+    OrderSummaryStatsDTO,
+    OrderTrendPointDTO,
     TenantDashboardPrincipal,
 )
+
+YEMEN_TIMEZONE = timezone(timedelta(hours=3))
+_ZERO_MONEY = Decimal("0.000")
 
 
 # =============================================================================
@@ -632,6 +641,253 @@ class OrderQueryService:
         )
         history_rows = (await db.execute(history_stmt)).mappings().all()
         return [_row_to_history_entry_dto(row) for row in history_rows]
+
+    async def get_order_summary(
+        self,
+        db: AsyncSession,
+        principal: TenantDashboardPrincipal,
+        *,
+        branch_id: Optional[uuid.UUID] = None,
+        days: int = 30,
+        verify_role: bool = False,
+        include_training: bool = False,
+        now: Optional[datetime] = None,
+    ) -> OrderSummaryStatsDTO:
+        """
+        Computes exact SQL aggregates across ALL matching orders (never capped to a page sample)
+        plus a bounded `Asia/Aden` trend series for `days` (`1..365`).
+        """
+        _validate_principal_role(principal)
+        if days < 1 or days > 365:
+            raise ValueError("'days' must be between 1 and 365.")
+        await _ensure_tenant_read_context(db, principal.tenant_id, verify_role=verify_role)
+
+        now_utc = (
+            now.astimezone(timezone.utc)
+            if now is not None and now.tzinfo is not None
+            else (now.replace(tzinfo=timezone.utc) if now is not None else datetime.now(timezone.utc))
+        )
+        today_local = now_utc.astimezone(YEMEN_TIMEZONE).date()
+        period_start_local = today_local - timedelta(days=days - 1)
+        period_start_utc = datetime.combine(
+            period_start_local, datetime.min.time(), YEMEN_TIMEZONE
+        ).astimezone(timezone.utc)
+
+        def _empty_series() -> list[OrderTrendPointDTO]:
+            if days == 1:
+                return [
+                    OrderTrendPointDTO(bucket_label=f"{h:02d}:00", orders_count=0, revenue_yer=_ZERO_MONEY)
+                    for h in range(24)
+                ]
+            return [
+                OrderTrendPointDTO(
+                    bucket_label=(period_start_local + timedelta(days=i)).isoformat(),
+                    orders_count=0,
+                    revenue_yer=_ZERO_MONEY,
+                )
+                for i in range(days)
+            ]
+
+        predicates: list[Any] = [Order.tenant_id == principal.tenant_id]
+        if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
+            if branch_id is not None:
+                if branch_id not in principal.assigned_branch_ids:
+                    raise BranchAccessDeniedError("Access to the requested branch is not permitted.")
+                predicates.append(Order.branch_id == branch_id)
+            else:
+                if not principal.assigned_branch_ids:
+                    return OrderSummaryStatsDTO(
+                        total_orders=0,
+                        active_orders_count=0,
+                        attention_count=0,
+                        today_orders_count=0,
+                        today_revenue_yer=_ZERO_MONEY,
+                        period_orders_count=0,
+                        period_revenue_yer=_ZERO_MONEY,
+                        days=days,
+                        timezone="Asia/Aden",
+                        status_counts={},
+                        partner_counts=[],
+                        trend_series=_empty_series(),
+                        data_mode="live",
+                    )
+                predicates.append(Order.branch_id.in_(tuple(sorted(principal.assigned_branch_ids))))
+        elif branch_id is not None:
+            branch_check = await db.execute(
+                select(Branch.id).where(
+                    Branch.tenant_id == principal.tenant_id,
+                    Branch.id == branch_id,
+                )
+            )
+            if branch_check.scalar_one_or_none() is None:
+                raise BranchAccessDeniedError("Access to the requested branch is not permitted.")
+            predicates.append(Order.branch_id == branch_id)
+
+        # 1. All-time headline counts via SQL aggregation
+        totals_stmt = select(
+            func.count(Order.id).label("total_orders"),
+            func.coalesce(
+                func.sum(case((Order.status.notin_(("DELIVERED", "CANCELLED")), 1), else_=0)),
+                0,
+            ).label("active_orders_count"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (or_(Order.has_quality_warning.is_(True), Order.status_conflict.is_(True)), 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("attention_count"),
+        ).where(*predicates)
+        totals_row = (await db.execute(totals_stmt)).mappings().one()
+        total_orders = int(totals_row["total_orders"] or 0)
+        active_orders_count = int(totals_row["active_orders_count"] or 0)
+        attention_count = int(totals_row["attention_count"] or 0)
+
+        # 2. All-time status breakdown via SQL GROUP BY
+        status_stmt = (
+            select(Order.status.label("status"), func.count(Order.id).label("cnt"))
+            .where(*predicates)
+            .group_by(Order.status)
+        )
+        status_counts: dict[str, int] = {}
+        for row in (await db.execute(status_stmt)).mappings().all():
+            cnt = int(row["cnt"] or 0)
+            if cnt > 0:
+                status_counts[str(row["status"])] = cnt
+
+        # 3. All-time partner breakdown via SQL GROUP BY
+        partner_stmt = (
+            select(
+                DeliveryPartner.code.label("source_code"),
+                DeliveryPartner.name.label("source_name"),
+                func.count(Order.id).label("cnt"),
+            )
+            .select_from(Order)
+            .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
+            .where(*predicates)
+            .group_by(DeliveryPartner.code, DeliveryPartner.name)
+        )
+        partner_totals: dict[str, int] = defaultdict(int)
+        partner_names: dict[str, str] = {}
+        for row in (await db.execute(partner_stmt)).mappings().all():
+            code = str(row["source_code"])
+            partner_totals[code] += int(row["cnt"] or 0)
+            partner_names[code] = str(row["source_name"])
+
+        # 4. Period orders (`placed_at >= period_start_utc`) for Yemen-local revenue & trend curve
+        period_stmt = select(
+            Order.placed_at.label("placed_at"),
+            Order.status.label("status"),
+            Order.currency.label("currency"),
+            Order.total_amount.label("total_amount"),
+            Order.delivery_fee.label("delivery_fee"),
+        ).where(
+            *predicates,
+            Order.placed_at >= period_start_utc,
+            Order.placed_at <= now_utc,
+        )
+        bucket_orders: dict[str, int] = defaultdict(int)
+        bucket_revenue: dict[str, Decimal] = defaultdict(lambda: _ZERO_MONEY)
+        today_orders_count = 0
+        today_revenue_yer = _ZERO_MONEY
+        period_orders_count = 0
+        period_revenue_yer = _ZERO_MONEY
+
+        for row in (await db.execute(period_stmt)).mappings().all():
+            placed_raw = row["placed_at"]
+            placed_utc = (
+                placed_raw.astimezone(timezone.utc)
+                if placed_raw.tzinfo is not None
+                else placed_raw.replace(tzinfo=timezone.utc)
+            )
+            local_dt = placed_utc.astimezone(YEMEN_TIMEZONE)
+            local_date = local_dt.date()
+            if local_date < period_start_local or local_date > today_local:
+                continue
+            row_status = str(row["status"])
+            net_rev = _ZERO_MONEY
+            if row_status != "CANCELLED" and str(row["currency"]).upper() == "YER":
+                gross = Decimal(str(row["total_amount"]))
+                fee = Decimal(str(row["delivery_fee"])) if row["delivery_fee"] is not None else _ZERO_MONEY
+                net_rev = max(_ZERO_MONEY, gross - fee)
+
+            key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
+            bucket_orders[key] += 1
+            bucket_revenue[key] += net_rev
+            period_orders_count += 1
+            period_revenue_yer += net_rev
+            if local_date == today_local:
+                today_orders_count += 1
+                today_revenue_yer += net_rev
+
+        # 5. Optional read-only training overlay (identical eligibility rules to `list_orders`)
+        data_mode = "live"
+        if include_training and principal.role == "RESTAURANT_ADMIN":
+            scope = await training.scope(db, principal, branch_id)
+            if scope:
+                data_mode = "combined_training"
+                _branch, sources = scope
+                for code, partner_row in sources.items():
+                    partner_names.setdefault(code, str(partner_row.name))
+                for sample in training.samples(principal.tenant_id).values():
+                    total_orders += 1
+                    status_counts["DELIVERED"] = status_counts.get("DELIVERED", 0) + 1
+                    partner_totals[sample.source_code] += 1
+                    local_dt = sample.placed_at.astimezone(YEMEN_TIMEZONE)
+                    local_date = local_dt.date()
+                    if period_start_local <= local_date <= today_local:
+                        sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))
+                        key = f"{local_dt.hour:02d}:00" if days == 1 else local_date.isoformat()
+                        bucket_orders[key] += 1
+                        bucket_revenue[key] += sample_rev
+                        period_orders_count += 1
+                        period_revenue_yer += sample_rev
+                        if local_date == today_local:
+                            today_orders_count += 1
+                            today_revenue_yer += sample_rev
+
+        partner_counts = [
+            OrderPartnerCountDTO(
+                source_code=code,
+                source_name=partner_names.get(code, code),
+                order_count=cnt,
+                share_pct=round((cnt / total_orders) * 100.0, 1) if total_orders > 0 else 0.0,
+            )
+            for code, cnt in sorted(partner_totals.items(), key=lambda kv: (-kv[1], kv[0]))
+            if cnt > 0
+        ]
+
+        if days == 1:
+            keys = [f"{h:02d}:00" for h in range(24)]
+        else:
+            keys = [(period_start_local + timedelta(days=i)).isoformat() for i in range(days)]
+
+        trend_series = [
+            OrderTrendPointDTO(
+                bucket_label=k,
+                orders_count=bucket_orders.get(k, 0),
+                revenue_yer=bucket_revenue.get(k, _ZERO_MONEY).quantize(Decimal("0.001")),
+            )
+            for k in keys
+        ]
+
+        return OrderSummaryStatsDTO(
+            total_orders=total_orders,
+            active_orders_count=active_orders_count,
+            attention_count=attention_count,
+            today_orders_count=today_orders_count,
+            today_revenue_yer=today_revenue_yer.quantize(Decimal("0.001")),
+            period_orders_count=period_orders_count,
+            period_revenue_yer=period_revenue_yer.quantize(Decimal("0.001")),
+            days=days,
+            timezone="Asia/Aden",
+            status_counts=status_counts,
+            partner_counts=partner_counts,
+            trend_series=trend_series,
+            data_mode=data_mode,
+        )
 
 
 default_order_query_service = OrderQueryService()

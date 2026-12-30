@@ -10,17 +10,17 @@ export const button_variants = cva(
     variants: {
       variant: {
         primary:
-          "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)] hover:bg-[var(--color-action-primary-hover)]",
+          "bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)] shadow-[var(--elevation-raised)] hover:bg-[var(--color-action-primary-hover)]",
         accent:
-          "bg-[var(--color-action-accent)] text-[var(--color-action-accent-fg)] hover:bg-[var(--color-action-accent-hover)]",
+          "bg-[var(--color-action-accent)] text-[var(--color-action-accent-fg)] shadow-[var(--elevation-raised)] hover:bg-[var(--color-action-accent-hover)]",
         secondary:
           "bg-[var(--color-action-secondary)] text-[var(--color-action-secondary-fg)] hover:bg-[var(--color-action-secondary-hover)]",
         outline:
-          "border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] hover:border-[var(--color-text-muted)]",
+          "border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-[var(--elevation-raised)] hover:bg-[var(--color-bg-subtle)] hover:border-[var(--color-border-control)]",
         ghost:
           "bg-transparent text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]",
         destructive:
-          "bg-[var(--color-action-destructive)] text-[var(--color-action-destructive-fg)] hover:bg-[var(--color-action-destructive-hover)]",
+          "bg-[var(--color-action-destructive)] text-[var(--color-action-destructive-fg)] shadow-[var(--elevation-raised)] hover:bg-[var(--color-action-destructive-hover)]",
       },
       size: {
         sm: "h-[var(--comp-button-height-sm)] px-3 text-xs",

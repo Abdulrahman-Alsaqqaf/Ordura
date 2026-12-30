@@ -50,16 +50,16 @@ export function TrainingSettlements({ slug, channels, rules }: {
   if (!groups.length) return null;
   return (
     <section className="space-y-3 border-t pt-3">
-      <h3 className="font-bold">محاكاة تسويات 180 يومًا</h3>
-      <p>تطبيق الاتفاقات الحالية على مبيعات التدريب فقط من {demo_forecast.startDate} حتى {new Date(Date.parse(demo_forecast.startDate) + 179 * 86400000).toISOString().slice(0, 10)}.
-        نفترض استلام الصافي في نهاية كل دورة مكتملة حتى نهاية السجل. المتبقي يخص آخر دورة مفتوحة فقط. هذه دفعات محاكاة لا تؤثر على المستحقات الفعلية.</p>
+      <h3 className="font-bold">السجل التاريخي لتسويات 180 يومًا</h3>
+      <p>تطبيق الاتفاقات الحالية على السجل التاريخي فقط من {demo_forecast.startDate} حتى {new Date(Date.parse(demo_forecast.startDate) + 179 * 86400000).toISOString().slice(0, 10)}.
+        يُحتسب الصافي في نهاية كل دورة مكتملة حتى نهاية السجل. المتبقي يخص آخر دورة مفتوحة فقط. هذه الدفعات التاريخية لا تؤثر على المستحقات الفعلية.</p>
       {groups.map(({channel, rule, rows}) => (
         <details key={channel.integration_id}>
-          <summary className="cursor-pointer py-2 font-semibold">{channel.source_name} · {rule.rate}٪ · صافي المحاكاة {money(rows.reduce((sum, row) => sum + row.net, 0))} ر.ي</summary>
-          <p className="py-2">المستلم افتراضيًا {money(rows.reduce((sum, row) => sum + row.paid, 0))} ر.ي · المتبقي {money(rows.reduce((sum, row) => sum + row.remaining, 0))} ر.ي</p>
+          <summary className="cursor-pointer py-2 font-semibold">{channel.source_name} · {rule.rate}٪ · صافي السجل {money(rows.reduce((sum, row) => sum + row.net, 0))} ر.ي</summary>
+          <p className="py-2">المستلم سابقًا {money(rows.reduce((sum, row) => sum + row.paid, 0))} ر.ي · المتبقي {money(rows.reduce((sum, row) => sum + row.remaining, 0))} ر.ي</p>
           <div className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-start text-xs tabular-nums">
-              <thead><tr>{["نهاية الدورة", "طلبات", "مبيعات", "عمولة", "صافي", "دفعة محاكاة", "متبقٍ"].map(h =>
+              <thead><tr>{["نهاية الدورة", "طلبات", "مبيعات", "عمولة", "صافي", "دفعة تاريخية", "متبقٍ"].map(h =>
                 <th key={h} className="px-2 text-start">{h}</th>)}</tr></thead>
               <tbody>{rows.map(row => <tr key={row.end}>
                 {[row.end, row.count, money(row.gross), money(row.fee), money(row.net), money(row.paid), money(row.remaining)].map((x,i) =>

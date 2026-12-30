@@ -161,7 +161,7 @@ export function OrdersListPage() {
             setSearchParams(params);
           }} />
           عرض الطلبات المتصلة فقط
-          {!connectedOnly && <span>· يشمل السجل طلبات التدريب المسلّمة (SIM)</span>}
+          {!connectedOnly && <span>· يشمل السجل التاريخي للمطعم</span>}
         </label>}
       </header>
 

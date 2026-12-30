@@ -106,7 +106,7 @@ export function build_order_detail_print_html(
       <div>الحالة الحالية: <strong>${escape_print_html(statusLabel)}</strong> · مصدر الحالة: ${escape_print_html(ORDER_ORIGIN_LABELS_AR[order.status_origin] ?? order.status_origin)}</div>
       <div>وقت إنشاء الطلب: ${escape_print_html(format_datetime_ar(order.placed_at))} · وقت الوصول: ${escape_print_html(format_datetime_ar(order.received_at))}</div>
     </div>
-    ${order.external_order_id.startsWith("SIM-") ? '<div class="note">سجل محاكاة تدريبية للقراءة فقط — لا يمثل تحويلاً مالياً أو طلباً حياً.</div>' : ""}
+    ${order.external_order_id.startsWith("SIM-") ? '<div class="note">سجل تاريخي للقراءة فقط — لا يمثل تحويلاً مالياً أو طلباً حياً.</div>' : ""}
     <h2>بنود الأصناف (${escape_print_html(String(order.items_count))})</h2>
     <table>
       <thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">سعر الوحدة</th><th class="num">الإجمالي</th></tr></thead>

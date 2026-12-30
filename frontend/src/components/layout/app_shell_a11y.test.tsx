@@ -247,9 +247,9 @@ describe("F4.6 / R4 — Accessibility & Contrast Remediation", () => {
     expect(lightVars["--ordura-primary-700"]).toBe("#0b6670");
     expect(lightVars["--ordura-primary-500"]).toBe("#14b8a6");
     expect(lightVars["--ordura-accent-500"]).toBe("#f97316");
-    expect(lightVars["--ordura-bg"]).toBe("#f4f7f9");
+    expect(lightVars["--ordura-bg"]).toBe("#f8fafc");
     expect(lightVars["--ordura-surface"]).toBe("#ffffff");
-    expect(lightVars["--ordura-border"]).toBe("#e5e7eb");
+    expect(lightVars["--ordura-border"]).toBe("#e2e8f0");
     expect(lightVars["--ordura-text-secondary"]).toBe("#64748b");
 
     // Approved ORDURA Original Brand control border token (#64748B; WCAG SC 1.4.11 >= 3.0:1 across Light surfaces)
@@ -262,9 +262,9 @@ describe("F4.6 / R4 — Accessibility & Contrast Remediation", () => {
     expect(resolve_css_var("--primitive-teal-600", lightVars)).toBe("#0b6670");
     expect(resolve_css_var("--primitive-teal-500", lightVars)).toBe("#14b8a6");
     expect(resolve_css_var("--primitive-orange-500", lightVars)).toBe("#f97316");
-    expect(bgCanvas).toBe("#f4f7f9");
+    expect(bgCanvas).toBe("#f8fafc");
     expect(bgSurface).toBe("#ffffff");
-    expect(resolve_css_var("--color-border-default", lightVars)).toBe("#e5e7eb");
+    expect(resolve_css_var("--color-border-default", lightVars)).toBe("#e2e8f0");
 
     // Normal text WCAG 2.1 AA >= 4.5:1 across all used backgrounds
     expect(compute_wcag_contrast(textPrimary, bgSurface)).toBeGreaterThanOrEqual(7.0);

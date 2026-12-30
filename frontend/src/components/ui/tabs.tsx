@@ -130,8 +130,8 @@ export function TabsList({ children, className, ...props }: TabsListProps) {
       onKeyDown={handleKeyDown}
       className={cn(
         variant === "underline"
-          ? "flex items-center gap-1 overflow-x-auto border-b border-[var(--color-border-subtle)]"
-          : "inline-flex items-center gap-1 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-control)] bg-[var(--color-bg-subtle)] p-1",
+          ? "flex items-center gap-1 overflow-x-auto border-b border-[var(--color-border-default)]"
+          : "inline-flex items-center gap-1 rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] p-1",
         className,
       )}
       {...props}
@@ -177,9 +177,9 @@ export function TabsTrigger({
                 : "border-transparent text-[var(--color-text-secondary)] hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]",
             )
           : cn(
-              "rounded-[var(--primitive-radius-sm)]",
+              "rounded-[var(--primitive-radius-md)]",
               isSelected
-                ? "bg-[var(--color-bg-surface)] text-[var(--color-text-brand)] shadow-[var(--elevation-surface)] font-semibold"
+                ? "bg-[var(--color-bg-surface)] text-[var(--color-text-brand)] shadow-[var(--elevation-raised)] font-semibold"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]",
             ),
         className,

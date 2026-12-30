@@ -55,6 +55,7 @@ from backend.app.schemas.action_feed import (
 )
 from backend.app.schemas.insights import BranchDaypartInsightsResponse
 from backend.app.schemas.order import TenantDashboardPrincipal
+from backend.app.services import training_history as training
 from backend.app.services.anomaly_detection_service import (
     MIN_BASELINE_SAMPLES,
     OUTBOX_DELAY_MINUTES,
@@ -134,6 +135,13 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def _fmt_num(value: float) -> str:
+    rounded = round(value, 1)
+    if rounded.is_integer():
+        return str(int(rounded))
+    return f"{rounded:.1f}"
+
+
 def _allowed_actions_for_role(role: str) -> list[AllowedDecisionAction]:
     if role == "RESTAURANT_ADMIN":
         return list(ADMIN_ACTIONS)
@@ -169,12 +177,12 @@ def build_owner_daily_brief(
             diff_pct = ((yesterday_orders_count - baseline_avg) / baseline_avg) * 100.0
             trend_word = "أعلى" if diff_pct >= 0 else "أقل"
             line1_text = (
-                f"أداء أمس ({reference_date_local.isoformat()}): {yesterday_orders_count} طلبًا مؤهلًا، "
-                f"{trend_word} بنسبة {abs(diff_pct):.1f}% من المتوسط المرجعي ({baseline_avg:.1f} طلب)."
+                f"{yesterday_orders_count} طلبًا مكتملًا ({reference_date_local.isoformat()})، "
+                f"{trend_word} بنسبة {abs(diff_pct):.1f}% من المعتاد ({_fmt_num(baseline_avg)} طلب)."
             )
         else:
             line1_text = (
-                f"أداء أمس ({reference_date_local.isoformat()}): {yesterday_orders_count} طلبًا مؤهلًا."
+                f"{yesterday_orders_count} طلبًا مكتملًا ({reference_date_local.isoformat()})."
             )
         line1_insuff = False
 
@@ -189,7 +197,7 @@ def build_owner_daily_brief(
     alert_candidates.sort(key=lambda x: x.priority_score, reverse=True)
     if alert_candidates:
         top_alert = alert_candidates[0]
-        line2_text = f"أهم تنبيه مفتوح: {top_alert.title_ar}."
+        line2_text = f"{top_alert.title_ar}."
         line2_insuff = False
     else:
         line2_text = f"{INSUFFICIENT_DATA_AR} أو لا توجد تنبيهات مالية/تشغيلية حرجة مفتوحة حاليًا."
@@ -205,12 +213,12 @@ def build_owner_daily_brief(
         top_names = "، ".join(it.canonical_name_ar for it in peak_window.top_items[:3])
         items_clause = f" — أبرز الأصناف: {top_names}" if top_names else ""
         line3_text = (
-            f"ذروة اليوم المتوقعة: فترة «{peak_window.label_ar}» ({peak_window.window_label_local}) "
-            f"بمعدل {peak_window.forecast_daily_avg:.1f} طلب{items_clause}."
+            f"فترة «{peak_window.label_ar}» ({peak_window.window_label_local}) "
+            f"بمتوسط {_fmt_num(peak_window.forecast_daily_avg)} طلب{items_clause}."
         )
         line3_insuff = False
     else:
-        line3_text = f"ذروة اليوم المتوقعة: {INSUFFICIENT_DATA_AR}."
+        line3_text = f"{INSUFFICIENT_DATA_AR}."
         line3_insuff = True
 
     # 4. Top decision awaiting human action
@@ -218,7 +226,7 @@ def build_owner_daily_brief(
     pending_decisions.sort(key=lambda x: x.priority_score, reverse=True)
     if pending_decisions:
         top_dec = pending_decisions[0]
-        line4_text = f"أهم قرار بانتظارك: {top_dec.title_ar}."
+        line4_text = f"{top_dec.title_ar}."
         line4_insuff = False
     else:
         line4_text = f"{INSUFFICIENT_DATA_AR} أو لا توجد توصيات جديدة بانتظار قرار حاليًا."
@@ -367,6 +375,8 @@ class ActionFeedService:
         tenant_id: uuid.UUID,
         branch_id: uuid.UUID,
         now: datetime,
+        principal: Optional[TenantDashboardPrincipal] = None,
+        include_training: bool = False,
     ) -> tuple[list[DetectedActionSignal], Optional[int], list[float], Optional[datetime]]:
         signals: list[DetectedActionSignal] = []
         now_local = now.astimezone(YEMEN_TIMEZONE)
@@ -440,11 +450,27 @@ class ActionFeedService:
 
         cutoff_recent_latency = now - timedelta(hours=24)
 
+        training_scope = None
+        archive_bounds = None
+        integration_id_by_code: dict[str, uuid.UUID] = {}
+        if include_training and principal is not None and principal.role == "RESTAURANT_ADMIN":
+            training_scope = await training.scope(db, principal, branch_id)
+            if training_scope is not None:
+                archive_bounds = training.archive_date_bounds()
+                for code, partner_row in training_scope[1].items():
+                    integration_id_by_code[code] = partner_row.integration_id
+
         for row in order_rows:
             placed_utc = _ensure_utc(row.placed_at)
+            local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
+            if (
+                training_scope is not None
+                and archive_bounds is not None
+                and not training.should_include_live_in_combined(local_d, archive_bounds)
+            ):
+                continue
             if latest_freshness is None or placed_utc > latest_freshness:
                 latest_freshness = placed_utc
-            local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
             dp_code = classify_yemen_daypart(placed_utc)
             is_cancelled = row.operational_status in CANCELLED_OPS_STATUSES
 
@@ -467,8 +493,30 @@ class ActionFeedService:
                 else:
                     baseline_latencies.append(lat_sec)
 
+        has_any_orders = bool(order_rows)
+        if training_scope is not None:
+            for sample in training.samples(tenant_id).values():
+                placed_utc = _ensure_utc(sample.placed_at)
+                local_d = placed_utc.astimezone(YEMEN_TIMEZONE).date()
+                if local_d < start_local or local_d > today_local:
+                    continue
+                iid = integration_id_by_code.get(sample.source_code)
+                if iid is None:
+                    continue
+                has_any_orders = True
+                if latest_freshness is None or placed_utc > latest_freshness:
+                    latest_freshness = placed_utc
+                dp_code = classify_yemen_daypart(placed_utc)
+                daily_total[local_d] += 1
+                daily_eligible[local_d] += 1
+                daily_partner_total[(iid, local_d)] += 1
+                daily_partner_eligible[(iid, local_d)] += 1
+                order_meta[sample.id] = (iid, local_d, dp_code)
+                if local_d == today_local and dp_code == current_daypart:
+                    current_dp_partner_orders[iid] += 1
+
         # Comparable baseline dates (same weekday over prior 8 weeks excluding yesterday)
-        yesterday_orders: Optional[int] = daily_eligible.get(yesterday_local, 0) if order_rows else None
+        yesterday_orders: Optional[int] = daily_eligible.get(yesterday_local, 0) if has_any_orders else None
         same_weekday_baseline = [
             float(daily_eligible.get(d, 0))
             for d in [yesterday_local - timedelta(days=7 * k) for k in range(1, 9)]
@@ -729,7 +777,12 @@ class ActionFeedService:
 
         signals, yesterday_orders, baseline_counts, order_freshness = (
             await self._collect_order_and_ops_signals(
-                db, tenant_id=principal.tenant_id, branch_id=branch_id, now=now_utc
+                db,
+                tenant_id=principal.tenant_id,
+                branch_id=branch_id,
+                now=now_utc,
+                principal=principal,
+                include_training=include_training,
             )
         )
 
@@ -770,12 +823,12 @@ class ActionFeedService:
                         priority_score=58.0,
                         title_ar=f"استعداد لذروة «{peak.label_ar}» ({peak.window_label_local})",
                         summary_ar=(
-                            f"الطلب المتوقع يوميًا خلال الفترة {peak.forecast_daily_avg:.1f} طلبًا"
+                            f"الطلب المتوقع يوميًا خلال الفترة {_fmt_num(peak.forecast_daily_avg)} طلبًا"
                             + (f" — أبرز الأصناف: {top_items_text}." if top_items_text else ".")
                         ),
                         reason_ar=(
-                            f"استنادًا إلى نموذج {daypart_report.baseline_model} لآخر "
-                            f"{daypart_report.history_days} يومًا بتوقيت Asia/Aden."
+                            f"استنادًا إلى السجل التاريخي لآخر "
+                            f"{daypart_report.history_days} يومًا بتوقيت اليمن."
                         ),
                         expected_impact_ar="يساعد في التركيز على الأصناف الأعلى طلبًا خلال نافذة الذروة.",
                         target_route="/forecasting",
@@ -811,9 +864,9 @@ class ActionFeedService:
                         str(alert.current_price_yer),
                     ),
                     priority_score=88.0 if is_neg else 71.0,
-                    title_ar="هامش سالب يحتاج مراجعة Price Override"
+                    title_ar="هامش سالب يحتاج مراجعة سعر الشريك"
                     if is_neg
-                    else "هامش ضعيف يحتاج مراجعة Price Override",
+                    else "هامش ضعيف يحتاج مراجعة سعر الشريك",
                     summary_ar=alert.reason_ar,
                     reason_ar=alert.reason_ar,
                     expected_impact_ar="مراجعة السعر المخصص يدويًا قد تحمي مساهمة الصنف الصافية دون تعديل تلقائي.",

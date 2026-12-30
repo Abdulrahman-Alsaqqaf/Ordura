@@ -295,8 +295,9 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     );
     expect(aside).toHaveAttribute("data-collapsed", "false");
 
-    // Breadcrumb reflects current route cleanly
-    const breadcrumbNav = screen.getByRole("navigation", { name: "مسار التنقل" });
+    // Header shows concise page breadcrumb without duplicating restaurant name when sidebar is open
+    const header = screen.getAllByRole("banner")[0]!;
+    const breadcrumbNav = within(header).getByRole("navigation", { name: "مسار الصفحة" });
     expect(within(breadcrumbNav).getByText("القائمة والأسعار")).toBeInTheDocument();
     expect(within(breadcrumbNav).getByText("ربط الشركاء")).toBeInTheDocument();
 

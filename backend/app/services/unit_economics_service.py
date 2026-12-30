@@ -320,14 +320,14 @@ def compute_item_partner_contribution(
             status_label = "سالب" if alert_level == "NEGATIVE_MARGIN" else f"ضعيف ({net_margin_pct:.2f}%)"
             reason_ar = (
                 f"هامش الصنف «{canonical_name_ar}» لدى {source_name} {status_label}. "
-                f"يُقترح مراجعة Price Override إلى نحو {suggested_price:.3f} {currency} للوصول "
+                f"يُقترح مراجعة سعر الشريك المخصص إلى نحو {suggested_price:.3f} {currency} للوصول "
                 f"إلى هامش مستهدف {target_margin_pct:.0f}% (اقتراح فقط دون تعديل تلقائي)."
             )
         else:
             status_label = "سالب" if alert_level == "NEGATIVE_MARGIN" else f"ضعيف ({net_margin_pct:.2f}%)"
             reason_ar = (
                 f"هامش الصنف «{canonical_name_ar}» لدى {source_name} {status_label} بناءً على نسبة هامش تقديرية. "
-                f"أدخل تكلفة الصنف المباشرة لحساب سعر مستهدف دقيق، وراجع Price Override أو عمولة الشريك."
+                f"أدخل تكلفة الصنف المباشرة لحساب سعر مستهدف دقيق، وراجع التسعير المخصص للشريك أو عمولة الشريك."
             )
         suggestion = PriceOverrideSuggestionDTO(
             menu_item_id=menu_item_id,

@@ -184,11 +184,12 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
       await screen.findByRole("heading", { name: /الطلبات الموحدة/i }, { timeout: 4000 }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: /التنبؤ بالطلب/i }));
+    await user.click(screen.getByRole("link", { name: /التوقعات والأداء/i }));
     expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
     expect(screen.queryByText(/الشيباني جولدن/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: /تحليل الأصناف/i }));
+    // Direct navigation to /analytics remains active even though duplicate sidebar item is hidden
+    await router.navigate("/analytics");
     expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
     expect(screen.queryByText(/قيمة الأصناف المطلوبة/)).not.toBeInTheDocument();
 

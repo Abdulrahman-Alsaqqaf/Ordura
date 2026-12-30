@@ -1,6 +1,6 @@
 # ORDURA — Canonical Backend API Inventory & Contract
 
-> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `77` total operations: `2` operational probes + `75` functional business APIs; `4` docs utility routes disabled in `production`)\
+> **Contract Version:** `2.4.0` (OpenAPI `3.1` Parity — `78` total operations: `2` operational probes + `76` functional business APIs; `4` docs utility routes disabled in `production`)\
 > **Official Platform Classification:** Multi-Tenant Cloud-Based Platform (**منصة سحابية متعددة المستأجرين**)\
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–017` (`a3b45f661717`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
@@ -44,8 +44,8 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | Metric Key | Category | Count | Included in OpenAPI `paths` |
 | :--- | :--- | :---: | :---: |
 | `operational_probe_routes` | Operational & Health Probes | `2` | Yes |
-| `functional_business_routes` | Functional Business APIs | `75` | Yes |
-| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 75`) | `77` | Yes |
+| `functional_business_routes` | Functional Business APIs | `76` | Yes |
+| `openapi_total_operations` | Total OpenAPI Mounted HTTP Operations (`2 + 76`) | `78` | Yes |
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
@@ -75,6 +75,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `GET` | `/api/v1/branches` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List authorized tenant branches (`BranchSummaryDTO`) |
 | `GET` | `/api/v1/integrations/active` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List current tenant's active delivery partner integrations (`ActiveIntegrationSummaryDTO`, zero secrets) |
 | `GET` | `/api/v1/orders` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Paginated, filtered, deterministically sorted tenant orders. Optional include_training=true adds completed SIM records only for the seven mapped Sanaa training admins (`OrderSummaryDTO`) |
+| `GET` | `/api/v1/orders/summary` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Full-dataset SQL order KPIs, status/partner breakdown, and `Asia/Aden` trend series (`OrderSummaryStatsDTO`). Optional `include_training=true` includes read-only training overlay for eligible mapped `RESTAURANT_ADMIN` scopes |
 | `GET` | `/api/v1/orders/{order_id}` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Full order detail + line items. SIM UUIDs resolve only within the owning training admin scope (`OrderDetailDTO`, `OrderItemDTO`) |
 | `GET` | `/api/v1/orders/{order_id}/history` | Restaurant Dashboard Read | Bearer Access JWT | Tenant-scoped + branch-scoped RLS | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (`403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | Chronological append-only order status history or read-only simulated events for authorized SIM UUIDs (`OrderStatusHistoryEntryDTO`) |
 | `GET` | `/api/v1/catalog/items` | Canonical Catalog Management | Bearer Access JWT | Tenant-scoped RLS (no `tenant_id` override) | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` (read-only; `403 Forbidden` for `PLATFORM_SUPER_ADMIN`) | List paginated tenant canonical menu items (`PaginatedResponse[MenuItemDTO]`) with `is_active`, `category`, and escaped `search` filters |

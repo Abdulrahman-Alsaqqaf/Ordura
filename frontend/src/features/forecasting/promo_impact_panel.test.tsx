@@ -56,7 +56,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
       expect(screen.getByTestId("promo-impact-panel")).toBeInTheDocument();
     });
     expect(screen.getByTestId("promo-causal-disclaimer")).toHaveTextContent(
-      /زيادة مقدرة وليست أثرًا سببيًا مؤكدًا/,
+      /تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا/,
     );
     expect(screen.getByText(/لم تُجمّد اللقطة بعد/)).toBeInTheDocument();
     expect(screen.getByText(/لم تُحفظ قراءة ما قبل العرض بعد للمقارنة/)).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("PromoImpactPanel (Slice M3)", () => {
       promotion_title_ar: "عرض مشرف",
       branch_id: MOCK_IDS.branchAlpha01,
       baseline_status: "BASELINE_NOT_FROZEN",
-      causal_disclaimer_ar: "زيادة مقدرة وليست أثرًا سببيًا مؤكدًا (بلا اختبارات A/B).",
+      causal_disclaimer_ar: "تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا.",
       limitations_ar: ["لم تُجمّد لقطة التوقع الأساسي بعد."],
       campaign_starts_at: "2026-12-25T00:00:00Z",
       campaign_ends_at: "2027-01-05T00:00:00Z",

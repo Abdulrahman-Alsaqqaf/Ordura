@@ -361,6 +361,66 @@
   stroke: var(--color-action-primary);
 }
 
+.trend-best {
+  fill: var(--ordura-accent-500);
+}
+
+/* The point that draws the line, seen only while it does. */
+.trend-pen {
+  fill: var(--ordura-accent-500);
+  stroke: var(--comp-card-bg);
+  stroke-width: 2px;
+  opacity: 0;
+}
+
+.trend-pulse {
+  fill: var(--color-action-primary);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.trend-mark {
+  transform-origin: 0 0;
+}
+
+@keyframes trend-pen {
+  from {
+    offset-distance: 0%;
+  }
+  from,
+  92% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes trend-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes trend-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
 .trend-cursor {
   stroke: var(--color-text-secondary);
 }
@@ -402,9 +462,39 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .trend-path,
+  /* 1500ms is DRAW_MS in order_trend_chart.tsx. */
+  .trend-path {
+    animation: ordura-draw 1500ms linear backwards;
+    transition: d 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-pen {
+    animation: trend-pen 1500ms linear;
+  }
+
   .trend-area {
-    transition: d 420ms var(--primitive-ease-standard);
+    animation: ordura-fade-in 800ms var(--primitive-ease-standard) 1100ms backwards;
+    transition: d 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-late {
+    animation: ordura-fade-in 400ms var(--primitive-ease-standard) 1500ms backwards;
+  }
+
+  .trend-mark {
+    animation: trend-pop 420ms var(--primitive-ease-standard) backwards;
+  }
+
+  .trend-pulse {
+    animation: trend-pulse 2.4s ease-out 2.2s infinite;
+  }
+
+  .trend-glide {
+    transition: transform 600ms var(--primitive-ease-standard);
+  }
+
+  .trend-follow {
+    transition: transform 140ms ease-out;
   }
 
   .top-dishes li {

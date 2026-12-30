@@ -45,6 +45,7 @@ describe("OrderTrendChart", () => {
     render(<OrderTrendChart days={30} data={month} />);
     expect(screen.getByText(/وأقوى أيام الأسبوع الجمعة$/)).toBeVisible();
     expect([...chart().querySelectorAll(".trend-value")].map((text) => text.textContent)).toEqual(["41", "11"]);
+    expect(labels()).toContain("الجمعة");
   });
 
   it("reads days out with the arrow keys", async () => {

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, type SVGProps, useCallback, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type SVGProps, useCallback, useState } from "react";
 import type { OrderTrendPointDTO } from "@/api/api_types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format_money } from "@/lib/format_money";
@@ -69,18 +69,20 @@ function takeaway(finished: readonly OrderTrendPointDTO[], metric: TrendMetric):
   return `${intro}، وأقوى أيام الأسبوع ${WEEKDAYS[means.indexOf(Math.max(...means))]}`;
 }
 
-const HEIGHT = 264;
-const PAD = { top: 30, right: 26, bottom: 34, left: 40 };
+const HEIGHT = 280;
+/** How long the line takes to draw itself; numbers appear as it reaches them. */
+const DRAW_MS = 1500;
+const PAD = { top: 46, right: 26, bottom: 34, left: 40 };
 const BASE_Y = HEIGHT - PAD.bottom;
 
-/** The real width of the drawing, so text in it is never stretched or shrunk. */
-function use_width(): readonly [number, (node: HTMLDivElement | null) => (() => void) | undefined] {
-  const [width, setWidth] = useState(640);
+/** The real width of the drawing, so text in it is never stretched; null until it is known. */
+function use_width(): readonly [number | null, (node: HTMLDivElement | null) => (() => void) | undefined] {
+  const [width, setWidth] = useState<number | null>(null);
   const ref = useCallback((node: HTMLDivElement | null) => {
-    if (!node || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry && entry.contentRect.width > 0) setWidth(Math.round(entry.contentRect.width));
-    });
+    if (!node) return undefined;
+    setWidth(node.clientWidth || 640);
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth || 640));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -100,19 +102,39 @@ interface Point {
   readonly y: number;
 }
 
-/** A soft line that never rises above or dips below the days it joins. */
+/** A soft line that never rises above or dips below the days it joins (monotone cubic). */
 function smooth_path(points: readonly Point[]): string {
   const first = points[0];
   if (!first) return "";
+  const slopes = points.slice(1).map((to, i) => (to.y - points[i]!.y) / (to.x - points[i]!.x));
+  const tangents = points.map((_, i) => {
+    const before = slopes[i - 1] ?? slopes[i] ?? 0;
+    const after = slopes[i] ?? before;
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  });
   let path = `M${first.x.toFixed(1)},${first.y.toFixed(1)}`;
   for (let i = 1; i < points.length; i++) {
     const from = points[i - 1]!;
     const to = points[i]!;
-    const middle = ((from.x + to.x) / 2).toFixed(1);
-    path += `C${middle},${from.y.toFixed(1)} ${middle},${to.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+    const third = (to.x - from.x) / 3;
+    path += `C${(from.x + third).toFixed(1)},${(from.y + tangents[i - 1]! * third).toFixed(1)} ${(to.x - third).toFixed(1)},${(to.y - tangents[i]! * third).toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
   }
   return path;
 }
+
+/** When the pen gets to each point, as a share of the way. */
+function arrival_shares(points: readonly Point[]): readonly number[] {
+  let way = 0;
+  const ways = points.map((point, i) => {
+    const from = points[i - 1];
+    way += from ? Math.hypot(point.x - from.x, point.y - from.y) : 0;
+    return way;
+  });
+  return ways.map((passed) => (way > 0 ? passed / way : 0));
+}
+
+const move_to = (x: number, y: number): CSSProperties => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` });
+const wait = (ms: number) => ({ animationDelay: `${Math.round(ms)}ms` }) satisfies CSSProperties;
 
 /** `d` as a style too: browsers that can animate it glide between filters. */
 const path_props = (d: string) => ({ d, style: { d: `path("${d}")` } }) as SVGProps<SVGPathElement>;
@@ -133,7 +155,8 @@ function point_name(point: OrderTrendPointDTO, days: number): string {
 
 /** Orders or sales as one line: the days that ended, then a dashed step to what today should reach. */
 export function OrderTrendChart({ data, loading = false, days, metric = "orders", expectedToday }: OrderTrendChartProps) {
-  const [width, widthRef] = use_width();
+  const [measured, widthRef] = use_width();
+  const width = measured ?? 640;
   const [active, setActive] = useState<number | null>(null);
   if (loading) return <Skeleton className="h-[310px] w-full rounded-[var(--primitive-radius-lg)]" />;
 
@@ -179,6 +202,9 @@ export function OrderTrendChart({ data, loading = false, days, metric = "orders"
     return days <= 7 ? WEEKDAYS[weekday_index(date)]! : SHORT_DAY.format(date);
   };
 
+  const sentence = days > 1 ? (takeaway(data.slice(0, -1), metric) ?? "لا طلبات في الأيام السابقة") : null;
+  const arrivals = arrival_shares(line);
+
   const activeIndex = active !== null && active < shown.length ? active : null;
   const activePoint = activeIndex === null ? null : shown[activeIndex]!;
 
@@ -196,14 +222,19 @@ export function OrderTrendChart({ data, loading = false, days, metric = "orders"
 
   return (
     <div data-testid="order-trend-chart">
-      {days > 1 ? (
-        <p className="m-0 mb-2 text-lg leading-snug font-bold tabular-nums text-[var(--color-text-primary)]">
-          {takeaway(data.slice(0, -1), metric) ?? "لا طلبات في الأيام السابقة"}
+      {sentence ? (
+        <p
+          key={sentence}
+          className="animate-ordura-fade-in m-0 mb-2 text-lg leading-snug font-bold tabular-nums text-[var(--color-text-primary)]"
+        >
+          {sentence}
         </p>
       ) : null}
 
-      <div ref={widthRef} dir="ltr" className="relative">
+      <div ref={widthRef} dir="ltr" className="relative" style={{ minHeight: HEIGHT }}>
+        {measured === null ? null : (
         <svg
+          key={days}
           width="100%"
           height={HEIGHT}
           viewBox={`0 0 ${width} ${HEIGHT}`}
@@ -227,38 +258,49 @@ export function OrderTrendChart({ data, loading = false, days, metric = "orders"
           ))}
 
           {days > 1 && finished.length > 8 ? (
-            <line x1={PAD.left} x2={width - PAD.right} y1={y_of(mean)} y2={y_of(mean)} className="trend-mean" />
+            <g className="trend-glide" style={move_to(0, y_of(mean))}>
+              <line x1={PAD.left} x2={width - PAD.right} className="trend-mean trend-late" />
+            </g>
           ) : null}
 
           {line.length > 1 ? (
             <>
               <path
-                key={`area-${days}`}
                 {...path_props(`${linePath}L${last!.x.toFixed(1)},${BASE_Y}L${line[0]!.x.toFixed(1)},${BASE_Y}Z`)}
-                className="trend-area animate-ordura-fade-in"
+                className="trend-area"
               />
-              <path key={`line-${days}`} {...path_props(linePath)} pathLength={1} className="trend-path animate-ordura-draw" />
+              <path {...path_props(linePath)} pathLength={1} className="trend-path" />
+              <circle r="5.5" className="trend-pen" style={{ offsetPath: `path("${linePath}")` }} />
             </>
           ) : null}
 
           {expected && last ? (
-            <>
+            <g className="trend-late">
               <line x1={last.x} y1={last.y} x2={todayX} y2={y_of(expected)} className="trend-expected" />
+              <circle cx={todayX} cy={y_of(expected)} r="5" className="trend-pulse" />
               <circle cx={todayX} cy={y_of(expected)} r="5" className="trend-hollow" />
-              <text x={todayX} y={y_of(expected) + (y_of(expected) > last.y ? 22 : -13)} textAnchor="middle" className="trend-value">
+              <text x={todayX} y={y_of(expected) + (y_of(expected) > last.y ? 24 : -13)} textAnchor="middle" className="trend-value">
                 {short_value(expected, metric)}
               </text>
-            </>
+            </g>
           ) : null}
 
           {labelled.map((index) => {
-            const below = finished.length > 8 && index === lowest && lowest !== highest;
+            const isMonth = finished.length > 8;
+            const below = isMonth && index === lowest && lowest !== highest;
             return (
-              <g key={index}>
-                <circle cx={line[index]!.x} cy={line[index]!.y} r="4.5" className="trend-dot" />
-                <text x={line[index]!.x} y={line[index]!.y + (below ? 22 : -13)} textAnchor="middle" className="trend-value">
-                  {short_value(finished[index]!, metric)}
-                </text>
+              <g key={index} className="trend-glide" style={move_to(line[index]!.x, line[index]!.y)}>
+                <g className="trend-mark" style={wait(arrivals[index]! * DRAW_MS)}>
+                  <circle r="4.5" className={isMonth && index === highest ? "trend-dot trend-best" : "trend-dot"} />
+                  <text y={below ? 22 : -13} textAnchor="middle" className="trend-value">
+                    {short_value(finished[index]!, metric)}
+                  </text>
+                  {isMonth && days > 1 && index === highest ? (
+                    <text y={-30} textAnchor="middle" direction="rtl" className="trend-axis">
+                      {WEEKDAYS[weekday_index(day_date(shown[index]!.bucket_label))]}
+                    </text>
+                  ) : null}
+                </g>
               </g>
             );
           })}
@@ -273,17 +315,25 @@ export function OrderTrendChart({ data, loading = false, days, metric = "orders"
 
           {activeIndex !== null ? (
             <g pointerEvents="none">
-              <line x1={x_of(activeIndex)} x2={x_of(activeIndex)} y1={PAD.top - 12} y2={BASE_Y} className="trend-cursor" />
-              <circle cx={x_of(activeIndex)} cy={y_of(values[activeIndex]!)} r="6" className="trend-dot" />
+              <g className="trend-follow" style={move_to(x_of(activeIndex), 0)}>
+                <line y1={PAD.top - 12} y2={BASE_Y} className="trend-cursor" />
+              </g>
+              <circle r="6.5" className="trend-dot trend-follow" style={move_to(x_of(activeIndex), y_of(values[activeIndex]!))} />
             </g>
           ) : null}
         </svg>
+        )}
 
         {activePoint && activeIndex !== null ? (
           <div
             dir="rtl"
-            className="pointer-events-none absolute top-0 z-10 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs whitespace-nowrap shadow-[var(--elevation-popover)]"
-            style={x_of(activeIndex) > width / 2 ? { right: width - x_of(activeIndex) + 14 } : { left: x_of(activeIndex) + 14 }}
+            className="trend-follow pointer-events-none absolute top-0 left-0 z-10 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs whitespace-nowrap shadow-[var(--elevation-popover)]"
+            style={{
+              transform:
+                x_of(activeIndex) > width / 2
+                  ? `translateX(calc(${x_of(activeIndex) - 14}px - 100%))`
+                  : `translateX(calc(${x_of(activeIndex) + 14}px - 0%))`,
+            }}
           >
             <p className="m-0 text-[var(--color-text-secondary)]">{point_name(activePoint, days)}</p>
             <p className="m-0 mt-0.5 text-sm font-bold tabular-nums text-[var(--color-text-primary)]">

@@ -4,9 +4,13 @@ import {
   toYemenLocalDate,
   YEMEN_DAYPARTS,
 } from "@/features/forecasting/demand_profile";
-import type { OrduraApiClient, RequestControlOptions } from "@/api/api_client";
+import type { ActionFeedQueryParams, OrduraApiClient, RequestControlOptions } from "@/api/api_client";
 import { ApiError } from "@/api/api_error";
 import type {
+  ActionFeedItemDTO,
+  ActionFeedResponse,
+  ActOnDecisionRequest,
+  ActOnDecisionResponse,
   ActiveIntegrationSummaryDTO,
   BranchDaypartInsightsResponse,
   BranchSummaryDTO,
@@ -17,6 +21,7 @@ import type {
   CategoryMarginDefaultDTO,
   CreatePartnerCommissionTermRequest,
   CurrentUserResponse,
+  DecisionAuditEventDTO,
   HealthResponse,
   ItemPartnerContributionDTO,
   ItemUnitEconomicsDTO,
@@ -3438,5 +3443,324 @@ export class MockApiClient implements OrduraApiClient {
     this.mockCommissionTerms.unshift(term);
     const { tenantId: _t, ...dto } = term;
     return dto;
+  }
+
+  /* M2b Action Feed in-memory mock store (isolated demo mode only, ZERO PII) */
+  private mockDecisionItems = new Map<string, ActionFeedItemDTO & { tenantId: string }>();
+  private mockDecisionAudit = new Map<string, DecisionAuditEventDTO[]>();
+
+  private seedMockDecisions(tenantId: string, branchId: string, role: string): void {
+    const prefix = `${tenantId}:${branchId}:`;
+    const existing = [...this.mockDecisionItems.keys()].some((k) => k.startsWith(prefix));
+    if (existing) return;
+    const nowIso = new Date().toISOString();
+    const allowed: ActionFeedItemDTO["allowed_actions"] =
+      role === "RESTAURANT_ADMIN"
+        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+    const baseItems: Array<Omit<ActionFeedItemDTO, "branch_id" | "allowed_actions" | "created_at" | "updated_at">> = [
+      {
+        id: `d1000000-0000-4000-8000-${branchId.slice(-12)}`,
+        decision_type: "NEGATIVE_MARGIN",
+        source_type: "UNIT_ECONOMICS",
+        status: "PENDING",
+        priority_score: "88.00",
+        title_ar: "هامش سالب يحتاج مراجعة Price Override",
+        summary_ar: "صنف تجريبي يظهر بهامش سالب تقديري بعد احتساب عمولة الشريك دون رسوم التوصيل.",
+        reason_ar: "سعر الشريك الحالي لا يغطي التكلفة المقدرة وعمولة القناة.",
+        expected_impact_ar: "مراجعة السعر المخصص يدويًا قد تحمي مساهمة الصنف الصافية دون تعديل تلقائي.",
+        target_route: "/catalog/pricing",
+        target_entity_type: "MENU_ITEM",
+        target_entity_id: null,
+        integration_id: null,
+        data_freshness_at: nowIso,
+        dismiss_reason: null,
+        dismiss_note: null,
+        cooldown_days: null,
+        cooldown_until: null,
+        snoozed_until: null,
+        age_hours: 3.5,
+        last_acted_at: null,
+      },
+      {
+        id: `d2000000-0000-4000-8000-${branchId.slice(-12)}`,
+        decision_type: "SILENT_OUT_OF_STOCK",
+        source_type: "CATALOG_MONITOR",
+        status: "PENDING",
+        priority_score: "81.00",
+        title_ar: "احتمال مشكلة ظهور/توفر/ربط لصنف أكثر مبيعًا لدى وصّلي",
+        summary_ar: "الصنف متاح ومربوط لكنه سجل 0 مبيعات في النافذة الحالية مقارنة بمتوسطه المرجعي.",
+        reason_ar: "احتمال مشكلة ظهور/توفر/ربط لدى الشريك وليس تأكيد نفاد فعلي. لا يُعدّل النظام توفر الصنف تلقائيًا.",
+        expected_impact_ar: "مراجعة حالة الظهور والربط قد تمنع خسارة مبيعات صنف رئيسي لدى الشريك.",
+        target_route: "/catalog/mappings",
+        target_entity_type: "MENU_ITEM",
+        target_entity_id: null,
+        integration_id: null,
+        data_freshness_at: nowIso,
+        dismiss_reason: null,
+        dismiss_note: null,
+        cooldown_days: null,
+        cooldown_until: null,
+        snoozed_until: null,
+        age_hours: 2.0,
+        last_acted_at: null,
+      },
+      {
+        id: `d3000000-0000-4000-8000-${branchId.slice(-12)}`,
+        decision_type: "OPERATIONAL_DISRUPTION",
+        source_type: "OUTBOX_MONITOR",
+        status: "PENDING",
+        priority_score: "76.00",
+        title_ar: "تراكم تحديثات مزامنة بانتظار المراجعة",
+        summary_ar: "يوجد 1 حدث فاشل و3 أحداث متأخرة في طابور المزامنة. راجع التفاصيل التقنية من صفحة المزامنة.",
+        reason_ar: "لا تُعرض التفاصيل التقنية هنا حفاظًا على وضوح مركز القرار.",
+        expected_impact_ar: "استعادة المزامنة تمنع تباين الأسعار أو التوفر بين ORDURA وتطبيقات التوصيل.",
+        target_route: "/catalog/sync",
+        target_entity_type: "BRANCH",
+        target_entity_id: branchId,
+        integration_id: null,
+        data_freshness_at: nowIso,
+        dismiss_reason: null,
+        dismiss_note: null,
+        cooldown_days: null,
+        cooldown_until: null,
+        snoozed_until: null,
+        age_hours: 1.0,
+        last_acted_at: null,
+      },
+      {
+        id: `d4000000-0000-4000-8000-${branchId.slice(-12)}`,
+        decision_type: "PEAK_READINESS",
+        source_type: "DAYPART_FORECAST",
+        status: "PENDING",
+        priority_score: "58.00",
+        title_ar: "استعداد لذروة «الغداء» (12:00–16:00)",
+        summary_ar: "الطلب المتوقع يوميًا خلال الفترة 28.0 طلبًا (أصناف وكميات فقط بلا اقتراح مخزون أو موظفين).",
+        reason_ar: "استنادًا إلى نموذج SeasonalNaive(7) بتوقيت Asia/Aden في بيانات المحاكاة.",
+        expected_impact_ar: "يساعد في التركيز على الأصناف الأعلى طلبًا خلال نافذة الذروة.",
+        target_route: "/forecasting",
+        target_entity_type: "BRANCH",
+        target_entity_id: branchId,
+        integration_id: null,
+        data_freshness_at: nowIso,
+        dismiss_reason: null,
+        dismiss_note: null,
+        cooldown_days: null,
+        cooldown_until: null,
+        snoozed_until: null,
+        age_hours: 0.5,
+        last_acted_at: null,
+      },
+    ];
+    for (const item of baseItems) {
+      this.mockDecisionItems.set(`${prefix}${item.id}`, {
+        tenantId,
+        branch_id: branchId,
+        allowed_actions: allowed,
+        created_at: nowIso,
+        updated_at: nowIso,
+        ...item,
+      });
+    }
+  }
+
+  async get_action_feed(
+    params: ActionFeedQueryParams,
+    options?: RequestControlOptions,
+  ): Promise<ActionFeedResponse> {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/actions/feed";
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role === "CASHIER" || !user.tenant_id) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Action Feed is restricted to RESTAURANT_ADMIN and BRANCH_SUPERVISOR.",
+      });
+    }
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (!allowedBranches.has(params.branch_id)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Forbidden branch scope." });
+    }
+    const branch = this.dataset.branches.find(
+      (b) => b.tenantId === user.tenant_id && b.branch.id === params.branch_id,
+    )?.branch;
+    if (!branch) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Branch not accessible." });
+    }
+    this.seedMockDecisions(user.tenant_id, params.branch_id, user.role);
+    const allowedActions: ActionFeedItemDTO["allowed_actions"] =
+      user.role === "RESTAURANT_ADMIN"
+        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const allItems: ActionFeedItemDTO[] = [...this.mockDecisionItems.values()]
+      .filter((r) => r.tenantId === user.tenant_id && r.branch_id === params.branch_id)
+      .map(({ tenantId: _t, ...rest }) => ({ ...rest, allowed_actions: allowedActions }))
+      .sort((a, b) => Number(b.priority_score) - Number(a.priority_score));
+
+    const suppressed = allItems.filter(
+      (it) =>
+        (it.status === "DISMISSED" && it.cooldown_until && Date.parse(it.cooldown_until) > nowMs) ||
+        (it.status === "SNOOZED" && it.snoozed_until && Date.parse(it.snoozed_until) > nowMs),
+    ).length;
+
+    const counts = {
+      total: allItems.length,
+      pending: allItems.filter((i) => i.status === "PENDING").length,
+      reviewed: allItems.filter((i) => i.status === "REVIEWED").length,
+      accepted: allItems.filter((i) => i.status === "ACCEPTED").length,
+      dismissed: allItems.filter((i) => i.status === "DISMISSED").length,
+      snoozed: allItems.filter((i) => i.status === "SNOOZED").length,
+      resolved: allItems.filter((i) => i.status === "RESOLVED").length,
+      false_alarm: allItems.filter((i) => i.status === "FALSE_ALARM").length,
+      suppressed_by_cooldown: suppressed,
+    };
+
+    const filtered = allItems.filter(
+      (it) =>
+        (!params.status || it.status === params.status) &&
+        (!params.decision_type || it.decision_type === params.decision_type),
+    );
+    const yesterdayDate = new Date(nowMs - 86400000 + 3 * 3600000).toISOString().slice(0, 10);
+    const topAlert = allItems.find((i) => i.status === "PENDING");
+    return clone_value({
+      branch_id: branch.id,
+      branch_name: branch.name,
+      timezone: "Asia/Aden",
+      data_mode: "live",
+      is_training_overlay: false,
+      data_freshness_at: nowIso,
+      generated_at: nowIso,
+      owner_daily_brief: {
+        branch_id: branch.id,
+        branch_name: branch.name,
+        reference_date_local: yesterdayDate,
+        timezone: "Asia/Aden",
+        data_freshness_at: nowIso,
+        generated_at: nowIso,
+        lines: [
+          {
+            key: "YESTERDAY_PERFORMANCE",
+            label_ar: "أداء أمس",
+            text_ar: `أداء أمس (${yesterdayDate}): 42 طلبًا مؤهلًا في بيانات المحاكاة، أعلى بنسبة 8.5% من المتوسط المرجعي.`,
+            is_insufficient_data: false,
+          },
+          {
+            key: "TOP_ALERT",
+            label_ar: "أهم تنبيه",
+            text_ar: topAlert ? `أهم تنبيه مفتوح: ${topAlert.title_ar}.` : "لا توجد تنبيهات مالية/تشغيلية حرجة مفتوحة حاليًا.",
+            is_insufficient_data: false,
+          },
+          {
+            key: "TODAY_PEAK",
+            label_ar: "الذروة المتوقعة",
+            text_ar: "ذروة اليوم المتوقعة: فترة «الغداء» (12:00–16:00) بمعدل 28.0 طلبًا.",
+            is_insufficient_data: false,
+          },
+          {
+            key: "TOP_DECISION",
+            label_ar: "القرار القادم",
+            text_ar: topAlert ? `أهم قرار بانتظارك: ${topAlert.title_ar}.` : "لا توجد توصيات جديدة بانتظار قرار حاليًا.",
+            is_insufficient_data: false,
+          },
+        ],
+      },
+      counts,
+      items: filtered,
+      suppressed_cooldown_count: suppressed,
+    });
+  }
+
+  async act_on_decision(
+    decisionId: string,
+    payload: ActOnDecisionRequest,
+  ): Promise<ActOnDecisionResponse> {
+    const endpoint = `/api/v1/actions/${decisionId}/act`;
+    const user = this.require_restaurant_user(endpoint);
+    if (user.role === "CASHIER" || !user.tenant_id) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: "Decision actions are restricted to RESTAURANT_ADMIN and BRANCH_SUPERVISOR.",
+      });
+    }
+    const foundEntry = [...this.mockDecisionItems.entries()].find(
+      ([, v]) => v.tenantId === user.tenant_id && v.id === decisionId,
+    );
+    if (!foundEntry) {
+      throw new ApiError({ status: 404, code: "NOT_FOUND", endpoint, detail: "Decision item not found." });
+    }
+    const [key, item] = foundEntry;
+    const allowedBranches = this.get_authorized_branch_ids(user);
+    if (!allowedBranches.has(item.branch_id)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Unauthorized branch." });
+    }
+    const allowedActions: ActionFeedItemDTO["allowed_actions"] =
+      user.role === "RESTAURANT_ADMIN"
+        ? ["REVIEWED", "ACCEPTED", "DISMISSED", "SNOOZED", "RESOLVED", "FALSE_ALARM"]
+        : ["REVIEWED", "DISMISSED", "SNOOZED", "FALSE_ALARM"];
+    if (!allowedActions.includes(payload.to_status)) {
+      throw new ApiError({
+        status: 403,
+        code: "FORBIDDEN",
+        endpoint,
+        detail: `Role ${user.role} cannot transition decision to ${payload.to_status}.`,
+      });
+    }
+    if (payload.to_status === "DISMISSED") {
+      if (!payload.dismiss_reason) {
+        throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint, detail: "dismiss_reason is mandatory." });
+      }
+      const cd = payload.cooldown_days ?? 14;
+      if (!Number.isInteger(cd) || cd < 14 || cd > 30) {
+        throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint, detail: "cooldown_days must be between 14 and 30." });
+      }
+    }
+    if (payload.to_status === "SNOOZED") {
+      if (!payload.snoozed_until || Date.parse(payload.snoozed_until) <= Date.now()) {
+        throw new ApiError({ status: 422, code: "VALIDATION_ERROR", endpoint, detail: "snoozed_until must be in the future." });
+      }
+    }
+    const nowIso = new Date().toISOString();
+    const fromStatus = item.status;
+    const cooldownDays = payload.to_status === "DISMISSED" ? (payload.cooldown_days ?? 14) : item.cooldown_days;
+    const cooldownUntil =
+      payload.to_status === "DISMISSED"
+        ? new Date(Date.now() + (payload.cooldown_days ?? 14) * 86400000).toISOString()
+        : item.cooldown_until;
+    const updated: ActionFeedItemDTO & { tenantId: string } = {
+      ...item,
+      status: payload.to_status,
+      dismiss_reason: payload.to_status === "DISMISSED" ? (payload.dismiss_reason ?? null) : item.dismiss_reason,
+      dismiss_note: payload.note ?? item.dismiss_note,
+      cooldown_days: cooldownDays ?? null,
+      cooldown_until: cooldownUntil ?? null,
+      snoozed_until: payload.to_status === "SNOOZED" ? (payload.snoozed_until ?? null) : null,
+      allowed_actions: allowedActions,
+      updated_at: nowIso,
+      last_acted_at: nowIso,
+    };
+    this.mockDecisionItems.set(key, updated);
+    const audit: DecisionAuditEventDTO = {
+      id: `aud-${Date.now()}`,
+      decision_item_id: decisionId,
+      action: `TRANSITION_${payload.to_status}`,
+      from_status: fromStatus,
+      to_status: payload.to_status,
+      dismiss_reason: payload.to_status === "DISMISSED" ? (payload.dismiss_reason ?? null) : null,
+      note: payload.note ?? null,
+      cooldown_days: payload.to_status === "DISMISSED" ? (payload.cooldown_days ?? 14) : null,
+      cooldown_until: payload.to_status === "DISMISSED" ? (cooldownUntil ?? null) : null,
+      created_at: nowIso,
+    };
+    const trail = this.mockDecisionAudit.get(decisionId) ?? [];
+    trail.unshift(audit);
+    this.mockDecisionAudit.set(decisionId, trail);
+    const { tenantId: _t, ...itemDto } = updated;
+    return clone_value({ item: itemDto, audit_event: audit });
   }
 }

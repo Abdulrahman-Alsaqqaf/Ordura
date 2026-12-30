@@ -42,5 +42,5 @@ jobs:
       - name: Check OpenAPI 3.1 Snapshot Parity
         run: python scripts/check_openapi_contract.py --check
 
-      - name: Run OpenAPI Contract Parity, M1 & M2a Unit Tests
-        run: python -m pytest --noconftest tests/test_openapi_contract_parity.py tests/test_m1_insights_scorecard_mapping.py tests/test_m1_daypart_and_channels.py tests/test_m2a_unit_economics_and_decision_store.py -v
+      - name: Run OpenAPI Contract Parity, M1, M2a & M2b Unit Tests
+        run: python -m pytest --noconftest tests/test_openapi_contract_parity.py tests/test_m1_insights_scorecard_mapping.py tests/test_m1_daypart_and_channels.py tests/test_m2a_unit_economics_and_decision_store.py tests/test_m2b_action_feed_brief_anomalies.py -v

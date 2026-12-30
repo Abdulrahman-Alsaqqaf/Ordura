@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from backend.app.api.v1.action_feed import router as action_feed_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.branches import router as branches_router
 from backend.app.api.v1.catalog import router as catalog_router
@@ -39,5 +40,6 @@ api_router.include_router(
 api_router.include_router(catalog_s5_router, prefix="/catalog", tags=["Catalog Pricing & Categories"])
 api_router.include_router(outbound_sync_router, prefix="/catalog", tags=["Outbound Catalog Sync"])
 api_router.include_router(promotions_router, prefix="/promotions", tags=["Promotions"])
+api_router.include_router(action_feed_router, prefix="/actions", tags=["Action Feed"])
 api_router.include_router(unit_economics_router, prefix="/unit-economics", tags=["Unit Economics"])
 api_router.include_router(users_router, prefix="/users", tags=["Users"])

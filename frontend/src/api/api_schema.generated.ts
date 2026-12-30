@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/actions/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get unified Action Feed and 4-line Arabic Owner Daily Brief for a branch */
+        get: operations["get_action_feed_api_v1_actions_feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/actions/{decision_id}/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a human decision action (review, accept, dismiss with cooldown, snooze, resolve) */
+        post: operations["act_on_decision_api_v1_actions__decision_id__act_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1183,6 +1217,155 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActOnDecisionRequest */
+        ActOnDecisionRequest: {
+            /** Cooldown Days */
+            cooldown_days?: number | null;
+            /** Dismiss Reason */
+            dismiss_reason?: ("WEAK_MARGIN" | "PARTNER_UNSUPPORTED" | "NOT_SUITABLE" | "ALREADY_PLANNED" | "INSUFFICIENT_DATA" | "OTHER") | null;
+            /** Note */
+            note?: string | null;
+            /** Snoozed Until */
+            snoozed_until?: string | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
+        };
+        /** ActOnDecisionResponse */
+        ActOnDecisionResponse: {
+            audit_event: components["schemas"]["DecisionAuditEventDTO"];
+            item: components["schemas"]["ActionFeedItemDTO"];
+        };
+        /** ActionFeedCountsDTO */
+        ActionFeedCountsDTO: {
+            /** Accepted */
+            accepted: number;
+            /** Dismissed */
+            dismissed: number;
+            /** False Alarm */
+            false_alarm: number;
+            /** Pending */
+            pending: number;
+            /** Resolved */
+            resolved: number;
+            /** Reviewed */
+            reviewed: number;
+            /** Snoozed */
+            snoozed: number;
+            /** Suppressed By Cooldown */
+            suppressed_by_cooldown: number;
+            /** Total */
+            total: number;
+        };
+        /** ActionFeedItemDTO */
+        ActionFeedItemDTO: {
+            /** Age Hours */
+            age_hours: number;
+            /** Allowed Actions */
+            allowed_actions: ("REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM")[];
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Cooldown Days */
+            cooldown_days?: number | null;
+            /** Cooldown Until */
+            cooldown_until?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /** Decision Type */
+            decision_type: string;
+            /** Dismiss Note */
+            dismiss_note?: string | null;
+            /** Dismiss Reason */
+            dismiss_reason?: ("WEAK_MARGIN" | "PARTNER_UNSUPPORTED" | "NOT_SUITABLE" | "ALREADY_PLANNED" | "INSUFFICIENT_DATA" | "OTHER") | null;
+            /** Expected Impact Ar */
+            expected_impact_ar: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Integration Id */
+            integration_id?: string | null;
+            /** Last Acted At */
+            last_acted_at?: string | null;
+            /** Priority Score */
+            priority_score: string;
+            /** Reason Ar */
+            reason_ar: string;
+            /** Snoozed Until */
+            snoozed_until?: string | null;
+            /** Source Type */
+            source_type: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
+            /** Summary Ar */
+            summary_ar: string;
+            /** Target Entity Id */
+            target_entity_id?: string | null;
+            /** Target Entity Type */
+            target_entity_type?: string | null;
+            /** Target Route */
+            target_route: string;
+            /** Title Ar */
+            title_ar: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ActionFeedResponse */
+        ActionFeedResponse: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            counts: components["schemas"]["ActionFeedCountsDTO"];
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "live" | "combined_training";
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Is Training Overlay
+             * @default false
+             */
+            is_training_overlay: boolean;
+            /** Items */
+            items: components["schemas"]["ActionFeedItemDTO"][];
+            owner_daily_brief: components["schemas"]["OwnerDailyBriefDTO"];
+            /** Suppressed Cooldown Count */
+            suppressed_cooldown_count: number;
+            /**
+             * Timezone
+             * @default Asia/Aden
+             * @constant
+             */
+            timezone: "Asia/Aden";
+        };
         /**
          * ActiveIntegrationSummaryDTO
          * @description Minimal non-secret active delivery partner integration summary returned by
@@ -1907,6 +2090,41 @@ export interface components {
             status: "OK" | "INSUFFICIENT_DATA";
             /** Wape */
             wape?: number | null;
+        };
+        /** DecisionAuditEventDTO */
+        DecisionAuditEventDTO: {
+            /** Action */
+            action: string;
+            /** Cooldown Days */
+            cooldown_days?: number | null;
+            /** Cooldown Until */
+            cooldown_until?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Decision Item Id
+             * Format: uuid
+             */
+            decision_item_id: string;
+            /** Dismiss Reason */
+            dismiss_reason?: ("WEAK_MARGIN" | "PARTNER_UNSUPPORTED" | "NOT_SUITABLE" | "ALREADY_PLANNED" | "INSUFFICIENT_DATA" | "OTHER") | null;
+            /** From Status */
+            from_status?: ("PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * To Status
+             * @enum {string}
+             */
+            to_status: "PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM";
         };
         /** EffectivePermissionsResponse */
         EffectivePermissionsResponse: {
@@ -2951,6 +3169,50 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** OwnerDailyBriefDTO */
+        OwnerDailyBriefDTO: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /** Data Freshness At */
+            data_freshness_at?: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Lines */
+            lines: components["schemas"]["OwnerDailyBriefLineDTO"][];
+            /** Reference Date Local */
+            reference_date_local: string;
+            /**
+             * Timezone
+             * @default Asia/Aden
+             * @constant
+             */
+            timezone: "Asia/Aden";
+        };
+        /** OwnerDailyBriefLineDTO */
+        OwnerDailyBriefLineDTO: {
+            /**
+             * Is Insufficient Data
+             * @default false
+             */
+            is_insufficient_data: boolean;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "YESTERDAY_PERFORMANCE" | "TOP_ALERT" | "TODAY_PEAK" | "TOP_DECISION";
+            /** Label Ar */
+            label_ar: string;
+            /** Text Ar */
+            text_ar: string;
         };
         /** PaginatedResponse[MenuItemDTO] */
         PaginatedResponse_MenuItemDTO_: {
@@ -4341,6 +4603,109 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_action_feed_api_v1_actions_feed_get: {
+        parameters: {
+            query: {
+                /** @description Authorized active branch UUID. */
+                branch_id: string;
+                status?: ("PENDING" | "REVIEWED" | "ACCEPTED" | "DISMISSED" | "SNOOZED" | "RESOLVED" | "FALSE_ALARM") | null;
+                decision_type?: string | null;
+                include_training?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionFeedResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_on_decision_api_v1_actions__decision_id__act_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActOnDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActOnDecisionResponse"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role or unauthorized branch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Decision item not found within tenant scope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing dismiss_reason, invalid cooldown_days, or past snoozed_until. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;

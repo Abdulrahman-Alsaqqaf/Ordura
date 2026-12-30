@@ -1,6 +1,466 @@
 {
   "components": {
     "schemas": {
+      "ActOnDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "cooldown_days": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 14.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Days"
+          },
+          "dismiss_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WEAK_MARGIN",
+                  "PARTNER_UNSUPPORTED",
+                  "NOT_SUITABLE",
+                  "ALREADY_PLANNED",
+                  "INSUFFICIENT_DATA",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          },
+          "to_status": {
+            "enum": [
+              "REVIEWED",
+              "ACCEPTED",
+              "DISMISSED",
+              "SNOOZED",
+              "RESOLVED",
+              "FALSE_ALARM"
+            ],
+            "title": "To Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_status"
+        ],
+        "title": "ActOnDecisionRequest",
+        "type": "object"
+      },
+      "ActOnDecisionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "audit_event": {
+            "$ref": "#/components/schemas/DecisionAuditEventDTO"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ActionFeedItemDTO"
+          }
+        },
+        "required": [
+          "item",
+          "audit_event"
+        ],
+        "title": "ActOnDecisionResponse",
+        "type": "object"
+      },
+      "ActionFeedCountsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "false_alarm": {
+            "title": "False Alarm",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "integer"
+          },
+          "snoozed": {
+            "title": "Snoozed",
+            "type": "integer"
+          },
+          "suppressed_by_cooldown": {
+            "title": "Suppressed By Cooldown",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "pending",
+          "reviewed",
+          "accepted",
+          "dismissed",
+          "snoozed",
+          "resolved",
+          "false_alarm",
+          "suppressed_by_cooldown"
+        ],
+        "title": "ActionFeedCountsDTO",
+        "type": "object"
+      },
+      "ActionFeedItemDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "age_hours": {
+            "title": "Age Hours",
+            "type": "number"
+          },
+          "allowed_actions": {
+            "items": {
+              "enum": [
+                "REVIEWED",
+                "ACCEPTED",
+                "DISMISSED",
+                "SNOOZED",
+                "RESOLVED",
+                "FALSE_ALARM"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "cooldown_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Days"
+          },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Until"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "decision_type": {
+            "title": "Decision Type",
+            "type": "string"
+          },
+          "dismiss_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Note"
+          },
+          "dismiss_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WEAK_MARGIN",
+                  "PARTNER_UNSUPPORTED",
+                  "NOT_SUITABLE",
+                  "ALREADY_PLANNED",
+                  "INSUFFICIENT_DATA",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Reason"
+          },
+          "expected_impact_ar": {
+            "title": "Expected Impact Ar",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "integration_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integration Id"
+          },
+          "last_acted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Acted At"
+          },
+          "priority_score": {
+            "title": "Priority Score",
+            "type": "string"
+          },
+          "reason_ar": {
+            "title": "Reason Ar",
+            "type": "string"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "REVIEWED",
+              "ACCEPTED",
+              "DISMISSED",
+              "SNOOZED",
+              "RESOLVED",
+              "FALSE_ALARM"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary_ar": {
+            "title": "Summary Ar",
+            "type": "string"
+          },
+          "target_entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Entity Id"
+          },
+          "target_entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Entity Type"
+          },
+          "target_route": {
+            "title": "Target Route",
+            "type": "string"
+          },
+          "title_ar": {
+            "title": "Title Ar",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "decision_type",
+          "source_type",
+          "status",
+          "priority_score",
+          "title_ar",
+          "summary_ar",
+          "reason_ar",
+          "expected_impact_ar",
+          "target_route",
+          "age_hours",
+          "allowed_actions",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ActionFeedItemDTO",
+        "type": "object"
+      },
+      "ActionFeedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ActionFeedCountsDTO"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "data_mode": {
+            "enum": [
+              "live",
+              "combined_training"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "is_training_overlay": {
+            "default": false,
+            "title": "Is Training Overlay",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActionFeedItemDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "owner_daily_brief": {
+            "$ref": "#/components/schemas/OwnerDailyBriefDTO"
+          },
+          "suppressed_cooldown_count": {
+            "title": "Suppressed Cooldown Count",
+            "type": "integer"
+          },
+          "timezone": {
+            "const": "Asia/Aden",
+            "default": "Asia/Aden",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch_id",
+          "branch_name",
+          "data_mode",
+          "generated_at",
+          "owner_daily_brief",
+          "counts",
+          "items",
+          "suppressed_cooldown_count"
+        ],
+        "title": "ActionFeedResponse",
+        "type": "object"
+      },
       "ActiveIntegrationSummaryDTO": {
         "additionalProperties": false,
         "description": "Minimal non-secret active delivery partner integration summary returned by\n`GET /api/v1/integrations/active`.\n\nAllowlisted fields aligned 1-to-1 with physical columns of `public.integrations`\njoined with `public.delivery_partners`:\n- `integration_id`: `integrations.id`\n- `source_id`: `integrations.source_id` (`delivery_partners.id`)\n- `source_code`: `delivery_partners.code` (filter key for `GET /api/v1/orders?source_code=...`)\n- `source_name`: `delivery_partners.name` (human-readable partner display name)\n- `is_active`: `integrations.is_active` (always `true` for active endpoint results)\n\nStrictly forbids extra/secret fields (`extra=\"forbid\"`).",
@@ -1812,6 +2272,125 @@
           "status"
         ],
         "title": "DaypartTopItemDTO",
+        "type": "object"
+      },
+      "DecisionAuditEventDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "cooldown_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Days"
+          },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Until"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_item_id": {
+            "format": "uuid",
+            "title": "Decision Item Id",
+            "type": "string"
+          },
+          "dismiss_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WEAK_MARGIN",
+                  "PARTNER_UNSUPPORTED",
+                  "NOT_SUITABLE",
+                  "ALREADY_PLANNED",
+                  "INSUFFICIENT_DATA",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Reason"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PENDING",
+                  "REVIEWED",
+                  "ACCEPTED",
+                  "DISMISSED",
+                  "SNOOZED",
+                  "RESOLVED",
+                  "FALSE_ALARM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "to_status": {
+            "enum": [
+              "PENDING",
+              "REVIEWED",
+              "ACCEPTED",
+              "DISMISSED",
+              "SNOOZED",
+              "RESOLVED",
+              "FALSE_ALARM"
+            ],
+            "title": "To Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "decision_item_id",
+          "action",
+          "to_status",
+          "created_at"
+        ],
+        "title": "DecisionAuditEventDTO",
         "type": "object"
       },
       "EffectivePermissionsResponse": {
@@ -4550,6 +5129,98 @@
           "updated_at"
         ],
         "title": "OutboundSyncEventDTO",
+        "type": "object"
+      },
+      "OwnerDailyBriefDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "data_freshness_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness At"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerDailyBriefLineDTO"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "reference_date_local": {
+            "title": "Reference Date Local",
+            "type": "string"
+          },
+          "timezone": {
+            "const": "Asia/Aden",
+            "default": "Asia/Aden",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch_id",
+          "branch_name",
+          "reference_date_local",
+          "generated_at",
+          "lines"
+        ],
+        "title": "OwnerDailyBriefDTO",
+        "type": "object"
+      },
+      "OwnerDailyBriefLineDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "is_insufficient_data": {
+            "default": false,
+            "title": "Is Insufficient Data",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "YESTERDAY_PERFORMANCE",
+              "TOP_ALERT",
+              "TODAY_PEAK",
+              "TOP_DECISION"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label_ar": {
+            "title": "Label Ar",
+            "type": "string"
+          },
+          "text_ar": {
+            "title": "Text Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label_ar",
+          "text_ar"
+        ],
+        "title": "OwnerDailyBriefLineDTO",
         "type": "object"
       },
       "PaginatedResponse_MenuItemDTO_": {
@@ -8083,6 +8754,174 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/actions/feed": {
+      "get": {
+        "operationId": "get_action_feed_api_v1_actions_feed_get",
+        "parameters": [
+          {
+            "description": "Authorized active branch UUID.",
+            "in": "query",
+            "name": "branch_id",
+            "required": true,
+            "schema": {
+              "description": "Authorized active branch UUID.",
+              "format": "uuid",
+              "title": "Branch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "REVIEWED",
+                    "ACCEPTED",
+                    "DISMISSED",
+                    "SNOOZED",
+                    "RESOLVED",
+                    "FALSE_ALARM"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "decision_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_training",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Training",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionFeedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role (CASHIER/PLATFORM_SUPER_ADMIN) or unauthorized branch."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get unified Action Feed and 4-line Arabic Owner Daily Brief for a branch",
+        "tags": [
+          "Action Feed"
+        ]
+      }
+    },
+    "/api/v1/actions/{decision_id}/act": {
+      "post": {
+        "operationId": "act_on_decision_api_v1_actions__decision_id__act_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActOnDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActOnDecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role or unauthorized branch."
+          },
+          "404": {
+            "description": "Decision item not found within tenant scope."
+          },
+          "422": {
+            "description": "Missing dismiss_reason, invalid cooldown_days, or past snoozed_until."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record a human decision action (review, accept, dismiss with cooldown, snooze, resolve)",
+        "tags": [
+          "Action Feed"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "description": "Authenticates a user via email and password using non-blocking Argon2id (`asyncio.to_thread`).\n\nSecurity controls (`DEF-02`, `DEF-03`, `Decision Freeze §3`):\n- Enforces `Origin` allowlist when an `Origin` header is present.\n- Enforces process-local bounded rate limiting (HTTP `429` + `Retry-After`).\n- Runs Argon2id verification against a cached dummy hash when user is absent and checks\n  `is_active` strictly AFTER password verification, returning identical generic `401`\n  across unknown email, wrong password, and inactive account.\n- Persists only hashed refresh token / JTI / CSRF token via `fn_auth_create_session` and\n  delivers the refresh token strictly inside an `HttpOnly` host-only cookie (never JSON).",

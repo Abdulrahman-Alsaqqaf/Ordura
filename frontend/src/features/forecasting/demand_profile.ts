@@ -81,10 +81,10 @@ export function toYemenLocalDate(iso: string, fallbackMs = Date.now()): string {
 
 // Each token encodes one order, including its channel, UTC seconds and distinct SKU lines.
 export function decodeDay(encoded: string, count: number, menu: Menu) {
-  const tokens = encoded.split(",");
+  const tokens = encoded ? encoded.split(",") : [];
   if (count > tokens.length || count < 0) throw Error("Invalid delivered count");
   return tokens.map((token, slot) => {
-    if (!/^[01]\d{5}(?:\d[1-3]){1,2}$/.test(token)) throw Error("Malformed Sanaa order");
+    if (!/^[01]\d{5}(?:\d[1-3]){1,3}$/.test(token)) throw Error("Malformed Sanaa order");
     const channel = Number(token[0]);
     const utcSecond = Number(token.slice(1, 6));
     const hour = Math.floor(utcSecond / 3600) + 3;

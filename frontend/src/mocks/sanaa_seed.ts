@@ -120,7 +120,7 @@ export function create_sanaa_demo_dataset(): MockSeedDataset {
           cancel_reason_raw: status === "CANCELLED" ? "إلغاء الطلب" : null,
           items: sample.lines.map(({index, quantity}, pos) => {
             const item = items[index]!;
-            return { id: id(6, ordinal * 2 + pos), line_no: pos + 1,
+            return { id: id(6, ordinal * 3 + pos), line_no: pos + 1,
               external_item_id: `${channel.key}-${item.sku}`, item_name: item.name,
               item_description: null, unit_price: item.price_yer.toFixed(3), quantity,
               line_total: (item.price_yer * quantity).toFixed(3), options: [] };

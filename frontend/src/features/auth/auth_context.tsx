@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { is_temporary_api_error } from "@/api/api_error";
 import type { CurrentUserResponse, LoginRequest } from "@/api/api_types";
 import {
   use_api_client,
@@ -24,10 +25,15 @@ export interface AuthContextValue {
   readonly user: CurrentUserResponse | null;
   readonly notice: AuthNoticeReason;
   readonly isLoggingOut: boolean;
+  /** Set while bootstrap waits to retry because the server cannot answer for now. */
+  readonly retry_bootstrap: (() => void) | null;
   readonly login: (payload: LoginRequest) => Promise<CurrentUserResponse>;
   readonly logout: () => Promise<void>;
   readonly clear_notice: () => void;
 }
+
+/** Waits between bootstrap attempts; the free server can need about 30 seconds to wake up. */
+const BOOTSTRAP_RETRY_SECONDS = [2, 4, 8, 15] as const;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -44,6 +50,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<CurrentUserResponse | null>(null);
   const [notice, setNotice] = useState<AuthNoticeReason>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [retryBootstrap, setRetryBootstrap] = useState<(() => void) | null>(null);
 
   const authOpIdRef = useRef(0);
   const statusRef = useRef<AuthStatus>(status);
@@ -105,9 +112,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     let cancelled = false;
     const opId = ++authOpIdRef.current;
 
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+
     setStatus("bootstrapping");
 
-    (async () => {
+    const run_bootstrap = async () => {
+      clearTimeout(retryTimer);
+      setRetryBootstrap(null);
       try {
         const bootstrappedUser = await apiClient.bootstrap_session();
         if (cancelled || authOpIdRef.current !== opId) {
@@ -122,18 +134,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setUser(null);
           setStatus("unauthenticated");
         }
-      } catch {
+      } catch (error) {
         if (cancelled || authOpIdRef.current !== opId) {
+          return;
+        }
+        if (is_temporary_api_error(error)) {
+          const delaySeconds =
+            error.retryAfterSeconds ??
+            BOOTSTRAP_RETRY_SECONDS[Math.min(failures, BOOTSTRAP_RETRY_SECONDS.length - 1)]!;
+          failures += 1;
+          retryTimer = setTimeout(() => void run_bootstrap(), Math.max(1, delaySeconds) * 1000);
+          setRetryBootstrap(() => () => void run_bootstrap());
           return;
         }
         queryClient.clear();
         setUser(null);
         setStatus("unauthenticated");
       }
-    })();
+    };
+    void run_bootstrap();
 
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
     };
   }, [apiClient, queryClient]);
 
@@ -238,11 +261,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       user,
       notice,
       isLoggingOut,
+      retry_bootstrap: retryBootstrap,
       login,
       logout,
       clear_notice,
     }),
-    [status, user, notice, isLoggingOut, login, logout, clear_notice],
+    [status, user, notice, isLoggingOut, retryBootstrap, login, logout, clear_notice],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

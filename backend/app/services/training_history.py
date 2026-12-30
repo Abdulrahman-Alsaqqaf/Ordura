@@ -1,6 +1,11 @@
-"""Read-only training overlay. Never create Order, payment or worker rows."""
+"""Read-only overlay of the simulated Sana'a operation. Never create Order, payment or worker rows.
+
+These orders are NOT real sales (see `provenance` in the data file). In API responses they stay recognisable
+by the `SIM-` prefix, `source_status_raw="SIM-…"` and `data_mode="combined_training"`. The file covers a whole
+year, and only the 180 complete days that end yesterday (Yemen time) are ever revealed.
+"""
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
@@ -14,7 +19,12 @@ from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.partner_integration import Integration
 from backend.app.schemas.order import OrderSummaryDTO, OrderDetailDTO, OrderStatusHistoryEntryDTO
 
-ROOT = Path(__file__).resolve().parents[3] / "frontend/src/features/forecasting"
+CATALOG_PATH = Path(__file__).resolve().parents[3] / "frontend/src/features/forecasting/sanaa_demo_catalog.json"
+OPERATIONS_PATH = Path(__file__).resolve().parents[1] / "data/sanaa_operations.json"
+WINDOW_DAYS = 180
+# Until this date the archive replaces live orders. After it, live orders are added to the simulated ones,
+# so an order placed through a partner app never disappears from the combined view on the next day.
+LAST_EXCLUSIVE_DATE = date(2026, 12, 28)
 SCOPES = {
     "1d52a8c4-babb-4448-9b08-e3809e6d7d3b": ("sanaa-shaibani-golden", "17a07cc0-2bf1-4758-bf68-e5912b2a8958"),
     "e20d1e08-f443-4736-b5f9-ffbfd49dc45b": ("sanaa-shawaya-altazaj", "f3270aeb-4dec-410a-978d-9a0902b66e80"),
@@ -34,11 +44,15 @@ def to_yemen_local_date(dt: datetime) -> date:
     return utc_dt.astimezone(YEMEN_TIMEZONE).date()
 
 
+def yemen_today() -> date:
+    return datetime.now(YEMEN_TIMEZONE).date()
+
+
 def is_within_archive_bounds(
     local_date: date,
     bounds: tuple[date, date] | None = None,
 ) -> bool:
-    """Returns True when `local_date` falls inside the immutable SIM archive interval (inclusive)."""
+    """Returns True when `local_date` falls inside the revealed SIM archive interval (inclusive)."""
     archive_start, archive_end = bounds if bounds is not None else archive_date_bounds()
     return archive_start <= local_date <= archive_end
 
@@ -48,13 +62,12 @@ def should_include_live_in_combined(
     bounds: tuple[date, date] | None = None,
 ) -> bool:
     """
-    Deterministic non-overlapping temporal partition for `combined` mode (Option 2):
-    - SIM is authoritative within `[archive_start, archive_end]` (inclusive, Yemen local dates).
-    - Live orders are included strictly outside `[archive_start, archive_end]`.
-    Live orders inside the archive interval remain visible in explicit `connected` mode and
-    never discard or duplicate SIM history in `combined` mode.
+    Temporal partition for `combined` mode:
+    - Up to `LAST_EXCLUSIVE_DATE`, SIM is authoritative inside the archive and live orders are left out.
+    - Later live orders are added next to SIM orders. Their ids never overlap.
+    Every live order remains visible in explicit `connected` mode.
     """
-    return not is_within_archive_bounds(local_date, bounds)
+    return local_date > LAST_EXCLUSIVE_DATE or not is_within_archive_bounds(local_date, bounds)
 
 
 class Sample(NamedTuple):
@@ -67,19 +80,43 @@ class Sample(NamedTuple):
     lines: tuple
 
 
-@lru_cache(maxsize=7)
-def samples(tenant):
+@lru_cache(maxsize=1)
+def _operations() -> tuple[date, dict[str, dict]]:
+    data = json.loads(OPERATIONS_PATH.read_text("utf8"))
+    return date.fromisoformat(data["startDate"]), {b["slug"]: b for b in data["branches"]}
+
+
+@lru_cache(maxsize=1)
+def _catalog() -> dict[str, dict]:
+    return {m["slug"]: m for m in json.loads(CATALOG_PATH.read_text("utf8"))}
+
+
+def archive_date_bounds() -> tuple[date, date]:
+    """Returns the inclusive dates revealed now: at most 180 complete days, ending yesterday."""
+    start, branches = _operations()
+    span = len(next(iter(branches.values()))["history"])
+    end = min(yemen_today() - timedelta(days=1), start + timedelta(days=span - 1))
+    return max(start, end - timedelta(days=WINDOW_DAYS - 1)), end
+
+
+def samples(tenant) -> dict[UUID, Sample]:
+    return _samples(tenant, *archive_date_bounds())
+
+
+# One entry per restaurant; yesterday's window is evicted as the new day is read.
+@lru_cache(maxsize=len(SCOPES))
+def _samples(tenant, first: date, last: date) -> dict[UUID, Sample]:
     slug, _ = SCOPES[str(tenant)]
-    catalog = json.loads((ROOT / "sanaa_demo_catalog.json").read_text("utf8"))
-    menu = next(m for m in catalog if m["slug"] == slug)
-    data = json.loads((ROOT / "demo_forecast.json").read_text("utf8"))
-    branch = next(b for b in data["branches"] if b["tenantId"] == menu["tenantId"])
-    start = datetime.fromisoformat(data["startDate"]).replace(tzinfo=timezone.utc)
+    menu = _catalog()[slug]
+    archive_start, branches = _operations()
+    branch = branches[slug]
     rows = {}
-    for day, (count, packed) in enumerate(zip(branch["history"], branch["baskets"], strict=True)):
-        for slot, token in enumerate(packed.split(",")[:count]):
+    for index in range((first - archive_start).days, (last - archive_start).days + 1):
+        count = branch["history"][index]
+        midnight = datetime.combine(archive_start + timedelta(days=index), time.min, timezone.utc)
+        for slot, token in enumerate(branch["baskets"][index].split(",")[:count]):
             seconds = int(token[1:6])
-            placed = start + timedelta(days=day, seconds=seconds)
+            placed = midnight + timedelta(seconds=seconds)
             updated = placed + timedelta(minutes=30 + seconds % 31)
             lines = tuple((menu["items"][int(token[i])], int(token[i+1]))
                           for i in range(6, len(token), 2))
@@ -87,18 +124,7 @@ def samples(tenant):
             ref = f"SIM-{menu['branchCode']}-{placed:%Y%m%d}-{slot+1:03}"
             oid = uuid5(tenant, ref)
             rows[oid] = Sample(oid, ref, CODES[int(token[0])], placed, updated, amount+550, lines)
-    if len(rows) != sum(branch["history"]):
-        raise ValueError("Training count mismatch")
     return rows
-
-
-@lru_cache(maxsize=1)
-def archive_date_bounds() -> tuple[date, date]:
-    """Returns the immutable `(start_date, end_date)` of the static Sanaa synthetic archive."""
-    data = json.loads((ROOT / "demo_forecast.json").read_text("utf8"))
-    start = date.fromisoformat(data["startDate"])
-    span_days = len(data["branches"][0]["history"])
-    return start, start + timedelta(days=span_days - 1)
 
 
 async def scope(db, principal, branch_id=None):

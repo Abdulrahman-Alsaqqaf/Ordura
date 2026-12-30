@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import {
   does_180d_window_overlap_synthetic_archive,
   resolve_insights_data_source,
-  SYNTHETIC_ARCHIVE_END,
-  SYNTHETIC_ARCHIVE_START,
+  ARCHIVE_FIRST_DAY,
+  ARCHIVE_LAST_DAY,
+  archive_window,
   trainingBranchId,
   trainingSlug,
 } from "./connected_history";
@@ -49,27 +50,20 @@ it("validates ?source= explicitly and never lets unknown URL values activate com
   });
 });
 
-it("keeps synthetic archive bounds aligned with immutable demo_forecast.json (180 days)", () => {
-  const start = new Date(`${demo_forecast.startDate}T00:00:00Z`);
-  const spanDays = demo_forecast.branches[0]!.history.length;
-  const end = new Date(start.getTime() + (spanDays - 1) * 86_400_000);
-  expect(spanDays).toBe(180);
-  expect(SYNTHETIC_ARCHIVE_START).toBe(demo_forecast.startDate);
-  expect(SYNTHETIC_ARCHIVE_END).toBe(end.toISOString().slice(0, 10));
+it("shows the last 180 complete Yemen days of the archive", () => {
+  expect(demo_forecast.branches[0]!.history).toHaveLength(180);
+  expect(ARCHIVE_FIRST_DAY).toBe(demo_forecast.startDate);
+  expect(archive_window(Date.parse("2026-12-29T09:00:00Z"))).toEqual({ start: "2026-07-02", end: "2026-12-28" });
+  // 21:30 UTC is already the next day in Yemen.
+  expect(archive_window(Date.parse("2026-12-29T21:30:00Z")).end).toBe("2026-12-29");
+  expect(archive_window(Date.parse("2027-09-01T09:00:00Z")).end).toBe(ARCHIVE_LAST_DAY);
 });
 
 it("accurately checks whether the 180-day Yemen window intersects the synthetic archive", () => {
-  // Inside / overlapping bounds (inclusive)
   expect(does_180d_window_overlap_synthetic_archive("2026-07-02")).toBe(true);
-  expect(does_180d_window_overlap_synthetic_archive("2026-12-28")).toBe(true);
-  expect(does_180d_window_overlap_synthetic_archive("2026-12-30")).toBe(true);
-  // 2027-06-25 minus 179 days == 2026-12-28 -> exact last day of overlap
-  expect(does_180d_window_overlap_synthetic_archive("2027-06-25")).toBe(true);
-
-  // Strictly outside archive bounds -> zero SIM overlap possible
+  expect(does_180d_window_overlap_synthetic_archive("2027-12-26")).toBe(true);
   expect(does_180d_window_overlap_synthetic_archive("2026-07-01")).toBe(false);
-  expect(does_180d_window_overlap_synthetic_archive("2027-06-26")).toBe(false);
-  expect(does_180d_window_overlap_synthetic_archive("2027-07-15")).toBe(false);
+  expect(does_180d_window_overlap_synthetic_archive("2027-12-27")).toBe(false);
 
   // Invalid date fails closed
   expect(does_180d_window_overlap_synthetic_archive("not-a-date")).toBe(false);

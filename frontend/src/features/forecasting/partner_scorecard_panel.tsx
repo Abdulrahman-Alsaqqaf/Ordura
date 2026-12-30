@@ -10,8 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
 import {
-  SYNTHETIC_ARCHIVE_END,
-  SYNTHETIC_ARCHIVE_START,
+  archive_window,
 } from "@/features/forecasting/connected_history";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
@@ -192,8 +191,8 @@ export function PartnerScorecardPanel({
               ? "معاينة: مؤشرات المقارنة من بيانات عرض تاريخية؛ أما عمر المستحقات فيعتمد على الطلبات الفعلية فقط."
               : (
                 <>
-                  سجل مشترك: السجل التاريخي (<bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
-                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) ومبيعات حية دون تداخل بتوقيت اليمن؛ عمر المستحقات من الطلبات الفعلية فقط.
+                  سجل مشترك: السجل التاريخي (<bdi dir="ltr">{archive_window().start}</bdi> ←{" "}
+                  <bdi dir="ltr">{archive_window().end}</bdi>) مع المبيعات الحية بتوقيت اليمن؛ عمر المستحقات من الطلبات الفعلية فقط.
                 </>
               )}
           </p>

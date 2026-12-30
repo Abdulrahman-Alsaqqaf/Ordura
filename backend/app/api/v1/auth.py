@@ -50,6 +50,7 @@ from backend.app.core.rate_limit import (
     sanitize_user_agent,
     validate_request_origin,
 )
+from backend.app.core.refresh_replay import RefreshReplayWindow, get_refresh_replay_window
 from backend.app.core.rls import (
     SETTING_PLATFORM_ADMIN,
     set_auth_email_context,
@@ -82,6 +83,7 @@ from backend.app.schemas.auth import (
 )
 from backend.app.services.auth_session_service import (
     AuthSessionService,
+    RotateRefreshResult,
     auth_session_service,
 )
 
@@ -558,6 +560,22 @@ async def login(
     )
 
 
+async def _account_still_matches(
+    db: AsyncSession, rotation: RotateRefreshResult, credential_version: Optional[str]
+) -> bool:
+    """Checks the stored account behind a refresh: active, same role and tenant, same password."""
+    await set_auth_email_context(db, rotation.email, enforce_role=False)
+    result = await db.execute(select(User).where(User.id == rotation.user_id))
+    stored = result.scalar_one_or_none()
+    return (
+        stored is not None
+        and stored.is_active
+        and stored.role == rotation.role
+        and stored.tenant_id == rotation.tenant_id
+        and stamp_matches(credential_version, stored.hashed_password)
+    )
+
+
 @router.post(
     "/refresh",
     response_model=TokenResponse,
@@ -570,6 +588,7 @@ async def refresh_token(
     db: AsyncSession = Depends(get_db),
     session_svc: AuthSessionService = Depends(get_auth_session_service),
     limiter: BoundedProcessLocalRateLimiter = Depends(get_auth_rate_limiter),
+    replay_window: RefreshReplayWindow = Depends(get_refresh_replay_window),
 ) -> TokenResponse:
     """
     Atomically rotates the `HttpOnly` refresh cookie and issues a fresh short-lived access token.
@@ -659,140 +678,167 @@ async def refresh_token(
         settings_obj=active_settings,
     )
 
-    # Step 6: Execute pre-tenant-context atomic rotation via narrow SECURITY DEFINER gateway
-    if not db.in_transaction():
-        await db.begin()
-
-    await switch_to_app_role(db)
-
-    rotation = await session_svc.rotate_refresh_session(
-        db,
-        family_id=family_id,
-        expected_user_id=user_id,
-        expected_role=jwt_role,
-        expected_tenant_id=jwt_tenant_id,
-        presented_jti_hash=hash_refresh_jti(presented_jti, secret_key=active_settings.SECRET_KEY),
-        presented_token_hash=hash_refresh_token(
-            raw_refresh_cookie, secret_key=active_settings.SECRET_KEY
-        ),
-        presented_csrf_hash=hash_csrf_token(csrf_value, secret_key=active_settings.SECRET_KEY),
-        new_jti_hash=hash_refresh_jti(new_jti, secret_key=active_settings.SECRET_KEY),
-        new_token_hash=hash_refresh_token(
-            new_refresh_token, secret_key=active_settings.SECRET_KEY
-        ),
-        new_expires_at=candidate_expires_at,
-        ip_address=client_ip,
-        user_agent=user_agent,
+    presented_token_hash = hash_refresh_token(
+        raw_refresh_cookie, secret_key=active_settings.SECRET_KEY
     )
+    presented_csrf_hash = hash_csrf_token(csrf_value, secret_key=active_settings.SECRET_KEY)
+    new_token_hash = hash_refresh_token(new_refresh_token, secret_key=active_settings.SECRET_KEY)
+    replay_binding = f"{client_ip}|{user_agent}|{presented_csrf_hash}"
 
-    if rotation.outcome == "CSRF_MISMATCH":
-        await db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=_GENERIC_CSRF_ERROR,
+    async def finish_refresh(
+        rotation: RotateRefreshResult, issued_refresh_token: str, *, replayed: bool
+    ) -> TokenResponse:
+        new_access_token = create_access_token(
+            subject=rotation.user_id,
+            credential_version=token_data.get('cv'),
+            tenant_id=rotation.tenant_id,
+            role=rotation.role,
+            email=rotation.email,
+            settings_obj=active_settings,
         )
 
-    if not rotation.is_rotated:
-        # Commit Before 401 (`§6`): audit and commit any atomic family revocation
-        # (TOKEN_REUSE_DETECTED, USER_INACTIVE, CLAIM_DRIFT, SESSION_EXPIRED) strictly BEFORE
-        # raising HTTPException(401) so revocation is never rolled back.
         if rotation.tenant_id is not None:
             await set_tenant_context(db, rotation.tenant_id, enforce_role=False)
 
-        audit_action = (
-            "TOKEN_REUSE_DETECTED"
-            if rotation.is_reuse_detected
-            else "TOKEN_REFRESH_FAILED"
-        )
         await log_security_event(
             db,
             tenant_id=rotation.tenant_id,
             actor_type="USER",
-            actor_id=str(rotation.user_id or user_id),
-            action=audit_action,
+            actor_id=str(rotation.user_id),
+            action="TOKEN_REFRESH",
             resource_type="AUTH",
             resource_id=str(rotation.session_id) if rotation.session_id is not None else None,
-            status="FAILURE",
+            status="SUCCESS",
             ip_address=client_ip,
             user_agent=user_agent,
-            details={"outcome": rotation.outcome, "family_id": str(family_id)},
+            details={"role": rotation.role, "family_id": str(family_id)}
+            | ({"replayed": True} if replayed else {}),
         )
         await db.commit()
-        # Never leak internal rejection reason (reuse vs revoked vs drift vs missing) to caller
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=_GENERIC_AUTH_ERROR,
-            headers={"WWW-Authenticate": "Bearer"},
+
+        # Step 8: Rotate ONLY HttpOnly Refresh Cookie; keep existing CSRF cookie unchanged (`§4.4`)
+        _set_refresh_cookie(
+            response,
+            refresh_token=issued_refresh_token,
+            expires_at=rotation.expires_at,
+            active_settings=active_settings,
         )
 
-    # Step 7: Authoritative DB user claims returned from gateway -> mint new short-lived access JWT
-    if (
-        rotation.user_id is None
-        or rotation.role is None
-        or rotation.email is None
-        or rotation.full_name is None
-        or rotation.expires_at is None
-    ):
-        await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=_GENERIC_AUTH_ERROR,
-            headers={"WWW-Authenticate": "Bearer"},
+        return TokenResponse(
+            access_token=new_access_token,
+            token_type="bearer",
+            expires_in=active_settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            user_id=rotation.user_id,
+            email=rotation.email,
+            full_name=rotation.full_name,
+            role=rotation.role,
+            tenant_id=rotation.tenant_id,
         )
 
-    if token_data.get("cv") is not None or active_settings.ENVIRONMENT == "production":
-        await set_auth_email_context(db, rotation.email, enforce_role=False)
-        result = await db.execute(select(User).where(User.id == rotation.user_id))
-        stored = result.scalar_one_or_none()
-        if stored is None or not stamp_matches(token_data.get("cv"), stored.hashed_password):
+    async with replay_window.family_lock(family_id):
+        # Step 6: Execute pre-tenant-context atomic rotation via narrow SECURITY DEFINER gateway
+        if not db.in_transaction():
+            await db.begin()
+
+        await switch_to_app_role(db)
+
+        # Same browser resending a just-consumed token (aborted reload, several tabs) receives the
+        # same successor. Any other reuse reaches the database rule and revokes the family.
+        replayed = replay_window.find(family_id, presented_token_hash, binding=replay_binding)
+        if replayed is not None:
+            replayed_rotation, replayed_token = replayed
+            if await _account_still_matches(db, replayed_rotation, token_data.get("cv")):
+                return await finish_refresh(replayed_rotation, replayed_token, replayed=True)
+            # The account changed inside the window: let the database rule revoke the family.
+            replay_window.forget_family(family_id)
+
+        rotation = await session_svc.rotate_refresh_session(
+            db,
+            family_id=family_id,
+            expected_user_id=user_id,
+            expected_role=jwt_role,
+            expected_tenant_id=jwt_tenant_id,
+            presented_jti_hash=hash_refresh_jti(presented_jti, secret_key=active_settings.SECRET_KEY),
+            presented_token_hash=presented_token_hash,
+            presented_csrf_hash=presented_csrf_hash,
+            new_jti_hash=hash_refresh_jti(new_jti, secret_key=active_settings.SECRET_KEY),
+            new_token_hash=new_token_hash,
+            new_expires_at=candidate_expires_at,
+            ip_address=client_ip,
+            user_agent=user_agent,
+        )
+
+        if rotation.outcome == "CSRF_MISMATCH":
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=_GENERIC_CSRF_ERROR,
+            )
+
+        if not rotation.is_rotated:
+            replay_window.forget_family(family_id)
+            # Commit Before 401 (`§6`): audit and commit any atomic family revocation
+            # (TOKEN_REUSE_DETECTED, USER_INACTIVE, CLAIM_DRIFT, SESSION_EXPIRED) strictly BEFORE
+            # raising HTTPException(401) so revocation is never rolled back.
+            if rotation.tenant_id is not None:
+                await set_tenant_context(db, rotation.tenant_id, enforce_role=False)
+
+            audit_action = (
+                "TOKEN_REUSE_DETECTED"
+                if rotation.is_reuse_detected
+                else "TOKEN_REFRESH_FAILED"
+            )
+            await log_security_event(
+                db,
+                tenant_id=rotation.tenant_id,
+                actor_type="USER",
+                actor_id=str(rotation.user_id or user_id),
+                action=audit_action,
+                resource_type="AUTH",
+                resource_id=str(rotation.session_id) if rotation.session_id is not None else None,
+                status="FAILURE",
+                ip_address=client_ip,
+                user_agent=user_agent,
+                details={"outcome": rotation.outcome, "family_id": str(family_id)},
+            )
+            await db.commit()
+            # Never leak internal rejection reason (reuse vs revoked vs drift vs missing) to caller
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=_GENERIC_AUTH_ERROR,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        # Step 7: Authoritative DB user claims returned from gateway -> mint new short-lived access JWT
+        if (
+            rotation.user_id is None
+            or rotation.role is None
+            or rotation.email is None
+            or rotation.full_name is None
+            or rotation.expires_at is None
+        ):
             await db.rollback()
-            raise HTTPException(401, detail=_GENERIC_AUTH_ERROR)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=_GENERIC_AUTH_ERROR,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
-    new_access_token = create_access_token(
-        subject=rotation.user_id,
-        credential_version=token_data.get('cv'),
-        tenant_id=rotation.tenant_id,
-        role=rotation.role,
-        email=rotation.email,
-        settings_obj=active_settings,
-    )
+        if token_data.get("cv") is not None or active_settings.ENVIRONMENT == "production":
+            if not await _account_still_matches(db, rotation, token_data.get("cv")):
+                await db.rollback()
+                raise HTTPException(401, detail=_GENERIC_AUTH_ERROR)
 
-    if rotation.tenant_id is not None:
-        await set_tenant_context(db, rotation.tenant_id, enforce_role=False)
-
-    await log_security_event(
-        db,
-        tenant_id=rotation.tenant_id,
-        actor_type="USER",
-        actor_id=str(rotation.user_id),
-        action="TOKEN_REFRESH",
-        resource_type="AUTH",
-        resource_id=str(rotation.session_id) if rotation.session_id is not None else None,
-        status="SUCCESS",
-        ip_address=client_ip,
-        user_agent=user_agent,
-        details={"role": rotation.role, "family_id": str(family_id)},
-    )
-    await db.commit()
-
-    # Step 8: Rotate ONLY HttpOnly Refresh Cookie; keep existing CSRF cookie unchanged (`§4.4`)
-    _set_refresh_cookie(
-        response,
-        refresh_token=new_refresh_token,
-        expires_at=rotation.expires_at,
-        active_settings=active_settings,
-    )
-
-    return TokenResponse(
-        access_token=new_access_token,
-        token_type="bearer",
-        expires_in=active_settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user_id=rotation.user_id,
-        email=rotation.email,
-        full_name=rotation.full_name,
-        role=rotation.role,
-        tenant_id=rotation.tenant_id,
-    )
+        result = await finish_refresh(rotation, new_refresh_token, replayed=False)
+        replay_window.remember(
+            family_id,
+            presented_token_hash,
+            new_token_hash,
+            binding=replay_binding,
+            value=(rotation, new_refresh_token),
+            window_seconds=active_settings.AUTH_REFRESH_REPLAY_WINDOW_SECONDS,
+        )
+        return result
 
 
 @router.post(
@@ -806,6 +852,7 @@ async def logout(
     response: Response,
     db: AsyncSession = Depends(get_db),
     session_svc: AuthSessionService = Depends(get_auth_session_service),
+    replay_window: RefreshReplayWindow = Depends(get_refresh_replay_window),
 ) -> LogoutResponse:
     """
     Revokes the current session family via `fn_auth_revoke_session` and clears BOTH
@@ -902,6 +949,7 @@ async def logout(
         )
 
     await db.commit()
+    replay_window.forget_family(family_id)
     _clear_refresh_cookie(response, active_settings=active_settings)
     _clear_csrf_cookie(response, active_settings=active_settings)
     return LogoutResponse(status="logged_out")

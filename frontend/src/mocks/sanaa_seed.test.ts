@@ -6,7 +6,7 @@ import { MockApiClient } from "./mock_api_client";
 import { create_sanaa_demo_dataset } from "./sanaa_seed";
 
 describe("published Sanaa demo data", () => {
-  it("peaks at lunch in Aden time and reconciles each restaurant's sales and channel assortment", () => {
+  it("peaks at lunch or dinner by cuisine and reconciles each restaurant's sales and channel assortment", () => {
     const { orders } = create_sanaa_demo_dataset();
     expect(new Set(orders.map(o => o.detail.id)).size).toBe(orders.length);
     expect(new Set(orders.map(o => o.detail.external_order_id)).size).toBe(orders.length);
@@ -64,7 +64,8 @@ describe("published Sanaa demo data", () => {
         expect(insight.advice).toBeTruthy();
         expect(insight.category).toBeTruthy();
       }
-      expect(periods[1]).toBeGreaterThan(Math.max(periods[0]!, periods[2]!, periods[3]!));
+      const eveningPlaces = ["sanaa-pastry-pioneer", "sanaa-hazem", "sanaa-downtown"];
+      expect(periods.indexOf(Math.max(...periods))).toBe(eveningPlaces.includes(menu.slug) ? 3 : 1);
       expect(Math.min(...periods)).toBeGreaterThan(0);
     }
   });
@@ -82,7 +83,8 @@ describe("published Sanaa demo data", () => {
     const start = Date.parse(demo_forecast.startDate);
     for (const branch of demo_forecast.branches) {
       expect(branch.history).toHaveLength(180);
-      expect(branch.forecast).toEqual(branch.history.slice(-7));
+      expect(branch.forecast).toHaveLength(7);
+      expect(branch.forecast.every(n => Number.isInteger(n) && n > 0 && n <= Math.max(...branch.history))).toBe(true);
       expect(branch.history).toEqual(branch.history.map((_, day) => {
         const date = new Date(start + 86400000 * day).toISOString().slice(0, 10);
         return counted.get(`${branch.tenantId}/${date}`);
@@ -95,4 +97,10 @@ describe("published Sanaa demo data", () => {
       sanaa_demo_catalog[0]!.items.map((entry) => [entry.id, entry.price_yer.toFixed(3)]),
     );
   });
+});
+
+it("shows no simulation wording in restaurant menus", () => {
+  for (const item of sanaa_demo_catalog.flatMap(restaurant => restaurant.items)) {
+    expect(`${item.sku} ${item.name} ${item.category}`).not.toMatch(/DEMO|تجريبي/);
+  }
 });

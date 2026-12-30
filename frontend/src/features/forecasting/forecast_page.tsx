@@ -8,6 +8,7 @@ import { ForecastQualityCard } from "@/features/forecasting/forecast_quality_car
 import { MappingHealthPanel } from "@/features/forecasting/mapping_health_panel";
 import { PartnerScorecardPanel } from "@/features/forecasting/partner_scorecard_panel";
 import { demo_forecast } from "./demo_forecast";
+import { forecast_model_label } from "./forecast_model_label";
 
 const PromoImpactPanel = lazy(() =>
   import("@/features/forecasting/promo_impact_panel").then((m) => ({ default: m.PromoImpactPanel })),
@@ -99,7 +100,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
             </Badge>
           </div>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            سجل تاريخي ثابت (<bdi dir="ltr">{archiveStartIso}</bdi> ← <bdi dir="ltr">{archiveEndIso}</bdi>) لمعرفة ساعات الازدحام وتوزيع الفترات. {!analytics && "التوقع المرجعي للأسبوع التالي يعتمد على آخر سبعة أيام من السجل التاريخي."}
+            سجل تاريخي ثابت (<bdi dir="ltr">{archiveStartIso}</bdi> ← <bdi dir="ltr">{archiveEndIso}</bdi>) لمعرفة ساعات الازدحام وتوزيع الفترات. {!analytics && "توقع الأسبوع التالي يستخدم الطريقة الأدق على سجل هذا المطعم."}
           </p>
         </div>
         <Button variant="outline" onClick={() => downloadHistory(branch.label, startOffset, history)}>
@@ -161,7 +162,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         sourceMode="training"
         evaluation={{
           status: "INSUFFICIENT_DATA",
-          winning_model: demo_forecast.model,
+          winning_model: branch.model,
           baseline_model: "SeasonalNaive(7)",
           mae: null,
           wape: null,
@@ -222,7 +223,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
               <strong className="block text-lg tabular-nums">{numberFormat.format(qty)}</strong>
             </div>)}
           </div>
-          <p>نموذج الصنف <bdi>{insight.model}</bdi></p>
+          <p>طريقة توقع الصنف: {forecast_model_label(insight.model)}</p>
           <div className="space-y-1 border-t border-[var(--color-border-subtle)] pt-3">
             <h2 className="font-bold">توصية العرض · {actions[insight.action] ?? "للمراجعة"}</h2>
             <p className="leading-7">{insight.advice || "لا تتوفر توصية لهذا الصنف."}</p>
@@ -313,7 +314,7 @@ export function ForecastPage({ analytics = false }: { analytics?: boolean }) {
         </Card> : <Card>
           <CardHeader>
             <CardTitle>توقع الأيام السبعة التالية</CardTitle>
-            <CardDescription>نموذج الأسبوع السابق <bdi>{demo_forecast.model}</bdi></CardDescription>
+            <CardDescription>الطريقة: {forecast_model_label(branch.model)}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="pb-3 text-lg font-bold">{numberFormat.format(total)} طلبًا متوقعًا</p>

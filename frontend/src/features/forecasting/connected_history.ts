@@ -11,30 +11,31 @@ const trainingScopes = new Map<string, { readonly slug: string; readonly branchI
 
 export type InsightsDataSource = "combined" | "training" | "connected";
 
-/**
- * Immutable Yemen-local (`Asia/Aden`) bounds of the Sanaa synthetic reference archive
- * (`demo_forecast.json`, 180 days: `2026-07-02` through `2026-12-28`, inclusive).
- * Kept lightweight here so Live builds never pull the static JSON archive into the main bundle.
- */
-export const SYNTHETIC_ARCHIVE_START = "2026-07-02";
-export const SYNTHETIC_ARCHIVE_END = "2026-12-28";
+/** First and last dates of the simulated operation in `backend/app/data/sanaa_operations.json`. */
+export const ARCHIVE_FIRST_DAY = "2026-07-02";
+export const ARCHIVE_LAST_DAY = "2027-06-30";
 
-/**
- * Checks whether the 180-day local Yemen window ending on `throughIsoDate`
- * (`[through - 179 days, through]`, inclusive) intersects the immutable
- * Sanaa synthetic archive interval (`[2026-07-02, 2026-12-28]`, inclusive).
- * Fails closed (`false`) if `throughIsoDate` is not a valid `YYYY-MM-DD` date.
- */
+const DAY_MS = 86_400_000;
+const YEMEN_OFFSET_MS = 3 * 3_600_000;
+
+function shift_days(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Same rule as `archive_date_bounds()` in the API: at most 180 complete days, ending yesterday in Yemen. */
+export function archive_window(nowMs = Date.now()): { readonly start: string; readonly end: string } {
+  const yesterday = new Date(nowMs + YEMEN_OFFSET_MS - DAY_MS).toISOString().slice(0, 10);
+  const end = yesterday < ARCHIVE_LAST_DAY ? yesterday : ARCHIVE_LAST_DAY;
+  const start = shift_days(end, -179);
+  return { start: start > ARCHIVE_FIRST_DAY ? start : ARCHIVE_FIRST_DAY, end };
+}
+
+/** Whether the 180-day window ending on `throughIsoDate` includes any archive day. Invalid dates give `false`. */
 export function does_180d_window_overlap_synthetic_archive(throughIsoDate: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(throughIsoDate)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(throughIsoDate) || Number.isNaN(Date.parse(`${throughIsoDate}T00:00:00Z`))) {
     return false;
   }
-  const endMs = Date.parse(`${throughIsoDate}T00:00:00Z`);
-  if (Number.isNaN(endMs)) {
-    return false;
-  }
-  const startIso = new Date(endMs - 179 * 86_400_000).toISOString().slice(0, 10);
-  return startIso <= SYNTHETIC_ARCHIVE_END && throughIsoDate >= SYNTHETIC_ARCHIVE_START;
+  return shift_days(throughIsoDate, -179) <= ARCHIVE_LAST_DAY && throughIsoDate >= ARCHIVE_FIRST_DAY;
 }
 
 export function trainingSlug(user?: { tenant_id?: string | null; role: string } | null) {

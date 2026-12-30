@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { is_abort_error, is_api_error } from "@/api/api_error";
+import { is_abort_error, is_api_error, is_temporary_api_error } from "@/api/api_error";
 import type { CurrentUserResponse, HealthResponse, TokenResponse } from "@/api/api_types";
 import { CSRF_HEADER_NAME, read_csrf_cookie } from "@/api/csrf";
 import { HttpClient } from "@/api/http_client";
@@ -186,6 +186,92 @@ describe("HttpClient & TokenStore Security Contract", () => {
     expect(user).toEqual(SAMPLE_USER);
     expect(client.get_access_token()).toBe(SAMPLE_TOKEN.access_token);
     expect(callOrder).toEqual(["POST /api/v1/auth/refresh", "GET /api/v1/auth/me"]);
+  });
+
+  it.each([
+    ["503", () => Promise.resolve(json_response({ detail: "Starting" }, 503))],
+    ["429", () => Promise.resolve(json_response({ detail: "Slow down" }, 429, { "Retry-After": "7" }))],
+    ["network failure", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("keeps the session when /refresh fails temporarily (%s)", async (_label, respond) => {
+    const onSessionInvalidated = vi.fn();
+    const fetchMock = vi.fn((url: string) =>
+      url === "/api/v1/auth/refresh"
+        ? respond()
+        : Promise.resolve(json_response({ detail: "Expired" }, 401)),
+    );
+    const client = new HttpClient({
+      baseUrl: "",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      readCsrfCookie: () => "csrf-token",
+      onSessionInvalidated,
+    });
+
+    await expect(client.bootstrap_session()).rejects.toSatisfy(is_temporary_api_error);
+    client.set_access_token("expired-token");
+    await expect(client.request("/api/v1/orders")).rejects.toSatisfy(is_temporary_api_error);
+
+    expect(onSessionInvalidated).not.toHaveBeenCalled();
+    expect(client.get_access_token()).toBe("expired-token");
+  });
+
+  it("ends the session when /refresh is refused with 401", async () => {
+    const onSessionInvalidated = vi.fn();
+    const client = new HttpClient({
+      baseUrl: "",
+      fetchImpl: (async () => json_response({ detail: "Revoked" }, 401)) as unknown as typeof fetch,
+      readCsrfCookie: () => "csrf-token",
+      onSessionInvalidated,
+    });
+    expect(await client.bootstrap_session()).toBeNull();
+    expect(onSessionInvalidated).toHaveBeenCalled();
+  });
+
+  it("does not refresh again when only /me failed temporarily during bootstrap", async () => {
+    const calls: string[] = [];
+    let meFails = true;
+    const client = new HttpClient({
+      baseUrl: "",
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        if (url === "/api/v1/auth/refresh") return json_response(SAMPLE_TOKEN);
+        return meFails ? json_response({}, 503) : json_response(SAMPLE_USER);
+      }) as unknown as typeof fetch,
+      readCsrfCookie: () => "csrf-token",
+    });
+    await expect(client.bootstrap_session()).rejects.toSatisfy(is_temporary_api_error);
+    meFails = false;
+    expect(await client.bootstrap_session()).toEqual(SAMPLE_USER);
+    expect(calls).toEqual(["/api/v1/auth/refresh", "/api/v1/auth/me", "/api/v1/auth/me"]);
+  });
+
+  it("runs refreshes from different tabs one after the other", async () => {
+    let running = 0;
+    let highest = 0;
+    let queue: Promise<unknown> = Promise.resolve();
+    // Shared by both clients, as navigator.locks is shared by the tabs of one browser.
+    const run_exclusive = <T,>(task: () => Promise<T>): Promise<T> => {
+      const result = queue.then(task);
+      queue = result.catch(() => undefined);
+      return result;
+    };
+    const make_tab = () =>
+      new HttpClient({
+        baseUrl: "",
+        fetchImpl: (async (url: string) => {
+          if (url !== "/api/v1/auth/refresh") return json_response(SAMPLE_USER);
+          running += 1;
+          highest = Math.max(highest, running);
+          await Promise.resolve();
+          await Promise.resolve();
+          running -= 1;
+          return json_response(SAMPLE_TOKEN);
+        }) as unknown as typeof fetch,
+        readCsrfCookie: () => "csrf-token",
+        runExclusiveRefresh: run_exclusive,
+      });
+    const users = await Promise.all([make_tab(), make_tab(), make_tab()].map((c) => c.bootstrap_session()));
+    expect(users).toEqual([SAMPLE_USER, SAMPLE_USER, SAMPLE_USER]);
+    expect(highest).toBe(1);
   });
 
   it("executes single-flight refresh once for concurrent 401 responses and retries each caller once", async () => {

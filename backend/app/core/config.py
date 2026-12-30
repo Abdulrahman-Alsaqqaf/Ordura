@@ -612,6 +612,9 @@ class Settings(BaseSettings):
     AUTH_REFRESH_FAMILY_RATE_LIMIT_MAX_REQUESTS: int = 15
     AUTH_REFRESH_RATE_LIMIT_WINDOW_SECONDS: int = 60
     AUTH_RATE_LIMIT_MAX_BUCKETS: int = 10000
+    # Seconds in which the same browser may present a just-rotated refresh token again and
+    # receive the same successor (aborted reloads, several tabs). 0 disables the window.
+    AUTH_REFRESH_REPLAY_WINDOW_SECONDS: int = Field(default=15, ge=0, le=60)
 
     # Partner API Key External Pepper Settings (ADR-003)
     PARTNER_KEY_PEPPER_V1: str = "dev-partner-key-pepper-v1-secret-32b"

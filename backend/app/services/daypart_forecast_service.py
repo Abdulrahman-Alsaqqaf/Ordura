@@ -106,7 +106,8 @@ class DaypartForecastService:
             raise DaypartForecastAccessDeniedError("Branch access denied")
 
         now_utc = datetime.now(timezone.utc)
-        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date()
+        # Complete days only: a half-finished today would look like a collapse in demand.
+        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date() - timedelta(days=1)
         start_local = end_local - timedelta(days=179)
         start_utc = datetime.combine(start_local, datetime.min.time(), YEMEN_TIMEZONE).astimezone(timezone.utc)
 

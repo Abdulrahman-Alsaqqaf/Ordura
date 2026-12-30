@@ -14,6 +14,18 @@ export interface LoginRedirectState {
   readonly reason?: "session_expired" | "logged_out" | null;
 }
 
+function SessionBootstrapScreen() {
+  const { retry_bootstrap } = use_auth();
+  return retry_bootstrap ? (
+    <AuthLoadingScreen
+      message="تعذر الاتصال بالخادم. نعيد المحاولة تلقائيًا."
+      onRetry={retry_bootstrap}
+    />
+  ) : (
+    <AuthLoadingScreen />
+  );
+}
+
 /**
  * Root route `/` dispatcher:
  * - Bootstrapping -> full-page RTL loading state
@@ -26,7 +38,7 @@ export function RootRedirect() {
   const { status, user, notice } = use_auth();
 
   if (status === "bootstrapping") {
-    return <AuthLoadingScreen />;
+    return <SessionBootstrapScreen />;
   }
 
   if (status !== "authenticated" || !user) {
@@ -46,7 +58,7 @@ export function RequireAuth() {
   const location = useLocation();
 
   if (status === "bootstrapping") {
-    return <AuthLoadingScreen />;
+    return <SessionBootstrapScreen />;
   }
 
   // Unmount protected routes immediately once logout begins so no mounted page can
@@ -76,7 +88,7 @@ export function RequireGuest() {
   const location = useLocation();
 
   if (status === "bootstrapping") {
-    return <AuthLoadingScreen />;
+    return <SessionBootstrapScreen />;
   }
 
   if (status === "authenticated" && user) {
@@ -105,7 +117,7 @@ export function RequireRole({
   const { status, user, logout, isLoggingOut } = use_auth();
 
   if (status === "bootstrapping") {
-    return <AuthLoadingScreen />;
+    return <SessionBootstrapScreen />;
   }
 
   if (status !== "authenticated" || !user) {

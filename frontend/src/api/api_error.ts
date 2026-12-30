@@ -75,6 +75,17 @@ export function is_api_error(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
 
+/** The server could not answer for now, which says nothing about whether the session is valid. */
+export function is_temporary_api_error(error: unknown): error is ApiError {
+  return (
+    is_api_error(error) &&
+    (error.code === "NETWORK_ERROR" ||
+      error.status === 408 ||
+      error.status === 429 ||
+      (error.status !== null && error.status >= 500))
+  );
+}
+
 export function is_abort_error(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) {
     return true;

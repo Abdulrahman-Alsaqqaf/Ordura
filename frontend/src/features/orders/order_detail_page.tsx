@@ -1,3 +1,4 @@
+import { display_order_reference } from "@/lib/order_reference";
 import { restaurant_amount } from "@/lib/format_money";
 import {
   AlertCircle,
@@ -252,7 +253,7 @@ export function OrderDetailPage() {
             <h1 className="m-0 text-xl font-bold leading-snug text-[var(--color-text-primary)]">
               تفاصيل الطلب{" "}
               <span className="ltr-isolate font-mono text-[var(--color-text-brand)]">
-                {order.external_order_id}
+                {display_order_reference(order.external_order_id)}
               </span>
             </h1>
             <OrderStatusBadge status={order.status} />

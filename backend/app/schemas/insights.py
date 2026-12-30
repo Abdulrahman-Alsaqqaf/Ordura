@@ -89,6 +89,27 @@ class ItemInsightDTO(BaseModel):
     insufficient_data_reason: Optional[str] = None
 
 
+class OrdersForecastDayDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: str
+    expected: int
+    low: int
+    high: int
+
+
+class OrdersForecastDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str
+    is_machine_learning: bool
+    wape: float
+    baseline_model: str
+    baseline_wape: float
+    evaluated_days: int
+    days: list[OrdersForecastDayDTO]
+
+
 class BranchItemInsightsResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -96,6 +117,11 @@ class BranchItemInsightsResponse(BaseModel):
     orders: int
     data_freshness_at: Optional[str] = None
     evaluation: ForecastEvaluationSummaryDTO
+    includes_simulated_orders: bool = Field(
+        default=False,
+        description="True when the figures include simulated (`SIM-`) orders, which are not real sales.",
+    )
+    orders_forecast: Optional[OrdersForecastDTO] = None
     items: list[ItemInsightDTO]
 
 

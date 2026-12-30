@@ -10,8 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
 import {
-  SYNTHETIC_ARCHIVE_END,
-  SYNTHETIC_ARCHIVE_START,
+  archive_window,
 } from "@/features/forecasting/connected_history";
 import { format_datetime_ar } from "@/lib/format_datetime";
 
@@ -215,8 +214,8 @@ export function DaypartForecastPanel({
               : (
                 <>
                   سجل مشترك: يجمع المبيعات الحية مع السجل التاريخي (
-                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_START}</bdi> ←{" "}
-                  <bdi dir="ltr">{SYNTHETIC_ARCHIVE_END}</bdi>) بفصل زمني غير متداخل بتوقيت اليمن.
+                  <bdi dir="ltr">{archive_window().start}</bdi> ←{" "}
+                  <bdi dir="ltr">{archive_window().end}</bdi>) بتوقيت اليمن.
                 </>
               )}
           </p>

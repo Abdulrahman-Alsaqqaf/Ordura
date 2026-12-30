@@ -9,8 +9,10 @@ Additive, backward-compatible extension over Ashraf's `WS-4B` core engine:
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import math
 from typing import Any, Mapping, Optional, Sequence
 
+from backend.app.ml.calendar_regression import CALENDAR_RIDGE_MODEL
 from backend.app.ml.contracts import (
     DailyDemandSeries,
     MetricSummary,
@@ -22,7 +24,11 @@ from backend.app.ml.evaluation import (
     compute_forecast_metrics,
     evaluate_expanding_rolling_origin,
 )
-from backend.app.ml.features import build_branch_item_daily_series, slice_series_by_date
+from backend.app.ml.features import (
+    build_branch_daily_series,
+    build_branch_item_daily_series,
+    slice_series_by_date,
+)
 from backend.app.ml.forecasting import (
     BASELINE_MODEL_SEASONAL_NAIVE_7,
     forecast_all_series_baseline,
@@ -171,6 +177,56 @@ def _beats_baseline_flag(
     return bool(win_metrics.wape < base_metrics.wape and win_metrics.mae < base_metrics.mae)
 
 
+def forecast_branch_orders(dataset: TenantAnalyticsDataset) -> Optional[dict[str, Any]]:
+    """
+    Forecasts next week's daily orders with the method that was most accurate on this branch.
+
+    The range around each day covers about 80% of the errors that method made on days it had not seen.
+    Returns `None` when 180 days with enough recent activity are not available.
+    """
+    series = build_branch_daily_series(dataset)
+    if (
+        len(series) != 1
+        or series[0].history_span_days < 180
+        or sum(p.value > 0 for p in series[0].points[:90]) < 14
+        or not any(p.value for p in series[0].points[-MIN_RECENT_WINDOW_DAYS:])
+    ):
+        return None
+    branch = series[0]
+    report = evaluate_expanding_rolling_origin(
+        series, tenant_name=dataset.tenant_name, include_calendar_model=True
+    )
+    model = report.winner_model
+    start = branch.points[0].local_date
+    errors: list[float] = []
+    for _, train_end, test_start, test_end in EXPANDING_ROLLING_ORIGIN_FOLDS:
+        past = slice_series_by_date(branch, end_date=start + timedelta(days=train_end - 1))
+        predicted = forecast_series_baseline(
+            past, model_name=model, horizon_days=test_end - test_start + 1
+        ).points
+        actual = branch.points[test_start - 1:test_end]
+        errors.extend(abs(a.value - p.predicted_value) for a, p in zip(actual, predicted, strict=True))
+    margin = sorted(errors)[math.ceil(0.8 * len(errors)) - 1]
+    metrics, baseline = report.overall_metrics[model], report.overall_metrics[BASELINE_MODEL_NAME]
+    return {
+        "model": model,
+        "is_machine_learning": model == CALENDAR_RIDGE_MODEL,
+        "wape": round(metrics.wape, 4),
+        "baseline_model": BASELINE_MODEL_NAME,
+        "baseline_wape": round(baseline.wape, 4),
+        "evaluated_days": metrics.evaluated_points,
+        "days": [
+            {
+                "date": p.forecast_date.isoformat(),
+                "expected": round(p.predicted_value),
+                "low": max(0, round(p.predicted_value - margin)),
+                "high": round(p.predicted_value + margin),
+            }
+            for p in forecast_series_baseline(branch, model_name=model).points
+        ],
+    }
+
+
 def summarize_branch_insights(
     dataset: TenantAnalyticsDataset,
     *,
@@ -210,7 +266,7 @@ def summarize_branch_insights(
     )
     if can_run_rolling:
         comparison_report = evaluate_expanding_rolling_origin(
-            series, tenant_name=dataset.tenant_name
+            series, tenant_name=dataset.tenant_name, include_calendar_model=True
         )
         model = comparison_report.winner_model
 
@@ -378,6 +434,7 @@ def summarize_branch_insights(
     return {
         "data_freshness_at": branch_freshness,
         "evaluation": branch_eval_summary,
+        "orders_forecast": None if stale_training_archive else forecast_branch_orders(dataset),
         "items": items,
     }
 

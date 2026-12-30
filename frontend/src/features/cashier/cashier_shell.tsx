@@ -1,10 +1,11 @@
-import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, PackageX, Tags, Wallet } from "lucide-react";
+import { ArrowRight, BellRing, Clock, ListOrdered, Maximize, Minimize, Moon, PackageX, Sun, Tags, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
-import { ThemeToggle } from "@/components/brand/theme_toggle";
-import { PasswordDialog } from "@/features/auth/password_dialog";
+import { AccountMenu } from "@/components/layout/account_menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown_menu";
+import { use_toast } from "@/components/ui/toast";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
 import { CashierAvailabilityDrawer } from "@/features/cashier/cashier_availability_drawer";
@@ -12,6 +13,7 @@ import { use_my_permissions_query } from "@/features/cashier/use_order_ops_queri
 import { OutboundSyncHealthBanner } from "@/features/catalog/outbound_sync_health_banner";
 import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
+import { use_theme } from "@/lib/theme_provider";
 
 const CASHIER_TABS = [
   { to: "/cashier", labelAr: "الطلبات", icon: ListOrdered, end: true },
@@ -21,39 +23,36 @@ const CASHIER_TABS = [
 
 const CLOCK_REFRESH_MS = 15_000;
 
-function FullscreenButton() {
-  const [active, setActive] = useState(Boolean(document.fullscreenElement));
-  const [failed, setFailed] = useState(false);
+/** Set-once screen options. They live in the account menu so the bar keeps only order work. */
+function ScreenOptions() {
+  const { resolvedTheme, set_theme } = use_theme();
+  const { push_toast } = use_toast();
+  const isDark = resolvedTheme === "dark";
+  const isFullscreen = Boolean(document.fullscreenElement);
+  const ThemeIcon = isDark ? Sun : Moon;
+  const FullscreenIcon = isFullscreen ? Minimize : Maximize;
 
-  useEffect(() => {
-    const update = () => setActive(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
+  const toggle_fullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      push_toast({ title: "تعذّر تغيير وضع الشاشة", tone: "error" });
+    }
+  };
 
-  if (!document.fullscreenEnabled) return null;
-  const label = active ? "إنهاء ملء الشاشة" : "ملء الشاشة";
-  const Icon = active ? Minimize : Maximize;
   return (
     <>
-      <button
-        type="button"
-        aria-label={label}
-        title={label}
-        className="hidden size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--color-rail-hover)] sm:inline-flex"
-        onClick={async () => {
-          setFailed(false);
-          try {
-            if (document.fullscreenElement) await document.exitFullscreen();
-            else await document.documentElement.requestFullscreen();
-          } catch {
-            setFailed(true);
-          }
-        }}
-      >
-        <Icon aria-hidden="true" className="size-4" />
-      </button>
-      {failed && <span role="alert" className="text-xs">تعذّر تغيير وضع الشاشة</span>}
+      <DropdownMenuItem className="min-h-11" onClick={() => set_theme(isDark ? "light" : "dark")}>
+        <ThemeIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span>{isDark ? "الوضع الفاتح" : "الوضع الداكن"}</span>
+      </DropdownMenuItem>
+      {document.fullscreenEnabled ? (
+        <DropdownMenuItem className="min-h-11" onClick={() => void toggle_fullscreen()}>
+          <FullscreenIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{isFullscreen ? "إنهاء ملء الشاشة" : "ملء الشاشة"}</span>
+        </DropdownMenuItem>
+      ) : null}
     </>
   );
 }
@@ -91,7 +90,7 @@ function CashierLiveClock() {
  * - Explicitly isolated from local walk-in POS sales.
  */
 export function CashierShell() {
-  const { user, logout, isLoggingOut } = use_auth();
+  const { user } = use_auth();
   const identityScopeKey = get_identity_scope_key(user);
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const permsQuery = use_my_permissions_query(undefined);
@@ -154,7 +153,6 @@ export function CashierShell() {
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <CashierLiveClock />
-            <FullscreenButton />
 
             {canManageInventory ? (
               <button
@@ -188,19 +186,9 @@ export function CashierShell() {
               </Link>
             )}
 
-            <PasswordDialog />
-            <ThemeToggle surface="rail" />
-
-            <button
-              type="button"
-              onClick={() => void logout()}
-              disabled={isLoggingOut}
-              aria-label="تسجيل الخروج"
-              className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">خروج</span>
-            </button>
+            <AccountMenu surface="rail">
+              <ScreenOptions />
+            </AccountMenu>
           </div>
         </div>
       </header>

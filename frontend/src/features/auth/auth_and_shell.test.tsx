@@ -275,8 +275,8 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(listCatalogSpy).not.toHaveBeenCalled();
 
     // Logout from /platform returns to /login cleanly
-    const logoutButtons = await screen.findAllByRole("button", { name: /تسجيل الخروج/i });
-    await user.click(logoutButtons[0]!);
+    await user.click(await screen.findByRole("button", { name: "قائمة حساب المستخدم" }));
+    await user.click(screen.getByRole("menuitem", { name: "تسجيل الخروج" }));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/login");

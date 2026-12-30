@@ -73,6 +73,19 @@ REQUIRED_PERMISSION_BY_TARGET: dict[str, str] = {
     "CANCELLED_EXCEPTION": "orders.reject",
 }
 
+# Accepting an order means the kitchen starts on it: the cashier never confirms twice.
+# `orders.accept` covers the whole step; both states stay in the audit trail.
+AUTOMATIC_NEXT_STATUS: dict[str, str] = {"ACCEPTED": "PREPARING"}
+
+_TIMESTAMP_FIELD_BY_STATUS: dict[str, str] = {
+    "ACCEPTED": "accepted_at",
+    "PREPARING": "preparing_started_at",
+    "READY_FOR_PICKUP": "ready_at",
+    "HANDED_TO_COURIER": "handed_to_courier_at",
+    "REJECTED": "rejected_at",
+    "CANCELLED_EXCEPTION": "cancelled_exception_at",
+}
+
 REASON_REQUIRED_STATUSES: frozenset[str] = frozenset({"REJECTED", "CANCELLED_EXCEPTION"})
 
 
@@ -317,7 +330,11 @@ class OrderOpsService:
                 OrderOperationEvent.tenant_id == tenant_id,
                 OrderOperationEvent.order_id == order_id,
             )
-            .order_by(OrderOperationEvent.occurred_at.asc(), OrderOperationEvent.id.asc())
+            .order_by(
+                OrderOperationEvent.occurred_at.asc(),
+                OrderOperationEvent.version_after.asc(),
+                OrderOperationEvent.id.asc(),
+            )
         )
         events = [OrderOperationEventDTO.model_validate(e) for e in events_res.scalars().all()]
         return _state_to_dto(state, external_order_id), events
@@ -433,7 +450,9 @@ class OrderOpsService:
         Atomically applies a validated operational transition with:
         - `idempotency_key` deduplication (checked before locking/mutating).
         - `SELECT ... FOR UPDATE` row lock + `expected_version` optimistic check.
-        - Append-only `order_operation_events` audit entry.
+        - Append-only `order_operation_events` audit entry per state entered.
+        - `AUTOMATIC_NEXT_STATUS`: accepting also starts preparation in the same transaction.
+          The returned event is the requested one; the returned state is the final one.
         """
         order_res = await db.execute(
             select(Order.id, Order.branch_id, Order.external_order_id).where(
@@ -503,48 +522,41 @@ class OrderOpsService:
         )
 
         now_utc = datetime.now(timezone.utc)
-        from_status = state.operational_status
-        next_version = state.version + 1
-        state.operational_status = target_status
-        state.version = next_version
         state.last_actor_user_id = actor_user_id
         state.updated_at = now_utc
-
-        if target_status == "ACCEPTED":
-            state.accepted_at = now_utc
-        elif target_status == "PREPARING":
-            state.preparing_started_at = now_utc
-        elif target_status == "READY_FOR_PICKUP":
-            state.ready_at = now_utc
-        elif target_status == "HANDED_TO_COURIER":
-            state.handed_to_courier_at = now_utc
-        elif target_status == "REJECTED":
-            state.rejected_at = now_utc
-            state.reason = cleaned_reason
-        elif target_status == "CANCELLED_EXCEPTION":
-            state.cancelled_exception_at = now_utc
+        if target_status in REASON_REQUIRED_STATUSES:
             state.reason = cleaned_reason
 
-        event_row = OrderOperationEvent(
-            tenant_id=tenant_id,
-            order_id=order_id,
-            branch_id=branch_id,
-            from_status=from_status,
-            to_status=target_status,
-            actor_user_id=actor_user_id,
-            reason=cleaned_reason,
-            idempotency_key=cleaned_idem,
-            version_after=next_version,
-            event_metadata={"origin": "STAFF"},
-            occurred_at=now_utc,
-        )
-        db.add(event_row)
+        requested_event: Optional[OrderOperationEvent] = None
+        step: Optional[str] = target_status
+        while step is not None:
+            event_row = OrderOperationEvent(
+                tenant_id=tenant_id,
+                order_id=order_id,
+                branch_id=branch_id,
+                from_status=state.operational_status,
+                to_status=step,
+                actor_user_id=actor_user_id,
+                reason=cleaned_reason,
+                idempotency_key=cleaned_idem if requested_event is None else None,
+                version_after=state.version + 1,
+                event_metadata={"origin": "STAFF" if requested_event is None else "AUTOMATIC"},
+                occurred_at=now_utc,
+            )
+            db.add(event_row)
+            requested_event = requested_event or event_row
+            state.operational_status = step
+            state.version += 1
+            setattr(state, _TIMESTAMP_FIELD_BY_STATUS[step], now_utc)
+            step = AUTOMATIC_NEXT_STATUS.get(step)
+        assert requested_event is not None
+
         await db.flush()
-        await db.refresh(event_row)
+        await db.refresh(requested_event)
         await db.refresh(state)
         return (
             _state_to_dto(state, external_order_id, now_utc=now_utc),
-            OrderOperationEventDTO.model_validate(event_row),
+            OrderOperationEventDTO.model_validate(requested_event),
             False,
         )
 

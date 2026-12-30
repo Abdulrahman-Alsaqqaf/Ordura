@@ -57,7 +57,9 @@ describe("ORDURA Platform Admin — Enterprise Console & Tenant Isolation", () =
 
     // One restaurant has a stopped link; the other is ready
     expect(await screen.findByText("الربط مع وصّلي موقوف")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /خروج/i })).toHaveLength(2); // mobile + desktop shell only
+    await user.click(screen.getByRole("button", { name: "قائمة حساب المستخدم" }));
+    expect(screen.getByRole("menuitem", { name: "تسجيل الخروج" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("link", { name: "المطاعم والفروع" }));
     expect(await screen.findByRole("heading", { level: 1, name: "المطاعم والفروع" })).toBeInTheDocument();

@@ -132,7 +132,13 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     }));
     vi.spyOn(client, "get_order_ops_detail").mockImplementation(async () => ({ ...current, events: [] }));
     const txSpy = vi.spyOn(client, "transition_order_ops").mockImplementation(async (_id, payload) => {
-      current = { ...current, operational_status: payload.target_status, version: current.version + 1 };
+      // The API starts preparation as part of accepting.
+      const accepted = payload.target_status === "ACCEPTED";
+      current = {
+        ...current,
+        operational_status: accepted ? "PREPARING" : payload.target_status,
+        version: current.version + (accepted ? 2 : 1),
+      };
       return { state: current, event: null, idempotent_replay: false, metadata: {} };
     });
     render_cashier("/cashier", client);
@@ -147,16 +153,45 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
 
     await user.click(within(kitchen).getByRole("button", { name: "تفاصيل الطلب WSL-1" }));
     const panel = await screen.findByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
-    await within(panel).findByRole("button", { name: /بدء التجهيز/ });
-    await user.keyboard("p");
+    await within(panel).findByRole("button", { name: /جاهز للاستلام/ });
+    expect(within(panel).queryByRole("button", { name: /بدء التجهيز/ })).not.toBeInTheDocument();
+    await user.keyboard("d");
     await waitFor(() =>
       expect(txSpy).toHaveBeenLastCalledWith(
         MOCK_IDS.orderAlphaNew,
-        expect.objectContaining({ target_status: "PREPARING", expected_version: 2 }),
+        expect.objectContaining({ target_status: "READY_FOR_PICKUP", expected_version: 3 }),
       ),
     );
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary", { name: /تفاصيل وعمليات/ })).not.toBeInTheDocument();
+  });
+
+  it("starts preparing in the demo client as soon as an order is accepted", async () => {
+    const client = make_alpha_admin_client();
+    const before = await client.get_order_ops_detail(MOCK_IDS.orderAlphaNew);
+    const { state } = await client.transition_order_ops(MOCK_IDS.orderAlphaNew, {
+      target_status: "ACCEPTED", expected_version: before.version,
+    });
+    expect(state).toMatchObject({ operational_status: "PREPARING", version: before.version + 2 });
+    const { events } = await client.get_order_ops_detail(MOCK_IDS.orderAlphaNew);
+    expect(events.slice(-2).map((event) => event.to_status)).toEqual(["ACCEPTED", "PREPARING"]);
+  });
+
+  it("keeps password, theme and sign-out inside the account menu, not in the top bar", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    Object.assign(client, { change_password: vi.fn() });
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+    render_cashier("/cashier", client);
+    const trigger = await screen.findByRole("button", { name: "قائمة حساب المستخدم" });
+    for (const name of [/كلمة المرور/, /الوضع (الداكن|الفاتح)/, /خروج/]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    await user.click(trigger);
+    expect(screen.getByRole("menuitem", { name: /الوضع (الداكن|الفاتح)/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "تسجيل الخروج" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "تغيير كلمة المرور" }));
+    expect(await screen.findByRole("dialog", { name: "تغيير كلمة المرور" })).toBeInTheDocument();
   });
 
   it("warns on the ticket and offers only rejection when the delivery app cancelled the order", async () => {
@@ -172,7 +207,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     expect(within(ticket).queryByRole("button", { name: "قبول الطلب" })).not.toBeInTheDocument();
   });
 
-  it("executes full operational lifecycle PENDING -> ACCEPTED -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
+  it("executes full operational lifecycle PENDING -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
     const user = userEvent.setup();
     const client = make_alpha_admin_client();
     const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-FULL-01" });
@@ -204,8 +239,8 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     const txSpy = vi.spyOn(client, "transition_order_ops").mockImplementation(async (_id, payload) => {
       currentState = {
         ...currentState,
-        operational_status: payload.target_status,
-        version: currentState.version + 1,
+        operational_status: payload.target_status === "ACCEPTED" ? "PREPARING" : payload.target_status,
+        version: currentState.version + (payload.target_status === "ACCEPTED" ? 2 : 1),
       };
       return {
         state: currentState,
@@ -230,7 +265,6 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
 
     for (const [btnLabel, expectedStatus] of [
       [/قبول الطلب/i, "ACCEPTED"],
-      [/بدء التجهيز/i, "PREPARING"],
       [/جاهز للاستلام/i, "READY_FOR_PICKUP"],
       [/تسليم للمندوب/i, "HANDED_TO_COURIER"],
     ] as const) {

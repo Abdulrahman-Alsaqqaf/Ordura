@@ -2343,15 +2343,17 @@ export class MockApiClient implements OrduraApiClient {
     }
     const nowIso = new Date().toISOString();
     const nextVersion = st.version + 1;
+    // Like the API: accepting an order starts its preparation in the same step.
+    const startsPreparing = payload.target_status === "ACCEPTED";
     const updated: OrderOperationsStateDTO = {
       ...st,
-      operational_status: payload.target_status,
-      version: nextVersion,
+      operational_status: startsPreparing ? "PREPARING" : payload.target_status,
+      version: startsPreparing ? nextVersion + 1 : nextVersion,
       is_acceptance_overdue: false,
       overdue_seconds: 0,
       accepted_at: payload.target_status === "ACCEPTED" ? nowIso : st.accepted_at,
       preparing_started_at:
-        payload.target_status === "PREPARING" ? nowIso : st.preparing_started_at,
+        startsPreparing || payload.target_status === "PREPARING" ? nowIso : st.preparing_started_at,
       ready_at: payload.target_status === "READY_FOR_PICKUP" ? nowIso : st.ready_at,
       handed_to_courier_at:
         payload.target_status === "HANDED_TO_COURIER" ? nowIso : st.handed_to_courier_at,
@@ -2375,7 +2377,19 @@ export class MockApiClient implements OrduraApiClient {
     };
     this.opsStates.set(orderId, updated);
     const prevEvents = this.opsEvents.get(orderId) ?? [];
-    this.opsEvents.set(orderId, [...prevEvents, ev]);
+    this.opsEvents.set(orderId, [
+      ...prevEvents,
+      ev,
+      ...(startsPreparing
+        ? [{
+            ...ev,
+            id: `ops-ev-${orderId}-${nextVersion + 1}`,
+            from_status: "ACCEPTED" as const,
+            to_status: "PREPARING" as const,
+            version_after: nextVersion + 1,
+          }]
+        : []),
+    ]);
     if (cleanedIdem) {
       this.opsIdemKeys.set(`${user.tenant_id}:${orderId}:${cleanedIdem}`, ev);
     }

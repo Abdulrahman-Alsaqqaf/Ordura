@@ -188,7 +188,7 @@ def main():
         ref, order_id = create(brand, shared_branch, item_id, "handover", admin, owner, others[brand])
         verify_customer_access(brand, ref, owner, others[brand], owners[other_brand])
         require(not find_order(outsiders, ref), "Cross-tenant order was visible")
-        advance(cashier, order_id, ("ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "HANDED_TO_COURIER"))
+        advance(cashier, order_id, ("ACCEPTED", "READY_FOR_PICKUP", "HANDED_TO_COURIER"))
         partner = eventually(
             lambda: send("GET", f"{storefront(brand)}/orders/{ref}", headers=owner).json()["order"],
             lambda x: x.get("orduraOperationalStatus") == "HANDED_TO_COURIER",

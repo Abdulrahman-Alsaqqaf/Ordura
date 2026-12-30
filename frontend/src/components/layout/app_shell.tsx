@@ -5,11 +5,9 @@ import {
   Bell,
   BookOpen,
   Building2,
-  ChevronDown,
   ClipboardList,
   Inbox,
   LayoutDashboard,
-  LogOut,
   Menu,
   PanelRightClose,
   PanelRightOpen,
@@ -26,19 +24,11 @@ import { use_api_client, use_runtime_env } from "@/app/api_client_context";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
 import { ThemeToggle } from "@/components/brand/theme_toggle";
-import { Avatar } from "@/components/ui/avatar";
+import { AccountMenu } from "@/components/layout/account_menu";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown_menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { use_auth } from "@/features/auth/auth_context";
-import { PasswordDialog } from "@/features/auth/password_dialog";
-import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_utils";
+import { get_identity_scope_key } from "@/features/auth/role_utils";
 import {
   use_circuit_breakers_query,
   use_sync_events_query,
@@ -153,7 +143,7 @@ function is_item_route_active(pathname: string, itemTo: string): boolean {
 export function AppShell() {
   const env = use_runtime_env();
   const apiClient = use_api_client();
-  const { user, logout, isLoggingOut } = use_auth();
+  const { user } = use_auth();
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -243,13 +233,8 @@ export function AppShell() {
     });
   };
 
-  const handleLogout = () => {
-    void logout();
-  };
-
   const isSupervisor = user?.role === "BRANCH_SUPERVISOR";
   const assignedBranchCount = user?.assigned_branch_ids?.length ?? 0;
-  const roleLabel = get_role_label_ar(user?.role);
   const branches = branchesQuery.data ?? [];
   const currentBranchLabel =
     isSupervisor && assignedBranchCount === 0
@@ -586,63 +571,17 @@ export function AppShell() {
                 </Link>
               ) : null}
 
-              <PasswordDialog />
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label="قائمة حساب المستخدم"
-                  className="h-9 rounded-[var(--primitive-radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-1.5 text-sm text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-control)] hover:bg-[var(--color-bg-subtle)] sm:px-2"
-                >
-                  <Avatar name={user?.full_name} size="sm" tone="brand" />
-                  <span className="hidden max-w-[8.5rem] truncate text-xs font-semibold xl:inline">
-                    {user?.full_name ?? "—"}
-                  </span>
-                  <ChevronDown
-                    className="hidden h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)] sm:inline"
-                    aria-hidden="true"
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <div className="space-y-1.5 px-2.5 py-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar name={user?.full_name} size="sm" tone="brand" />
-                      <div className="min-w-0 flex-1">
-                        <p className="m-0 truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                          {user?.full_name ?? "—"}
-                        </p>
-                        <p
-                          dir="ltr"
-                          title={user?.email ?? undefined}
-                          className="m-0 truncate text-right font-mono text-xs text-[var(--color-text-muted)]"
-                        >
-                          {user?.email ?? ""}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <Badge variant="brand" dot>
-                        {roleLabel}
-                      </Badge>
-                      {isSupervisor && assignedBranchCount === 0 ? (
-                        <Badge variant="warning" dot>
-                          بلا فروع مسندة
-                        </Badge>
-                      ) : branchSummaryText ? (
-                        <Badge variant="neutral">{branchSummaryText}</Badge>
-                      ) : null}
-                    </div>
-                  </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    tone="destructive"
-                    disabled={isLoggingOut}
-                    onClick={handleLogout}
-                  >
-                    <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{isLoggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <AccountMenu
+                badges={
+                  isSupervisor && assignedBranchCount === 0 ? (
+                    <Badge variant="warning" dot>
+                      بلا فروع مسندة
+                    </Badge>
+                  ) : branchSummaryText ? (
+                    <Badge variant="neutral">{branchSummaryText}</Badge>
+                  ) : null
+                }
+              />
             </div>
           </div>
         </header>

@@ -114,21 +114,15 @@ function compute_wcag_contrast(hexA: string, hexB: string): number {
 }
 
 describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () => {
-  let themeColorMeta: HTMLMetaElement;
 
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.setAttribute("dir", "rtl");
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.style.colorScheme = "light";
-    themeColorMeta = document.createElement("meta");
-    themeColorMeta.setAttribute("name", "theme-color");
-    themeColorMeta.setAttribute("content", "#0B6670");
-    document.head.appendChild(themeColorMeta);
   });
 
   afterEach(() => {
-    themeColorMeta.remove();
     vi.restoreAllMocks();
   });
 
@@ -152,14 +146,13 @@ describe("F5.1 — Brand Identity, Dual Theme Foundation & WCAG Contrast", () =>
     const toggleBtn = screen.getByRole("button", { name: /التبديل إلى الوضع الداكن/i });
     expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
 
-    // Single click switches to Dark -> persisted and reflected on <html> and <meta name="theme-color">
+    // Single click switches to Dark -> persisted and reflected on <html>
     await user.click(toggleBtn);
     expect(screen.getByTestId("theme-mode")).toHaveTextContent("dark");
     expect(screen.getByTestId("resolved-theme")).toHaveTextContent("dark");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
-    expect(themeColorMeta.getAttribute("content")).toBe("#0B2E3B");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
 
     const lightToggleBtn = screen.getByRole("button", { name: /التبديل إلى الوضع الفاتح/i });

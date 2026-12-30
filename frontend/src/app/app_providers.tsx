@@ -18,9 +18,9 @@ import {
   type SessionInvalidationListener,
 } from "@/app/api_client_context";
 import { ErrorBoundary } from "@/components/feedback/error_boundary";
-import { AuthLoadingScreen } from "@/components/feedback/status_screens";
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/features/auth/auth_context";
+import { LaunchScreen } from "@/features/auth/launch_screen";
 import {
   type EnvSource,
   read_runtime_env_config,
@@ -164,7 +164,7 @@ function AppProvidersInner({
             <AuthProvider>{children}</AuthProvider>
           </ApiClientContextProvider>
         ) : (
-          <AuthLoadingScreen message="جارٍ تهيئة التطبيق..." />
+          <LaunchScreen />
         )}
       </QueryClientProvider>
     </DirectionProvider>

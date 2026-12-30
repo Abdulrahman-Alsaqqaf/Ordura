@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { ORDURA_MARK_PATHS } from "@/components/brand/ordura_logo";
+import "./brand_motion.css";
 
 /** Heights of the mark's own three speed lines, which the orders ride in on. */
 const LANES = [
@@ -14,6 +15,8 @@ interface BrandMotionProps {
   readonly label: string;
   /** Signing in: the orders run faster until the answer comes back. */
   readonly busy: boolean;
+  /** Starts fully drawn, for a screen that takes over from a still picture of the mark. */
+  readonly still?: boolean;
 }
 
 /**
@@ -21,7 +24,7 @@ interface BrandMotionProps {
  * then orders keep arriving along the speed lines and leave with the arrow.
  * Uses the official paths, so the resting picture is exactly the logo.
  */
-export function BrandMotion({ label, busy }: BrandMotionProps) {
+export function BrandMotion({ label, busy, still = false }: BrandMotionProps) {
   const id = useId();
   const flowRef = useRef<SVGGElement>(null);
 
@@ -34,7 +37,7 @@ export function BrandMotion({ label, busy }: BrandMotionProps) {
   }, [busy]);
 
   return (
-    <svg viewBox="0 0 100 76" fill="none" role="img" aria-label={label} className="brand-motion">
+    <svg viewBox="0 0 100 76" fill="none" role="img" aria-label={label} className={still ? "brand-motion brand-still" : "brand-motion"}>
       <defs>
         <mask id={`${id}-o`} maskUnits="userSpaceOnUse" x="20" y="-5" width="90" height="90">
           <path

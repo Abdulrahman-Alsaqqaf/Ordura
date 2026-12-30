@@ -532,7 +532,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     });
 
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(screen.getByText(/جارٍ التحقق من حالة الجلسة/i)).toBeInTheDocument();
+    expect(screen.getByText("جارٍ فتح المنصة")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /تسجيل الدخول/i })).not.toBeInTheDocument();
 
     resolveBootstrap({

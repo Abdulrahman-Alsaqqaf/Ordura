@@ -181,7 +181,8 @@ export function LoginPage() {
                 <Input
                   id="login-email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username"
+                  enterKeyHint="next"
                   dir="ltr"
                   placeholder="name@restaurant.ye"
                   className="h-12 text-base pr-9 pl-3 text-left"
@@ -214,6 +215,7 @@ export function LoginPage() {
                   id="login-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
+                  enterKeyHint="go"
                   dir="ltr"
                   placeholder="••••••••"
                   className="h-12 text-base pr-9 pl-11 text-left"

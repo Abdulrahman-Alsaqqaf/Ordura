@@ -48,12 +48,6 @@
   gap: 1.125rem;
 }
 
-.brand-motion {
-  width: clamp(11rem, 15vw, 16rem);
-  /* The arriving orders start well outside the mark. */
-  overflow: visible;
-}
-
 .login-wordmark {
   margin: 0;
   font-size: clamp(1.5rem, 2vw, 2.125rem);
@@ -78,26 +72,6 @@
   text-wrap: balance;
 }
 
-.brand-o,
-.brand-speed { fill: #fff; }
-.brand-arrow { fill: var(--ordura-accent-500); }
-.brand-lane { fill: var(--ordura-primary-500); opacity: 0; }
-
-.brand-draw-top,
-.brand-draw-bottom,
-.brand-draw-arrow {
-  stroke: #fff;
-  stroke-width: 34;
-  stroke-dasharray: 1 1;
-}
-
-.brand-glint {
-  stroke: #fdb274;
-  stroke-width: 34;
-  stroke-dasharray: 0.1 2;
-  stroke-dashoffset: 0.15;
-}
-
 @media (width >= 62rem) {
   .login-layout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -111,47 +85,16 @@
   .login-panel { min-height: auto; }
   .login-panel main { justify-content: flex-start; }
   .login-brand { gap: 0.875rem; }
-  .brand-motion { width: 7rem; }
+  .login-brand .brand-motion { width: 7rem; }
   .login-wordmark { font-size: 1.5rem; }
   .login-copy { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .brand-draw-top { animation: brand-draw 520ms 120ms cubic-bezier(0.6, 0, 0.3, 1) backwards; }
-  .brand-draw-bottom { animation: brand-draw 520ms 520ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
-  .brand-draw-arrow { animation: brand-draw 620ms 900ms cubic-bezier(0.3, 0, 0.1, 1) backwards; }
-
-  .brand-speed path { animation: brand-dash-in 420ms 760ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-  .brand-speed path:nth-child(2) { animation-delay: 840ms; }
-  .brand-speed path:nth-child(3) { animation-delay: 920ms; }
-
-  .brand-lane { animation: brand-order-in 2.8s 1.7s cubic-bezier(0.35, 0, 0.7, 1) infinite backwards; }
-  .brand-lane-2 { animation-duration: 2.3s; animation-delay: 2.5s; }
-  .brand-lane-3 { animation-duration: 3.3s; animation-delay: 2s; }
-
-  .brand-glint { animation: brand-glint 4.6s 2.6s ease-in-out infinite backwards; }
-
-  .login-wordmark { animation: brand-settle 480ms 1150ms ease-out backwards; }
-  .login-copy { animation: brand-settle 480ms 1300ms ease-out backwards; }
+  .login-wordmark { animation: login-settle 480ms 1150ms ease-out backwards; }
+  .login-copy { animation: login-settle 480ms 1300ms ease-out backwards; }
 }
 
-@keyframes brand-draw {
-  from { stroke-dashoffset: 1; }
-}
-@keyframes brand-dash-in {
-  from { opacity: 0; transform: translateX(-60px); }
-}
-/* Orders cross the panel along the speed lines and vanish into the O. */
-@keyframes brand-order-in {
-  0% { opacity: 0; transform: translateX(-190px); }
-  25% { opacity: 0.9; }
-  80% { opacity: 0.9; }
-  100% { opacity: 0; transform: translateX(8px); }
-}
-@keyframes brand-glint {
-  0%, 35% { stroke-dashoffset: 0.15; }
-  75%, 100% { stroke-dashoffset: -1.1; }
-}
-@keyframes brand-settle {
+@keyframes login-settle {
   from { opacity: 0; }
 }

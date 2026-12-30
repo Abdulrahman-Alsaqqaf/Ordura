@@ -6,13 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
 export interface AuthLoadingScreenProps {
-  readonly message?: string;
-  readonly onRetry?: () => void;
+  readonly message: string;
 }
 
 export function AuthLoadingScreen({
-  message = "جارٍ التحقق من حالة الجلسة...",
-  onRetry,
+  message,
 }: AuthLoadingScreenProps) {
   return (
     <div
@@ -31,11 +29,6 @@ export function AuthLoadingScreen({
         <Loader2 className="h-4 w-4 animate-spin text-[var(--color-text-brand)]" aria-hidden="true" />
         <span>{message}</span>
       </div>
-      {onRetry ? (
-        <Button type="button" variant="outline" onClick={onRetry}>
-          إعادة المحاولة الآن
-        </Button>
-      ) : null}
     </div>
   );
 }

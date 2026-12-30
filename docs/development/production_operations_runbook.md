@@ -1,6 +1,7 @@
 # دليل التشغيل الإنتاجي والاستجابة للحوادث والنسخ الاحتياطي (ORDURA Production Operations Runbook)
 
 > المرجع التشغيلي العملي لمنصة **ORDURA** وتكاملها مع **وصّلي (`mock_partner_a`)** و**لقمة (`mock_partner_b`)** في الإنتاج.
+> **آخر تدقيق إنتاجي (`ordura-prod`):** `2026-12-30` — المراجعة **`a3b45f661717` (`Migration 017 — head`)**، إجمالي **`51` جدولًا في `public`** (`50` جدولًا تطبيقيًا + `alembic_version`)، و`0 ERROR / 0 WARN` في Supabase Security Advisors.
 > لا تضع كلمات مرور أو روابط DSN أو مفاتيح توقيع داخل هذا الملف أو داخل Git.
 
 ---
@@ -53,8 +54,8 @@
   pg_dump --format=custom --no-owner --no-privileges --dbname="$env:SUPABASE_BACKUP_DSN" --file="ordura_prod_backup.dump"
   ```
 - للتحقق من سلامة النسخة: استعدها في قاعدة اختبار فارغة بـ `pg_restore` وتأكد من:
-  - تطابق `alembic_version` (`e1f23d441515`) وعدد الجداول التطبيقية (`44`).
-  - بقاء `ENABLE + FORCE RLS` مفعّلاً على جميع الجداول الـ `44`.
+  - تطابق `alembic_version` (**`a3b45f661717`** — `Migration 017`) وعدد الجداول التطبيقية (**`50`**، بإجمالي `51` مع `alembic_version`).
+  - بقاء `ENABLE + FORCE RLS` مفعّلاً على جميع الجداول التطبيقية الـ **`50`**، وبقاء مشغّلَي `append-only` (`trg_dae_append_only`, `trg_pbs_append_only`) بدوال مضبوطة بـ `SET search_path = pg_catalog, public`.
   - تطابق عدد المطاعم والطلبات والتسويات (`tenants`, `orders`, `settlements`).
 
 ### ب. Neon (`ordura-wassali-data` و`ordura-luqma-data`)
@@ -88,3 +89,20 @@
 2. سجّل مفاتيح `OD-07` الفريدة ومفاتيح المزامنة في بيئتي `ordura-api` و`ordura-partners-bff` (مفاتيح مستقلة لكل زوج مطعم/شركة).
 3. انشر المطعم في الشركتين عبر `node scripts/publish_restaurant.ts <manifest.json>` في `Ordura-Partners`.
 4. تحقق من تطابق العقود (`python scripts/check_partner_contract_parity.py`) واجتياز `tests/test_partner_adapter_contract.py` عند إضافة شريك ثالث (`Adapter` جديد فقط دون لمس دورة الكاشير).
+
+---
+
+## 7. قائمة التهيئة السريعة قبل العرض/المناقشة (`Render Free Cold-Start Warm-up`)
+
+1. قبل بدء العرض أو المناقشة بحوالي **`5` دقائق**، أرسل طلب قراءة بسيطًا لإيقاظ خادمي `Render Free`:
+   - `https://ordura-api.onrender.com/api/v1/health` (انتظر حتى يعيد `200 OK` و`database.connected: true`).
+   - `https://ordura-partners-bff.onrender.com/api/sim/health` (انتظر حتى يعيد `200 healthy` مع `partner_a/b: postgresql_up`).
+2. افتح `https://ordura.vercel.app/` وتأكد من سرعة الاستجابة، واحتفظ برابط **`https://ordura.vercel.app/demo`** كخيار عرض فوري معزول عن بيانات الإنتاج في حال تباطؤ الشبكة أو إعادة إيقاظ `Render Free`.
+
+---
+
+## 8. قائمة التحقق من أول إقفال آلي للتسويات (`2027-01-01 00:00 Asia/Aden`)
+
+1. بعد منتصف ليل `2027-01-01` بتوقيت اليمن (`2026-12-31 21:00 UTC`) بحوالي **دقيقتين**، أيقظ الخادم عبر زيارة `https://ordura-api.onrender.com/health` (فحص قراءة فقط بلا أي أثر على عمل الموقع).
+2. افتح شاشة **`/cashier/settlements`** وتحقق من إنشاء مسودات (`DRAFT`) تسويات شهر ديسمبر تلقائيًا لكل فرع وشركة وعملة دون تكرار مطالبات (`uq_settlement_orders_active_order`).
+3. راجع صافي مبيعات المطعم (باستبعاد `delivery_fee`) ونسبة العمولة المطبقة قبل الاعتماد اليدوي.

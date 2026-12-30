@@ -1,10 +1,10 @@
 # وثيقة الحالة الفعلية لمشروع ORDURA (Project Status)
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
 > **تقرير الحالة الهندسية والتشغيلية المحدثة**\
-> **تاريخ التحديث الأخير:** 2026-12-29 (**`Merged-Only SSOT`:** توثّق هذه الوثيقة الحالة التشغيلية المدمجة في `main` فقط دون تثبيت `Commit SHA` متغيّر كأحدث خط أساس؛ آخر خط أساس تشغيلي فعلي على `main` يشمل **`Migrations 001–014`** المطبّقة في الإنتاج على Supabase + ملف الترحيل القابل للتراجع **`Migration 015`** [`e1f23d441515` لتثبيت `search_path` في دوال `append-only` الأربع — بانتظار تطبيقه في Supabase بدور `ordura_migrator`]، و**`44` جدولاً تطبيقياً** تحت `ENABLE + FORCE RLS`، و**`65` عملية OpenAPI** [`2` صحة + `63` وظيفية + `4` مسارات توثيق معطّلة في الإنتاج]، ونظام الكاشير والكتالوج الصادر والتسويات الآلية وتكامل `وصّلي`/`لقمة` عبر `OD-07`؛ راجع `Git` و`GitHub` لأحدث `Commit SHA` وسجل الـ PRs).
+> **تاريخ التحديث الأخير:** 2026-12-30 (**`Merged-Only SSOT`:** توثّق هذه الوثيقة الحالة التشغيلية المدمجة في `main` فقط دون تثبيت `Commit SHA` متغيّر كأحدث خط أساس؛ يشمل خط الأساس الفعلي على `main` والإنتاج `ordura-prod` إغلاق كامل موجات **`ORD-IE-REQ-001 v0.3` (`M0` ← `M3` / `PR #41..#47`)**، وترحيلات **`Migrations 001–017`** المطبّقة والمُدقّقة عند **`a3b45f661717 (head)`** بإجمالي **`51` جدولًا في `public`** [`50` جدولًا تطبيقيًا + `alembic_version`] تحت `ENABLE + FORCE RLS` مع `0 ERROR / 0 WARN` في Supabase Security Advisors، وعقد **`ordura_api_v2.4.0.json`** بإجمالي **`77` عملية OpenAPI** [`operational=2`, `functional=75`, `component_schemas=123` + `4` مسارات توثيق معطّلة في الإنتاج]؛ راجع `Git` و`GitHub` لأحدث `Commit SHA` وسجل الـ PRs).
 
 > [!NOTE]
-> **ملخص الفجوة الموثّقة عن السطور التاريخية أدناه:** الأقسام التفصيلية القديمة في الأسفل تحتفظ بأدلة إغلاق `Phase 1`, `Phase 2`, `Pre-Phase 3 Gate`, و`Phase 3 Backend Prep` (`001–006` / `21` عملية OpenAPI) كسجل تاريخي موثّق. أما الحالة المدمجة الفعلية الحالية على `main` فتجاوزتها إلى `S0–S7.1`، ودورة الكاشير حتى `HANDED_TO_COURIER` (`ADR-008`)، والكتالوج المركزي والمزامنة الصادرة (`ADR-007`)، والتسويات المالية وأتمتتها (`009` + `014`)، ونافذة تدريب صنعاء (`180` يوماً، `7` مطاعم، `43` صنفاً، `21,555` طلباً مكتملًا)، وتشديد ترويسات الأمان وإغلاق `/docs` في الإنتاج، وإدارة التوفر السريع داخل `/cashier`، والطباعة/PDF من المتصفح لتفاصيل الطلب والتحليلات، وفاحص تطابق عقود الشركاء (`scripts/check_partner_contract_parity.py`). **المستودع الرسمي:** `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`
+> **ملخص الفجوة الموثّقة عن السطور التاريخية أدناه:** الأقسام التفصيلية القديمة في الأسفل تحتفظ بأدلة إغلاق `Phase 1`, `Phase 2`, `Pre-Phase 3 Gate`, `Phase 3 Backend Prep`, و`PR #13..#17` كسجل تاريخي موثّق. أما الحالة المدمجة الفعلية الحالية على `main` والإنتاج فتُوثّق في القسم **`5-E`** أدناه (شاملةً `S0–S7.1`، دورة الكاشير حتى `HANDED_TO_COURIER`، الكتالوج المركزي والمزامنة الصادرة، التسويات المالية وأتمتتها، وإغلاق كامل موجات الذكاء التنفيذي `ORD-IE-REQ-001 v0.3` من `M0` حتى `M3` وتطبيق `Migrations 016 & 017`). **المستودع الرسمي:** `https://github.com/Abdulrahman-Alsaqqaf/Ordura.git`
 
 ---
 
@@ -329,6 +329,32 @@
   - **القرارات المحسومة في `v1.1.1`:** `CONF-01` (`Resolved — Separate Partner Repository`: تطبيقا `Partner A` و`Partner B` قائمان في مستودع شركاء خارجي مستقل خارج ORDURA)، فصل `DEC-GATE-02A` (نطاق عقود الشركاء الخارجية في `Step 2`) عن `DEC-GATE-02B` (دورة حياة الطلب الداخلية المؤجلة لـ `Step 3`)، `CONF-04` (`Resolved with Scope Clarification`: التوجيه عبر `external_store_id` مع حصر التسعير الداخلي في `Base Price + Partner Override` وتأجيل `Branch-Specific Pricing`)، و`CONF-06B` (`Resolved — Step 4`: الطباعة والتصدير PDF من المتصفح مفصولة عن معمارية التحليلات).
   - **القرارات التي تبقى مفتوحة صراحةً (`Unresolved`):** `CONF-02 / CONF-03` (آلة حالات دورة الطلب وإدارة الحالة الصادرة)، `CONF-05` (`CASHIER` و`Toggle Permissions`)، `CONF-06A` (آلية عزل قراءات `Analytics` `OLTP vs OLAP`)، `SEQ-02` (العقد الانتقالي لحالة `Handed Over` مع `Analytics/AI`)، و`CONF-07 / DEC-GATE-08` (عملة ومنطقة بذر التطوير `YER` مقابل `SAR`)، إلى جانب بند تنسيق حفظ ومزامنة ملفات `OpenAPI / JSON Schema` ضمن الشريحة `S2-1` — راجع [`docs/decisions/open_decisions.md`](../decisions/open_decisions.md).
   - **حدود `Step 2`:** تقتصر شرائح `Step 2` (`P2-0A`, `S2-1`..`S2-4`) على عقود التبادل الخارجية ومصفوفة القدرات ومراجعة/تطوير التطبيقيْن في المستودع الخارجي المستقل واختبارات التطابق الساكنة المعزولة عند تفويضها، دون تعديل `backend/` أو `Order Core` أو `OpenAPI v2.3.0` أو الترحيلات المجمدة `001–006` (`REV_006`).
+
+---
+
+## 5-E. إغلاق موجات الذكاء التنفيذي (`ORD-IE-REQ-001 v0.3`: `M0` ← `M3`) وحالة الإنتاج (`2026-12-30`)
+
+أُغلقت جميع موجات وثيقة `ORD-IE-REQ-001 v0.3` (`M0` حتى `M3`) ودُمجت رسمياً في `main` وطُبّقت ترحيلاتها على قاعدة البيانات الإنتاجية `ordura-prod` (Supabase):
+
+| رقم PR | الموجة / الشريحة | Merge Commit SHA (تاريخي) | تاريخ الدمج (`UTC`) | الملخص |
+| :---: | :--- | :--- | :---: | :--- |
+| **PR #41** | **`M0`** — توحيد العقد | `27d53edfc52c48167da9fff882e03de120185ba2` | `2026-12-29T17:54:56Z` | توحيد عقد `OpenAPI v2.4.0` الحتمي وفاحص الانحراف وإغلاق `CONF-07` (`YER` / `Asia/Aden`) |
+| **PR #42** | **`M1`** — النواة | `7b09f99bc76aa3bc5da821b560f5ca8ebe07899c` | `2026-12-29T18:47:05Z` | دقة التوقعات (`MAE`/`WAPE`)، صحة ربط الكتالوج (`Mapping Health / OAD-07`)، وبطاقة أداء الشركاء وعمر المستحقات (`Partner Scorecard & Aging`) |
+| **PR #43** | **`M1`** — استكمال | `84ede6aa497d69950105384ff0fa78df421231a8` | `2026-12-29T19:07:43Z` | توقع فترات العمل الخمس بتوقيت `Asia/Aden` (`SeasonalNaive(7)`) ومقارنة القنوات |
+| **PR #44** | **`M1`** — نزاهة البيانات | `52c6cd03c03546a9ac7a70b441153fc167360edb` | `2026-12-29T23:29:20Z` | حارس حداثة التاريخ التدريبي ونطاق الفروع المربوطة وتوحيد فترات اليمن والفصل الزمني `Live+SIM` |
+| **PR #45** | **`M2a` + `Migration 016`** | `e556f28793da7ef8836183dc8d72a92eeb4141d8` | `2026-12-30T08:29:02Z` | جداول اقتصاديات الوحدة، عمولات الشركاء، حماية الهامش، وبنية حالة القرار والتهدئة (`14..30` يوماً) |
+| **PR #46** | **`M2b`** — مركز القرار | `7cab2f1565268f9daffa77990dd8d773462f74f4` | `2026-12-30T08:49:41Z` | شاشة `/actions`، موجز المالك اليومي (`4` أسطر عربية بلا LLM وبلا PII)، كشف الشذوذ والانقطاعات التشغيلية الـ `4`، والنفاد الصامت الاستشاري (`IE-CAT-002`) |
+| **PR #47** | **`M3` + `Migration 017`** | `67aba27a3c2040f527f3cc41762c6e386ec1a654` | `2026-12-30T09:05:18Z` | حاجز الهامش التحفظي (`Decimal`)، مصفوفة قدرات الشركاء، توصيات `Rules-First v1` في `/actions`، وجدول اللقطة الأساسية المجمّدة (`promotion_baseline_snapshots`) وتبويب «أثر العروض» غير السببي |
+
+### ملخص الحالة الإنتاجية المُدقّقة (`2026-12-30` — قراءة فقط)
+- **قاعدة البيانات الإنتاجية (`ordura-prod` / `wkelgjokinaypkwumbyh`):**
+  - `public.alembic_version = a3b45f661717 (head)` (`Migration 017`).
+  - إجمالي الجداول في `public`: **`51`** (**`50` جدولاً تطبيقياً** + `alembic_version`)، مع **`0`** صفوف تجريبية في الجداول الستة الجديدة.
+  - **`ENABLE + FORCE RLS`** على جميع الجداول الستة الجديدة مع سياسات `ordura_app` التي تحظر `ordura.is_platform_admin = 'true'`، وعزل كامل عن واجهة Data API (`PUBLIC/anon/authenticated = false`).
+  - صلاحيات `ordura_app` الأقل امتيازاً: `SELECT, INSERT, UPDATE` (بلا `DELETE`) على الجداول الأربعة القابلة للتحديث، و`SELECT, INSERT` فقط على `decision_audit_events` و`promotion_baseline_snapshots` مع مشغّلَي `append-only` (`trg_dae_append_only`, `trg_pbs_append_only`) بدوال مضبوطة بـ **`SET search_path = pg_catalog, public`**.
+  - **Supabase Security Advisors:** **`0 ERROR / 0 WARN`** (ملاحظة `INFO` متعمّدة وحيدة للجدول المعزول `partner_api_credentials`).
+- **العقد الفعّال (`frontend/openapi/ordura_api_v2.4.0.json`):** **`operational=2`**, **`functional=75`**, **`openapi_total=77`**, **`component_schemas=123`** (متحقق منها آلياً عبر `check_api_inventory.py` و`check_openapi_contract.py --check`).
+- **دليل التشغيل والتهيئة قبل المناقشة وأول إقفال للتسويات (`2027-01-01`):** راجع [`docs/development/production_operations_runbook.md`](../development/production_operations_runbook.md).
 
 ---
 

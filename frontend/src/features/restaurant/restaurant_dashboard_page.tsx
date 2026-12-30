@@ -107,6 +107,7 @@ export function RestaurantDashboardPage() {
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [days, setDays] = useState<number>(30);
   const [metric, setMetric] = useState<TrendMetric>("orders");
+  const [trendPartner, setTrendPartner] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedSourceCode, setSelectedSourceCode] = useState<string | null>(null);
 
@@ -235,6 +236,11 @@ export function RestaurantDashboardPage() {
     summary && summary.previous_orders_count != null && summary.previous_orders_count > 0
       ? { orders: summary.previous_orders_count, revenue: summary.previous_revenue_yer ?? "0.000", days: summary.days }
       : null;
+  // In a fixed order: the busiest company changes with the period, its button should not move.
+  const trendPartners = (summary?.partner_counts ?? [])
+    .filter((partner) => partner.trend_series?.length)
+    .sort((a, b) => a.source_code.localeCompare(b.source_code));
+  const trendPartnerRow = trendPartners.find((partner) => partner.source_code === trendPartner);
   const revenue = days === 1 ? summary?.today_revenue_yer : summary?.period_revenue_yer;
 
   return (
@@ -431,23 +437,36 @@ export function RestaurantDashboardPage() {
                     حركة الطلبات
                   </h2>
                   <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-                    {`${metric === "orders" ? "عدد الطلبات" : "المبيعات بآلاف الريالات"} في كل ${days === 1 ? "ساعة" : days > 7 ? "يوم، واللون الأقوى أعلى" : "يوم"}`}
+                    {`${metric === "orders" ? "عدد الطلبات" : "المبيعات بآلاف الريالات"} في كل ${days === 1 ? "ساعة" : "يوم"}`}
                   </p>
                 </div>
-                <SegmentedChoice
-                  label="ما يعرضه الرسم"
-                  options={TREND_METRICS}
-                  value={metric}
-                  onChange={setMetric}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  {trendPartners.length > 1 ? (
+                    <SegmentedChoice
+                      label="شركة التوصيل في الرسم"
+                      options={[
+                        { value: "", label: "كل الشركات" },
+                        ...trendPartners.map((partner) => ({ value: partner.source_code, label: partner.source_name })),
+                      ]}
+                      value={trendPartnerRow?.source_code ?? ""}
+                      onChange={setTrendPartner}
+                    />
+                  ) : null}
+                  <SegmentedChoice
+                    label="ما يعرضه الرسم"
+                    options={TREND_METRICS}
+                    value={metric}
+                    onChange={setMetric}
+                  />
+                </div>
               </div>
 
               <OrderTrendChart
-                data={summary?.trend_series ?? []}
+                data={trendPartnerRow?.trend_series ?? summary?.trend_series ?? []}
                 loading={summaryQuery.isPending}
                 days={summary?.days ?? days}
                 metric={metric}
-                expectedToday={expectedToday}
+                expectedToday={trendPartnerRow ? undefined : expectedToday}
               />
             </section>
 

@@ -1,7 +1,6 @@
-import { type CSSProperties, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type SVGProps, useCallback, useState } from "react";
 import type { OrderTrendPointDTO } from "@/api/api_types";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/cn";
 import { format_money } from "@/lib/format_money";
 import { hour_ar } from "@/lib/hour_ar";
 import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
@@ -19,7 +18,6 @@ export interface OrderTrendChartProps {
 }
 
 const WEEKDAYS = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"] as const;
-const SHADES = 5;
 
 const day_format = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("ar-YE-u-nu-latn", { ...options, timeZone: "UTC" });
@@ -71,159 +69,79 @@ function takeaway(finished: readonly OrderTrendPointDTO[], metric: TrendMetric):
   return `${intro}، وأقوى أيام الأسبوع ${WEEKDAYS[means.indexOf(Math.max(...means))]}`;
 }
 
-interface MarkProps {
-  readonly point: OrderTrendPointDTO;
-  readonly metric: TrendMetric;
-  readonly onRead: (point: OrderTrendPointDTO | null) => void;
+const HEIGHT = 264;
+const PAD = { top: 30, right: 26, bottom: 34, left: 40 };
+const BASE_Y = HEIGHT - PAD.bottom;
+
+/** The real width of the drawing, so text in it is never stretched or shrunk. */
+function use_width(): readonly [number, (node: HTMLDivElement | null) => (() => void) | undefined] {
+  const [width, setWidth] = useState(640);
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [width, ref];
 }
 
-const read_handlers = ({ point, onRead }: Pick<MarkProps, "point" | "onRead">) => ({
-  tabIndex: 0,
-  onMouseEnter: () => onRead(point),
-  onMouseLeave: () => onRead(null),
-  onFocus: () => onRead(point),
-  onBlur: () => onRead(null),
-});
-
-/** Every day is a square in its week: the number is written, and busier days are darker. */
-function MonthGrid({
-  data,
-  metric,
-  onRead,
-}: Omit<MarkProps, "point"> & { readonly data: readonly OrderTrendPointDTO[] }) {
-  const finished = data.slice(0, -1).map((point) => metric_value(point, metric));
-  // By rank, so one exceptional day does not wash out all the others.
-  const shade_of = (value: number) =>
-    Math.floor((finished.filter((other) => other < value).length / finished.length) * SHADES);
-  const offset = weekday_index(day_date(data[0]!.bucket_label));
-  const weeks: (OrderTrendPointDTO | null)[][] = [];
-  data.forEach((point, index) => {
-    const slot = index + offset;
-    (weeks[Math.floor(slot / 7)] ??= Array<OrderTrendPointDTO | null>(7).fill(null))[slot % 7] = point;
-  });
-
-  return (
-    <table className="month-grid">
-      <thead>
-        <tr>
-          <th scope="col">أسبوع</th>
-          {WEEKDAYS.map((name) => (
-            <th key={name} scope="col">
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {weeks.map((week, row) => {
-          const known = week.findIndex((point) => point !== null);
-          const start = day_date(week[known]!.bucket_label);
-          start.setUTCDate(start.getUTCDate() - known);
-          return (
-            <tr key={row}>
-              <th scope="row">{SHORT_DAY.format(start)}</th>
-              {week.map((point, column) => {
-                if (!point) return <td key={column} />;
-                const isToday = point === data[data.length - 1];
-                const value = metric_value(point, metric);
-                return (
-                  <td key={column}>
-                    <div
-                      {...read_handlers({ point, onRead })}
-                      aria-label={`${FULL_DAY.format(day_date(point.bucket_label))}: ${orders_text(point.orders_count)}`}
-                      className={isToday ? "month-day month-today" : "month-day"}
-                      {...(isToday ? {} : { "data-shade": shade_of(value) })}
-                      style={{ animationDelay: `${(row * 7 + column) * 12}ms` }}
-                    >
-                      {isToday ? <small>اليوم</small> : null}
-                      {short_value(value, metric)}
-                    </div>
-                  </td>
-                );
-              })}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
+/** A round top for the axis that splits into three even steps: 30, 45, 150,000. */
+function axis_top(peak: number): number {
+  const rough = peak / 3;
+  const power = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((unit) => unit * power >= rough && (power >= 10 || unit % 1 === 0));
+  return (step ?? 10) * power * 3;
 }
 
-interface Bar {
-  readonly point: OrderTrendPointDTO;
-  readonly label: string;
-  readonly name: string;
-  readonly expected?: number | undefined;
+interface Point {
+  readonly x: number;
+  readonly y: number;
 }
 
-/** Wide bars with the number on top, read from the right like the rest of the page. */
-function Bars({ bars, metric, onRead }: Omit<MarkProps, "point"> & { readonly bars: readonly Bar[] }) {
-  const top = Math.max(...bars.map((bar) => Math.max(metric_value(bar.point, metric), bar.expected ?? 0)), 1);
-  const share = (value: number) => `${(value / top) * 100}%`;
-  return (
-    <ol className="trend-bars">
-      {bars.map(({ point, label, name, expected }, index) => {
-        const value = metric_value(point, metric);
-        return (
-          <li key={point.bucket_label} {...read_handlers({ point, onRead })} aria-label={`${name}: ${orders_text(point.orders_count)}`}>
-            <div className="trend-track">
-              {expected ? <div className="trend-expected" style={{ height: share(expected) }} /> : null}
-              <div
-                className="trend-fill"
-                style={{ height: share(value), "--delay": `${index * 40}ms` } as CSSProperties}
-              >
-                <span>{value > 0 || bars.length <= 8 ? short_value(value, metric) : ""}</span>
-              </div>
-            </div>
-            <span className={cn("trend-name", label === "اليوم" && "font-bold text-[var(--color-text-primary)]")}>
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
+/** A soft line that never rises above or dips below the days it joins. */
+function smooth_path(points: readonly Point[]): string {
+  const first = points[0];
+  if (!first) return "";
+  let path = `M${first.x.toFixed(1)},${first.y.toFixed(1)}`;
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1]!;
+    const to = points[i]!;
+    const middle = ((from.x + to.x) / 2).toFixed(1);
+    path += `C${middle},${from.y.toFixed(1)} ${middle},${to.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+  }
+  return path;
 }
 
-function day_bars(data: readonly OrderTrendPointDTO[], expectedToday: number | undefined): readonly Bar[] {
-  return data.map((point, index) => {
-    const isToday = index === data.length - 1;
-    const date = day_date(point.bucket_label);
-    return {
-      point,
-      label: isToday ? "اليوم" : WEEKDAYS[weekday_index(date)]!,
-      name: FULL_DAY.format(date),
-      expected: isToday ? expectedToday : undefined,
-    };
-  });
-}
+/** `d` as a style too: browsers that can animate it glide between filters. */
+const path_props = (d: string) => ({ d, style: { d: `path("${d}")` } }) as SVGProps<SVGPathElement>;
 
 /** From the first order to the current hour; hours that have not happened are not shown. */
-function hour_bars(data: readonly OrderTrendPointDTO[]): readonly Bar[] {
-  const withOrders = data.flatMap((point, hour) => (point.orders_count > 0 ? [hour] : []));
-  if (withOrders.length === 0) return [];
-  const first = withOrders[0]!;
-  const last = Math.max(yemen_hour_now(), withOrders[withOrders.length - 1]!);
-  const step = last - first > 9 ? 3 : 1;
-  return data.slice(first, last + 1).map((point, index) => ({
-    point,
-    label: index % step === 0 ? hour_ar(first + index) : "",
-    name: hour_ar(first + index),
-  }));
+function hours_so_far(data: readonly OrderTrendPointDTO[]): readonly OrderTrendPointDTO[] {
+  const first = data.findIndex((point) => point.orders_count > 0);
+  if (first === -1) return [];
+  const lastWithOrders = data.reduce((last, point, hour) => (point.orders_count > 0 ? hour : last), first);
+  return data.slice(first, Math.max(yemen_hour_now(), lastWithOrders) + 1);
 }
 
-/** How orders or sales moved: squares by week for a month, bars for a week or for today's hours. */
+function point_name(point: OrderTrendPointDTO, days: number): string {
+  return days === 1
+    ? `الساعة ${hour_ar(Number(point.bucket_label.slice(0, 2)))}`
+    : FULL_DAY.format(day_date(point.bucket_label));
+}
+
+/** Orders or sales as one line: the days that ended, then a dashed step to what today should reach. */
 export function OrderTrendChart({ data, loading = false, days, metric = "orders", expectedToday }: OrderTrendChartProps) {
-  const [read, setRead] = useState<OrderTrendPointDTO | null>(null);
-  if (loading) return <Skeleton className="h-[260px] w-full rounded-[var(--primitive-radius-lg)]" />;
+  const [width, widthRef] = use_width();
+  const [active, setActive] = useState<number | null>(null);
+  if (loading) return <Skeleton className="h-[310px] w-full rounded-[var(--primitive-radius-lg)]" />;
 
+  const shown = days === 1 ? hours_so_far(data) : data;
   const today = data[data.length - 1];
-  const expected = metric === "orders" ? expectedToday : undefined;
-  const bars = days === 1 ? hour_bars(data) : day_bars(data, expected);
-
-  if (!today || bars.length === 0) {
+  if (!today || shown.length === 0) {
     return (
-      <p className="m-0 py-20 text-center text-sm text-[var(--color-text-secondary)]">
+      <p className="m-0 py-24 text-center text-sm text-[var(--color-text-secondary)]">
         {expectedToday
           ? `لم يصل طلب اليوم بعد، ونتوقع نحو ${count_ar(expectedToday, ORDER_FORMS)}.`
           : "لم يصل طلب اليوم بعد."}
@@ -231,32 +149,173 @@ export function OrderTrendChart({ data, loading = false, days, metric = "orders"
     );
   }
 
-  const isMonth = days > 7;
-  const reading = read
-    ? `${days === 1 ? `الساعة ${hour_ar(Number(read.bucket_label.slice(0, 2)))}` : FULL_DAY.format(day_date(read.bucket_label))}: ${orders_text(read.orders_count)}، مبيعات ${format_money(read.revenue_yer, { currency: "YER" })}`
-    : days === 1
-      ? "ضع المؤشر على أي ساعة لترى مبيعاتها."
-      : expected
-        ? `اليوم حتى الآن ${today.orders_count.toLocaleString("en-US")} من نحو ${count_ar(expected, ORDER_FORMS)} نتوقعها.`
-        : metric === "revenue"
-          ? `مبيعات اليوم حتى الآن ${format_money(today.revenue_yer, { currency: "YER" })}.`
-          : `اليوم حتى الآن: ${orders_text(today.orders_count)}.`;
+  const expected = days > 1 && metric === "orders" ? expectedToday : undefined;
+  const values = shown.map((point) => metric_value(point, metric));
+  // Today is still going: joined to the line it would look like sales collapsed.
+  const finished = days > 1 ? values.slice(0, -1) : values;
+  const top = axis_top(Math.max(...values, expected ?? 0, 3));
+  const x_of = (index: number) =>
+    shown.length === 1
+      ? width / 2
+      : PAD.left + (index / (shown.length - 1)) * (width - PAD.left - PAD.right);
+  const y_of = (value: number) => BASE_Y - (value / top) * (BASE_Y - PAD.top);
+
+  const line = finished.map((value, index) => ({ x: x_of(index), y: y_of(value) }));
+  const linePath = smooth_path(line);
+  const last = line[line.length - 1];
+  const todayX = x_of(shown.length - 1);
+  const highest = finished.indexOf(Math.max(...finished));
+  const lowest = finished.indexOf(Math.min(...finished));
+  const labelled = finished.length <= 8 ? finished.map((_, index) => index) : [highest, lowest];
+  const mean = finished.reduce((sum, value) => sum + value, 0) / Math.max(finished.length, 1);
+
+  const names = Math.max(2, Math.floor((width - PAD.left - PAD.right) / (days > 7 ? 74 : 58)));
+  const every = Math.max(1, Math.ceil(shown.length / names));
+  const name_of = (index: number): string => {
+    const point = shown[index]!;
+    if (days === 1) return hour_ar(Number(point.bucket_label.slice(0, 2)));
+    if (index === shown.length - 1) return "اليوم";
+    const date = day_date(point.bucket_label);
+    return days <= 7 ? WEEKDAYS[weekday_index(date)]! : SHORT_DAY.format(date);
+  };
+
+  const activeIndex = active !== null && active < shown.length ? active : null;
+  const activePoint = activeIndex === null ? null : shown[activeIndex]!;
+
+  const follow = (event: PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const share = (event.clientX - box.left - PAD.left) / (width - PAD.left - PAD.right);
+    setActive(Math.min(Math.max(Math.round(share * (shown.length - 1)), 0), shown.length - 1));
+  };
+  const step = (event: KeyboardEvent<SVGSVGElement>) => {
+    const move = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (move === 0) return;
+    event.preventDefault();
+    setActive(Math.min(Math.max((activeIndex ?? shown.length - 1) + move, 0), shown.length - 1));
+  };
 
   return (
     <div data-testid="order-trend-chart">
       {days > 1 ? (
-        <p className="m-0 mb-4 text-lg leading-snug font-bold tabular-nums text-[var(--color-text-primary)]">
-          {takeaway(data.slice(0, -1), metric)}
+        <p className="m-0 mb-2 text-lg leading-snug font-bold tabular-nums text-[var(--color-text-primary)]">
+          {takeaway(data.slice(0, -1), metric) ?? "لا طلبات في الأيام السابقة"}
         </p>
       ) : null}
-      {isMonth ? (
-        <MonthGrid key={metric} data={data} metric={metric} onRead={setRead} />
-      ) : (
-        <Bars key={days} bars={bars} metric={metric} onRead={setRead} />
-      )}
-      <p role="status" className="m-0 mt-3 text-xs tabular-nums text-[var(--color-text-secondary)]">
-        {reading}
+
+      <div ref={widthRef} dir="ltr" className="relative">
+        <svg
+          width="100%"
+          height={HEIGHT}
+          viewBox={`0 0 ${width} ${HEIGHT}`}
+          role="img"
+          tabIndex={0}
+          aria-label="رسم خطي، تنقّل بين الأيام بسهمي اليمين واليسار"
+          className="trend-line block touch-pan-y overflow-visible rounded-[var(--primitive-radius-sm)]"
+          onPointerMove={follow}
+          onPointerDown={follow}
+          onPointerLeave={() => setActive(null)}
+          onKeyDown={step}
+          onBlur={() => setActive(null)}
+        >
+          {[0, 1, 2, 3].map((part) => (
+            <g key={part}>
+              <line x1={PAD.left} x2={width - PAD.right} y1={y_of((top / 3) * part)} y2={y_of((top / 3) * part)} className="trend-grid" />
+              <text x={PAD.left - 10} y={y_of((top / 3) * part) + 4} textAnchor="end" className="trend-axis">
+                {short_value((top / 3) * part, metric)}
+              </text>
+            </g>
+          ))}
+
+          {days > 1 && finished.length > 8 ? (
+            <line x1={PAD.left} x2={width - PAD.right} y1={y_of(mean)} y2={y_of(mean)} className="trend-mean" />
+          ) : null}
+
+          {line.length > 1 ? (
+            <>
+              <path
+                key={`area-${days}`}
+                {...path_props(`${linePath}L${last!.x.toFixed(1)},${BASE_Y}L${line[0]!.x.toFixed(1)},${BASE_Y}Z`)}
+                className="trend-area animate-ordura-fade-in"
+              />
+              <path key={`line-${days}`} {...path_props(linePath)} pathLength={1} className="trend-path animate-ordura-draw" />
+            </>
+          ) : null}
+
+          {expected && last ? (
+            <>
+              <line x1={last.x} y1={last.y} x2={todayX} y2={y_of(expected)} className="trend-expected" />
+              <circle cx={todayX} cy={y_of(expected)} r="5" className="trend-hollow" />
+              <text x={todayX} y={y_of(expected) + (y_of(expected) > last.y ? 22 : -13)} textAnchor="middle" className="trend-value">
+                {short_value(expected, metric)}
+              </text>
+            </>
+          ) : null}
+
+          {labelled.map((index) => {
+            const below = finished.length > 8 && index === lowest && lowest !== highest;
+            return (
+              <g key={index}>
+                <circle cx={line[index]!.x} cy={line[index]!.y} r="4.5" className="trend-dot" />
+                <text x={line[index]!.x} y={line[index]!.y + (below ? 22 : -13)} textAnchor="middle" className="trend-value">
+                  {short_value(finished[index]!, metric)}
+                </text>
+              </g>
+            );
+          })}
+
+          {shown.map((point, index) =>
+            (shown.length - 1 - index) % every === 0 ? (
+              <text key={point.bucket_label} x={x_of(index)} y={HEIGHT - 8} textAnchor="middle" direction="rtl" className="trend-axis">
+                {name_of(index)}
+              </text>
+            ) : null,
+          )}
+
+          {activeIndex !== null ? (
+            <g pointerEvents="none">
+              <line x1={x_of(activeIndex)} x2={x_of(activeIndex)} y1={PAD.top - 12} y2={BASE_Y} className="trend-cursor" />
+              <circle cx={x_of(activeIndex)} cy={y_of(values[activeIndex]!)} r="6" className="trend-dot" />
+            </g>
+          ) : null}
+        </svg>
+
+        {activePoint && activeIndex !== null ? (
+          <div
+            dir="rtl"
+            className="pointer-events-none absolute top-0 z-10 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs whitespace-nowrap shadow-[var(--elevation-popover)]"
+            style={x_of(activeIndex) > width / 2 ? { right: width - x_of(activeIndex) + 14 } : { left: x_of(activeIndex) + 14 }}
+          >
+            <p className="m-0 text-[var(--color-text-secondary)]">{point_name(activePoint, days)}</p>
+            <p className="m-0 mt-0.5 text-sm font-bold tabular-nums text-[var(--color-text-primary)]">
+              {orders_text(activePoint.orders_count)}
+            </p>
+            <p className="m-0 mt-0.5 tabular-nums text-[var(--color-text-primary)]">
+              {format_money(activePoint.revenue_yer, { currency: "YER" })}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <p role="status" className="sr-only">
+        {activePoint
+          ? `${point_name(activePoint, days)}: ${orders_text(activePoint.orders_count)}، مبيعات ${format_money(activePoint.revenue_yer, { currency: "YER" })}`
+          : ""}
       </p>
+      {days > 1 ? (
+        <p className="m-0 mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums text-[var(--color-text-secondary)]">
+          {finished.length > 8 ? (
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-[var(--ordura-accent-500)]" />
+              المعدل
+            </span>
+          ) : null}
+          {expected
+            ? `اليوم حتى الآن ${today.orders_count.toLocaleString("en-US")} من نحو ${count_ar(expected, ORDER_FORMS)} نتوقعها.`
+            : metric === "revenue"
+              ? `مبيعات اليوم حتى الآن ${format_money(today.revenue_yer, { currency: "YER" })}.`
+              : `اليوم حتى الآن: ${orders_text(today.orders_count)}.`}
+        </p>
+      ) : null}
     </div>
   );
 }

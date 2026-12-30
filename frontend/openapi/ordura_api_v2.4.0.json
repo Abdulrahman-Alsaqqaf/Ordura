@@ -5213,6 +5213,13 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "trend_series": {
+            "items": {
+              "$ref": "#/components/schemas/OrderTrendPointDTO"
+            },
+            "title": "Trend Series",
+            "type": "array"
           }
         },
         "required": [

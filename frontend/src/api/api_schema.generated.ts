@@ -3329,6 +3329,8 @@ export interface components {
             source_code: string;
             /** Source Name */
             source_name: string;
+            /** Trend Series */
+            trend_series?: components["schemas"]["OrderTrendPointDTO"][];
         };
         /**
          * OrderStatusHistoryEntryDTO

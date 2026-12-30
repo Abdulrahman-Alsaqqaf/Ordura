@@ -150,6 +150,12 @@ async def test_get_order_summary_aggregates_all_rows_and_respects_days_window():
     ]
     assert sum(p.order_count for p in stats.partner_counts) == stats.period_orders_count
     assert len(stats.trend_series) == 7
+    # Every company carries its own line, and together they make the whole one.
+    lines = [p.trend_series for p in stats.partner_counts]
+    assert [[pt.orders_count for pt in line] for line in lines] == [[0, 0, 0, 1, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1]]
+    assert [sum(pt.orders_count for pt in day) for day in zip(*lines)] == [
+        pt.orders_count for pt in stats.trend_series
+    ]
     assert stats.data_mode == "live"
 
 

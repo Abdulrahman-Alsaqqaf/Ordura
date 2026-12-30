@@ -302,182 +302,67 @@
 
 }
 
-/* A month of days: one row a week, darker where the day was busier. */
-.month-grid {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 4px;
-  margin-inline: -4px;
+/* The orders line on the overview. */
+.trend-line {
   font-variant-numeric: tabular-nums;
 }
 
-.month-grid th {
-  padding: 0;
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
+.trend-grid {
+  stroke: var(--color-border-subtle);
 }
 
-.month-grid th:first-child {
-  width: 4.5rem;
-  text-align: start;
+.trend-axis {
+  fill: var(--color-text-secondary);
+  font-size: 12px;
 }
 
-.month-grid td {
-  padding: 0;
-}
-
-.month-day {
-  --shade: 7%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 2.75rem;
-  border-radius: var(--primitive-radius-sm);
-  background: color-mix(in srgb, var(--color-action-primary) var(--shade), var(--comp-card-bg));
-  color: var(--color-text-primary);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.month-day[data-shade="1"] {
-  --shade: 16%;
-}
-
-.month-day[data-shade="2"] {
-  --shade: 27%;
-}
-
-.month-day[data-shade="3"] {
-  --shade: 42%;
-}
-
-.month-day[data-shade="4"] {
-  --shade: 100%;
-  color: var(--color-action-primary-fg);
-}
-
-.month-today {
-  border: 1.5px dashed var(--color-action-primary);
-  background: none;
-}
-
-.month-today small {
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-.month-day:hover,
-.month-day:focus-visible,
-.trend-bars li:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 1px;
-}
-
-@keyframes trend-grow {
-  from {
-    height: 0;
-  }
-}
-
-/* Bars of a week, or of today's hours. */
-.trend-bars {
-  display: flex;
-  gap: clamp(3px, 2%, 1.25rem);
-  height: 15.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.trend-bars li {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  border-radius: var(--primitive-radius-sm);
-}
-
-.trend-track {
-  position: relative;
-  flex: 1;
-  width: min(100%, 4.5rem);
-  margin-top: 1.75rem;
-  border-bottom: 1px solid var(--color-border-default);
-}
-
-.trend-fill,
-.trend-expected {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  border-radius: 3px 3px 0 0;
-}
-
-.trend-fill {
-  background: var(--color-action-primary);
-}
-
-.trend-fill > span {
-  position: absolute;
-  inset-inline: -0.5rem;
-  bottom: calc(100% + 0.25rem);
-  color: var(--color-text-primary);
-  font-size: 0.9375rem;
+.trend-value {
+  fill: var(--color-text-primary);
+  stroke: var(--comp-card-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 14px;
   font-weight: 700;
-  text-align: center;
+}
+
+.trend-area {
+  fill: color-mix(in srgb, var(--color-action-primary) 9%, transparent);
+}
+
+.trend-path,
+.trend-expected {
+  fill: none;
+  stroke: var(--color-action-primary);
+  stroke-width: 2.75px;
+  stroke-linecap: round;
 }
 
 .trend-expected {
-  border: 1.5px dashed var(--color-action-primary);
-  border-bottom: 0;
+  stroke-width: 2px;
+  stroke-dasharray: 2 6;
 }
 
-.trend-bars li:hover .trend-fill {
-  background: var(--color-action-primary-hover);
+.trend-mean {
+  stroke: var(--ordura-accent-500);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 5;
 }
 
-.trend-name {
-  height: 1.25rem;
-  margin-top: 0.5rem;
-  color: var(--color-text-secondary);
-  font-size: 0.75rem;
-  white-space: nowrap;
+.trend-dot,
+.trend-hollow {
+  fill: var(--color-action-primary);
+  stroke: var(--comp-card-bg);
+  stroke-width: 2px;
 }
 
-@media (width < 40rem) {
-  .month-grid {
-    border-spacing: 3px;
-    margin-inline: -3px;
-  }
+.trend-hollow {
+  fill: var(--comp-card-bg);
+  stroke: var(--color-action-primary);
+}
 
-  .month-grid th {
-    font-size: 0.625rem;
-  }
-
-  .month-grid th:first-child {
-    width: 3.125rem;
-  }
-
-  .month-day {
-    height: 2.375rem;
-    font-size: 0.8125rem;
-  }
-
-  .month-today small {
-    font-size: 0.5625rem;
-  }
-
-  .trend-name {
-    font-size: 0.6875rem;
-  }
+.trend-cursor {
+  stroke: var(--color-text-secondary);
 }
 
 /* Best selling dishes: a row of plates on a desk, a shelf to swipe on a phone. */
@@ -517,13 +402,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .month-day {
-    animation: ordura-scale-in 240ms var(--primitive-ease-standard) backwards;
-  }
-
-  .trend-fill {
-    animation: trend-grow 480ms var(--primitive-ease-standard) var(--delay) backwards;
-    transition: height 360ms var(--primitive-ease-standard);
+  .trend-path,
+  .trend-area {
+    transition: d 420ms var(--primitive-ease-standard);
   }
 
   .top-dishes li {

@@ -1031,6 +1031,9 @@ export class MockApiClient implements OrduraApiClient {
         const key = days === 1 ? `${localHour}:00` : localDate;
         bucketOrders.set(key, (bucketOrders.get(key) ?? 0) + 1);
         bucketMicro.set(key, (bucketMicro.get(key) ?? 0n) + micro);
+        const partnerKey = `${order.source_code}|${key}`;
+        bucketOrders.set(partnerKey, (bucketOrders.get(partnerKey) ?? 0) + 1);
+        bucketMicro.set(partnerKey, (bucketMicro.get(partnerKey) ?? 0n) + micro);
         periodOrdersCount++;
         periodMicro += micro;
         if (localDate === todayLocal) {
@@ -1043,15 +1046,6 @@ export class MockApiClient implements OrduraApiClient {
     const fmtMicro = (m: bigint) =>
       `${(m / 1000n).toString()}.${(m % 1000n).toString().padStart(3, "0")}`;
     const totalOrders = matching.length;
-    const partnerCounts = [...partnerTotals.entries()]
-      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
-      .map(([source_code, info]) => ({
-        source_code,
-        source_name: info.name,
-        order_count: info.count,
-        share_pct: Math.round((info.count / periodOrdersCount) * 1000) / 10,
-      }));
-
     const keys: string[] = [];
     if (days === 1) {
       for (let h = 0; h < 24; h++) keys.push(`${String(h).padStart(2, "0")}:00`);
@@ -1060,6 +1054,23 @@ export class MockApiClient implements OrduraApiClient {
         keys.push(new Date(todayMs - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
       }
     }
+
+    const series_of = (prefix: string) =>
+      keys.map((k) => ({
+        bucket_label: k,
+        orders_count: bucketOrders.get(prefix + k) ?? 0,
+        revenue_yer: fmtMicro(bucketMicro.get(prefix + k) ?? 0n),
+      }));
+
+    const partnerCounts = [...partnerTotals.entries()]
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+      .map(([source_code, info]) => ({
+        source_code,
+        source_name: info.name,
+        order_count: info.count,
+        share_pct: Math.round((info.count / periodOrdersCount) * 1000) / 10,
+        trend_series: series_of(`${source_code}|`),
+      }));
 
     return {
       total_orders: totalOrders,
@@ -1073,11 +1084,7 @@ export class MockApiClient implements OrduraApiClient {
       timezone: "Asia/Aden",
       status_counts: statusCounts,
       partner_counts: partnerCounts,
-      trend_series: keys.map((k) => ({
-        bucket_label: k,
-        orders_count: bucketOrders.get(k) ?? 0,
-        revenue_yer: fmtMicro(bucketMicro.get(k) ?? 0n),
-      })),
+      trend_series: series_of(""),
       data_mode: "live",
     };
   }

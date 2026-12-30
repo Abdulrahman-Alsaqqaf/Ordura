@@ -446,6 +446,12 @@ export function AppShell() {
               <span className="ltr-isolate font-sans text-xs font-semibold text-[var(--color-rail-muted)]">
                 ORDURA
               </span>
+              <a
+                href={`${import.meta.env.BASE_URL}photo-credits.html`}
+                className="ms-auto text-xs text-[var(--color-rail-muted)] hover:text-[var(--color-rail-fg)] hover:underline"
+              >
+                مصادر الصور
+              </a>
             </div>
           </div>
         ) : null}

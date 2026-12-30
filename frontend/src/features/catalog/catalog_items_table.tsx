@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, MoreVertical, Pencil, Power } from "lucide-r
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
 import type { MenuItemPricingDetailDTO } from "@/api/catalog_s5_types";
+import { DishPhoto } from "@/components/brand/dish_photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -179,21 +180,26 @@ export function CatalogItemsTable({
                   className="transition-colors duration-[var(--primitive-duration-fast)] hover:bg-[var(--color-bg-canvas)]/70"
                 >
                   <td className="px-4 py-3.5 align-middle">
-                    <Link
-                      to={detailHref}
-                      state={{ returnSearch }}
-                      className="block break-words font-semibold leading-snug text-[var(--color-text-primary)] hover:text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] rounded-[var(--primitive-radius-sm)]"
-                    >
-                      {item.canonical_name_ar}
-                    </Link>
-                    {item.canonical_name_en ? (
-                      <p className="m-0 mt-0.5 break-words text-xs text-[var(--color-text-muted)]">
-                        <span className="ltr-isolate">{item.canonical_name_en}</span>
-                      </p>
-                    ) : null}
-                    <p className="m-0 mt-0.5 text-xs text-[var(--color-text-muted)]">
-                      <span className="ltr-isolate font-mono">{item.internal_sku}</span>
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <DishPhoto name={item.canonical_name_ar} imageUrl={pricing?.get(item.id)?.image_url} />
+                      <div className="min-w-0">
+                        <Link
+                          to={detailHref}
+                          state={{ returnSearch }}
+                          className="block break-words font-semibold leading-snug text-[var(--color-text-primary)] hover:text-[var(--color-text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] rounded-[var(--primitive-radius-sm)]"
+                        >
+                          {item.canonical_name_ar}
+                        </Link>
+                        {item.canonical_name_en ? (
+                          <p className="m-0 mt-0.5 break-words text-xs text-[var(--color-text-muted)]">
+                            <span className="ltr-isolate">{item.canonical_name_en}</span>
+                          </p>
+                        ) : null}
+                        <p className="m-0 mt-0.5 text-xs text-[var(--color-text-muted)]">
+                          <span className="ltr-isolate font-mono">{item.internal_sku}</span>
+                        </p>
+                      </div>
+                    </div>
                   </td>
 
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
@@ -309,7 +315,12 @@ export function CatalogItemsTable({
               className="flex flex-col gap-3 rounded-[var(--comp-card-radius)] border border-[var(--color-border-subtle)] bg-[var(--comp-card-bg)] p-4"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
+                <DishPhoto
+                  name={item.canonical_name_ar}
+                  imageUrl={pricing?.get(item.id)?.image_url}
+                  className="h-16 w-16"
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <Link
                     to={detailHref}
                     state={{ returnSearch }}

@@ -16,6 +16,7 @@ import type {
 import { use_auth } from "@/features/auth/auth_context";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
+import { DishPhoto } from "@/components/brand/dish_photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -415,12 +416,17 @@ export function CatalogPricingPage() {
                       )}
                     >
                       <td className="px-3 py-2.5">
-                        <p className="m-0 font-semibold text-[var(--color-text-primary)]">
-                          {it.canonical_name_ar}
-                        </p>
-                        <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
-                          <span className="ltr-isolate font-mono">{it.internal_sku}</span>
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          <DishPhoto name={it.canonical_name_ar} imageUrl={it.image_url} className="h-10 w-10" />
+                          <div className="min-w-0">
+                            <p className="m-0 font-semibold text-[var(--color-text-primary)]">
+                              {it.canonical_name_ar}
+                            </p>
+                            <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+                              <span className="ltr-isolate font-mono">{it.internal_sku}</span>
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-2.5">{it.category ?? "—"}</td>
                       <td className="px-3 py-2.5 text-end font-bold tabular-nums whitespace-nowrap">
@@ -446,7 +452,12 @@ export function CatalogPricingPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-2.5">
-                <div>
+                <DishPhoto
+                  name={activeItem.canonical_name_ar}
+                  imageUrl={activeItem.image_url}
+                  className="h-16 w-16"
+                />
+                <div className="min-w-0 flex-1">
                   <h2 className="m-0 text-sm font-bold">{activeItem.canonical_name_ar}</h2>
                   <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
                     <span className="ltr-isolate font-mono">{activeItem.internal_sku}</span>

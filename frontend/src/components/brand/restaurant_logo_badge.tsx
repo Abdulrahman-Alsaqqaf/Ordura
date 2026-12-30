@@ -1,11 +1,12 @@
 import { Store } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { restaurant_logo_url } from "@/lib/restaurant_media";
 
 export interface RestaurantLogoBadgeProps {
   /** Restaurant display name used to generate a crisp Arabic/Latin monogram fallback. */
   readonly name?: string | null;
-  /** Optional future remote/local brand logo image URL. Falls back gracefully on error. */
+  /** Overrides the logo known for this restaurant name. Falls back to a letter on error. */
   readonly logoUrl?: string | null;
   readonly size?: "sm" | "md" | "lg";
   readonly className?: string;
@@ -36,8 +37,7 @@ function extract_monogram(name?: string | null): string {
 
 /**
  * Refined tenant restaurant logo emblem shown beside the restaurant name across
- * Sidebar & Topbar. Supports an optional future `logoUrl` image with graceful
- * monogram/Store icon fallback styled in ORDURA's Emerald palette.
+ * Sidebar & Topbar, with a letter or Store icon where the logo is not known.
  */
 export function RestaurantLogoBadge({
   name,
@@ -47,21 +47,22 @@ export function RestaurantLogoBadge({
 }: RestaurantLogoBadgeProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const initial = extract_monogram(name);
+  const src = logoUrl ?? restaurant_logo_url(name);
 
-  if (logoUrl && !imgFailed) {
+  if (src && !imgFailed) {
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center overflow-hidden border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-[var(--elevation-raised)]",
+          "inline-flex shrink-0 items-center justify-center overflow-hidden border border-[var(--color-border-default)] bg-white",
           SIZE_CLASSES[size],
           className,
         )}
       >
         <img
-          src={logoUrl}
+          src={src}
           alt={name ? `شعار ${name}` : "شعار المطعم"}
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
         />
       </span>
     );

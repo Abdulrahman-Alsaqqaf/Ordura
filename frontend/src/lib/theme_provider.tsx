@@ -14,8 +14,6 @@ export type ResolvedTheme = "light" | "dark";
 export const THEME_STORAGE_KEY = "ordura_theme";
 export const DEFAULT_THEME_MODE: ThemeMode = "light";
 
-const LIGHT_THEME_COLOR = "#0B6670";
-const DARK_THEME_COLOR = "#0B2E3B";
 
 const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
@@ -67,10 +65,6 @@ export function apply_resolved_theme_to_document(resolved: ResolvedTheme): void 
   const root = document.documentElement;
   root.setAttribute("data-theme", resolved);
   root.style.colorScheme = resolved;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    meta.setAttribute("content", resolved === "dark" ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
-  }
 }
 
 export interface ThemeContextValue {
@@ -90,7 +84,7 @@ export interface ThemeProviderProps {
  * Dual-theme runtime coordinator (`light` default, `dark`, `system`) (`F5.1`).
  * Persists preference strictly in `localStorage["ordura_theme"]` (never auth tokens),
  * listens to OS color-scheme changes while in `system` mode, and writes `data-theme` +
- * `color-scheme` + `<meta name="theme-color">` onto the root document element.
+ * `color-scheme` onto the root document element.
  */
 export function ThemeProvider({ children, defaultTheme }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<ThemeMode>(() =>

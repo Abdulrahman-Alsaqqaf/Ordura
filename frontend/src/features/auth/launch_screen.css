@@ -1,0 +1,34 @@
+.launch-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  overflow: hidden;
+  color: #fff;
+  background: var(--ordura-primary-900);
+}
+
+.launch-screen .brand-motion { width: 10rem; }
+
+/* Placed apart from the mark, so a longer message never moves it. */
+.launch-status {
+  position: absolute;
+  top: calc(50% + 6.5rem);
+  inset-inline: 1.5rem;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.launch-status p { margin: 0; color: #c1dce0; }
+
+.launch-status button {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  border: 1px solid currentcolor;
+  border-radius: var(--primitive-radius-sm);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}

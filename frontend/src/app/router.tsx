@@ -9,6 +9,7 @@ import {
   ForbiddenScreen,
   NotFoundScreen,
 } from "@/components/feedback/status_screens";
+import { LaunchScreen } from "@/features/auth/launch_screen";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_default_route_for_role } from "@/features/auth/role_utils";
 import {
@@ -201,7 +202,11 @@ export function create_app_routes(): RouteObject[] {
       children: [
         {
           path: "/login",
-          element: with_route_suspense(<LoginPage />),
+          element: (
+            <Suspense fallback={<LaunchScreen />}>
+              <LoginPage />
+            </Suspense>
+          ),
         },
       ],
     },

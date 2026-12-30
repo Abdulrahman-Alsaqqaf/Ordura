@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { AuthLoadingScreen, ForbiddenScreen } from "@/components/feedback/status_screens";
+import { LaunchScreen } from "@/features/auth/launch_screen";
 import type { OfficialRole } from "@/features/auth/auth_constants";
 import { use_auth } from "@/features/auth/auth_context";
 import {
@@ -17,12 +18,12 @@ export interface LoginRedirectState {
 function SessionBootstrapScreen() {
   const { retry_bootstrap } = use_auth();
   return retry_bootstrap ? (
-    <AuthLoadingScreen
+    <LaunchScreen
       message="تعذر الاتصال بالخادم. نعيد المحاولة تلقائيًا."
       onRetry={retry_bootstrap}
     />
   ) : (
-    <AuthLoadingScreen />
+    <LaunchScreen />
   );
 }
 

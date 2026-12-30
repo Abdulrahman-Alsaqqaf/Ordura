@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderFlagsBadges, OrderStatusBadge } from "@/features/orders/order_status_badge";
 import { cn } from "@/lib/cn";
+import { count_ar, ITEM_FORMS, ORDER_FORMS } from "@/lib/plural_ar";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
 
@@ -66,8 +67,8 @@ export interface OrdersTableProps {
  * Reorganized 6-column Orders table (`F5.4 Priority 1` + `F5.6 Wave 3` PartnerMonogram & unified Card)
  * guaranteeing ZERO horizontal overflow natively at `1024px`, `1280px`, and `1440px`,
  * while preserving ALL 9 order fields & actions:
- * 1. الطلب والشريك (`external_order_id`, `source_name`, `source_code`, `PartnerMonogram`)
- * 2. الفرع (`branch_name`, `branch_code` nowrap)
+ * 1. الطلب والشريك (`external_order_id`, `source_name`, `PartnerMonogram`)
+ * 2. الفرع (`branch_name`)
  * 3. الحالة (`status`, quality warning, status conflict)
  * 4. الإجمالي والأصناف (`total_amount`, `items_count`)
  * 5. الوقت (`placed_at`, `status_event_time`)
@@ -162,10 +163,6 @@ export function OrdersTable({
                           <span className="font-medium text-[var(--color-text-primary)]">
                             {order.source_name}
                           </span>
-                          <span className="hidden text-[var(--color-text-muted)] xl:inline">
-                            {" "}
-                            (<span className="ltr-isolate font-mono">{order.source_code}</span>)
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -177,11 +174,6 @@ export function OrdersTable({
                       <p className="m-0 text-xs font-medium text-[var(--color-text-primary)] xl:text-sm">
                         {order.branch_name}
                       </p>
-                      <div className="text-start">
-                        <span className="ltr-isolate inline-block whitespace-nowrap font-mono text-xs text-[var(--color-text-muted)]">
-                          {order.branch_code}
-                        </span>
-                      </div>
                     </div>
                   </td>
 
@@ -203,7 +195,7 @@ export function OrdersTable({
                         {format_money(restaurant_amount(order), { currency: order.currency })}
                       </span>
                       <span className="block text-xs text-[var(--color-text-muted)]">
-                        {order.items_count} {order.items_count === 1 ? "صنف" : "أصناف"}
+                        {count_ar(order.items_count, ITEM_FORMS)}
                       </span>
                     </div>
                   </td>
@@ -282,9 +274,6 @@ export function OrdersTable({
                     <div className="min-w-0">
                       <span className="font-medium text-[var(--color-text-primary)]">
                         {order.source_name}
-                      </span>{" "}
-                      <span className="text-[var(--color-text-muted)]">
-                        (<span className="ltr-isolate font-mono">{order.source_code}</span>)
                       </span>
                     </div>
                   </div>
@@ -297,9 +286,6 @@ export function OrdersTable({
                     <div className="min-w-0">
                       <span className="font-medium text-[var(--color-text-primary)]">
                         {order.branch_name}
-                      </span>{" "}
-                      <span className="text-[var(--color-text-muted)]">
-                        (<span className="ltr-isolate font-mono">{order.branch_code}</span>)
                       </span>
                     </div>
                   </div>
@@ -403,7 +389,7 @@ export function OrdersPagination({
           <>
             لا توجد عناصر في الصفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من إجمالي{" "}
-            <strong className="text-[var(--color-text-primary)]">{total}</strong> طلب
+            <strong className="text-[var(--color-text-primary)]">{count_ar(total, ORDER_FORMS)}</strong>
           </>
         ) : (
           <>
@@ -411,7 +397,7 @@ export function OrdersPagination({
             <strong className="text-[var(--color-text-primary)]">
               {startItem}–{endItem}
             </strong>{" "}
-            من إجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong> طلب
+            من <strong className="text-[var(--color-text-primary)]">{total.toLocaleString("en-US")}</strong>
             {" · "}
             <span>{`صفحة ${page} من ${effectiveTotalPages}`}</span>
           </>

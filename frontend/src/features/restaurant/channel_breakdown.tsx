@@ -1,3 +1,4 @@
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 import { CheckCircle2, AlertTriangle, ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { OrderPartnerCountDTO } from "@/api/api_types";
@@ -79,9 +80,9 @@ export function ChannelBreakdown({
                     </span>
                     <span className="tabular-nums text-xs font-semibold text-[var(--color-text-secondary)]">
                       <strong className="text-sm text-[var(--color-text-primary)]">
-                        {channel.order_count.toLocaleString("en-US")}
+                        {count_ar(channel.order_count, ORDER_FORMS)}
                       </strong>{" "}
-                      طلب · {channel.share_pct}%
+                      · {channel.share_pct}%
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg-subtle)]">

@@ -236,7 +236,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
 
     await screen.findByText("مندي دجاج");
     expect(
-      screen.queryByRole("tab", { name: "اقتصاديات الوحدة والهوامش" }),
+      screen.queryByRole("tab", { name: "التكلفة والربح" }),
     ).not.toBeInTheDocument();
     expect(overviewSpy).not.toHaveBeenCalled();
   });
@@ -253,7 +253,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
     await screen.findByText("مندي دجاج");
     expect(overviewSpy).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("tab", { name: "اقتصاديات الوحدة والهوامش" }));
+    await user.click(screen.getByRole("tab", { name: "التكلفة والربح" }));
 
     expect(
       await screen.findByText("تقديرية لمساعدة القرار وليست ربحًا محاسبيًا نهائيًا"),
@@ -266,7 +266,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
     // Clicking review partner price returns to Pricing tab with ZERO price mutation
     const reviewButtons = screen.getAllByRole("button", { name: /مراجعة سعر الشريك/ });
     await user.click(reviewButtons[0]!);
-    expect(await screen.findByLabelText("السعر")).toBeInTheDocument();
+    expect(await screen.findByLabelText(/السعر الأساسي/)).toBeInTheDocument();
     expect(updatePriceSpy).not.toHaveBeenCalled();
   });
 
@@ -277,7 +277,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
 
     renderPricingPage(client);
     await screen.findByText("مندي دجاج");
-    await user.click(screen.getByRole("tab", { name: "اقتصاديات الوحدة والهوامش" }));
+    await user.click(screen.getByRole("tab", { name: "التكلفة والربح" }));
 
     expect(
       await screen.findByText(/وضع القراءة فقط لمشرف الفرع/),
@@ -301,7 +301,7 @@ describe("M2a Unit Economics lazy tab inside CatalogPricingPage", () => {
 
     renderPricingPage(client);
     await screen.findByText("مندي دجاج");
-    await user.click(screen.getByRole("tab", { name: "اقتصاديات الوحدة والهوامش" }));
+    await user.click(screen.getByRole("tab", { name: "التكلفة والربح" }));
 
     expect(await screen.findByTestId("unit-economics-forbidden")).toBeInTheDocument();
   });

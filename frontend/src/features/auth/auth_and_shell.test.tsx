@@ -151,7 +151,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("logs in RESTAURANT_ADMIN, resumes protected deep link inside RTL AppShell, and blocks /platform-unavailable with 403", async () => {
+  it("logs in RESTAURANT_ADMIN, resumes protected deep link inside RTL AppShell, and blocks /platform with 403", async () => {
     const user = userEvent.setup();
     const { router } = render_f1_app({
       initialEntries: ["/catalog/items"],
@@ -176,13 +176,13 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(screen.getAllByText(/مدير المطعم/i).length).toBeGreaterThan(0);
     await user.keyboard("{Escape}");
     expect(
-      await screen.findByRole("heading", { name: /أصناف الكتالوج الموحد/i }),
+      await screen.findByRole("heading", { name: /^قائمة الأصناف$/i }),
     ).toBeInTheDocument();
 
     // Navigate inside AppShell to /orders and /analytics (coming soon placeholder with zero fake numbers)
     await user.click(screen.getByRole("link", { name: /^الطلبات$/i }));
     expect(
-      await screen.findByRole("heading", { name: /الطلبات الموحدة/i }, { timeout: 4000 }),
+      await screen.findByRole("heading", { name: /^الطلبات$/i }, { timeout: 4000 }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /التوقعات والأداء/i }));
@@ -194,8 +194,8 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(await screen.findByText("لا يوجد سجل تحليلي متاح لهذا الحساب.")).toBeInTheDocument();
     expect(screen.queryByText(/قيمة الأصناف المطلوبة/)).not.toBeInTheDocument();
 
-    // Restaurant Admin visiting /platform-unavailable sees ForbiddenScreen (403)
-    await router.navigate("/platform-unavailable");
+    // Restaurant Admin visiting /platform sees ForbiddenScreen (403)
+    await router.navigate("/platform");
     expect(
       await screen.findByRole("heading", { name: /غير مصرّح بالوصول إلى هذه الصفحة/i }),
     ).toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(await screen.findByText(/للقراءة فقط \(مشرف فرع\)/i)).toBeInTheDocument();
   });
 
-  it("routes PLATFORM_SUPER_ADMIN strictly to /platform-unavailable with ZERO tenant API calls and supports logout", async () => {
+  it("routes PLATFORM_SUPER_ADMIN strictly to /platform with ZERO tenant API calls and supports logout", async () => {
     const user = userEvent.setup();
     const mockClient = new MockApiClient();
     const listOrdersSpy = vi.spyOn(mockClient, "list_orders");
@@ -254,27 +254,27 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     await user.click(screen.getByRole("button", { name: /تسجيل الدخول/i }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/platform-unavailable");
+      expect(router.state.location.pathname).toBe("/platform");
     });
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /بوابة إدارة المنصة غير مفعّلة في هذا الإصدار/i,
+        name: /نظرة عامة على المنصة/i,
       }),
     ).toBeInTheDocument();
 
-    // Direct navigation to a restaurant route bounces back immediately to /platform-unavailable
+    // Direct navigation to a restaurant route bounces back immediately to /platform
     await router.navigate("/orders");
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/platform-unavailable");
+      expect(router.state.location.pathname).toBe("/platform");
     });
 
     expect(listOrdersSpy).not.toHaveBeenCalled();
     expect(listBranchesSpy).not.toHaveBeenCalled();
     expect(listCatalogSpy).not.toHaveBeenCalled();
 
-    // Logout from /platform-unavailable returns to /login cleanly
+    // Logout from /platform returns to /login cleanly
     const logoutButtons = await screen.findAllByRole("button", { name: /تسجيل الخروج/i });
     await user.click(logoutButtons[0]!);
 
@@ -548,7 +548,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/orders");
-      expect(screen.getByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /^الطلبات$/i })).toBeInTheDocument();
     });
   });
 
@@ -577,7 +577,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     expect(router.state.location.pathname).toBe("/orders");
 
     await userEvent.click(screen.getByRole("button", { name: "إعادة المحاولة الآن" }));
-    expect(await screen.findByRole("heading", { name: /الطلبات الموحدة/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^الطلبات$/i })).toBeInTheDocument();
     expect(bootstrap).toHaveBeenCalledTimes(2);
   });
 
@@ -622,7 +622,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: /الطلبات الموحدة/i }),
+      await screen.findByRole("heading", { name: /^الطلبات$/i }),
     ).toBeInTheDocument();
 
     const openDrawerBtn = screen.getByRole("button", { name: /فتح القائمة الجانبية/i });

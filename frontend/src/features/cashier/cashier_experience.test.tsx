@@ -91,7 +91,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     render_cashier("/cashier");
 
     expect(
-      await screen.findByText(/طلبات شركات التوصيل فقط — منفصل تماماً عن نظام نقاط البيع/i),
+      await screen.findByText(/هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /طي القائمة الجانبية/i })).not.toBeInTheDocument();
 
@@ -119,10 +119,6 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       expect(rows[0]).toHaveAttribute("aria-selected", "true");
       expect(rows[0]).toHaveFocus();
     });
-
-    const precisionBtn = screen.getByRole("button", { name: /3 خانات/i });
-    await user.click(precisionBtn);
-    expect(precisionBtn).toHaveAttribute("aria-pressed", "true");
   });
 
   it("executes full operational lifecycle PENDING -> ACCEPTED -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
@@ -399,9 +395,9 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       await screen.findByRole("link", { name: /الملغاة والتنبيهات/i }, { timeout: 5000 }),
     );
     expect(await screen.findByRole("heading", { level: 1, name: /الملغاة والتنبيهات/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: /التسويات المالية/i }));
+    await user.click(screen.getByRole("link", { name: /المستحقات/i }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: /التسويات المالية لشركات التوصيل/i }),
+      await screen.findByRole("heading", { level: 1, name: /^مستحقات المطعم$/i }),
     ).toBeInTheDocument();
   });
 

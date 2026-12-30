@@ -7,7 +7,6 @@ export {
   use_auth,
 } from "./auth_context";
 export { LoginPage } from "./login_page";
-export { PlatformUnavailablePage } from "./platform_unavailable_page";
 export {
   can_write_catalog,
   get_default_route_for_role,

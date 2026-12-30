@@ -22,7 +22,7 @@ describe("OrderTrendChart", () => {
       />,
     );
     expect(screen.getByLabelText("29/12: 20 طلب")).toBeInTheDocument();
-    expect(screen.queryByLabelText("30/12: 3 طلب")).toBeNull();
+    expect(screen.queryByLabelText("30/12: 3 طلبات")).toBeNull();
     expect(screen.getByText("اليوم حتى الآن: 3 (لم يكتمل بعد)")).toBeVisible();
     expect(screen.getByRole("img")).toHaveAccessibleName(/بإجمالي 41 طلبًا/);
   });

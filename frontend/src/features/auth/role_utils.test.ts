@@ -42,7 +42,7 @@ describe("role_utils (RBAC v2.3.0 strict contract)", () => {
     expect(get_default_route_for_role("RESTAURANT_ADMIN")).toBe("/dashboard");
     expect(get_default_route_for_role("BRANCH_SUPERVISOR")).toBe("/dashboard");
     expect(get_default_route_for_role("CASHIER")).toBe("/cashier");
-    expect(get_default_route_for_role("PLATFORM_SUPER_ADMIN")).toBe("/platform-unavailable");
+    expect(get_default_route_for_role("PLATFORM_SUPER_ADMIN")).toBe("/platform");
     expect(get_default_route_for_role("DELIVERY_CASHIER")).toBe("/forbidden");
 
     expect(get_role_label_ar("RESTAURANT_ADMIN")).toBe("مدير المطعم");
@@ -53,17 +53,17 @@ describe("role_utils (RBAC v2.3.0 strict contract)", () => {
 
   it("resolves post-login redirects safely without open-redirect or cross-role leakage (MAJ-1)", () => {
     expect(resolve_post_login_redirect("PLATFORM_SUPER_ADMIN", "/orders")).toBe(
-      "/platform-unavailable",
+      "/platform",
     );
     expect(resolve_post_login_redirect("DELIVERY_CASHIER", "/orders")).toBe("/forbidden");
 
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/catalog/items?page=2")).toBe(
       "/catalog/items?page=2",
     );
-    expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/platform-unavailable")).toBe(
+    expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/platform")).toBe(
       "/dashboard",
     );
-    expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/PLATFORM-UNAVAILABLE/")).toBe(
+    expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/PLATFORM/")).toBe(
       "/dashboard",
     );
     expect(resolve_post_login_redirect("RESTAURANT_ADMIN", "/login")).toBe("/dashboard");

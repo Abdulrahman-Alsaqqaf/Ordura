@@ -27,7 +27,7 @@ from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.schemas.order_ops import (
     OperationalOrderStatus,
     OrderOperationsDetailDTO,
-    OrderOperationsStateDTO,
+    OrderOpsQueueItemDTO,
     OrderTransitionRequest,
     OrderTransitionResponse,
 )
@@ -68,7 +68,7 @@ def _active_sla_seconds(request: Request) -> int:
 
 @router.get(
     "/queue",
-    response_model=PaginatedResponse[OrderOperationsStateDTO],
+    response_model=PaginatedResponse[OrderOpsQueueItemDTO],
     status_code=status.HTTP_200_OK,
     summary="List Cashier operational order queue with SLA delay alerts",
 )
@@ -83,7 +83,7 @@ async def list_order_ops_queue(
     db: AsyncSession = Depends(get_db),
     service: OrderOpsService = Depends(get_order_ops_service),
     perm_service: PermissionService = Depends(get_permission_service),
-) -> PaginatedResponse[OrderOperationsStateDTO]:
+) -> PaginatedResponse[OrderOpsQueueItemDTO]:
     try:
         permitted_branch_ids: Optional[list[uuid.UUID]] = None
         if branch_id is None and principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
@@ -145,7 +145,7 @@ async def list_order_ops_queue(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 0
-    return PaginatedResponse[OrderOperationsStateDTO](
+    return PaginatedResponse[OrderOpsQueueItemDTO](
         items=items,
         total=total,
         page=page,

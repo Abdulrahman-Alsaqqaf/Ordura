@@ -1,7 +1,6 @@
 import {
   Activity,
   Building2,
-  Database,
   Layers,
   LogOut,
   Network,
@@ -17,17 +16,16 @@ import { get_identity_scope_key, get_role_label_ar } from "@/features/auth/role_
 import { cn } from "@/lib/cn";
 
 const PLATFORM_NAV_ITEMS = [
-  { to: "/platform-unavailable", labelAr: "نظرة عامة", icon: Layers, end: true },
-  { to: "/platform/tenants", labelAr: "المستأجرون والفروع", icon: Building2, end: false },
-  { to: "/platform/integrations", labelAr: "الشركاء والتكاملات", icon: Network, end: false },
-  { to: "/platform/queue", labelAr: "طابور المعالجة", icon: Database, end: false },
-  { to: "/platform/audit", labelAr: "التدقيق الأمني", icon: ShieldCheck, end: false },
+  { to: "/platform", labelAr: "نظرة عامة", icon: Layers, end: true },
+  { to: "/platform/restaurants", labelAr: "المطاعم والفروع", icon: Building2, end: false },
+  { to: "/platform/apps", labelAr: "تطبيقات التوصيل", icon: Network, end: false },
+  { to: "/platform/audit", labelAr: "سجل الأمان", icon: ShieldCheck, end: false },
   { to: "/platform/health", labelAr: "صحة النظام", icon: Activity, end: false },
 ] as const;
 
 /**
  * **ORDURA Platform Admin** Shell (`data-product="admin"` — Navy #0B2E3B Rail + Teal #14B8A6).
- * Strictly accessible to `PLATFORM_SUPER_ADMIN` only and invokes ZERO tenant APIs.
+ * Strictly accessible to `PLATFORM_SUPER_ADMIN` only and never calls restaurant APIs.
  */
 export function PlatformAdminShell() {
   const { user, logout, isLoggingOut } = use_auth();
@@ -126,7 +124,7 @@ export function PlatformAdminShell() {
         <header className="sticky top-0 z-[var(--primitive-z-sticky)] flex h-[3.5rem] items-center justify-between gap-3 border-b border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="truncate text-sm font-bold text-[var(--color-text-primary)]">
-              بوابة العمليات المركزية
+              إدارة منصة أوردورا
             </span>
           </div>
 

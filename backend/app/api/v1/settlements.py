@@ -10,7 +10,7 @@ Exposes 9 tenant/branch-scoped financial endpoints enforcing:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy.exc import IntegrityError
@@ -18,7 +18,7 @@ from backend.app.models.partner_integration import Integration
 from backend.app.models.settlement_agreement import SettlementAgreement as Agreement
 from backend.app.services.settlement_automation import next_close
 import math
-from typing import Optional
+from typing import Literal, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.api.deps import get_db, log_security_event, require_tenant_dashboard_user
 from backend.app.models.settlement_models import Settlement
 from backend.app.schemas.common import PaginatedResponse
-from backend.app.schemas.order import TenantDashboardPrincipal
+from backend.app.schemas.order import MoneyDecimal, TenantDashboardPrincipal
 from backend.app.schemas.settlement import (
     ApproveSettlementRequest,
     CancelSettlementRequest,
@@ -41,6 +41,7 @@ from backend.app.schemas.settlement import (
     SettlementStatus,
     SettlementSummaryDTO,
 )
+from backend.app.services import training_history
 from backend.app.services.permission_service import (
     OverrideRule,
     PermissionDeniedError,
@@ -48,6 +49,7 @@ from backend.app.services.permission_service import (
     default_permission_service,
     evaluate_effective_permissions,
 )
+from backend.app.services.settlement_history import settlement_cycles
 from backend.app.services.settlement_service import (
     SettlementBranchDeniedError,
     SettlementConflictError,
@@ -119,6 +121,49 @@ async def get_agreements(principal: TenantDashboardPrincipal = Depends(require_t
                          db: AsyncSession = Depends(get_db)):
     await _authorize_agreements(db, principal)
     return (await db.scalars(select(Agreement).where(Agreement.tenant_id == principal.tenant_id))).all()
+
+
+class SettlementCycleDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ends_on: date
+    orders_count: int
+    gross_amount: MoneyDecimal
+    commission_amount: MoneyDecimal
+    net_amount: MoneyDecimal
+    is_paid: bool
+
+
+class PartnerSettlementCyclesDTO(BaseModel):
+    """Payout cycles of one delivery app, newest first, from simulated orders (`data_mode`)."""
+
+    model_config = ConfigDict(extra="forbid")
+    integration_id: uuid.UUID
+    source_code: str
+    source_name: str
+    rate: Decimal
+    data_mode: Literal["training"] = "training"
+    cycles: list[SettlementCycleDTO]
+
+
+@router.get("/history", response_model=list[PartnerSettlementCyclesDTO],
+            summary="Past payout cycles of the simulated operation under the current agreements")
+async def get_settlement_history(principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+                                 db: AsyncSession = Depends(get_db)):
+    await _authorize_agreements(db, principal)
+    found = await training_history.scope(db, principal)
+    if not found:
+        return []
+    rules = {rule.integration_id: rule for rule in await db.scalars(select(Agreement).where(
+        Agreement.tenant_id == principal.tenant_id, Agreement.enabled.is_(True)))}
+    rows = training_history.samples(principal.tenant_id).values()
+    return [
+        PartnerSettlementCyclesDTO(
+            integration_id=partner.integration_id, source_code=code, source_name=partner.name, rate=rule.rate,
+            cycles=settlement_cycles(rows, source_code=code, rate=rule.rate, day=rule.day,
+                                     today=training_history.yemen_today()))
+        for code, partner in found[1].items()
+        if (rule := rules.get(partner.integration_id))
+    ]
 
 
 @router.put("/agreements", response_model=AgreementView)

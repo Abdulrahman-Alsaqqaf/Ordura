@@ -464,6 +464,18 @@ export class LiveApiClient implements OrduraApiClient {
     return this.http.request<import("./settlement_types").Agreement[]>("/api/v1/settlements/agreements", { method: "GET" });
   }
 
+  get_platform_overview(options?: RequestControlOptions) {
+    return this.http.request<import("./api_types").PlatformOverviewDTO>("/api/v1/admin/overview", { method: "GET", signal: options?.signal });
+  }
+
+  list_platform_audit_events(options?: RequestControlOptions) {
+    return this.http.request<import("./api_types").PlatformAuditEventDTO[]>("/api/v1/admin/audit-events", { method: "GET", signal: options?.signal });
+  }
+
+  list_settlement_history() {
+    return this.http.request<import("./api_types").PartnerSettlementCyclesDTO[]>("/api/v1/settlements/history", { method: "GET" });
+  }
+
   save_agreement(payload: import("./settlement_types").AgreementInput) {
     return this.http.request<import("./settlement_types").Agreement>("/api/v1/settlements/agreements", { method: "PUT", body: payload });
   }

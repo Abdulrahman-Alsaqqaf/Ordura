@@ -337,7 +337,13 @@ export function CashierSettlementsPage() {
   const listError = listQuery.isError ? map_settlement_error_ar(listQuery.error) : null;
 
   return (
-    <div className="grid flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_30rem]">
+    <div
+      className={cn(
+        "grid flex-1 grid-cols-1",
+        // The detail pane has nothing to show until a statement exists.
+        items.length > 0 && "xl:grid-cols-[minmax(0,1.25fr)_30rem]",
+      )}
+    >
       {/* MASTER: Settlements Ledger List */}
       <section
         aria-label="قائمة تسويات شركات التوصيل"
@@ -347,10 +353,10 @@ export function CashierSettlementsPage() {
           <div>
             <h1 className="m-0 flex items-center gap-2 text-lg font-bold text-[var(--color-text-primary)]">
               <Landmark className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-              التسويات المالية لشركات التوصيل
+              مستحقات المطعم
             </h1>
             <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-              أرصدة الكشوف المعتمدة لكل الفترات ضمن الفرع والشركة المحدّدين. سجّل التحويل عند استلامه فقط.
+              ما على تطبيقات التوصيل للمطعم بعد العمولة. سجّل الدفعة بعد وصول التحويل فقط.
             </p>
           </div>
           {canCreateAny ? (
@@ -363,9 +369,9 @@ export function CashierSettlementsPage() {
 
         {canCreateAny && <SettlementAgreements channels={integrations} />}
         {balances.isError ? <p role="alert">تعذر التحقق من إجمالي الأرصدة.</p> :
-          balances.data && (
+          !!balances.data?.length && (
             <div className="grid gap-2 p-3 sm:grid-cols-2" aria-label="أرصدة الشركات">
-              {!balances.data.length && <span>لا توجد كشوف معتمدة بعد.</span>}
+
               {balances.data.map((g) => {
                 const money = (n: bigint) => format_money(format_micro_decimal(n), {
                   currency: g.currency, fractionDigits: n % 1000n ? 3 : 0,
@@ -502,8 +508,8 @@ export function CashierSettlementsPage() {
             <div className="p-6">
               <EmptyState
                 icon={<ClipboardList className="h-6 w-6" aria-hidden="true" />}
-                title="لا توجد تسويات مسجّلة حالياً"
-                description="أنشئ مسودة تسوية جديدة لتجميع طلبات التسليم للمندوب ضمن فترة محددة."
+                title="لا توجد كشوف لطلبات الكاشير بعد"
+                description="يُنشأ الكشف تلقائياً عند انتهاء دورة السداد، ويمكنك إنشاؤه الآن لفترة تختارها."
                 action={
                   canCreateAny ? (
                     <Button type="button" variant="primary" size="sm" onClick={openCreateModal}>
@@ -602,7 +608,7 @@ export function CashierSettlementsPage() {
       </section>
 
       {/* DETAIL: Settlement Statement, Payments & Audit Trail */}
-      {listError?.status === 403 ? null : (
+      {listError?.status === 403 || items.length === 0 ? null : (
       <aside
         aria-label="تفاصيل كشف التسوية"
         className="flex min-w-0 flex-col bg-[var(--color-bg-sidebar)]"
@@ -612,7 +618,7 @@ export function CashierSettlementsPage() {
             {detailQuery.isPending && selectedId ? (
               <Skeleton className="h-48 w-full" />
             ) : (
-              "اختر تسوية من القائمة لمراجعة الطلبات والدفعات والسجل المالي."
+              "اختر كشفاً من القائمة لمراجعة طلباته ودفعاته."
             )}
           </div>
         ) : detailQuery.isError || !activeSettlement ? (
@@ -631,7 +637,7 @@ export function CashierSettlementsPage() {
                   {partnerName(activeSettlement.integration_id)}
                 </h2>
                 <p className="ltr-isolate m-0 font-mono text-xs text-[var(--color-text-muted)]">
-                  {branchName(activeSettlement.branch_id)} · v{activeSettlement.version}
+                  {branchName(activeSettlement.branch_id)}
                 </p>
               </div>
               <Badge variant={SETTLEMENT_STATUS_META[activeSettlement.status].badgeVariant} dot>
@@ -864,9 +870,6 @@ export function CashierSettlementsPage() {
                   <li key={ev.id} className="border-s-2 border-[var(--color-border-brand)] ps-2.5">
                     <div className="flex justify-between gap-2 font-semibold">
                       <span>{SETTLEMENT_EVENT_LABELS_AR[ev.event_type]}</span>
-                      <span className="ltr-isolate font-mono text-[11px] text-[var(--color-text-muted)]">
-                        v{ev.version_after}
-                      </span>
                     </div>
                     <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
                       {format_datetime_ar(ev.occurred_at)}

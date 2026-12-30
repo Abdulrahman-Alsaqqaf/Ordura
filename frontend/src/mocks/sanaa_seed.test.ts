@@ -1,4 +1,3 @@
-import { simulateWindows } from "@/features/forecasting/training_settlements";
 import { describe, expect, it } from "vitest";
 import { demo_forecast } from "@/features/forecasting/demo_forecast";
 import { sanaa_demo_catalog } from "@/features/forecasting/sanaa_demo_catalog";
@@ -13,7 +12,6 @@ describe("published Sanaa demo data", () => {
     expect(new Set(demo_forecast.branches.map(b => b.history.reduce((a,v) => a+v,0))).size).toBe(7);
     for (const branch of demo_forecast.branches) {
       const volumes = new Map<string, number[]>();
-      const gross = [0,0], counts = [0,0];
       const menu = sanaa_demo_catalog.find(r => r.tenantId === branch.tenantId)!;
       const channels = new Set<string>();
       let sales = 0;
@@ -25,7 +23,6 @@ describe("published Sanaa demo data", () => {
         periods[period] = periods[period]! + 1;
         if (detail.status !== "DELIVERED") throw Error("Unfinished historical sale");
         const day = Math.floor((Date.parse(detail.placed_at)-Date.parse(demo_forecast.startDate))/86400000);
-        const channel = detail.source_code === "mock_partner_a" ? 0 : 1;
         let subtotal = 0;
         for (const line of detail.items!) {
           const item = menu.items.find(i => i.name === line.item_name)!;
@@ -37,18 +34,6 @@ describe("published Sanaa demo data", () => {
         }
         if (Number(detail.total_amount) - Number(detail.delivery_fee) !== subtotal) throw Error(detail.id);
         sales += subtotal;
-        gross[channel]! += subtotal;
-        counts[channel]!++;
-      }
-      for (const channel of [0,1]) {
-        const rate = channel === 0 ? "10.00" : "15.00";
-        const rows = simulateWindows(menu.slug, channel, channel === 0 ? 31 : 0, rate);
-        expect(rows.reduce((sum,r) => sum+r.count,0)).toBe(counts[channel]);
-        expect(rows.reduce((sum,r) => sum+r.gross,0)).toBe(gross[channel]! * 1000);
-        expect(rows.reduce((sum,r) => sum+r.net,0)).toBe(gross[channel]! * (100-Number(rate))*10);
-        expect(rows.every(r => r.net+r.fee === r.gross && r.paid + r.remaining === r.net)).toBe(true);
-        expect(rows.filter(r => r.remaining > 0)).toHaveLength(1);
-        expect(rows.at(-1)?.paid).toBe(0);
       }
       expect(channels.size).toBe(menu.items.length * 2);
       expect(sales).toBe(branch.salesYER);

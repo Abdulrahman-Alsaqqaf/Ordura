@@ -8,6 +8,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.schemas.order import MoneyDecimal, OptionalMoneyDecimal
+
 OperationalOrderStatus = Literal[
     "PENDING_RESTAURANT",
     "ACCEPTED",
@@ -53,6 +55,25 @@ class OrderOperationsStateDTO(BaseModel):
     reason: Optional[str] = None
     last_actor_user_id: Optional[uuid.UUID] = None
     updated_at: datetime
+
+
+class OrderOpsQueueLineDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_name: str
+    quantity: int
+
+
+class OrderOpsQueueItemDTO(OrderOperationsStateDTO):
+    """Queue row with what the cashier needs to decide: the app, the items, and the value."""
+
+    source_code: str
+    source_name: str
+    placed_at: datetime
+    currency: str
+    total_amount: MoneyDecimal
+    delivery_fee: OptionalMoneyDecimal = None
+    lines: list[OrderOpsQueueLineDTO] = Field(default_factory=list)
 
 
 class OrderOperationsDetailDTO(OrderOperationsStateDTO):

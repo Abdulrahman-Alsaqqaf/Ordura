@@ -2,8 +2,6 @@ import type {
   CanonicalOrderStatus,
   OrderIgnoredReason,
   OrderStatusOrigin,
-  OrdersSortBy,
-  OrdersSortOrder,
   OrderTransitionKind,
 } from "@/api/api_types";
 import type { BadgeProps } from "@/components/ui/badge";
@@ -81,21 +79,14 @@ export const ORDER_IGNORED_REASON_LABELS_AR: Readonly<Record<OrderIgnoredReason,
   OUT_OF_ORDER_EVENT: "حدث وارد خارج التسلسل الزمني",
 };
 
-export const ORDERS_SORT_BY_OPTIONS: readonly {
-  readonly value: OrdersSortBy;
-  readonly labelAr: string;
-}[] = [
-  { value: "placed_at", labelAr: "وقت الطلب" },
-  { value: "updated_at", labelAr: "آخر تحديث" },
-  { value: "total_amount", labelAr: "المبلغ الإجمالي" },
-];
-
-export const ORDERS_SORT_ORDER_OPTIONS: readonly {
-  readonly value: OrdersSortOrder;
-  readonly labelAr: string;
-}[] = [
-  { value: "desc", labelAr: "تنازلي (الأحدث / الأعلى)" },
-  { value: "asc", labelAr: "تصاعدي (الأقدم / الأقل)" },
+/** Values are "sort_by:sort_order", so one list replaces two. */
+export const ORDERS_SORT_OPTIONS: readonly { readonly value: string; readonly labelAr: string }[] = [
+  { value: "placed_at:desc", labelAr: "الأحدث أولًا" },
+  { value: "placed_at:asc", labelAr: "الأقدم أولًا" },
+  { value: "updated_at:desc", labelAr: "آخر تحديث أولًا" },
+  { value: "updated_at:asc", labelAr: "الأقدم تحديثًا أولًا" },
+  { value: "total_amount:desc", labelAr: "الأعلى قيمة أولًا" },
+  { value: "total_amount:asc", labelAr: "الأقل قيمة أولًا" },
 ];
 
 export const ORDERS_PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const;

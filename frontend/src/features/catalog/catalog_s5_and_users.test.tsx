@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -182,15 +182,15 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
     expect((await screen.findAllByText("غير مربوط")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("محمي")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /تطبيق على الجميع/i }));
+    await user.click(screen.getByRole("button", { name: /تطبيق السعر على كل التطبيقات/i }));
     const dialog = await screen.findByRole("dialog");
 
     // Force Override MUST be unchecked by default!
-    const forceCheckbox = within(dialog).getByLabelText(/Force Override/i);
+    const forceCheckbox = within(dialog).getByLabelText(/استبدال الأسعار الخاصة المحمية/i);
     expect(forceCheckbox).not.toBeChecked();
 
     // Confirm button MUST be disabled until preview runs
-    const confirmBtn = within(dialog).getByRole("button", { name: /تأكيد التطبيق المحلي/i });
+    const confirmBtn = within(dialog).getByRole("button", { name: /تأكيد وتطبيق/i });
     expect(confirmBtn).toBeDisabled();
 
     await user.click(within(dialog).getByRole("button", { name: /معاينة التغييرات/i }));
@@ -200,7 +200,7 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
         expect.objectContaining({ force_override: false }),
       );
     });
-    expect(await within(dialog).findByText(/تخطّي مخصّص محمي \(1\)/i)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/ويبقى محمياً في 1/i)).toBeInTheDocument();
     expect(confirmBtn).not.toBeDisabled();
   });
 
@@ -225,7 +225,7 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
 
     const stopBtn = await screen.findByRole("button", { name: /إيقاف \(نفاد\)/i });
     expect(screen.queryByRole("button", { name: /حفظ السعر الأساسي/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /تطبيق على الجميع/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /تطبيق السعر على كل التطبيقات/i })).not.toBeInTheDocument();
 
     await user.click(stopBtn);
     await waitFor(() => {
@@ -269,7 +269,7 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
 
     const { unmount } = render_at("/catalog/promotions", client);
     expect(await screen.findByText("عرض نهاية الأسبوع")).toBeInTheDocument();
-    expect(screen.getByText(/لا يفترض النظام الجهة التي تتحمل قيمة الخصم/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Baseline|Asia\/Aden|UTC/)).not.toBeInTheDocument();
     unmount();
 
     const sampleUsers: UserSummaryDTO[] = [
@@ -318,6 +318,32 @@ describe("ORDURA S5 Pricing, Promotions, Users/CASHIER & 3 Manual Print Template
         branch_id: null,
         is_granted: true,
       });
+    });
+  });
+
+  it("saves promotion times as Sanaa time, not UTC", async () => {
+    const user = userEvent.setup();
+    const client = make_admin_client();
+    vi.spyOn(client, "get_my_permissions").mockResolvedValue({
+      user_id: MOCK_IDS.userAlphaAdmin,
+      role: "RESTAURANT_ADMIN",
+      branch_id: null,
+      effective_permissions: ["catalog.manage_promotions"],
+      overrides: [],
+    });
+    vi.spyOn(client, "list_promotions").mockResolvedValue([]);
+    const createSpy = vi.spyOn(client, "create_promotion").mockRejectedValue(new Error("stop"));
+    render_at("/catalog/promotions", client);
+    await user.click(await screen.findByRole("button", { name: /عرض جديد|إضافة عرض|إنشاء عرض/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("عنوان العرض"), "خصم الجمعة");
+    fireEvent.change(within(dialog).getByLabelText(/يبدأ في/), { target: { value: "2027-01-01T18:00" } });
+    fireEvent.change(within(dialog).getByLabelText(/ينتهي في/), { target: { value: "2027-01-02T00:00" } });
+    await user.click(within(dialog).getByRole("button", { name: "حفظ العرض" }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy.mock.calls[0]![0]).toMatchObject({
+      starts_at: "2027-01-01T15:00:00.000Z",
+      ends_at: "2027-01-01T21:00:00.000Z",
     });
   });
 

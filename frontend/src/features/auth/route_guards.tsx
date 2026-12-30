@@ -31,7 +31,7 @@ function SessionBootstrapScreen() {
  * - Bootstrapping -> full-page RTL loading state
  * - Unauthenticated -> /login
  * - RESTAURANT_ADMIN | BRANCH_SUPERVISOR -> /dashboard
- * - PLATFORM_SUPER_ADMIN -> /platform-unavailable
+ * - PLATFORM_SUPER_ADMIN -> /platform
  * - Unknown role (fail-closed) -> /forbidden
  */
 export function RootRedirect() {
@@ -108,7 +108,7 @@ export interface RequireRoleProps {
 /**
  * Role Guard enforcing the 3 official ORDURA roles (fail-closed on unrecognized roles).
  * When `redirectPlatformAdmin` is enabled (restaurant routes), PLATFORM_SUPER_ADMIN is
- * redirected immediately to `/platform-unavailable` without invoking any tenant API.
+ * redirected immediately to `/platform` without invoking any tenant API.
  */
 export function RequireRole({
   allowedRoles,
@@ -125,7 +125,7 @@ export function RequireRole({
   }
 
   if (redirectPlatformAdmin && is_platform_super_admin(user.role)) {
-    return <Navigate to="/platform-unavailable" replace />;
+    return <Navigate to="/platform" replace />;
   }
 
   if (!is_official_role(user.role) || !allowedRoles.includes(user.role)) {

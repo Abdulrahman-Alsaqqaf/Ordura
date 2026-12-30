@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  Filter,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -11,8 +10,6 @@ import type {
   ActiveIntegrationSummaryDTO,
   BranchSummaryDTO,
   CanonicalOrderStatus,
-  OrdersSortBy,
-  OrdersSortOrder,
 } from "@/api/api_types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +19,9 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { CANONICAL_ORDER_STATUSES } from "@/features/orders/index";
 import {
+  active_day_preset,
+  DAY_PRESET_OPTIONS,
+  day_preset_range,
   has_active_orders_filters,
   iso_offset_to_local_datetime_input,
   local_datetime_input_to_iso_offset,
@@ -30,9 +30,6 @@ import {
 } from "@/features/orders/order_filters";
 import {
   get_order_status_meta,
-  ORDERS_PAGE_SIZE_OPTIONS,
-  ORDERS_SORT_BY_OPTIONS,
-  ORDERS_SORT_ORDER_OPTIONS,
 } from "@/features/orders/order_labels";
 import { cn } from "@/lib/cn";
 import {
@@ -84,6 +81,15 @@ function get_status_dot_class(status: CanonicalOrderStatus): string {
   }
 }
 
+function pill_class(selected: boolean): string {
+  return cn(
+    "inline-flex min-h-[34px] items-center gap-1.5 rounded-[var(--comp-badge-radius)] border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] cursor-pointer",
+    selected
+      ? "border-[var(--color-action-primary)] bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)]"
+      : "border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-brand)] hover:text-[var(--color-text-primary)]",
+  );
+}
+
 function read_is_mobile_viewport(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -108,9 +114,10 @@ export function OrdersFilterBar({
   dateRangeError,
   embedded = false,
 }: OrdersFilterBarProps) {
+  const dayPreset = active_day_preset(filters);
   const activeAdvancedCount =
-    (filters.placed_from ? 1 : 0) +
-    (filters.placed_to ? 1 : 0) +
+    (filters.placed_from && !dayPreset ? 1 : 0) +
+    (filters.placed_to && !dayPreset ? 1 : 0) +
     (filters.has_quality_warning !== null ? 1 : 0) +
     (filters.status_conflict !== null ? 1 : 0);
 
@@ -168,9 +175,8 @@ export function OrdersFilterBar({
     : hasUrlSourceId
       ? URL_SOURCE_ID_SENTINEL
       : "";
-  const hasCustomPageSize = !(ORDERS_PAGE_SIZE_OPTIONS as readonly number[]).includes(
-    filters.page_size,
-  );
+  // A restaurant with one branch has nothing to choose, so the branch list only takes room.
+  const showBranchFilter = branches.length !== 1 || filters.branch_id !== null;
 
   const toggleStatus = (target: CanonicalOrderStatus) => {
     const exists = filters.status.includes(target);
@@ -198,7 +204,7 @@ export function OrdersFilterBar({
   if (filters.branch_id) {
     const matchedBranch = branches.find((b) => b.id === filters.branch_id);
     const branchLabel = matchedBranch
-      ? `${matchedBranch.name} (${matchedBranch.code})`
+      ? matchedBranch.name
       : `${filters.branch_id.slice(0, 8)}…`;
     activeChips.push({
       key: "branch",
@@ -245,7 +251,16 @@ export function OrdersFilterBar({
     });
   }
 
-  if (filters.placed_from) {
+  if (dayPreset) {
+    activeChips.push({
+      key: "day",
+      label: DAY_PRESET_OPTIONS.find(({ value }) => value === dayPreset)!.labelAr,
+      removeAriaLabel: "إزالة فلتر اليوم",
+      onRemove: () => onUpdateFilters({ placed_from: null, placed_to: null, page: 1 }),
+    });
+  }
+
+  if (filters.placed_from && !dayPreset) {
     activeChips.push({
       key: "placed_from",
       label: `من: ${format_datetime_ar(filters.placed_from)}`,
@@ -254,7 +269,7 @@ export function OrdersFilterBar({
     });
   }
 
-  if (filters.placed_to) {
+  if (filters.placed_to && !dayPreset) {
     activeChips.push({
       key: "placed_to",
       label: `إلى: ${format_datetime_ar(filters.placed_to)}`,
@@ -284,118 +299,12 @@ export function OrdersFilterBar({
   const showFilterBody = !isMobileViewport || mobilePanelOpen;
 
   const innerContent = (
-    <div className={cn("space-y-4", embedded ? "p-4 sm:p-5" : "pt-4 pb-4 sm:pt-5 sm:pb-5")}>
-        {/* Header Bar: Title, Mobile Drawer Toggle, Advanced Toggle & Reset */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--primitive-radius-md)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] text-[var(--color-text-brand)]">
-              <Filter className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                البحث والتصفية
-              </span>
-              {activeChips.length > 0 ? (
-                <Badge variant="brand" dot className="tabular-nums">
-                  {activeChips.length} نشط
-                </Badge>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {activeFiltersExist ? (
-              <Button variant="ghost" size="sm" onClick={onResetFilters}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                مسح الفلاتر
-              </Button>
-            ) : null}
-
-            {showFilterBody ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={advancedOpen}
-                aria-controls="orders-advanced-filters"
-                onClick={() => setAdvancedOpen((prev) => !prev)}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>فلاتر متقدمة</span>
-                {activeAdvancedCount > 0 ? (
-                  <Badge variant="brand" className="px-1.5 py-0 tabular-nums">
-                    {activeAdvancedCount}
-                  </Badge>
-                ) : null}
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-[var(--primitive-duration-fast)]",
-                    advancedOpen && "rotate-180",
-                  )}
-                  aria-hidden="true"
-                />
-              </Button>
-            ) : null}
-
-            {/* Mobile-only collapse toggle for the entire filter body */}
-            {isMobileViewport ? (
-              <Button
-                type="button"
-                variant={mobilePanelOpen ? "secondary" : "outline"}
-                size="sm"
-                aria-expanded={mobilePanelOpen}
-                aria-controls="orders-filter-body"
-                onClick={() => setMobilePanelOpen((prev) => !prev)}
-                className="min-h-[38px]"
-              >
-                <span>{mobilePanelOpen ? "إخفاء الفلاتر" : "إظهار الفلاتر"}</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-[var(--primitive-duration-fast)]",
-                    mobilePanelOpen && "rotate-180",
-                  )}
-                  aria-hidden="true"
-                />
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Active Filter Chips Row (visible even when mobile body is collapsed!) */}
-        {activeChips.length > 0 ? (
-          <div
-            aria-label="الفلاتر النشطة"
-            className="flex flex-wrap items-center gap-1.5 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-3 py-2"
-          >
-            <span className="text-xs font-medium text-[var(--color-text-muted)] me-1">
-              الفلاتر النشطة:
-            </span>
-            {activeChips.map((chip) => (
-              <span
-                key={chip.key}
-                className="inline-flex max-w-full items-center gap-1 rounded-[var(--comp-badge-radius)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] ps-2.5 pe-1 py-0.5 text-xs font-medium text-[var(--color-text-brand)]"
-              >
-                <span className="truncate max-w-[200px] sm:max-w-none">{chip.label}</span>
-                <button
-                  type="button"
-                  onClick={chip.onRemove}
-                  aria-label={chip.removeAriaLabel}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--color-text-brand)] transition-colors hover:bg-[var(--color-bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] cursor-pointer"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        {/* Filter Controls Body */}
-        {showFilterBody ? (
-          <div id="orders-filter-body" className="space-y-4">
-            {/* Row 1: Priority Operational Filters — Search, Branch, Source */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-12">
-              <div className="space-y-1.5 md:col-span-2 lg:col-span-4">
-                <Label htmlFor="orders-filter-search">البحث برقم الطلب الخارجي</Label>
+    <div className={cn("space-y-3", embedded ? "p-4" : "py-4")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1 basis-52">
+          <Label htmlFor="orders-filter-search" className="sr-only">
+            البحث برقم الطلب
+          </Label>
                 <div className="relative" dir="ltr">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]"
@@ -406,9 +315,9 @@ export function OrdersFilterBar({
                     type="search"
                     dir="ltr"
                     maxLength={MAX_ORDERS_SEARCH_LENGTH}
-                    placeholder="ORD-2026-1001"
+                    placeholder="ابحث برقم الطلب"
                     className={cn(
-                      "font-mono text-sm text-left pl-9",
+                      "text-sm text-left pl-9 placeholder:text-right",
                       searchInput !== "" ? "pr-9" : "pr-3",
                     )}
                     value={searchInput}
@@ -425,10 +334,56 @@ export function OrdersFilterBar({
                     </button>
                   ) : null}
                 </div>
-              </div>
+        </div>
 
-              <div className="space-y-1.5 lg:col-span-4">
-                <Label htmlFor="orders-filter-branch">الفرع</Label>
+        {showFilterBody ? (
+          <>
+            <div className="min-w-0 flex-1 basis-40 sm:max-w-56">
+              <Label htmlFor="orders-filter-source" className="sr-only">
+                شركة التوصيل
+              </Label>
+                <Select
+                  id="orders-filter-source"
+                  value={sourceSelectValue}
+                  disabled={integrationsLoading}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    if (nextValue === URL_SOURCE_ID_SENTINEL) {
+                      return;
+                    }
+                    onUpdateFilters({
+                      source_code: nextValue || null,
+                      // Contract v2.3.0: source_code and source_id are mutually exclusive
+                      source_id: null,
+                      page: 1,
+                    });
+                  }}
+                >
+                  <option value="">جميع التطبيقات</option>
+                  {hasUnlistedSourceCode && filters.source_code ? (
+                    <option value={filters.source_code}>
+                      {filters.source_code} (من الرابط)
+                    </option>
+                  ) : null}
+                  {hasUrlSourceId && filters.source_id ? (
+                    <option value={URL_SOURCE_ID_SENTINEL}>
+                      {matchedSourceIdIntegration
+                        ? `${matchedSourceIdIntegration.source_name} (من الرابط)`
+                        : `تطبيق من الرابط (${filters.source_id.slice(0, 8)}…)`}
+                    </option>
+                  ) : null}
+                  {integrations.map((integration) => (
+                    <option key={integration.integration_id} value={integration.source_code}>
+                      {integration.source_name}
+                    </option>
+                  ))}
+                </Select>
+            </div>
+            {showBranchFilter ? (
+              <div className="min-w-0 flex-1 basis-40 sm:max-w-56">
+                <Label htmlFor="orders-filter-branch" className="sr-only">
+                  الفرع
+                </Label>
                 <Select
                   id="orders-filter-branch"
                   value={filters.branch_id ?? ""}
@@ -448,71 +403,85 @@ export function OrdersFilterBar({
                   ) : null}
                   {branches.map((branch) => (
                     <option key={branch.id} value={branch.id}>
-                      {branch.name} ({branch.code})
-                      {!branch.is_active ? " — غير نشط" : ""}
+                      {branch.name}
+                      {!branch.is_active ? " (غير نشط)" : ""}
                     </option>
                   ))}
                 </Select>
               </div>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={advancedOpen}
+              aria-controls="orders-advanced-filters"
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+              className="min-h-[40px]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              فلاتر متقدمة
+              {activeAdvancedCount > 0 ? (
+                <Badge variant="brand" className="px-1.5 py-0 tabular-nums">
+                  {activeAdvancedCount}
+                </Badge>
+              ) : null}
+            </Button>
+          </>
+        ) : null}
 
-              <div className="space-y-1.5 lg:col-span-4">
-                <Label htmlFor="orders-filter-source">شركة التوصيل</Label>
-                <Select
-                  id="orders-filter-source"
-                  value={sourceSelectValue}
-                  disabled={integrationsLoading}
-                  onChange={(event) => {
-                    const nextValue = event.target.value;
-                    if (nextValue === URL_SOURCE_ID_SENTINEL) {
-                      return;
-                    }
-                    onUpdateFilters({
-                      source_code: nextValue || null,
-                      // Contract v2.3.0: source_code and source_id are mutually exclusive
-                      source_id: null,
-                      page: 1,
-                    });
-                  }}
-                >
-                  <option value="">جميع المصادر</option>
-                  {hasUnlistedSourceCode && filters.source_code ? (
-                    <option value={filters.source_code}>
-                      {filters.source_code} (مصدر من الرابط)
-                    </option>
-                  ) : null}
-                  {hasUrlSourceId && filters.source_id ? (
-                    <option value={URL_SOURCE_ID_SENTINEL}>
-                      {matchedSourceIdIntegration
-                        ? `${matchedSourceIdIntegration.source_name} (بالمعرّف من الرابط)`
-                        : `مصدر محدد بالمعرّف (${filters.source_id.slice(0, 8)}…)`}
-                    </option>
-                  ) : null}
-                  {integrations.map((integration) => (
-                    <option key={integration.integration_id} value={integration.source_code}>
-                      {integration.source_name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
+        {isMobileViewport ? (
+          <Button
+            type="button"
+            variant={mobilePanelOpen ? "secondary" : "outline"}
+            size="sm"
+            aria-expanded={mobilePanelOpen}
+            aria-controls="orders-filter-body"
+            onClick={() => setMobilePanelOpen((prev) => !prev)}
+            className="min-h-[40px]"
+          >
+            {mobilePanelOpen ? "إخفاء الفلاتر" : "إظهار الفلاتر"}
+            <ChevronDown
+              className={cn("h-3.5 w-3.5 transition-transform", mobilePanelOpen && "rotate-180")}
+              aria-hidden="true"
+            />
+          </Button>
+        ) : null}
+        {activeFiltersExist ? (
+          <Button variant="ghost" size="sm" onClick={onResetFilters} className="min-h-[40px]">
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            مسح الفلاتر
+          </Button>
+        ) : null}
+      </div>
 
-            {/* Row 2: Multi-select Canonical Status Pills (repeated ?status=... params) */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--color-text-secondary)]">
-                  حالة الطلب (اختيار متعدد)
-                </span>
-                {filters.status.length > 0 ? (
-                  <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
-                    {filters.status.length} محدد
-                  </span>
-                ) : null}
+        {showFilterBody ? (
+          <div id="orders-filter-body" className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <div role="group" aria-label="تصفية حسب اليوم" className="flex flex-wrap items-center gap-1.5">
+                {DAY_PRESET_OPTIONS.map((option) => {
+                  const selected = dayPreset === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        onUpdateFilters({
+                          ...(selected
+                            ? { placed_from: null, placed_to: null }
+                            : day_preset_range(option.value)),
+                          page: 1,
+                        })
+                      }
+                      className={pill_class(selected)}
+                    >
+                      {option.labelAr}
+                    </button>
+                  );
+                })}
               </div>
-              <div
-                role="group"
-                aria-label="تصفية حسب حالة الطلب"
-                className="flex flex-wrap items-center gap-2"
-              >
+              <div role="group" aria-label="تصفية حسب حالة الطلب" className="flex flex-wrap items-center gap-1.5">
                 {CANONICAL_ORDER_STATUSES.map((statusCode) => {
                   const meta = get_order_status_meta(statusCode);
                   const selected = filters.status.includes(statusCode);
@@ -522,12 +491,7 @@ export function OrdersFilterBar({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleStatus(statusCode)}
-                      className={cn(
-                        "inline-flex min-h-[34px] items-center gap-1.5 rounded-[var(--comp-badge-radius)] border px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--primitive-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-bg-surface)] cursor-pointer",
-                        selected
-                          ? "border-[var(--color-action-primary)] bg-[var(--color-action-primary)] text-[var(--color-action-primary-fg)] shadow-[var(--elevation-surface)]"
-                          : "border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-brand)] hover:bg-[var(--color-bg-brand-subtle)]/60 hover:text-[var(--color-text-primary)]",
-                      )}
+                      className={pill_class(selected)}
                     >
                       <span
                         aria-hidden="true"
@@ -653,75 +617,37 @@ export function OrdersFilterBar({
               </p>
             ) : null}
 
-            {/* Row 3: Compact Display & Sorting Controls */}
-            <div className="grid grid-cols-1 gap-3 border-t border-[var(--color-border-subtle)] pt-3.5 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="orders-sort-by">الترتيب حسب</Label>
-                <Select
-                  id="orders-sort-by"
-                  value={filters.sort_by}
-                  onChange={(event) =>
-                    onUpdateFilters({
-                      sort_by: event.target.value as OrdersSortBy,
-                      page: 1,
-                    })
-                  }
-                >
-                  {ORDERS_SORT_BY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.labelAr}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="orders-sort-order">اتجاه الترتيب</Label>
-                <Select
-                  id="orders-sort-order"
-                  value={filters.sort_order}
-                  onChange={(event) =>
-                    onUpdateFilters({
-                      sort_order: event.target.value as OrdersSortOrder,
-                      page: 1,
-                    })
-                  }
-                >
-                  {ORDERS_SORT_ORDER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.labelAr}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="orders-page-size">عدد الطلبات في الصفحة</Label>
-                <Select
-                  id="orders-page-size"
-                  value={String(filters.page_size)}
-                  onChange={(event) =>
-                    onUpdateFilters({
-                      page_size: Number.parseInt(event.target.value, 10),
-                      page: 1,
-                    })
-                  }
-                >
-                  {hasCustomPageSize ? (
-                    <option value={String(filters.page_size)}>
-                      {filters.page_size} طلب (من الرابط)
-                    </option>
-                  ) : null}
-                  {ORDERS_PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={String(size)}>
-                      {size} طلب
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
           </div>
         ) : null}
+
+        {/* Active Filter Chips Row (visible even when mobile body is collapsed!) */}
+        {activeChips.length > 0 ? (
+          <div
+            aria-label="الفلاتر النشطة"
+            className="flex flex-wrap items-center gap-1.5 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-3 py-2"
+          >
+            <span className="text-xs font-medium text-[var(--color-text-muted)] me-1">
+              الفلاتر النشطة:
+            </span>
+            {activeChips.map((chip) => (
+              <span
+                key={chip.key}
+                className="inline-flex max-w-full items-center gap-1 rounded-[var(--comp-badge-radius)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] ps-2.5 pe-1 py-0.5 text-xs font-medium text-[var(--color-text-brand)]"
+              >
+                <span className="truncate max-w-[200px] sm:max-w-none">{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  aria-label={chip.removeAriaLabel}
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--color-text-brand)] transition-colors hover:bg-[var(--color-bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] cursor-pointer"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+
     </div>
   );
 

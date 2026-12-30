@@ -25,7 +25,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.models.order_models import Order
+from backend.app.models.delivery_partner import DeliveryPartner
+from backend.app.models.order_models import Order, OrderItem
 from backend.app.models.order_ops_models import (
     OrderOperationEvent,
     OrderOperationsState,
@@ -33,6 +34,8 @@ from backend.app.models.order_ops_models import (
 from backend.app.schemas.order_ops import (
     OrderOperationEventDTO,
     OrderOperationsStateDTO,
+    OrderOpsQueueItemDTO,
+    OrderOpsQueueLineDTO,
 )
 
 OPERATIONAL_STATUSES: frozenset[str] = frozenset(
@@ -185,6 +188,26 @@ def _state_to_dto(
     )
 
 
+def _queue_item(
+    state: OrderOperationsState,
+    order: Order,
+    partner: DeliveryPartner,
+    lines: Iterable[tuple[str, int]],
+    *,
+    now_utc: datetime,
+) -> OrderOpsQueueItemDTO:
+    return OrderOpsQueueItemDTO(
+        **_state_to_dto(state, order.external_order_id, now_utc=now_utc).model_dump(),
+        source_code=partner.code,
+        source_name=partner.name,
+        placed_at=order.placed_at,
+        currency=order.currency,
+        total_amount=order.total_amount,
+        delivery_fee=order.delivery_fee,
+        lines=[OrderOpsQueueLineDTO(item_name=name, quantity=qty) for name, qty in lines],
+    )
+
+
 class OrderOpsService:
     """Tenant/branch-isolated Order Operations service executed under `ordura_app` RLS."""
 
@@ -311,7 +334,7 @@ class OrderOpsService:
         overdue_only: bool = False,
         page: int = 1,
         page_size: int = 20,
-    ) -> tuple[list[OrderOperationsStateDTO], int]:
+    ) -> tuple[list[OrderOpsQueueItemDTO], int]:
         allowed_branches: Optional[list[uuid.UUID]] = None
         if role in ("BRANCH_SUPERVISOR", "CASHIER"):
             b_set = set(assigned_branch_ids)
@@ -331,12 +354,13 @@ class OrderOpsService:
         )
 
         stmt = (
-            select(OrderOperationsState, Order.external_order_id)
+            select(OrderOperationsState, Order, DeliveryPartner)
             .join(
                 Order,
                 (Order.tenant_id == OrderOperationsState.tenant_id)
                 & (Order.id == OrderOperationsState.order_id),
             )
+            .join(DeliveryPartner, DeliveryPartner.id == Order.source_id)
             .where(OrderOperationsState.tenant_id == tenant_id)
         )
         if allowed_branches is not None:
@@ -351,7 +375,9 @@ class OrderOpsService:
                 OrderOperationsState.accept_deadline_at < now_utc,
             )
 
-        count_stmt = select(func.count()).select_from(stmt.subquery())
+        count_stmt = select(func.count()).select_from(
+            stmt.with_only_columns(OrderOperationsState.id).subquery()
+        )
         total = int((await db.execute(count_stmt)).scalar() or 0)
 
         rows = (
@@ -364,7 +390,22 @@ class OrderOpsService:
                 .limit(page_size)
             )
         ).all()
-        items = [_state_to_dto(st, ext_id, now_utc=now_utc) for st, ext_id in rows]
+        lines: dict[uuid.UUID, list[tuple[str, int]]] = {}
+        if rows:
+            line_rows = await db.execute(
+                select(OrderItem.order_id, OrderItem.item_name, OrderItem.quantity)
+                .where(
+                    OrderItem.tenant_id == tenant_id,
+                    OrderItem.order_id.in_([order.id for _, order, _ in rows]),
+                )
+                .order_by(OrderItem.order_id, OrderItem.line_no)
+            )
+            for order_id, name, quantity in line_rows:
+                lines.setdefault(order_id, []).append((name, quantity))
+        items = [
+            _queue_item(state, order, partner, lines.get(order.id, []), now_utc=now_utc)
+            for state, order, partner in rows
+        ]
         return items, total
 
     async def apply_transition(

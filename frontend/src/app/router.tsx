@@ -1,5 +1,5 @@
 import { lazy, type ReactNode, Suspense, useMemo } from "react";
-import {
+import { Navigate,
   createBrowserRouter,
   type RouteObject,
   RouterProvider,
@@ -17,7 +17,6 @@ import {
   RequireRole,
   RootRedirect,
 } from "@/features/auth/route_guards";
-import { PLATFORM_DOMAIN_SPECS } from "@/features/platform/platform_domain_specs";
 
 const LoginPage = lazy(() =>
   import("@/features/auth/login_page").then((mod) => ({ default: mod.LoginPage })),
@@ -122,13 +121,23 @@ const PlatformAdminShell = lazy(() =>
   })),
 );
 const PlatformOverviewPage = lazy(() =>
-  import("@/features/platform/platform_unavailable_page").then((mod) => ({
+  import("@/features/platform/platform_overview_page").then((mod) => ({
     default: mod.PlatformOverviewPage,
   })),
 );
-const PlatformDomainPage = lazy(() =>
-  import("@/features/platform/platform_domain_page").then((mod) => ({
-    default: mod.PlatformDomainPage,
+const PlatformRestaurantsPage = lazy(() =>
+  import("@/features/platform/platform_restaurants_page").then((mod) => ({
+    default: mod.PlatformRestaurantsPage,
+  })),
+);
+const PlatformAppsPage = lazy(() =>
+  import("@/features/platform/platform_apps_page").then((mod) => ({
+    default: mod.PlatformAppsPage,
+  })),
+);
+const PlatformAuditPage = lazy(() =>
+  import("@/features/platform/platform_audit_page").then((mod) => ({
+    default: mod.PlatformAuditPage,
   })),
 );
 const PlatformHealthPage = lazy(() =>
@@ -207,33 +216,27 @@ export function create_app_routes(): RouteObject[] {
               element: with_route_suspense(<PlatformAdminShell />),
               children: [
                 {
-                  path: "/platform-unavailable",
+                  path: "/platform",
                   element: with_route_suspense(<PlatformOverviewPage />),
                 },
                 {
-                  path: "/platform/tenants",
-                  element: with_route_suspense(
-                    <PlatformDomainPage spec={PLATFORM_DOMAIN_SPECS.tenants} />,
-                  ),
+                  path: "/platform/restaurants",
+                  element: with_route_suspense(<PlatformRestaurantsPage />),
                 },
                 {
-                  path: "/platform/integrations",
-                  element: with_route_suspense(
-                    <PlatformDomainPage spec={PLATFORM_DOMAIN_SPECS.integrations} />,
-                  ),
-                },
-                {
-                  path: "/platform/queue",
-                  element: with_route_suspense(
-                    <PlatformDomainPage spec={PLATFORM_DOMAIN_SPECS.queue} />,
-                  ),
+                  path: "/platform/apps",
+                  element: with_route_suspense(<PlatformAppsPage />),
                 },
                 {
                   path: "/platform/audit",
-                  element: with_route_suspense(
-                    <PlatformDomainPage spec={PLATFORM_DOMAIN_SPECS.audit} />,
-                  ),
+                  element: with_route_suspense(<PlatformAuditPage />),
                 },
+                ...[
+                  ["/platform-unavailable", "/platform"],
+                  ["/platform/tenants", "/platform/restaurants"],
+                  ["/platform/integrations", "/platform/apps"],
+                  ["/platform/queue", "/platform/health"],
+                ].map(([path, to]) => ({ path, element: <Navigate to={to!} replace /> })),
                 {
                   path: "/platform/health",
                   element: with_route_suspense(<PlatformHealthPage />),

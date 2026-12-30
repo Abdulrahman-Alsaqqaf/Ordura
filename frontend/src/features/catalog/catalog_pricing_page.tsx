@@ -46,6 +46,15 @@ const UnitEconomicsPanel = lazy(() =>
   })),
 );
 
+const AUDIT_LABELS: Readonly<Record<string, string>> = {
+  BASE_PRICE_UPDATED: "تعديل السعر الأساسي",
+  APPLY_TO_ALL_EXECUTED: "تطبيق السعر على كل التطبيقات",
+  PARTNER_OVERRIDE_UPSERTED: "تعديل سعر خاص بتطبيق",
+  ITEM_AVAILABILITY_ENABLED: "إعادة توفر الصنف",
+  ITEM_AVAILABILITY_DISABLED: "إيقاف الصنف مؤقتاً",
+  ITEM_UNIT_ECONOMICS_UPDATED: "تعديل تكلفة الصنف",
+};
+
 /** "1500.000" is stored; people type and read "1500". */
 const editable_price = (price: string) => price.replace(/\.000$/, "");
 
@@ -173,10 +182,10 @@ export function CatalogPricingPage() {
       });
       setBanner({
         tone: "success",
-        text: "تم حفظ السعر الأساسي وإدراجه في طابور المزامنة التلقائية مع التطبيقات.",
+        text: "تم حفظ السعر الأساسي، وجارٍ إرساله إلى تطبيقات التوصيل.",
       });
     } catch {
-      setBanner({ tone: "error", text: "تحقق من صحة السعر العشري (3 خانات كحد أقصى) ورمز العملة." });
+      setBanner({ tone: "error", text: "تعذّر الحفظ. اكتب السعر أرقاماً فقط، مثل 2500." });
     }
   };
 
@@ -191,7 +200,7 @@ export function CatalogPricingPage() {
       });
       setBanner({
         tone: "success",
-        text: nextAvailable ? "تمت إعادة الصنف إلى متاح." : "تم إيقاف الصنف مؤقتاً (نافد) دون أرشفته.",
+        text: nextAvailable ? "تمت إعادة الصنف إلى متاح." : "تم إيقاف الصنف مؤقتاً (نافد).",
       });
     } catch {
       setBanner({ tone: "error", text: "تعذّر تحديث توفر الصنف." });
@@ -216,10 +225,10 @@ export function CatalogPricingPage() {
       setOvTarget(null);
       setBanner({
         tone: "success",
-        text: `تم حفظ السعر المخصص لـ ${ovTarget.source_name} محلياً.`,
+        text: `تم حفظ السعر الخاص بتطبيق ${ovTarget.source_name}.`,
       });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر حفظ السعر المخصص للشريك." });
+      setBanner({ tone: "error", text: "تعذّر حفظ السعر الخاص بالتطبيق." });
     }
   };
 
@@ -249,16 +258,16 @@ export function CatalogPricingPage() {
         payload: {
           integration_ids: bulkIntegrationIds,
           force_override: forceOverride,
-          reason: forceOverride ? "تطبيق جماعي مع Force Override" : "تطبيق جماعي دون فرض",
+          reason: forceOverride ? "تطبيق السعر على كل التطبيقات مع استبدال الأسعار المحمية" : "تطبيق السعر على كل التطبيقات",
         },
       });
       setBulkOpen(false);
       setBanner({
         tone: "success",
-        text: `تم التطبيق محلياً: طُبّق على ${res.applied_count}، تخطّى مخصّص محمي ${res.skipped_locked_count}، غير مربوط ${res.skipped_unmapped_count}.`,
+        text: `تم تطبيق السعر. التطبيقات المحدّثة: ${res.applied_count}، سعر محمي لم يتغير: ${res.skipped_locked_count}، غير مربوط: ${res.skipped_unmapped_count}.`,
       });
     } catch {
-      setBanner({ tone: "error", text: "تعذّر تنفيذ التطبيق الجماعي للأسعار." });
+      setBanner({ tone: "error", text: "تعذّر تطبيق السعر على التطبيقات." });
     }
   };
 
@@ -268,11 +277,10 @@ export function CatalogPricingPage() {
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--color-text-primary)]">
             <Tag className="h-5 w-5 text-[var(--color-text-brand)]" aria-hidden="true" />
-            الأسعار المركزية والأقسام والتوفر
+            الأسعار والتوفر
           </h1>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">
-            حالة المزامنة الصادرة تُدار عبر المزامنة التلقائية مع التطبيقات — لا تُعرض «متزامن (مؤكد)» إلا بعد
-            استلام تأكيد فعلي من الشريك.
+            عدّل السعر أو أوقف الصنف مرة واحدة، ويصل التعديل إلى كل تطبيقات التوصيل.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +309,7 @@ export function CatalogPricingPage() {
       {canViewUnitEconomics ? (
         <div
           role="tablist"
-          aria-label="أقسام الأسعار واقتصاديات الوحدة"
+          aria-label="أقسام صفحة الأسعار"
           className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1 w-fit"
         >
           <button
@@ -330,7 +338,7 @@ export function CatalogPricingPage() {
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]",
             )}
           >
-            اقتصاديات الوحدة والهوامش
+            التكلفة والربح
           </button>
         </div>
       ) : null}
@@ -395,8 +403,8 @@ export function CatalogPricingPage() {
             <div className="p-6">
               <EmptyState
                 icon={<Layers className="h-6 w-6" aria-hidden="true" />}
-                title="لا توجد أصناف في الكتالوج"
-                description="أضف أصنافاً من صفحة الكتالوج الموحد لإدارة أسعارها."
+                title="لا توجد أصناف بعد"
+                description="أضف الأصناف من صفحة قائمة الأصناف ثم حدّد أسعارها هنا."
               />
             </div>
           ) : (
@@ -404,11 +412,10 @@ export function CatalogPricingPage() {
               <table className="w-full border-collapse text-start text-xs">
                 <thead>
                   <tr className="border-b border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]">
-                    <th className="px-3 py-2.5 text-start">الصنف / SKU</th>
+                    <th className="px-3 py-2.5 text-start">الصنف</th>
                     <th className="px-3 py-2.5 text-start">القسم</th>
                     <th className="px-3 py-2.5 text-end">السعر الأساسي</th>
-                    <th className="px-3 py-2.5 text-start">التوفر التشغيلي</th>
-                    <th className="px-3 py-2.5 text-start">حالة الأرشفة</th>
+                    <th className="px-3 py-2.5 text-start">الحالة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle)]">
@@ -427,8 +434,8 @@ export function CatalogPricingPage() {
                         <p className="m-0 font-semibold text-[var(--color-text-primary)]">
                           {it.canonical_name_ar}
                         </p>
-                        <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                          {it.internal_sku}
+                        <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+                          <span className="ltr-isolate font-mono">{it.internal_sku}</span>
                         </p>
                       </td>
                       <td className="px-3 py-2.5">{it.category ?? "—"}</td>
@@ -436,13 +443,8 @@ export function CatalogPricingPage() {
                         {format_money(it.base_price, { currency: it.currency })}
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge variant={it.is_available ? "success" : "danger"} dot>
-                          {it.is_available ? "متاح" : "نافد مؤقتاً"}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Badge variant={it.is_active ? "neutral" : "warning"}>
-                          {it.is_active ? "نشط" : "مؤرشف"}
+                        <Badge variant={!it.is_active ? "warning" : it.is_available ? "success" : "danger"} dot>
+                          {!it.is_active ? "مؤرشف" : it.is_available ? "متاح" : "نافد مؤقتاً"}
                         </Badge>
                       </td>
                     </tr>
@@ -456,14 +458,14 @@ export function CatalogPricingPage() {
         {/* Active Item Pricing, Partner Overrides & Audit */}
         <aside className="space-y-3 rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-4 text-xs">
           {!activeItem ? (
-            <p className="m-0 text-[var(--color-text-muted)]">اختر صنفاً لعرض التسعير وتخصيص الشركاء.</p>
+            <p className="m-0 text-[var(--color-text-muted)]">اختر صنفاً لعرض أسعاره.</p>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-2.5">
                 <div>
                   <h2 className="m-0 text-sm font-bold">{activeItem.canonical_name_ar}</h2>
-                  <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                    {activeItem.internal_sku}
+                  <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
+                    <span className="ltr-isolate font-mono">{activeItem.internal_sku}</span>
                   </p>
                 </div>
                 {canManageInventory ? (
@@ -481,10 +483,9 @@ export function CatalogPricingPage() {
 
               {/* Base Price Editor */}
               <div className="space-y-2.5">
-                <p className="m-0 font-bold">السعر الأساسي</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div>
                   <div className="space-y-1">
-                    <Label htmlFor="s5-base-price">السعر</Label>
+                    <Label htmlFor="s5-base-price">السعر الأساسي ({currency === "YER" ? "ريال يمني" : currency})</Label>
                     <Input
                       id="s5-base-price"
                       dir="ltr"
@@ -494,28 +495,16 @@ export function CatalogPricingPage() {
                       className="font-mono text-left"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="s5-currency">العملة</Label>
-                    <Input
-                      id="s5-currency"
-                      dir="ltr"
-                      maxLength={3}
-                      disabled={!canManagePrices}
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                      className="font-mono text-left"
-                    />
-                  </div>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="s5-cat">القسم المنظّم</Label>
+                  <Label htmlFor="s5-cat">القسم</Label>
                   <Select
                     id="s5-cat"
                     disabled={!canManagePrices}
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
                   >
-                    <option value="">بدون قسم منظم</option>
+                    <option value="">بدون قسم</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name_ar}
@@ -576,7 +565,7 @@ export function CatalogPricingPage() {
                       size="sm"
                       onClick={openBulkApply}
                     >
-                      تطبيق على الجميع (Apply to All)
+                      تطبيق السعر على كل التطبيقات
                     </Button>
                   </div>
                 ) : null}
@@ -584,9 +573,9 @@ export function CatalogPricingPage() {
 
               {/* Partner Overrides */}
               <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
-                <p className="m-0 font-bold">الأسعار المخصصة للشركاء (Partner Override)</p>
+                <p className="m-0 font-bold">السعر في كل تطبيق</p>
                 {activeItem.partner_prices.length === 0 ? (
-                  <p className="m-0 text-[var(--color-text-muted)]">لا توجد قنوات شركاء مفعلة.</p>
+                  <p className="m-0 text-[var(--color-text-muted)]">لا يوجد تطبيق توصيل مربوط.</p>
                 ) : (
                   <div className="space-y-2">
                     {activeItem.partner_prices.map((pp) => (
@@ -608,15 +597,14 @@ export function CatalogPricingPage() {
                             ) : null}
                           </div>
                           <p className="m-0 tabular-nums text-[11px] text-[var(--color-text-muted)]">
-                            الفعلي: {format_money(pp.effective_price, { currency: pp.currency })} ·{" "}
+                            {format_money(pp.effective_price, { currency: pp.currency })} ·{" "}
                             <Badge variant={(SYNC_STATUS_META[pp.sync_status]?.variant ?? "neutral") as never}>
                               {SYNC_STATUS_META[pp.sync_status]?.labelAr ?? pp.sync_status}
                             </Badge>
-                            {pp.partner_confirmed_version ? ` · مؤكد v${pp.partner_confirmed_version}` : ""}
                           </p>
                           {pp.last_synced_at ? (
                             <p className="m-0 text-[11px] text-[var(--color-status-success-fg)]">
-                              آخر نجاح: {format_datetime_ar(pp.last_synced_at)}
+                              آخر تحديث وصل: {format_datetime_ar(pp.last_synced_at)}
                             </p>
                           ) : null}
                           {pp.last_error_message && pp.sync_status !== "SYNCED" ? (
@@ -642,18 +630,18 @@ export function CatalogPricingPage() {
                                   .then(() =>
                                     setBanner({
                                       tone: "success",
-                                      text: `أُدرج تحديث مزامنة يدوي للشريك ${pp.source_name}.`,
+                                      text: `جارٍ إعادة إرسال الصنف إلى ${pp.source_name}.`,
                                     }),
                                   )
                                   .catch(() =>
                                     setBanner({
                                       tone: "error",
-                                      text: "تعذّر إدراج طلب إعادة المزامنة.",
+                                      text: "تعذّرت إعادة الإرسال.",
                                     }),
                                   );
                               }}
                             >
-                              مزامنة
+                              إعادة إرسال
                             </Button>
                           ) : null}
                           {canManagePrices ? (
@@ -684,7 +672,7 @@ export function CatalogPricingPage() {
                 <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
                   <p className="m-0 flex items-center gap-1.5 font-bold">
                     <History className="h-3.5 w-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
-                    سجل تدقيق الصنف
+                    آخر التعديلات على الصنف
                   </p>
                   {(auditQuery.data ?? []).length === 0 ? (
                     <p className="m-0 text-[var(--color-text-muted)]">لا توجد تغييرات مسجّلة بعد.</p>
@@ -693,9 +681,9 @@ export function CatalogPricingPage() {
                       {(auditQuery.data ?? []).slice(0, 6).map((ev) => (
                         <li key={ev.id} className="border-s-2 border-[var(--color-border-brand)] ps-2">
                           <div className="flex justify-between gap-2 font-medium">
-                            <span>{ev.action}</span>
+                            <span>{AUDIT_LABELS[ev.action] ?? "تعديل الصنف"}</span>
                             {ev.force_override ? (
-                              <Badge variant="danger">Force</Badge>
+                              <Badge variant="danger">استبدل أسعاراً محمية</Badge>
                             ) : null}
                           </div>
                           <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
@@ -718,7 +706,7 @@ export function CatalogPricingPage() {
         open={catOpen}
         onOpenChange={setCatOpen}
         title="إضافة قسم جديد"
-        description="أنشئ قسماً منظماً لتجميع الأصناف مع الحفاظ على التوافق الخلفي."
+        description="الأقسام ترتّب الأصناف في قائمتك، مثل المندي والعصائر."
         footer={
           <>
             <Button type="button" variant="outline" size="sm" onClick={() => setCatOpen(false)}>إلغاء</Button>
@@ -746,8 +734,8 @@ export function CatalogPricingPage() {
       <ModalDialog
         open={Boolean(ovTarget)}
         onOpenChange={(o) => !o && setOvTarget(null)}
-        title={`سعر مخصص — ${ovTarget?.source_name ?? ""}`}
-        description="حدّد سعراً مخصصاً لهذا الشريك وحالة الحماية من الكتابة الجماعية."
+        title={`السعر في ${ovTarget?.source_name ?? ""}`}
+        description="حدّد سعراً لهذا التطبيق يختلف عن السعر الأساسي."
         footer={
           <>
             <Button type="button" variant="outline" size="sm" onClick={() => setOvTarget(null)}>إلغاء</Button>
@@ -757,16 +745,16 @@ export function CatalogPricingPage() {
       >
         <div className="space-y-3 text-xs">
           <div className="space-y-1">
-            <Label htmlFor="ov-price">السعر المخصص</Label>
+            <Label htmlFor="ov-price">السعر الخاص</Label>
             <Input id="ov-price" dir="ltr" value={ovPrice} onChange={(e) => setOvPrice(e.target.value)} className="font-mono text-left" />
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={ovLocked} onChange={(e) => setOvLocked(e.target.checked)} />
-            <span>حماية السعر المخصص من الكتابة الجماعية (is_override_locked)</span>
+            <span>حماية هذا السعر عند تطبيق السعر الأساسي على كل التطبيقات</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={ovAvailable} onChange={(e) => setOvAvailable(e.target.checked)} />
-            <span>متاح لدى هذا الشريك</span>
+            <span>متاح في هذا التطبيق</span>
           </label>
           <div className="space-y-1">
             <Label htmlFor="ov-reason">ملاحظة / سبب</Label>
@@ -779,8 +767,8 @@ export function CatalogPricingPage() {
       <ModalDialog
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        title="تطبيق السعر الأساسي على الشركاء (Apply to All)"
-        description="لا تُستبدل الأسعار المخصصة المحمية إلا عند تفعيل خيار Force Override صراحةً."
+        title="تطبيق السعر الأساسي على كل التطبيقات"
+        description="الأسعار الخاصة المحمية تبقى كما هي إلا إذا اخترت استبدالها."
         maxWidthClassName="max-w-xl"
         footer={
           <>
@@ -802,14 +790,14 @@ export function CatalogPricingPage() {
               isLoading={mutations.executeBulkApply.isPending}
               onClick={() => void runBulkExecute()}
             >
-              تأكيد التطبيق المحلي
+              تأكيد وتطبيق
             </Button>
           </>
         }
       >
         <div className="space-y-3 text-xs">
           <div className="space-y-1.5">
-            <p className="m-0 font-semibold">الشركاء المستهدفون:</p>
+            <p className="m-0 font-semibold">التطبيقات:</p>
             {(activeItem?.partner_prices ?? []).map((p) => (
               <label key={p.integration_id} className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -826,7 +814,7 @@ export function CatalogPricingPage() {
                 />
                 <span>{p.source_name}</span>
                 {!p.is_mapped ? <Badge variant="warning">غير مربوط</Badge> : null}
-                {p.is_override_locked ? <Badge variant="orange">سعر مخصص محمي</Badge> : null}
+                {p.is_override_locked ? <Badge variant="orange">سعر خاص محمي</Badge> : null}
               </label>
             ))}
           </div>
@@ -847,15 +835,15 @@ export function CatalogPricingPage() {
               ) : (
                 <Lock className="me-1 inline h-3.5 w-3.5" aria-hidden="true" />
               )}
-              Force Override — فرض السعر الأساسي حتى على الأسعار المخصصة المحمية (معطّل افتراضياً)
+              استبدال الأسعار الخاصة المحمية أيضاً
             </span>
           </label>
 
           {bulkPreview ? (
             <div className="space-y-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] p-2.5">
               <p className="m-0 font-bold">
-                نتيجة المعاينة: سيُطبّق ({bulkPreview.applied_count}) · تخطّي مخصّص محمي (
-                {bulkPreview.skipped_locked_count}) · غير مربوط ({bulkPreview.skipped_unmapped_count})
+                سيتغير السعر في {bulkPreview.applied_count}، ويبقى محمياً في {bulkPreview.skipped_locked_count}، وغير
+                مربوط {bulkPreview.skipped_unmapped_count}
               </p>
               {bulkPreview.targets.map((t) => (
                 <div key={t.integration_id} className="flex items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-1">

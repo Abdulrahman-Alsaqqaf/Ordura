@@ -340,3 +340,39 @@ export function iso_offset_to_local_datetime_input(iso: string | null): string {
   const date = new Date(ms);
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
+
+export type DayPreset = "today" | "yesterday" | "last7";
+
+export const DAY_PRESET_OPTIONS: readonly { readonly value: DayPreset; readonly labelAr: string }[] = [
+  { value: "today", labelAr: "اليوم" },
+  { value: "yesterday", labelAr: "أمس" },
+  { value: "last7", labelAr: "آخر 7 أيام" },
+];
+
+/** Whole Sanaa days, as the placed_from / placed_to pair the API expects. */
+export function day_preset_range(
+  preset: DayPreset,
+  now: Date = new Date(),
+): Pick<OrdersFilterState, "placed_from" | "placed_to"> {
+  const sanaaDay = (daysAgo: number) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Aden" }).format(
+      new Date(now.getTime() - daysAgo * 86_400_000),
+    );
+  if (preset === "today") return { placed_from: `${sanaaDay(0)}T00:00:00+03:00`, placed_to: null };
+  if (preset === "last7") return { placed_from: `${sanaaDay(6)}T00:00:00+03:00`, placed_to: null };
+  return {
+    placed_from: `${sanaaDay(1)}T00:00:00+03:00`,
+    placed_to: `${sanaaDay(1)}T23:59:59+03:00`,
+  };
+}
+
+export function active_day_preset(
+  filters: Pick<OrdersFilterState, "placed_from" | "placed_to">,
+  now: Date = new Date(),
+): DayPreset | null {
+  const match = DAY_PRESET_OPTIONS.find(({ value }) => {
+    const range = day_preset_range(value, now);
+    return range.placed_from === filters.placed_from && range.placed_to === filters.placed_to;
+  });
+  return match?.value ?? null;
+}

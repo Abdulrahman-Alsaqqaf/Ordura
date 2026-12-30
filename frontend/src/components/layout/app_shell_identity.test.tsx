@@ -170,7 +170,7 @@ describe("F4.6 / R3 — Central AppShell Identity Scope & Remount Isolation", ()
 
     render(<Harness />);
 
-    const searchInput = await screen.findByLabelText(/بحث برقم الطلب الخارجي/i, {}, { timeout: 5000 });
+    const searchInput = await screen.findByLabelText(/البحث برقم الطلب/i, {}, { timeout: 5000 });
     await user.type(searchInput, "ALPHA-LOCAL-DRAFT");
     expect(searchInput).toHaveValue("ALPHA-LOCAL-DRAFT");
 
@@ -180,7 +180,7 @@ describe("F4.6 / R3 — Central AppShell Identity Scope & Remount Isolation", ()
       setActiveUser(SAME_USER_BETA_TENANT);
     });
 
-    const remountedSearchInput = screen.getByLabelText(/بحث برقم الطلب الخارجي/i);
+    const remountedSearchInput = screen.getByLabelText(/البحث برقم الطلب/i);
     expect(remountedSearchInput).toHaveValue("");
   });
 

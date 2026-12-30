@@ -13,22 +13,22 @@ export const SYNC_STATUS_META: Readonly<
     }
   >
 > = {
-  SYNCED: { labelAr: "متزامن (مؤكد)", variant: "success" },
+  SYNCED: { labelAr: "وصل وتأكد", variant: "success" },
   PENDING: { labelAr: "بانتظار الإرسال", variant: "info" },
   PROCESSING: { labelAr: "جاري الإرسال", variant: "info" },
   RETRYING: { labelAr: "إعادة محاولة", variant: "warning" },
-  FAILED: { labelAr: "بحاجة لإعادة محاولة", variant: "danger" },
+  FAILED: { labelAr: "لم يصل", variant: "danger" },
   UNMAPPED: { labelAr: "غير مربوط", variant: "warning" },
-  SUPERSEDED: { labelAr: "تم تجاوزه بنسخة أحدث", variant: "neutral" },
-  LOCAL_SAVED: { labelAr: "محفوظ محلياً", variant: "neutral" },
+  SUPERSEDED: { labelAr: "حلّ محله تعديل أحدث", variant: "neutral" },
+  LOCAL_SAVED: { labelAr: "محفوظ هنا فقط", variant: "neutral" },
 };
 
 export const CIRCUIT_STATE_META: Readonly<
   Record<string, { readonly labelAr: string; readonly variant: "success" | "danger" | "warning" }>
 > = {
-  CLOSED: { labelAr: "مغلق (سليم)", variant: "success" },
-  OPEN: { labelAr: "مفتوح (متوقف مؤقتاً)", variant: "danger" },
-  HALF_OPEN: { labelAr: "نصف مفتوح (اختبار)", variant: "warning" },
+  CLOSED: { labelAr: "متصل", variant: "success" },
+  OPEN: { labelAr: "متوقف مؤقتاً", variant: "danger" },
+  HALF_OPEN: { labelAr: "جارٍ اختبار الاتصال", variant: "warning" },
 };
 
 export const sync_query_keys = {

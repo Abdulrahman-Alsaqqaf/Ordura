@@ -1,8 +1,10 @@
+import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 import { useState } from "react";
 import { ViewSwitch } from "@/components/ui/view_switch";
 import { ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Power } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
+import type { MenuItemPricingDetailDTO } from "@/api/catalog_s5_types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/dropdown_menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
+import { compare_money_strings, format_money } from "@/lib/format_money";
 
 export function CatalogTableSkeleton({ embedded = false }: { readonly embedded?: boolean } = {}) {
   return (
@@ -45,7 +48,50 @@ export function CatalogTableSkeleton({ embedded = false }: { readonly embedded?:
   );
 }
 
+function ItemPrice({ price }: { readonly price: MenuItemPricingDetailDTO | undefined }) {
+  if (!price) return <span className="text-xs text-[var(--color-text-muted)]">—</span>;
+  // Most items sell at one price everywhere; name an app only where its price differs.
+  const different = price.partner_prices.filter(
+    (partner) => compare_money_strings(partner.effective_price, price.base_price) !== 0,
+  );
+  return (
+    <div className="tabular-nums">
+      <span className="block font-bold text-[var(--color-text-primary)]">
+        {format_money(price.base_price, { currency: price.currency })}
+      </span>
+      {different.map((partner) => (
+        <span
+          key={partner.integration_id}
+          className="block text-xs text-[var(--color-text-secondary)]"
+        >
+          {partner.source_name}: {format_money(partner.effective_price, { currency: price.currency })}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ItemStateBadge({
+  item,
+  price,
+}: {
+  readonly item: MenuItemDTO;
+  readonly price: MenuItemPricingDetailDTO | undefined;
+}) {
+  const soldOut = item.is_active && price !== undefined && !price.is_available;
+  return (
+    <Badge
+      variant={soldOut ? "warning" : item.is_active ? "success" : "neutral"}
+      dot
+      className="shrink-0"
+    >
+      {soldOut ? "نافد مؤقتًا" : item.is_active ? "نشط" : "غير نشط"}
+    </Badge>
+  );
+}
+
 export interface CatalogItemsTableProps {
+  readonly pricing?: ReadonlyMap<string, MenuItemPricingDetailDTO>;
   readonly items: readonly MenuItemDTO[];
   readonly returnSearch: string;
   readonly isFetching?: boolean;
@@ -58,12 +104,13 @@ export interface CatalogItemsTableProps {
 
 /**
  * Simplified 5-column Catalog table (`F5.3.2-R1` + `F5.6 Wave 4` unified Card):
- * SKU · اسم الصنف · التصنيف · الحالة · الإجراءات.
+ * الصنف (name and code) · التصنيف · السعر · الحالة · الإجراءات.
  * Preserves authoritative Backend order (`is_active DESC, canonical_name_ar ASC, id ASC`)
  * with zero client-side sorting, and groups secondary row actions into one `<DropdownMenu>`.
  */
 export function CatalogItemsTable({
   items,
+  pricing,
   returnSearch,
   isFetching = false,
   canWrite = false,
@@ -98,13 +145,13 @@ export function CatalogItemsTable({
                   !embedded && "first:rounded-ts-[var(--comp-card-radius)]",
                 )}
               >
-                SKU
-              </th>
-              <th scope="col" className="px-4 py-3 text-start">
-                اسم الصنف
+                الصنف
               </th>
               <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
                 التصنيف
+              </th>
+              <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                السعر
               </th>
               <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
                 الحالة
@@ -132,12 +179,6 @@ export function CatalogItemsTable({
                   key={item.id}
                   className="transition-colors duration-[var(--primitive-duration-fast)] hover:bg-[var(--color-bg-canvas)]/70"
                 >
-                  <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                    <span className="ltr-isolate font-mono text-xs font-semibold text-[var(--color-text-secondary)]">
-                      {item.internal_sku}
-                    </span>
-                  </td>
-
                   <td className="px-4 py-3.5 align-middle">
                     <Link
                       to={detailHref}
@@ -151,6 +192,9 @@ export function CatalogItemsTable({
                         <span className="ltr-isolate">{item.canonical_name_en}</span>
                       </p>
                     ) : null}
+                    <p className="m-0 mt-0.5 text-xs text-[var(--color-text-muted)]">
+                      <span className="ltr-isolate font-mono">{item.internal_sku}</span>
+                    </p>
                   </td>
 
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
@@ -175,9 +219,11 @@ export function CatalogItemsTable({
                   </td>
 
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                    <Badge variant={item.is_active ? "success" : "neutral"} dot>
-                      {item.is_active ? "نشط" : "غير نشط"}
-                    </Badge>
+                    <ItemPrice price={pricing?.get(item.id)} />
+                  </td>
+
+                  <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                    <ItemStateBadge item={item} price={pricing?.get(item.id)} />
                   </td>
 
                   <td className="px-4 py-3.5 align-middle text-end whitespace-nowrap">
@@ -279,10 +325,9 @@ export function CatalogItemsTable({
                     </p>
                   ) : null}
                 </div>
-                <Badge variant={item.is_active ? "success" : "neutral"} dot className="shrink-0">
-                  {item.is_active ? "نشط" : "غير نشط"}
-                </Badge>
+                <ItemStateBadge item={item} price={pricing?.get(item.id)} />
               </div>
+              <ItemPrice price={pricing?.get(item.id)} />
 
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--color-border-subtle)] pt-2.5 text-xs">
                 <span className="ltr-isolate font-mono font-semibold text-[var(--color-text-secondary)] break-all">
@@ -408,7 +453,7 @@ export function CatalogPagination({
           <>
             لا توجد عناصر في الصفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من إجمالي{" "}
-            <strong className="text-[var(--color-text-primary)]">{total}</strong> صنف
+            <strong className="text-[var(--color-text-primary)]">{count_ar(total, ITEM_FORMS)}</strong>
           </>
         ) : (
           <>
@@ -416,7 +461,7 @@ export function CatalogPagination({
             <strong className="text-[var(--color-text-primary)]">
               {startItem}–{endItem}
             </strong>{" "}
-            من إجمالي <strong className="text-[var(--color-text-primary)]">{total}</strong> صنف
+            من <strong className="text-[var(--color-text-primary)]">{total.toLocaleString("en-US")}</strong>
             {" · "}صفحة{" "}
             <strong className="text-[var(--color-text-primary)]">{page}</strong> من{" "}
             <strong className="text-[var(--color-text-primary)]">{effectiveTotalPages}</strong>

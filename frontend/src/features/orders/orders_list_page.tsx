@@ -12,6 +12,7 @@ import { trainingSlug } from "@/features/forecasting/connected_history";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { is_api_error } from "@/api/api_error";
+import type { OrdersSortBy, OrdersSortOrder } from "@/api/api_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented_control";
+import { Select } from "@/components/ui/select";
 import { use_auth } from "@/features/auth/auth_context";
 import {
   DEFAULT_ORDERS_FILTER_STATE,
@@ -30,6 +32,7 @@ import {
   serialize_orders_filter_state,
   to_orders_api_query,
 } from "@/features/orders/order_filters";
+import { ORDERS_PAGE_SIZE_OPTIONS, ORDERS_SORT_OPTIONS } from "@/features/orders/order_labels";
 import { OrdersCardGrid } from "@/features/orders/orders_card_grid";
 import { OrdersFilterBar } from "@/features/orders/orders_filter_bar";
 import {
@@ -42,6 +45,7 @@ import {
   use_branches_query,
   use_orders_list_query,
 } from "@/features/orders/use_orders_queries";
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 import { trim_python_whitespace } from "@/lib/text_validation";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -149,20 +153,11 @@ export function OrdersListPage() {
       {/* Minimal Page Header: title & concise description only */}
       <header className="space-y-1">
         <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-          الطلبات الموحدة
+          الطلبات
         </h1>
         <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-          متابعة الطلبات المستقبَلة من شركات التوصيل وتصفيتها. للقراءة فقط.
+          كل طلبات المطعم من تطبيقات التوصيل في مكان واحد. قبول الطلبات وتجهيزها يتم من شاشة الكاشير.
         </p>
-        {training && <label className="flex items-center gap-2 py-2 text-sm">
-          <input type="checkbox" checked={connectedOnly} onChange={event => {
-            const params = serialize_orders_filter_state({ ...filters, page: 1 });
-            if (event.target.checked) params.set("source", "connected");
-            setSearchParams(params);
-          }} />
-          عرض الطلبات المتصلة فقط
-          {!connectedOnly && <span>· يشمل السجل التاريخي للمطعم</span>}
-        </label>}
       </header>
 
       {/* Zero-Branch Supervisor Notice */}
@@ -220,12 +215,62 @@ export function OrdersListPage() {
           <div className="min-h-[1.25rem]">
             {hasFreshResults ? (
               <span className="text-sm font-medium tabular-nums text-[var(--color-text-secondary)]">
-                {ordersQuery.data.total} طلب
+                {count_ar(ordersQuery.data.total, ORDER_FORMS)}
               </span>
             ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {training ? (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={connectedOnly}
+                  onChange={(event) => {
+                    const params = serialize_orders_filter_state({ ...filters, page: 1 });
+                    if (event.target.checked) params.set("source", "connected");
+                    setSearchParams(params);
+                  }}
+                />
+                طلبات الكاشير فقط
+              </label>
+            ) : null}
+            <Select
+              aria-label="ترتيب الطلبات"
+              wrapperClassName="w-auto min-w-[9.5rem]"
+              className="h-8 text-xs"
+              value={`${filters.sort_by}:${filters.sort_order}`}
+              onChange={(event) => {
+                const [sort_by, sort_order] = event.target.value.split(":") as [
+                  OrdersSortBy,
+                  OrdersSortOrder,
+                ];
+                updateFilters({ sort_by, sort_order, page: 1 });
+              }}
+            >
+              {ORDERS_SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.labelAr}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="عدد الطلبات في الصفحة"
+              wrapperClassName="w-auto min-w-[6.5rem]"
+              className="h-8 text-xs"
+              value={String(filters.page_size)}
+              onChange={(event) =>
+                updateFilters({ page_size: Number.parseInt(event.target.value, 10), page: 1 })
+              }
+            >
+              {[...new Set([...ORDERS_PAGE_SIZE_OPTIONS, filters.page_size])]
+                .sort((a, b) => a - b)
+                .map((size) => (
+                  <option key={size} value={String(size)}>
+                    {`${size} في الصفحة`}
+                  </option>
+                ))}
+            </Select>
             <SegmentedControl
               ariaLabel="طريقة عرض الطلبات"
               options={ORDERS_VIEW_OPTIONS}

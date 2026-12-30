@@ -5,5 +5,5 @@
 export const RESERVED_FUTURE_ROUTES = {
   analytics: "/analytics",
   forecasting: "/forecasting",
-  platform_unavailable: "/platform-unavailable",
+  platform_unavailable: "/platform",
 } as const;

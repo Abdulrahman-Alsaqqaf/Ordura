@@ -68,7 +68,7 @@ describe("Training history UI consistency in Orders", () => {
       </AppProviders>,
     );
 
-    const checkbox = await screen.findByRole("checkbox", { name: /عرض الطلبات المتصلة فقط/i });
+    const checkbox = await screen.findByRole("checkbox", { name: /طلبات الكاشير فقط/i });
     expect(checkbox).toBeChecked();
 
     const searchBox = screen.getByLabelText(/بحث برقم الطلب/i);

@@ -23,7 +23,6 @@ import {
   type CatalogFilterState,
   DEFAULT_CATALOG_FILTER_STATE,
   has_active_catalog_filters,
-  MAX_CATALOG_CATEGORY_LENGTH,
   MAX_CATALOG_SEARCH_LENGTH,
   parse_catalog_search_params,
   sanitize_catalog_filter_text,
@@ -37,7 +36,9 @@ import {
   CatalogPagination,
   CatalogTableSkeleton,
 } from "@/features/catalog/catalog_items_table";
+import { use_items_pricing_query } from "@/features/catalog/use_catalog_s5_queries";
 import { use_catalog_items_list_query } from "@/features/catalog/use_catalog_queries";
+import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 import { trim_python_whitespace } from "@/lib/text_validation";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -58,7 +59,6 @@ export function CatalogItemsListPage() {
   );
 
   const [searchInput, setSearchInput] = useState(filters.search);
-  const [categoryInput, setCategoryInput] = useState(filters.category ?? "");
 
   // Write modal state (`RESTAURANT_ADMIN` only)
   const [formDialogState, setFormDialogState] = useState<{
@@ -73,10 +73,6 @@ export function CatalogItemsListPage() {
   useEffect(() => {
     setSearchInput(filters.search);
   }, [filters.search]);
-
-  useEffect(() => {
-    setCategoryInput(filters.category ?? "");
-  }, [filters.category]);
 
   // Debounce search text updates (300ms) into URL using `replace: true`.
   // Normalize & sanitize before comparing against `filters.search` (F3.2-MIN-1).
@@ -105,19 +101,19 @@ export function CatalogItemsListPage() {
   const apiQuery = useMemo(() => to_catalog_api_query(filters), [filters]);
   const catalogQuery = use_catalog_items_list_query(apiQuery);
 
-  // Deduplicated non-null categories visible on the CURRENT page ONLY
-  const currentPageCategories = useMemo(() => {
-    const items = catalogQuery.data?.items ?? [];
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const item of items) {
-      if (item.category && !seen.has(item.category)) {
-        seen.add(item.category);
-        list.push(item.category);
-      }
-    }
-    return list;
-  }, [catalogQuery.data?.items]);
+  // The pricing list holds the whole menu, so it gives every category and the price of each row.
+  // It is optional here: without it the page still works, with this page's categories and no price.
+  const pricingQuery = use_items_pricing_query();
+  const pricing = useMemo(
+    () => new Map((pricingQuery.data ?? []).map((item) => [item.id, item])),
+    [pricingQuery.data],
+  );
+  const categories = useMemo(() => {
+    const source = pricingQuery.data?.length ? pricingQuery.data : (catalogQuery.data?.items ?? []);
+    return [...new Set(source.flatMap((item) => (item.category ? [item.category] : [])))].sort(
+      (a, b) => a.localeCompare(b, "ar"),
+    );
+  }, [pricingQuery.data, catalogQuery.data?.items]);
 
   const updateFilters = (patch: Partial<CatalogFilterState>) => {
     const nextState: CatalogFilterState = {
@@ -127,28 +123,7 @@ export function CatalogItemsListPage() {
     setSearchParams(serialize_catalog_filter_state(nextState));
   };
 
-  const applyCategoryFilter = () => {
-    const cleaned = sanitize_catalog_filter_text(
-      categoryInput,
-      MAX_CATALOG_CATEGORY_LENGTH,
-    ).trim();
-    const nextCategory = cleaned === "" ? null : cleaned;
-    setCategoryInput(nextCategory ?? "");
-    if (nextCategory === filters.category) {
-      return;
-    }
-    updateFilters({ category: nextCategory, page: 1 });
-  };
-
-  const clearCategoryFilter = () => {
-    setCategoryInput("");
-    if (filters.category !== null) {
-      updateFilters({ category: null, page: 1 });
-    }
-  };
-
   const selectCategoryFromRow = (category: string) => {
-    setCategoryInput(category);
     if (category === filters.category && filters.page === 1) {
       return;
     }
@@ -157,7 +132,6 @@ export function CatalogItemsListPage() {
 
   const resetFilters = () => {
     setSearchInput("");
-    setCategoryInput("");
     setSearchParams(serialize_catalog_filter_state(DEFAULT_CATALOG_FILTER_STATE));
   };
 
@@ -215,10 +189,10 @@ export function CatalogItemsListPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="m-0 text-2xl font-bold leading-tight text-[var(--color-text-primary)]">
-            أصناف الكتالوج الموحد
+            قائمة الأصناف
           </h1>
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            المرجع المركزي لأصناف المطعم وإدارتها اليومية.
+            كل ما يبيعه المطعم وسعره. أي تعديل هنا يصل إلى تطبيقات التوصيل المربوطة.
             {isCatalogReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}
           </p>
         </div>
@@ -275,14 +249,10 @@ export function CatalogItemsListPage() {
           embedded
           filters={filters}
           searchInput={searchInput}
-          categoryInput={categoryInput}
           onSearchInputChange={setSearchInput}
-          onCategoryInputChange={setCategoryInput}
-          onApplyCategory={applyCategoryFilter}
-          onClearCategory={clearCategoryFilter}
           onUpdateFilters={updateFilters}
           onResetFilters={resetFilters}
-          currentPageCategories={currentPageCategories}
+          categories={categories}
         />
 
         {/* Integrated utility line: result count & quiet refresh */}
@@ -290,7 +260,7 @@ export function CatalogItemsListPage() {
           <div className="min-h-[1.25rem]">
             {hasFreshResults ? (
               <span className="text-sm font-medium tabular-nums text-[var(--color-text-secondary)]">
-                {catalogQuery.data.total} صنف
+                {count_ar(catalogQuery.data.total, ITEM_FORMS)}
               </span>
             ) : null}
           </div>
@@ -412,6 +382,7 @@ export function CatalogItemsListPage() {
             <CatalogItemsTable
               embedded
               items={catalogQuery.data.items}
+              pricing={pricing}
               returnSearch={location.search}
               isFetching={catalogQuery.isFetching}
               canWrite={canWrite}
@@ -446,7 +417,7 @@ export function CatalogItemsListPage() {
             open={formDialogState.open}
             mode={formDialogState.mode}
             item={formDialogState.item}
-            currentPageCategories={currentPageCategories}
+            currentPageCategories={categories}
             onOpenChange={(nextOpen) =>
               setFormDialogState((prev) => ({
                 ...prev,

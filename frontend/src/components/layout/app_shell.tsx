@@ -69,7 +69,7 @@ const ANALYTICS_NAV_ITEMS: readonly ShellNavItem[] = [
 ];
 
 const FINANCE_ADMIN_BASE_NAV_ITEMS: readonly ShellNavItem[] = [
-  { to: "/branches", labelAr: "الفروع والقنوات", icon: Building2 },
+  { to: "/branches", labelAr: "الفروع والتطبيقات", icon: Building2 },
   { to: "/settings/users", labelAr: "المستخدمون", icon: Users },
 ];
 

@@ -120,8 +120,8 @@ describe("OutboundSyncHealthBanner", () => {
     render_banner(client);
     const alert = await screen.findByTestId("outbound-sync-health-banner");
     expect(alert).toHaveAttribute("role", "alert");
-    expect(alert).toHaveTextContent("إيقاف مؤقت للمزامنة لعدد 1 قناة");
-    expect(alert).toHaveTextContent("1 حدث مزامنة بحاجة لإعادة محاولة");
+    expect(alert).toHaveTextContent("توقف الإرسال مؤقتاً إلى تطبيق واحد");
+    expect(alert).toHaveTextContent("1 من التحديثات لم يصل إلى التطبيقات");
     expect(alert).toHaveTextContent("وصّلي");
     expect(alert).toHaveTextContent("mock_partner_b");
     expect(breakersSpy).toHaveBeenCalledTimes(1);
@@ -133,7 +133,7 @@ describe("OutboundSyncHealthBanner", () => {
       expect(eventsSpy).toHaveBeenCalledTimes(2);
     });
 
-    await user.click(screen.getByRole("link", { name: /فتح مراقب المزامنة/ }));
+    await user.click(screen.getByRole("link", { name: /المزامنة/ }));
     expect(await screen.findByText("شاشة مراقب المزامنة")).toBeInTheDocument();
   });
 });

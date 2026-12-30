@@ -86,7 +86,7 @@ export function OutboundSyncHealthBanner({
           : "border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)]",
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-2.5">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 space-y-0.5">
           <p className="m-0 font-bold">

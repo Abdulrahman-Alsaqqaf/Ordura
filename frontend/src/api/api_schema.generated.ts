@@ -3214,6 +3214,11 @@ export interface components {
              * Format: uuid
              */
             branch_id: string;
+            /**
+             * Cancelled By Partner
+             * @default false
+             */
+            cancelled_by_partner: boolean;
             /** Cancelled Exception At */
             cancelled_exception_at?: string | null;
             /** Currency */
@@ -7029,6 +7034,8 @@ export interface operations {
                 operational_status?: ("PENDING_RESTAURANT" | "ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "HANDED_TO_COURIER" | "REJECTED" | "CANCELLED_EXCEPTION") | null;
                 branch_id?: string | null;
                 overdue_only?: boolean;
+                /** @description `active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, newest first. */
+                stage?: ("active" | "finished") | null;
                 page?: number;
                 page_size?: number;
             };

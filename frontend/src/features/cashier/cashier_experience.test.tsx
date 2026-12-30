@@ -85,40 +85,91 @@ function make_ops_item(overrides: Partial<OrderOperationsStateDTO> = {}): OrderO
   };
 }
 
+async function open_first_order(user: ReturnType<typeof userEvent.setup>) {
+  const [ticket] = await screen.findAllByRole("button", { name: /^تفاصيل الطلب/ }, { timeout: 5000 });
+  await user.click(ticket!);
+  return screen.findByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
+}
+
 describe("ORDURA Cashier — S3 Operational Console", () => {
-  it("renders operational queue without DELIVERED, supports keyboard nav, receipt items, and precision toggle", async () => {
+  it("puts every open order in its step and keeps finished orders in their own list", async () => {
     const user = userEvent.setup();
-    render_cashier("/cashier");
-
-    expect(
-      await screen.findByText(/هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /طي القائمة الجانبية/i })).not.toBeInTheDocument();
-
-    // Status filter must strictly exclude DELIVERED
-    const statusSelect = await screen.findByRole(
-      "combobox",
-      { name: /تصفية حسب الحالة التشغيلية/i },
-      { timeout: 5000 },
+    const client = make_alpha_admin_client();
+    const statuses = ["PENDING_RESTAURANT", "ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "HANDED_TO_COURIER"] as const;
+    const items = statuses.map((operational_status, index) =>
+      make_ops_item({
+        order_id: `88888888-8888-4888-8888-88888888880${index}`,
+        external_order_id: `WSL-2026-101${index}`,
+        operational_status,
+      }),
     );
-    expect(within(statusSelect).queryByRole("option", { name: /تم التوصيل/i })).not.toBeInTheDocument();
-    expect(within(statusSelect).getByRole("option", { name: /تم التسليم للمندوب/i })).toBeInTheDocument();
-
-    const grid = await screen.findByRole("grid", { name: /جدول طلبات الكاشير التشغيلية/i });
-    const rows = within(grid).getAllByRole("row").slice(1);
-    expect(rows.length).toBeGreaterThanOrEqual(2);
-
-    rows[0]!.focus();
-    await user.keyboard("{ArrowDown}");
-    await waitFor(() => {
-      expect(rows[1]).toHaveAttribute("aria-selected", "true");
-      expect(rows[1]).toHaveFocus();
+    // An API without the `stage` filter returns finished orders too, and the board must still hide them.
+    const listSpy = vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items, total: items.length, page: 1, page_size: 100, total_pages: 1,
     });
-    await user.keyboard("{Home}");
-    await waitFor(() => {
-      expect(rows[0]).toHaveAttribute("aria-selected", "true");
-      expect(rows[0]).toHaveFocus();
+    render_cashier("/cashier", client);
+
+    const lane = (name: RegExp) => screen.findByRole("region", { name });
+    expect(within(await lane(/^جديدة/)).getAllByRole("article")).toHaveLength(1);
+    expect(within(await lane(/^في المطبخ/)).getAllByRole("article")).toHaveLength(2);
+    expect(within(await lane(/^جاهزة للمندوب/)).getAllByRole("article")).toHaveLength(1);
+    expect(screen.queryByRole("article", { name: "طلب WSL-2026-1014" })).not.toBeInTheDocument();
+    expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ stage: "active" }), expect.anything());
+    expect(screen.getByText(/هنا طلبات تطبيقات التوصيل فقط/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "المنتهية" }));
+    expect(await screen.findByRole("button", { name: "تفاصيل الطلب WSL-2026-1014" })).toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ stage: "finished" }), expect.anything());
+  });
+
+  it("accepts from the ticket, and a letter key acts only on an opened order", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    let current = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "WSL-1" });
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => ({
+      items: [current], total: 1, page: 1, page_size: 100, total_pages: 1,
+    }));
+    vi.spyOn(client, "get_order_ops_detail").mockImplementation(async () => ({ ...current, events: [] }));
+    const txSpy = vi.spyOn(client, "transition_order_ops").mockImplementation(async (_id, payload) => {
+      current = { ...current, operational_status: payload.target_status, version: current.version + 1 };
+      return { state: current, event: null, idempotent_replay: false, metadata: {} };
     });
+    render_cashier("/cashier", client);
+
+    const ticket = await screen.findByRole("article", { name: "طلب WSL-1" });
+    const accept = await within(ticket).findByRole("button", { name: "قبول الطلب" });
+    await user.keyboard("a");
+    expect(txSpy).not.toHaveBeenCalled();
+    await user.click(accept);
+    const kitchen = screen.getByRole("region", { name: /^في المطبخ/ });
+    expect(await within(kitchen).findByRole("article", { name: "طلب WSL-1" })).toBeInTheDocument();
+
+    await user.click(within(kitchen).getByRole("button", { name: "تفاصيل الطلب WSL-1" }));
+    const panel = await screen.findByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
+    await within(panel).findByRole("button", { name: /بدء التجهيز/ });
+    await user.keyboard("p");
+    await waitFor(() =>
+      expect(txSpy).toHaveBeenLastCalledWith(
+        MOCK_IDS.orderAlphaNew,
+        expect.objectContaining({ target_status: "PREPARING", expected_version: 2 }),
+      ),
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: /تفاصيل وعمليات/ })).not.toBeInTheDocument();
+  });
+
+  it("warns on the ticket and offers only rejection when the delivery app cancelled the order", async () => {
+    const client = make_alpha_admin_client();
+    vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items: [{ ...make_ops_item({ external_order_id: "WSL-7" }), cancelled_by_partner: true }],
+      total: 1, page: 1, page_size: 100, total_pages: 1,
+    });
+    render_cashier("/cashier", client);
+    const ticket = await screen.findByRole("article", { name: "طلب WSL-7" });
+    expect(await within(ticket).findByRole("button", { name: "رفض" })).toBeInTheDocument();
+    expect(within(ticket).getByText(/ألغاه تطبيق التوصيل/)).toBeInTheDocument();
+    expect(within(ticket).queryByRole("button", { name: "قبول الطلب" })).not.toBeInTheDocument();
   });
 
   it("executes full operational lifecycle PENDING -> ACCEPTED -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
@@ -175,11 +226,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     });
 
     render_cashier("/cashier", client);
-    const panel = await screen.findByRole(
-      "complementary",
-      { name: /تفاصيل وعمليات طلب الكاشير/i },
-      { timeout: 5000 },
-    );
+    const panel = await open_first_order(user);
 
     for (const [btnLabel, expectedStatus] of [
       [/قبول الطلب/i, "ACCEPTED"],
@@ -200,11 +247,12 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     }
 
     expect(
-      await within(panel).findByText(/هذا الطلب في حالة نهائية \(تم التسليم للمندوب\)/i),
+      await within(panel).findByText(/انتهى هذا الطلب \(تم التسليم للمندوب\)/i),
     ).toBeInTheDocument();
   });
 
   it("enforces Backend dynamic permissions strictly (read-only supervisor sees no action buttons)", async () => {
+    const user = userEvent.setup();
     const supClient = make_supervisor_client();
     const opsItem = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "OPS-PERM-01" });
     vi.spyOn(supClient, "list_order_ops_queue").mockResolvedValue({
@@ -220,9 +268,9 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     });
 
     render_cashier("/cashier", supClient);
-    expect(await screen.findByText(/صلاحياتك الحالية: عرض فقط/i)).toBeInTheDocument();
-    const panel = screen.getByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
-    expect(await within(panel).findByText(/لا تملك صلاحية تنفيذ الإجراءات التالية/i)).toBeInTheDocument();
+    expect(await screen.findByText(/حسابك للعرض فقط/)).toBeInTheDocument();
+    const panel = await open_first_order(user);
+    expect(await within(panel).findByText(/لا تملك صلاحية تغيير حالة هذا الطلب/)).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: /قبول الطلب/i })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: /رفض الطلب/i })).not.toBeInTheDocument();
   });
@@ -249,11 +297,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     );
 
     render_cashier("/cashier", client);
-    const panel = await screen.findByRole(
-      "complementary",
-      { name: /تفاصيل وعمليات طلب الكاشير/i },
-      { timeout: 5000 },
-    );
+    const panel = await open_first_order(user);
     await user.click(await within(panel).findByRole("button", { name: /رفض الطلب/i }));
 
     const dialog = await screen.findByRole("dialog");
@@ -293,11 +337,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     );
 
     render_cashier("/cashier", client);
-    const panel = await screen.findByRole(
-      "complementary",
-      { name: /تفاصيل وعمليات طلب الكاشير/i },
-      { timeout: 5000 },
-    );
+    const panel = await open_first_order(user);
     const acceptBtn = await within(panel).findByRole("button", { name: /قبول الطلب/i });
 
     // Rapid double-click sends EXACTLY ONE request
@@ -320,7 +360,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     expect(
       await within(panel).findByText(/تم تحديث هذا الطلب من موظف أو شاشة أخرى/i),
     ).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: /تحديث الحالة الحالية/i })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /تحديث حالة الطلب/ })).toBeInTheDocument();
 
     // Next attempt fails with 403
     txSpy.mockRejectedValueOnce(
@@ -337,6 +377,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     const initialOrder = make_ops_item({
       order_id: MOCK_IDS.orderAlphaNew,
       external_order_id: "OPS-OLD-01",
+      accept_deadline_at: new Date(Date.now() - 125_500).toISOString(),
       is_acceptance_overdue: true,
       overdue_seconds: 125,
     });
@@ -361,8 +402,9 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...initialOrder, events: [] });
 
     const { queryClient } = render_cashier("/cashier", client);
-    expect(await screen.findByText(/متأخر 2 د 5 ث/i)).toBeInTheDocument();
-    expect(screen.getByText(/الطلب لا يُرفض تلقائياً/i)).toBeInTheDocument();
+    expect(await screen.findByText(/متأخر 2 د/)).toBeInTheDocument();
+    const panel = await open_first_order(userEvent.setup());
+    expect(within(panel).getByText(/الطلب لا يُرفض تلقائياً/)).toBeInTheDocument();
 
     // Trigger next poll cycle -> new order visual alert banner appears
     await act(async () => {

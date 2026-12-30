@@ -1,13 +1,15 @@
 """Offline tests for the payout history of the simulated operation and the cashier queue row."""
+import asyncio
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
 
 from backend.app.services import training_history
-from backend.app.services.order_ops_service import _queue_item
+from backend.app.services.order_ops_service import OrderOpsService, _queue_item
 from backend.app.services.settlement_history import settlement_cycles
 
 
@@ -49,7 +51,7 @@ def test_every_restaurant_has_cycles_that_cover_all_its_orders(tenant):
 
 def test_queue_item_carries_app_value_and_lines():
     now = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
-    order = SimpleNamespace(external_order_id="WSL-1", placed_at=now, currency="YER",
+    order = SimpleNamespace(external_order_id="WSL-1", placed_at=now, currency="YER", status="CANCELLED",
                             total_amount=Decimal("4550"), delivery_fee=Decimal("550"))
     state = SimpleNamespace(
         order_id=uuid4(), branch_id=uuid4(), operational_status="PENDING_RESTAURANT", version=1,
@@ -63,3 +65,26 @@ def test_queue_item_carries_app_value_and_lines():
     assert (item["total_amount"], item["delivery_fee"]) == ("4550.000", "550.000")
     assert item["lines"] == [{"item_name": "شاورما", "quantity": 2}, {"item_name": "بيبسي", "quantity": 1}]
     assert item["is_acceptance_overdue"] and item["overdue_seconds"] == 120
+    assert item["cancelled_by_partner"] is True
+
+
+@pytest.mark.parametrize(("stage", "where", "order_by"), [
+    ("active", "NOT IN", "accept_deadline_at ASC"),
+    ("finished", "IN", "updated_at DESC"),
+])
+def test_queue_stage_keeps_finished_orders_out_of_the_working_list(monkeypatch, stage, where, order_by):
+    statements: list[str] = []
+
+    class Db:
+        async def execute(self, stmt):
+            statements.append(str(stmt))
+            return SimpleNamespace(scalar=lambda: 0, all=lambda: [])
+
+    service = OrderOpsService()
+    monkeypatch.setattr(service, "enroll_missing_orders", AsyncMock(return_value=0))
+    asyncio.run(service.list_queue(
+        Db(), tenant_id=uuid4(), role="RESTAURANT_ADMIN", assigned_branch_ids=[], sla_seconds=300, stage=stage))
+
+    count, rows = statements
+    assert f"operational_status {where} (" in count
+    assert order_by in rows

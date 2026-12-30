@@ -28,6 +28,7 @@ from backend.app.schemas.order_ops import (
     OperationalOrderStatus,
     OrderOperationsDetailDTO,
     OrderOpsQueueItemDTO,
+    OrderOpsQueueStage,
     OrderTransitionRequest,
     OrderTransitionResponse,
 )
@@ -77,6 +78,11 @@ async def list_order_ops_queue(
     operational_status: Optional[OperationalOrderStatus] = Query(default=None),
     branch_id: Optional[uuid.UUID] = Query(default=None),
     overdue_only: bool = Query(default=False),
+    stage: Optional[OrderOpsQueueStage] = Query(
+        default=None,
+        description="`active`: orders that still need work, earliest deadline first. "
+        "`finished`: handed over, rejected or cancelled orders, newest first.",
+    ),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
@@ -136,6 +142,7 @@ async def list_order_ops_queue(
             operational_status=operational_status,
             branch_id=branch_id,
             overdue_only=overdue_only,
+            stage=stage,
             page=page,
             page_size=page_size,
         )

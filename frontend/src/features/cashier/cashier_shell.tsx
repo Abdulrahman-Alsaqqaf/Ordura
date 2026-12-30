@@ -1,4 +1,4 @@
-import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, PackageX, ReceiptText, Tags, Wallet } from "lucide-react";
+import { Maximize, Minimize, ArrowRight, BellRing, Clock, ListOrdered, LogOut, PackageX, Tags, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { format_time_only_ar } from "@/lib/format_datetime";
 
 const CASHIER_TABS = [
-  { to: "/cashier", labelAr: "الطلبات والتشغيل", icon: ListOrdered, end: true },
+  { to: "/cashier", labelAr: "الطلبات", icon: ListOrdered, end: true },
   { to: "/cashier/exceptions", icon: BellRing, labelAr: "الملغاة والتنبيهات", end: false },
   { to: "/cashier/settlements", icon: Wallet, labelAr: "المستحقات", end: false },
 ] as const;
@@ -72,10 +72,10 @@ function CashierLiveClock() {
     <span
       data-testid="cashier-live-clock"
       aria-label="الوقت الحالي"
-      className="hidden h-8 items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium tabular-nums text-[var(--color-rail-fg)] sm:inline-flex"
+      className="hidden h-8 items-center gap-1.5 px-2 text-base font-semibold tabular-nums text-[var(--color-rail-fg)] sm:inline-flex"
     >
       <Clock className="h-3.5 w-3.5 text-[var(--color-rail-highlight)]" aria-hidden="true" />
-      <span className="ltr-isolate font-mono">{format_time_only_ar(nowIso)}</span>
+      <span className="ltr-isolate">{format_time_only_ar(nowIso)}</span>
     </span>
   );
 }
@@ -103,7 +103,7 @@ export function CashierShell() {
     <div
       dir="rtl"
       data-product="cashier"
-      className="flex min-h-screen flex-col bg-[var(--color-bg-canvas)] overflow-x-clip"
+      className="flex min-h-dvh flex-col overflow-x-clip bg-[var(--color-bg-canvas)] lg:h-dvh"
     >
       <a
         href="#cashier-main"
@@ -161,7 +161,7 @@ export function CashierShell() {
                 type="button"
                 onClick={() => setAvailabilityOpen(true)}
                 aria-label="إيقاف سريع للأصناف"
-                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap cursor-pointer"
               >
                 <PackageX className="size-4 text-[var(--primitive-orange-400)]" aria-hidden="true" />
                 <span className="hidden lg:inline">توفر الأصناف</span>
@@ -172,7 +172,7 @@ export function CashierShell() {
               <Link
                 to="/catalog/pricing"
                 aria-label="التوفر والأسعار"
-                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
               >
                 <Tags className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">التوفر والأسعار</span>
@@ -181,7 +181,7 @@ export function CashierShell() {
               <Link
                 to="/orders"
                 aria-label="إدارة المطعم"
-                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
+                className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] whitespace-nowrap"
               >
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">إدارة المطعم</span>
@@ -196,7 +196,7 @@ export function CashierShell() {
               onClick={() => void logout()}
               disabled={isLoggingOut}
               aria-label="تسجيل الخروج"
-              className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-[var(--primitive-radius-sm)] border border-[var(--color-rail-border)] bg-[var(--color-rail-surface)] px-2.5 text-xs font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 min-w-11 justify-center items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)] disabled:opacity-50 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden md:inline">خروج</span>
@@ -205,27 +205,21 @@ export function CashierShell() {
         </div>
       </header>
 
-      {/* Mandatory POS Separation Strip */}
-      <div
-        role="note"
-        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-b border-[var(--color-border-brand)] bg-[var(--color-bg-brand-subtle)] px-4 py-2 text-xs font-semibold text-[var(--color-text-brand)] sm:px-5"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <ReceiptText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم.
-        </span>
-        <span className="text-xs font-medium">
-          كل تغيير في حالة الطلب يصل إلى تطبيق التوصيل تلقائياً
-        </span>
-      </div>
-
-      <main id="cashier-main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+      <main id="cashier-main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none lg:overflow-y-auto">
         <OutboundSyncHealthBanner compact />
         {import.meta.env.BASE_URL === "/demo/" && (
           <a href="/" className="mb-3 block text-sm underline">العودة إلى المنصة الرئيسية</a>
         )}
         <Outlet key={identityScopeKey} />
       </main>
+
+      {/* Mandatory POS separation note */}
+      <p
+        role="note"
+        className="m-0 border-t border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-1.5 text-center text-xs text-[var(--color-text-secondary)]"
+      >
+        هنا طلبات تطبيقات التوصيل فقط. طلبات الصالة تبقى في نظام المطعم.
+      </p>
 
       {canManageInventory ? (
         <CashierAvailabilityDrawer

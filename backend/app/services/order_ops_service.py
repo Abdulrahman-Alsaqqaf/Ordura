@@ -204,6 +204,7 @@ def _queue_item(
         currency=order.currency,
         total_amount=order.total_amount,
         delivery_fee=order.delivery_fee,
+        cancelled_by_partner=order.status == "CANCELLED",
         lines=[OrderOpsQueueLineDTO(item_name=name, quantity=qty) for name, qty in lines],
     )
 
@@ -332,6 +333,7 @@ class OrderOpsService:
         operational_status: Optional[str] = None,
         branch_id: Optional[uuid.UUID] = None,
         overdue_only: bool = False,
+        stage: Optional[str] = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[OrderOpsQueueItemDTO], int]:
@@ -368,6 +370,10 @@ class OrderOpsService:
         if operational_status is not None:
             stmt = stmt.where(OrderOperationsState.operational_status == operational_status)
 
+        if stage is not None:
+            is_finished = OrderOperationsState.operational_status.in_(OPERATIONAL_TERMINAL_STATUSES)
+            stmt = stmt.where(is_finished if stage == "finished" else ~is_finished)
+
         now_utc = datetime.now(timezone.utc)
         if overdue_only:
             stmt = stmt.where(
@@ -383,7 +389,9 @@ class OrderOpsService:
         rows = (
             await db.execute(
                 stmt.order_by(
-                    OrderOperationsState.accept_deadline_at.asc(),
+                    OrderOperationsState.updated_at.desc()
+                    if stage == "finished"
+                    else OrderOperationsState.accept_deadline_at.asc(),
                     OrderOperationsState.id.asc(),
                 )
                 .offset((page - 1) * page_size)

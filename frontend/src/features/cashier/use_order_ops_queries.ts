@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   OrderOpsQueueQuery,
   OrderTransitionRequest,
+  PaginatedOrderOpsResponse,
 } from "@/api/order_ops_types";
 import { use_api_client } from "@/app/api_client_context";
 import { use_auth } from "@/features/auth/auth_context";
@@ -30,6 +31,35 @@ export function use_my_permissions_query(branchId?: string, enabled = true) {
     enabled: enabled && !!user,
     staleTime: 15_000,
     retry: false,
+  });
+}
+
+/** Backend permissions for each branch on the board. A branch is missing until its answer arrives. */
+export function use_permissions_by_branch(branchIds: readonly string[]) {
+  const apiClient = use_api_client();
+  const { user } = use_auth();
+  const scopeKey = get_identity_scope_key(user);
+
+  return useQueries({
+    queries: branchIds.map((branchId) => ({
+      queryKey: order_ops_query_keys.permissions(scopeKey, branchId),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        apiClient.get_my_permissions(branchId, { signal }),
+      enabled: !!user,
+      staleTime: 15_000,
+      retry: false,
+    })),
+    combine: (results) => ({
+      isPending: results.some((result) => result.isPending),
+      isError: results.some((result) => result.isError),
+      byBranch: new Map<string, ReadonlySet<string>>(
+        results.flatMap((result, index) =>
+          result.data && !result.isError
+            ? [[branchIds[index]!, new Set(result.data.effective_permissions)] as const]
+            : [],
+        ),
+      ),
+    }),
   });
 }
 
@@ -101,6 +131,17 @@ export function use_order_ops_transition_mutation() {
             events: nextEvents,
           };
         },
+      );
+      // Move the ticket at once and keep its new version, so a quick second tap does not conflict.
+      queryClient.setQueriesData<PaginatedOrderOpsResponse>(
+        { queryKey: [...order_ops_query_keys.all(scopeKey), "queue"] },
+        (queue) =>
+          queue && {
+            ...queue,
+            items: queue.items.map((item) =>
+              item.order_id === variables.orderId ? { ...item, ...response.state } : item,
+            ),
+          },
       );
       void queryClient.invalidateQueries({
         queryKey: order_ops_query_keys.all(scopeKey),

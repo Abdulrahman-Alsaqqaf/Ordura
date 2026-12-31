@@ -1,5 +1,6 @@
 /** TanStack Query hooks & badge helpers for ORDURA S6 Outbound Catalog Synchronization. */
 
+import { undelivered_updates } from "@/features/catalog/sync_summary";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import type { OutboundEntityType, OutboundSyncStatus } from "@/api/outbound_sync_types";
@@ -39,6 +40,12 @@ export const sync_query_keys = {
   breakers: () => [...sync_query_keys.all, "breakers"] as const,
   reconcileRuns: () => [...sync_query_keys.all, "reconcile-runs"] as const,
 };
+
+/** What the apps still miss. Reads the same updates as the sync page, so both give one number. */
+export function use_undelivered_updates_query(refetchIntervalMs: number | false) {
+  const query = use_sync_events_query({ limit: 200 }, { refetchIntervalMs });
+  return { ...query, data: query.data ? undelivered_updates(query.data) : undefined };
+}
 
 export function use_sync_events_query(
   filters?: {

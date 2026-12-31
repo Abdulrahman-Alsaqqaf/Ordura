@@ -35,7 +35,7 @@ import { get_identity_scope_key } from "@/features/auth/role_utils";
 import { use_permissions_by_branch } from "@/features/cashier/use_order_ops_queries";
 import {
   use_circuit_breakers_query,
-  use_sync_events_query,
+  use_undelivered_updates_query,
 } from "@/features/catalog/use_outbound_sync_queries";
 import { trainingBranchId } from "@/features/forecasting/connected_history";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
@@ -165,10 +165,7 @@ export function AppShell() {
 
   const branchesQuery = use_branches_query(isTenantManager);
   const breakersQuery = use_circuit_breakers_query({ refetchIntervalMs: 60_000 });
-  const failedEventsQuery = use_sync_events_query(
-    { sync_status: "FAILED" },
-    { refetchIntervalMs: 60_000 },
-  );
+  const failedEventsQuery = use_undelivered_updates_query(60_000);
 
   const firstActiveBranchId =
     (branchesQuery.data ?? []).find((b) => b.is_active)?.id ??

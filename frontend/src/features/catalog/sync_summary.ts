@@ -69,6 +69,11 @@ export function latest_updates(events: readonly OutboundSyncEventDTO[]): Outboun
   return [...latest.values()];
 }
 
+/** Updates that an app still does not have, counted the same way wherever a number of them is shown. */
+export function undelivered_updates(events: readonly OutboundSyncEventDTO[]): OutboundSyncEventDTO[] {
+  return latest_updates(events).filter((event) => FAILED.has(event.sync_status));
+}
+
 export function failed_groups(latest: readonly OutboundSyncEventDTO[]): FailedGroup[] {
   const groups = new Map<string, { kind: UpdateKind; reason: string; integrationId: string; events: OutboundSyncEventDTO[] }>();
   for (const event of latest) {

@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
 import {
   use_circuit_breakers_query,
-  use_sync_events_query,
+  use_undelivered_updates_query,
 } from "@/features/catalog/use_outbound_sync_queries";
 import { TodayBrief } from "@/features/actions/today_brief";
 import { trainingBranchId, trainingSlug } from "@/features/forecasting/connected_history";
@@ -150,10 +150,7 @@ export function RestaurantDashboardPage() {
   );
 
   const breakersQuery = use_circuit_breakers_query({ refetchIntervalMs: 60_000 });
-  const failedEventsQuery = use_sync_events_query(
-    { sync_status: "FAILED" },
-    { refetchIntervalMs: 60_000 },
-  );
+  const failedEventsQuery = use_undelivered_updates_query(60_000);
 
   const decisionBranchId = activeBranchFilter || branches[0]?.id || "";
   const feedIncludeTraining = Boolean(
@@ -389,12 +386,12 @@ export function RestaurantDashboardPage() {
           to="/cashier"
           className="group block bg-[var(--comp-card-bg)] p-4 transition-colors hover:bg-[var(--color-bg-canvas)] sm:p-5"
         >
-          <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات لم تُسلَّم بعد</p>
+          <p className="m-0 text-sm text-[var(--color-text-secondary)]">طلبات عند الكاشير الآن</p>
           <KpiValue testId="kpi-active-orders" isPending={summaryQuery.isPending} isError={summaryQuery.isError}>
             <RollingNumber value={summary?.active_orders_count ?? 0} format={format_count} />
           </KpiValue>
           <p className="m-0 mt-1 text-xs text-[var(--color-text-secondary)] group-hover:underline">
-            {(summary?.active_orders_count ?? 0) > 0 ? "افتح شاشة الكاشير" : "كل الطلبات سُلّمت"}
+            {(summary?.active_orders_count ?? 0) > 0 ? "افتح شاشة الكاشير" : "لا طلب ينتظر المطعم"}
           </p>
         </Link>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OutboundSyncEventDTO } from "@/api/outbound_sync_types";
-import { app_syncs, failed_groups, latest_updates, update_lines } from "@/features/catalog/sync_summary";
+import { app_syncs, failed_groups, latest_updates, undelivered_updates, update_lines } from "@/features/catalog/sync_summary";
 
 let next = 0;
 function event(patch: Partial<OutboundSyncEventDTO>): OutboundSyncEventDTO {
@@ -39,6 +39,10 @@ describe("sync summary", () => {
     ]);
     expect(latest.map((row) => row.sync_status)).toEqual(["SYNCED"]);
     expect(failed_groups(latest)).toEqual([]);
+    const old = event({ sync_status: "FAILED" });
+    const newer = event({ created_at: "2026-12-31T09:00:00Z" });
+    expect(undelivered_updates([old])).toHaveLength(1);
+    expect(undelivered_updates([old, newer])).toHaveLength(0);
   });
 
   it("joins failures with one reason into one row to resend", () => {

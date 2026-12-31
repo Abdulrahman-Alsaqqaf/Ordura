@@ -11,6 +11,8 @@ import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 
 const SHORT_LIST = 4;
 const yer = (amount: string) => format_money(amount, { currency: "YER" });
+/** The net column carries the currency for its row. */
+const plain = (amount: string) => yer(amount).replace(/ [^ ]+$/, "");
 const day_format = new Intl.DateTimeFormat("ar-YE-u-nu-latn", { day: "numeric", month: "long", timeZone: "UTC" });
 const day_ar = (iso: string) => day_format.format(Date.parse(iso));
 
@@ -23,7 +25,7 @@ export function SettlementHistory({ scope, terms }: { readonly scope: string; re
     enabled: Boolean(api.list_settlement_history),
     retry: false,
   });
-  if (history.isLoading) return <Skeleton className="m-4 h-40" />;
+  if (history.isLoading) return <Skeleton className="h-40" />;
   if (history.isError) {
     return (
       <p role="alert" className="m-0 px-4 py-3 text-sm">
@@ -33,11 +35,11 @@ export function SettlementHistory({ scope, terms }: { readonly scope: string; re
   }
   if (!history.data?.length) return null;
   return (
-    <section aria-labelledby="payout-cycles" className="grid gap-3 px-4 py-4">
+    <section aria-labelledby="payout-cycles" className="grid gap-3">
       <h2 id="payout-cycles" className="m-0 text-base font-bold text-[var(--color-text-primary)]">
         المستحقات من تطبيقات التوصيل
       </h2>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {history.data.map((partner) => (
           <PartnerCycles key={partner.integration_id} partner={partner} />
         ))}
@@ -81,12 +83,12 @@ function PartnerCycles({ partner }: { readonly partner: PartnerSettlementCyclesD
         </div>
       </dl>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-start text-xs tabular-nums">
+        <table className="w-full border-collapse text-start text-xs tabular-nums sm:text-sm">
           <caption className="sr-only">دورات السداد مع {partner.source_name}، الأحدث أولًا</caption>
           <thead>
             <tr className="text-[var(--color-text-secondary)]">
-              {["الدورة حتى", "المبيعات", "العمولة", "الصافي", "الحالة"].map((label) => (
-                <th key={label} scope="col" className="whitespace-nowrap px-3 py-2 text-start font-semibold first:ps-4">
+              {["الدورة حتى", "المبيعات", "العمولة", "الصافي"].map((label) => (
+                <th key={label} scope="col" className="whitespace-nowrap px-2 py-2 text-start font-semibold first:ps-4 last:pe-4 sm:px-3">
                   {label}
                 </th>
               ))}
@@ -100,15 +102,15 @@ function PartnerCycles({ partner }: { readonly partner: PartnerSettlementCyclesD
                   <span className="block font-normal text-[var(--color-text-muted)]">
                     {count_ar(cycle.orders_count, ORDER_FORMS)}
                   </span>
+                  {cycle.is_paid ? null : (
+                    <Badge variant="warning" dot>
+                      لم تنته بعد
+                    </Badge>
+                  )}
                 </th>
-                <td className="whitespace-nowrap px-3 py-2.5">{yer(cycle.gross_amount)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5">{yer(cycle.commission_amount)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 font-bold">{yer(cycle.net_amount)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5">
-                  <Badge variant={cycle.is_paid ? "success" : "warning"} dot>
-                    {cycle.is_paid ? "مستلم" : "مفتوحة"}
-                  </Badge>
-                </td>
+                <td className="whitespace-nowrap px-2 py-2.5 sm:px-3">{plain(cycle.gross_amount)}</td>
+                <td className="whitespace-nowrap px-2 py-2.5 sm:px-3">{plain(cycle.commission_amount)}</td>
+                <td className="whitespace-nowrap px-2 py-2.5 pe-4 font-bold sm:px-3">{yer(cycle.net_amount)}</td>
               </tr>
             ))}
           </tbody>

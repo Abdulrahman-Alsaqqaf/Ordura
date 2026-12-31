@@ -199,7 +199,7 @@ export function build_settlement_statement_html(
   settlement: SettlementDetailDTO,
   labels: { readonly branchName: string; readonly partnerName: string },
 ): string {
-  const fmt = (amt: string) => format_money(amt, { currency: settlement.currency, fractionDigits: 3 });
+  const fmt = (amt: string) => format_money(amt, { currency: settlement.currency });
   const orderRows = settlement.orders
     .map(
       (o) => `<tr>
@@ -247,7 +247,7 @@ export function build_settlement_statement_html(
   <div class="meta">
     <div>المعرّف: <span class="mono">${escape_html(settlement.id)}</span>، الإصدار: v${settlement.version}</div>
     <div>الفرع: ${escape_html(labels.branchName)}، الشريك: ${escape_html(labels.partnerName)}</div>
-    <div>الفترة (${escape_html(SETTLEMENT_PERIOD_LABELS_AR[settlement.period_type])}): ${escape_html(format_datetime_ar(settlement.period_start))} ← ${escape_html(format_datetime_ar(settlement.period_end))}</div>
+    <div>الفترة (${escape_html(SETTLEMENT_PERIOD_LABELS_AR[settlement.period_type])}): ${escape_html(format_datetime_ar(settlement.period_start))} إلى ${escape_html(format_datetime_ar(settlement.period_end))}</div>
     <div>الحالة: <strong>${escape_html(SETTLEMENT_STATUS_META[settlement.status].labelAr)}</strong>، عدد الطلبات: ${settlement.orders_count}</div>
   </div>
   <div class="summary">
@@ -255,7 +255,7 @@ export function build_settlement_statement_html(
     <div class="kpi"><div class="k">المبلغ المستحق</div><div class="v">${escape_html(fmt(settlement.due_amount))}</div></div>
     <div class="kpi"><div class="k">المدفوع</div><div class="v">${escape_html(fmt(settlement.paid_amount))}</div></div>
     <div class="kpi"><div class="k">المتبقي</div><div class="v">${escape_html(fmt(settlement.remaining_amount))}</div></div>
-    <div class="kpi"><div class="k">الفروقات</div><div class="v">${escape_html(fmt(settlement.difference_amount))}</div></div>
+    <div class="kpi"><div class="k">العمولة والتعديلات</div><div class="v">${escape_html(fmt(settlement.difference_amount))}</div></div>
   </div>
   <h2>الطلبات الداخلة في التسوية (${settlement.orders.length})</h2>
   <table><thead><tr><th>رقم الطلب</th><th>وقت التسليم للمندوب</th><th class="num">الإجمالي</th></tr></thead><tbody>${orderRows}</tbody></table>

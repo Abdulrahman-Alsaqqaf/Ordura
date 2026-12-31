@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
+import re
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_serializer
 
 SettlementPeriodType = Literal["MONTHLY", "BIWEEKLY_15D", "CUSTOM"]
 SettlementStatus = Literal["DRAFT", "APPROVED", "PARTIALLY_PAID", "SETTLED", "CANCELLED"]
@@ -17,6 +18,20 @@ SettlementEventType = Literal[
     "PAYMENT_RECORDED",
     "SETTLEMENT_CANCELLED",
 ]
+
+
+# Markers written by the simulated operation and by automated checks. They stay in the database,
+# where they document what the rows are, and never reach the interface or a printed statement.
+_INTERNAL_NOTE = re.compile(
+    r"TRAINING-.*|qa[0-9a-f]{12}|تدريب القلعة فقط، عمولة محاكاة 10%، دون تحويل أموال"
+)
+
+
+def _without_internal_note(text: Optional[str]) -> Optional[str]:
+    return None if text is not None and _INTERNAL_NOTE.fullmatch(text.strip()) else text
+
+
+ShownNote = Annotated[Optional[str], AfterValidator(_without_internal_note)]
 
 
 def _fmt_dec3(val: Optional[Decimal]) -> Optional[str]:
@@ -79,14 +94,14 @@ class SettlementSummaryDTO(BaseModel):
     paid_amount: Decimal
     remaining_amount: Decimal
     difference_amount: Decimal
-    notes: Optional[str] = None
+    notes: ShownNote = None
     version: int
     created_by_user_id: uuid.UUID
     approved_by_user_id: Optional[uuid.UUID] = None
     approved_at: Optional[datetime] = None
     settled_at: Optional[datetime] = None
     cancelled_at: Optional[datetime] = None
-    cancel_reason: Optional[str] = None
+    cancel_reason: ShownNote = None
     created_at: datetime
     updated_at: datetime
 
@@ -125,8 +140,8 @@ class SettlementPaymentDTO(BaseModel):
     id: uuid.UUID
     amount: Decimal
     currency: str
-    payment_reference: Optional[str] = None
-    notes: Optional[str] = None
+    payment_reference: ShownNote = None
+    notes: ShownNote = None
     recorded_by_user_id: uuid.UUID
     paid_at: datetime
     created_at: datetime
@@ -145,7 +160,7 @@ class SettlementAuditEventDTO(BaseModel):
     to_status: SettlementStatus
     amount: Optional[Decimal] = None
     actor_user_id: uuid.UUID
-    reason: Optional[str] = None
+    reason: ShownNote = None
     version_after: int
     occurred_at: datetime
 

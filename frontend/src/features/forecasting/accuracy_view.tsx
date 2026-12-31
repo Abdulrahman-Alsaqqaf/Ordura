@@ -1,13 +1,10 @@
 import { useMemo, useState } from "react";
 import type { OrdersForecast } from "@/api/api_client";
-import type { ForecastEvaluationSummaryDTO } from "@/api/api_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { RollingNumber } from "@/components/ui/rolling_number";
 import { SegmentedChoice } from "@/components/ui/segmented_choice";
-import { format_datetime_ar } from "@/lib/format_datetime";
 import { ForecastChart, forecast_chart_points } from "./forecast_chart";
-import { type DemandEffect, format_forecast_weekday, format_orders_count, format_percent } from "./forecast_format";
-import { forecast_model_label } from "./forecast_model_label";
+import { type DemandEffect, format_forecast_weekday, format_orders_count } from "./forecast_format";
 
 const EFFECT_LABELS: Readonly<Record<DemandEffect["code"], string>> = {
   SATURDAY: "السبت", SUNDAY: "الأحد", MONDAY: "الاثنين", TUESDAY: "الثلاثاء", WEDNESDAY: "الأربعاء",
@@ -24,12 +21,10 @@ const signed_percent = (share: number) => {
 
 export interface AccuracyViewProps {
   readonly forecast: OrdersForecast;
-  readonly evaluation?: ForecastEvaluationSummaryDTO | null | undefined;
-  readonly orders: number;
 }
 
 /** How far the forecast can be trusted: tested on days it had not seen, and what it learned. */
-export function AccuracyView({ forecast, evaluation, orders }: AccuracyViewProps) {
+export function AccuracyView({ forecast }: AccuracyViewProps) {
   const [pastDays, setPastDays] = useState(35);
   const points = useMemo(() => forecast_chart_points(forecast, pastDays), [forecast, pastDays]);
   if (!forecast.backtest?.length) {
@@ -87,34 +82,6 @@ export function AccuracyView({ forecast, evaluation, orders }: AccuracyViewProps
       </section>
 
       {forecast.effects?.length ? <DemandEffects effects={forecast.effects} /> : null}
-
-      <details className={`${PANEL} text-sm`} data-testid="forecast-method">
-        <summary className="cursor-pointer font-medium">تفاصيل الحساب للمختصين</summary>
-        <div className="mt-3 max-w-3xl space-y-3 leading-relaxed text-[var(--color-text-secondary)]">
-          <p className="m-0">
-            الطريقة المستخدمة: {forecast_model_label(forecast.model)}
-            {forecast.is_machine_learning ? "، وهي نموذج تعلم آلي (Ridge Regression)" : ""}. اختيرت لأنها كانت الأدق على سجل هذا الفرع
-            ({format_orders_count(orders)} في 180 يومًا).
-          </p>
-          <p className="m-0">
-            الاختبار على {forecast.evaluated_days} يومًا: ثلاث جولات، كل منها 30 يومًا. في كل جولة يتعلم النموذج من الأيام السابقة فقط، ثم يتوقع الأيام التالية ونقارنها بما حدث.
-            المساحة الملونة تشمل العدد الفعلي في نحو 8 أيام من كل 10.
-          </p>
-          <table className="tabular-nums text-[var(--color-text-primary)]">
-            <thead className="text-xs text-[var(--color-text-secondary)]">
-              <tr><th className="pe-8 text-start font-normal">نسبة الخطأ (WAPE)</th><th scope="col" className="pe-8 text-start font-normal">الطريقة المستخدمة</th><th scope="col" className="text-start font-normal">تكرار الأسبوع السابق</th></tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-[var(--color-border-subtle)]"><th scope="row" className="py-1.5 pe-8 text-start font-normal">طلبات اليوم</th><td>{format_percent(forecast.wape, 1)}</td><td>{format_percent(forecast.baseline_wape, 1)}</td></tr>
-              {typeof evaluation?.wape === "number" && typeof evaluation.baseline_wape === "number" ? (
-                <tr className="border-t border-[var(--color-border-subtle)]"><th scope="row" className="py-1.5 pe-8 text-start font-normal">كمية كل صنف</th><td>{format_percent(evaluation.wape, 1)}</td><td>{format_percent(evaluation.baseline_wape, 1)}</td></tr>
-              ) : null}
-            </tbody>
-          </table>
-          <p className="m-0">توقع كل صنف وحده أصعب من توقع مجموع الطلبات، لأن كمياته اليومية صغيرة.</p>
-          {evaluation?.data_freshness_at ? <p className="m-0">آخر طلب دخل في الحساب: {format_datetime_ar(evaluation.data_freshness_at)}.</p> : null}
-        </div>
-      </details>
     </div>
   );
 }

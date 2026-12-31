@@ -627,6 +627,12 @@ export class LiveApiClient implements OrduraApiClient {
   async change_password(body: { current_password: string; new_password: string; target_email?: string }) {
     await this.http.request("/api/v1/auth/password", { method: "POST", body });
   }
+  get_sales_goal(branchId: string, options?: RequestControlOptions) {
+    return this.http.request<import("./api_types").SalesGoalDTO>("/api/v1/insights/sales-goal", { query: { branch_id: branchId }, signal: options?.signal });
+  }
+  set_sales_goal(branchId: string, goalYer: number | null) {
+    return this.http.request<import("./api_types").SalesGoalDTO>("/api/v1/insights/sales-goal", { method: "PUT", query: { branch_id: branchId }, body: { goal_yer: goalYer } });
+  }
   async request_password_reset(email: string) {
     await this.http.request("/api/v1/auth/password/reset-requests", { method: "POST", body: { email }, skipAuthRefresh: true });
   }

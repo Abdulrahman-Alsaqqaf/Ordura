@@ -777,6 +777,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/sales-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the monthly sales goal of a branch */
+        get: operations["get_sales_goal_api_v1_insights_sales_goal_get"];
+        /**
+         * Set or remove the monthly sales goal of a branch
+         * @description Kept as an append-only event, so who changed the goal and when stays on record; the latest one counts.
+         */
+        put: operations["set_sales_goal_api_v1_insights_sales_goal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/active": {
         parameters: {
             query?: never;
@@ -4798,6 +4819,21 @@ export interface components {
         RetryEventResponse: {
             event: components["schemas"]["OutboundSyncEventDTO"];
         };
+        /**
+         * SalesGoalDTO
+         * @description The same goal holds for every month until it is changed; null means no goal.
+         */
+        SalesGoalDTO: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Goal Yer */
+            goal_yer?: string | null;
+            /** Set At */
+            set_at?: string | null;
+        };
         /** ScorecardComparisonDriverDTO */
         ScorecardComparisonDriverDTO: {
             /**
@@ -4809,6 +4845,14 @@ export interface components {
             summary_ar: string;
             /** Title Ar */
             title_ar: string;
+        };
+        /** SetSalesGoalRequest */
+        SetSalesGoalRequest: {
+            /**
+             * Goal Yer
+             * @description Monthly sales in rials, without delivery fees; null removes the goal.
+             */
+            goal_yer: number | string | null;
         };
         /** SettlementAuditEventDTO */
         SettlementAuditEventDTO: {
@@ -7194,6 +7238,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_sales_goal_api_v1_insights_sales_goal_get: {
+        parameters: {
+            query: {
+                branch_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesGoalDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role or branch not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sales_goal_api_v1_insights_sales_goal_put: {
+        parameters: {
+            query: {
+                branch_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSalesGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesGoalDTO"];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role or branch not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

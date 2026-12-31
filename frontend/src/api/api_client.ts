@@ -218,6 +218,9 @@ export interface OrduraApiClient {
     params: PartnerScorecardQueryParams,
     options?: RequestControlOptions,
   ): Promise<PartnerCommercialScorecardResponse>;
+  get_sales_goal?(branchId: string, options?: RequestControlOptions): Promise<import("./api_types").SalesGoalDTO>;
+  /** Null removes the goal. */
+  set_sales_goal?(branchId: string, goalYer: number | null): Promise<import("./api_types").SalesGoalDTO>;
   get_daypart_insights?(
     params: DaypartInsightsQueryParams,
     options?: RequestControlOptions,

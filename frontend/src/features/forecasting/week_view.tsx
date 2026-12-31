@@ -8,6 +8,7 @@ import { RollingNumber } from "@/components/ui/rolling_number";
 import { smooth_path, use_width } from "@/lib/line_path";
 import { build_preparation_print_html, open_and_print_html } from "@/lib/print_document";
 import { dish_photo_url } from "@/lib/restaurant_media";
+import { format_rial, round_rial } from "./sales_goal";
 import {
   day_reason_ar, daypart_hours_ar, format_forecast_day, format_orders_count, type InsightItem, near_day_name, split_by_weight,
 } from "./forecast_format";
@@ -24,11 +25,13 @@ export interface WeekViewProps {
   readonly dayparts?: readonly DaypartForecastWindowDTO[] | undefined;
   /** Orders placed so far today; undefined while unknown. */
   readonly todayOrders?: number | undefined;
+  /** Average sales of one order; null while unknown. */
+  readonly orderValue?: number | null | undefined;
   readonly branchName: string;
 }
 
 /** Pick one of the coming seven days: how many orders, when they come, and what to prepare. */
-export function WeekView({ forecast, items, dayparts, todayOrders, branchName }: WeekViewProps) {
+export function WeekView({ forecast, items, dayparts, todayOrders, orderValue, branchName }: WeekViewProps) {
   const [selected, setSelected] = useState(0);
   const { days } = forecast;
   const index = Math.min(selected, days.length - 1);
@@ -61,6 +64,9 @@ export function WeekView({ forecast, items, dayparts, todayOrders, branchName }:
               <span className="ms-2 text-lg font-semibold">{format_orders_count(day.expected).replace(/^[\d,]+ /, "")}</span>
             </p>
             <p className="m-0 mt-2.5 text-sm text-[var(--color-text-secondary)]">قد يقل إلى {day.low} أو يزيد إلى {day.high}</p>
+            {orderValue ? (
+              <p className="m-0 mt-1 text-sm">مبيعات متوقعة نحو <strong className="tabular-nums">{format_rial(round_rial(day.expected * orderValue))}</strong></p>
+            ) : null}
           </div>
           {index === 0 && todayOrders !== undefined ? <TodayProgress done={todayOrders} expected={day.expected} /> : null}
           {day_reason_ar(day.date, forecast.effects) ? (

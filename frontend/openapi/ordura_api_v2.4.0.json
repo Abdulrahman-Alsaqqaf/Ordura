@@ -8880,6 +8880,44 @@
         "title": "RetryEventResponse",
         "type": "object"
       },
+      "SalesGoalDTO": {
+        "description": "The same goal holds for every month until it is changed; null means no goal.",
+        "properties": {
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "goal_yer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Yer"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          }
+        },
+        "required": [
+          "branch_id"
+        ],
+        "title": "SalesGoalDTO",
+        "type": "object"
+      },
       "ScorecardComparisonDriverDTO": {
         "additionalProperties": false,
         "properties": {
@@ -8908,6 +8946,33 @@
           "summary_ar"
         ],
         "title": "ScorecardComparisonDriverDTO",
+        "type": "object"
+      },
+      "SetSalesGoalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "goal_yer": {
+            "anyOf": [
+              {
+                "maximum": 9999999999.0,
+                "minimum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monthly sales in rials, without delivery fees; null removes the goal.",
+            "title": "Goal Yer"
+          }
+        },
+        "required": [
+          "goal_yer"
+        ],
+        "title": "SetSalesGoalRequest",
         "type": "object"
       },
       "SettlementAuditEventDTO": {
@@ -13490,6 +13555,123 @@
           }
         ],
         "summary": "Get branch-scoped partner commercial scorecard and unsettled balance aging",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/api/v1/insights/sales-goal": {
+      "get": {
+        "operationId": "get_sales_goal_api_v1_insights_sales_goal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Branch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesGoalDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Role or branch not allowed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get the monthly sales goal of a branch",
+        "tags": [
+          "Analytics"
+        ]
+      },
+      "put": {
+        "description": "Kept as an append-only event, so who changed the goal and when stays on record; the latest one counts.",
+        "operationId": "set_sales_goal_api_v1_insights_sales_goal_put",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Branch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSalesGoalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesGoalDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Role or branch not allowed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set or remove the monthly sales goal of a branch",
         "tags": [
           "Analytics"
         ]

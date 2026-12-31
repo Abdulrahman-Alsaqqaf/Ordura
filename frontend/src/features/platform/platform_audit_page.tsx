@@ -10,6 +10,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   USER_LOGOUT: "تسجيل خروج",
   PASSWORD_CHANGE: "تغيير كلمة المرور",
   PASSWORD_RESET: "تعيين كلمة مرور جديدة",
+  SALES_GOAL_SET: "تغيير هدف المبيعات",
   PASSWORD_RESET_REQUESTED: "طلب استعادة كلمة المرور",
   USER_CREATED: "إضافة مستخدم",
   USER_UPDATED: "تعديل بيانات مستخدم",

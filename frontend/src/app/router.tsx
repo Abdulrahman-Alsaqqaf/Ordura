@@ -369,7 +369,7 @@ export function create_app_routes(): RouteObject[] {
                   path: "/forecasting",
                   element: with_route_suspense(<ForecastPage />),
                   // One page: the branch and the loaded numbers stay when the view changes.
-                  children: [{ index: true, element: null }, { path: "performance", element: null }, { path: "accuracy", element: null }],
+                  children: [{ index: true, element: null }, { path: "goal", element: null }, { path: "performance", element: null }, { path: "accuracy", element: null }],
                 },
               ],
             },

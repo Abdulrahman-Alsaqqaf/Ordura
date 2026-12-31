@@ -4140,8 +4140,8 @@ export class MockApiClient implements OrduraApiClient {
     const caps = ints.map((integ) => {
       const isPartnerA = integ.source_code === "mock_partner_a";
       const isPartnerB = integ.source_code === "mock_partner_b";
-      const mode = isPartnerA ? "NATIVE_PROMO_API" : isPartnerB ? "PRICE_OVERRIDE_FALLBACK" : "UNSUPPORTED";
-      const sched = isPartnerA;
+      const mode = isPartnerA || isPartnerB ? "NATIVE_PROMO_API" : "UNSUPPORTED";
+      const sched = isPartnerA || isPartnerB;
       const supported = mode !== "UNSUPPORTED" && (!isScheduled || sched);
       return {
         integration_id: integ.integration_id,

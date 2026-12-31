@@ -18,7 +18,7 @@ class PartnerBOutboundAdapter(OutboundSyncAdapter):
             catalog_sync_mode="FULL_MENU_PUSH",
             supports_price_update=True,
             supports_availability_toggle=True,
-            promotions_mode="PRICE_OVERRIDE_FALLBACK",
-            supports_scheduled_promos=False,
+            promotions_mode="NATIVE_PROMO_API",
+            supports_scheduled_promos=True,
             supports_reconciliation_pull=True,
         )

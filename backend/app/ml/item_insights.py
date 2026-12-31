@@ -180,21 +180,26 @@ def _beats_baseline_flag(
 def forecast_branch_orders(dataset: TenantAnalyticsDataset) -> Optional[dict[str, Any]]:
     """
     Forecasts next week's daily orders with the method that was most accurate on this branch.
+    """
+    series = build_branch_daily_series(dataset)
+    return forecast_daily_orders(series[0], tenant_name=dataset.tenant_name) if len(series) == 1 else None
+
+
+def forecast_daily_orders(branch: DailyDemandSeries, *, tenant_name: str = "") -> Optional[dict[str, Any]]:
+    """
+    The same forecast from a series of daily counts.
 
     The range around each day covers about 80% of the errors that method made on days it had not seen.
     Returns `None` when 180 days with enough recent activity are not available.
     """
-    series = build_branch_daily_series(dataset)
     if (
-        len(series) != 1
-        or series[0].history_span_days < 180
-        or sum(p.value > 0 for p in series[0].points[:90]) < 14
-        or not any(p.value for p in series[0].points[-MIN_RECENT_WINDOW_DAYS:])
+        branch.history_span_days < 180
+        or sum(p.value > 0 for p in branch.points[:90]) < 14
+        or not any(p.value for p in branch.points[-MIN_RECENT_WINDOW_DAYS:])
     ):
         return None
-    branch = series[0]
     report = evaluate_expanding_rolling_origin(
-        series, tenant_name=dataset.tenant_name, include_calendar_model=True
+        (branch,), tenant_name=tenant_name, include_calendar_model=True
     )
     model = report.winner_model
     start = branch.points[0].local_date

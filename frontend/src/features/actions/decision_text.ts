@@ -15,6 +15,7 @@ interface DecisionWording {
 
 const BY_KIND: Partial<Record<NonNullable<ActionFeedItemDTO["evidence"]>["kind"], DecisionWording>> = {
   ORDERS: { area: "الطلبات", go: "شاهد التوقعات", done: "اطّلعت", lead: "done" },
+  TODAY: { area: "طلبات اليوم", go: "افتح الطلبات", done: "تأكدت منه", lead: "done" },
   PARTNER_STOPPED: { area: "تطبيقات التوصيل", go: "افتح إعدادات التطبيقات", done: "تأكدت منه", lead: "done" },
   CANCELLATIONS: { area: "الطلبات", go: "راجع الطلبات الملغاة", done: "عالجته", lead: "go" },
   ACCEPTANCE: { area: "الكاشير", go: "افتح شاشة الكاشير", done: "عالجته", lead: "go" },
@@ -38,6 +39,9 @@ const BY_TYPE: Readonly<Record<string, DecisionWording>> = {
 };
 
 export function decision_wording(item: ActionFeedItemDTO): DecisionWording {
+  if (item.evidence?.kind === "TODAY" && item.target_route === "/integrations") {
+    return { ...BY_KIND.TODAY!, go: "افتح إعدادات التطبيقات" };
+  }
   return (
     (item.evidence && BY_KIND[item.evidence.kind]) ??
     BY_TYPE[item.decision_type] ?? { area: "التشغيل", go: "افتح الصفحة", done: "تم", lead: "go" }
@@ -57,6 +61,7 @@ export function decision_sentences(item: ActionFeedItemDTO): { readonly what: st
     return { what: reason ?? item.reason_ar, next: null };
   }
   if (item.evidence?.kind === "PEAK") return { what: `${item.expected_impact_ar} ${item.reason_ar}`, next: null };
+  if (item.evidence?.kind === "TODAY") return { what: `${item.summary_ar} ${item.reason_ar}`, next: item.expected_impact_ar };
   // The figure already says the numbers of these two.
   if (item.evidence?.kind === "ORDERS" || item.evidence?.kind === "UNSENT") {
     return { what: item.expected_impact_ar, next: null };
@@ -84,6 +89,13 @@ export function decline_choices(item: ActionFeedItemDTO): DeclineChoice[] {
     label,
     request: { to_status: "DISMISSED", dismiss_reason, cooldown_days: 14 },
   });
+  if (item.evidence?.kind === "TODAY") {
+    // Both answers hold for this day only, since tomorrow brings its own alert.
+    return [
+      reason("أعرف السبب", "ALREADY_PLANNED"),
+      { label: "التنبيه غير صحيح", request: { to_status: "FALSE_ALARM" } },
+    ];
+  }
   const promo = item.decision_type === "PROMO_RECOMMENDATION";
   return [
     reason("خططت له من قبل", "ALREADY_PLANNED"),
@@ -109,7 +121,7 @@ function sanaa_iso(ms: number): string {
 }
 
 /** Times a manager would say out loud, all in the future. */
-export function reminder_choices(now: number): ReminderChoice[] {
+export function reminder_choices(now: number, todayOnly = false): ReminderChoice[] {
   const midnight = Math.floor((now + ADEN_OFFSET_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS - ADEN_OFFSET_MS;
   const at = (day: number, hour: number) => midnight + (day * 24 + hour) * HOUR_MS;
   const choices = [
@@ -121,6 +133,7 @@ export function reminder_choices(now: number): ReminderChoice[] {
   // "At 6" says nothing new when it is about two hours away or already past.
   return choices
     .filter((choice) => choice.label !== "الساعة 6 مساءً" || choice.ms - now > 3 * HOUR_MS)
+    .filter((choice) => !todayOnly || choice.ms < at(1, 0))
     .map(({ label, ms }) => ({ label, until: sanaa_iso(ms) }));
 }
 

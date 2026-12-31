@@ -48,12 +48,39 @@ function yesterday_text(orders: number, usual: number): string {
   return `أمس: ${orders === 0 ? "لا طلبات" : count_ar(orders, ORDER_FORMS)}، ${verdict}`;
 }
 
+type Today = NonNullable<OwnerDailyBriefDTO["today"]>;
+
+const orders_text = (orders: number) => (orders === 0 ? "لا طلبات" : count_ar(orders, ORDER_FORMS));
+
+/** Before the first orders are due there is nothing to compare yet, only the whole day. */
+function today_text({ orders, expected_so_far: soFar, expected_total: total }: Today): string {
+  return soFar < 1
+    ? `اليوم: ${orders_text(orders)} حتى الآن، والمتوقع لليوم كله نحو ${total}`
+    : `اليوم: ${orders_text(orders)} حتى الآن، والمتوقع حتى هذه الساعة نحو ${soFar}`;
+}
+
+/** Shown first and only when today runs far from the forecast. */
+function TodayAlert({ today }: { readonly today: Today }) {
+  return (
+    <div role="status" className="border-s-4 border-[var(--ordura-accent-500)] bg-[var(--color-bg-subtle)] px-3.5 py-3">
+      <p className="m-0 text-base leading-snug font-bold">
+        {today.status === "ABOVE" ? "طلبات اليوم أكثر من المتوقع" : "طلبات اليوم أقل من المتوقع"}
+      </p>
+      <p className="m-0 mt-1 tabular-nums text-[var(--color-text-secondary)]">
+        {`وصل ${orders_text(today.orders)}، والمتوقع حتى الآن نحو ${today.expected_so_far}`}
+      </p>
+    </div>
+  );
+}
+
 /** What an owner needs before the day starts: when it gets busy, what to prepare, how yesterday went. */
 export function TodayBrief({ brief, className }: { readonly brief: OwnerDailyBriefDTO; readonly className?: string }) {
-  const { peak, yesterday, alert_ar } = brief;
-  if (!peak && !yesterday) return <BriefLines lines={brief.lines} {...(className ? { className } : {})} />;
+  const { peak, yesterday, today, alert_ar } = brief;
+  const isUnusual = today != null && today.status !== "USUAL";
+  if (!peak && !yesterday && !today) return <BriefLines lines={brief.lines} {...(className ? { className } : {})} />;
   return (
     <div className={cn("flex flex-col gap-4 text-sm text-[var(--color-text-primary)]", className)}>
+      {isUnusual ? <TodayAlert today={today} /> : null}
       {peak ? (
         <div>
           <p className="m-0 text-xs text-[var(--color-text-secondary)]">أكثر وقت زحمة</p>
@@ -76,8 +103,9 @@ export function TodayBrief({ brief, className }: { readonly brief: OwnerDailyBri
           </ul>
         </div>
       ) : null}
-      {yesterday || alert_ar ? (
+      {yesterday || alert_ar || (today && !isUnusual) ? (
         <div className="space-y-1.5 border-t border-[var(--color-border-subtle)] pt-3 tabular-nums">
+          {today && !isUnusual ? <div>{today_text(today)}</div> : null}
           {yesterday ? <div>{yesterday_text(yesterday.orders, yesterday.usual_orders)}</div> : null}
           {alert_ar ? (
             <div className="flex items-start gap-1.5 text-[var(--color-status-warning-fg)]">

@@ -30,6 +30,18 @@ describe("TodayBrief", () => {
     expect(screen.getByText("أمس: 31 طلبًا، كالمعتاد")).toBeVisible();
   });
 
+  it("puts an unusual day first and an ordinary one among the small lines", () => {
+    const { rerender } = render(
+      <TodayBrief brief={brief({ today: { orders: 3, expected_so_far: 12, expected_total: 18, status: "BELOW" } })} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("طلبات اليوم أقل من المتوقعوصل 3 طلبات، والمتوقع حتى الآن نحو 12");
+    rerender(<TodayBrief brief={brief({ today: { orders: 11, expected_so_far: 12, expected_total: 18, status: "USUAL" } })} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("اليوم: 11 طلبًا حتى الآن، والمتوقع حتى هذه الساعة نحو 12")).toBeVisible();
+    rerender(<TodayBrief brief={brief({ today: { orders: 0, expected_so_far: 0, expected_total: 18, status: "USUAL" } })} />);
+    expect(screen.getByText("اليوم: لا طلبات حتى الآن، والمتوقع لليوم كله نحو 18")).toBeVisible();
+  });
+
   it("keeps the written lines when there is not enough data", () => {
     render(<TodayBrief brief={brief({})} />);
     expect(screen.getByText("لا توجد بيانات كافية.")).toBeVisible();

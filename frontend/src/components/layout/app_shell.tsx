@@ -41,6 +41,7 @@ import { trainingBranchId } from "@/features/forecasting/connected_history";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
 import { use_page_motion } from "@/lib/use_page_motion";
+import { DECISIONS_REFRESH_MS } from "@/lib/refresh";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "ordura_sidebar_collapsed";
 
@@ -189,6 +190,7 @@ export function AppShell() {
       ),
     enabled:
       isTenantManager && Boolean(firstActiveBranchId) && Boolean(apiClient.get_action_feed),
+    refetchInterval: DECISIONS_REFRESH_MS,
     retry: false,
     staleTime: 60_000,
   });

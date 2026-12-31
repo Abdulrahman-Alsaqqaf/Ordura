@@ -2418,6 +2418,35 @@
         "title": "DaypartTopItemDTO",
         "type": "object"
       },
+      "DecisionAppDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "orders",
+          "expected"
+        ],
+        "title": "DecisionAppDTO",
+        "type": "object"
+      },
       "DecisionAuditEventDTO": {
         "additionalProperties": false,
         "properties": {
@@ -2564,8 +2593,26 @@
       },
       "DecisionEvidenceDTO": {
         "additionalProperties": false,
-        "description": "The numbers behind a decision, so the page can draw them instead of quoting a sentence.\n`current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.",
+        "description": "The numbers behind a decision, so the page can draw them instead of quoting a sentence.\n`current` against `usual` (or `total` for UNLINKED); for TODAY `usual` is what was expected by `at_hour`,\n`total` the forecast for the whole day and `projected` where the day may end. Hours are `Asia/Aden`, `end_hour` exclusive.",
         "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionAppDTO"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "at_hour": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Hour"
+          },
           "current": {
             "anyOf": [
               {
@@ -2595,6 +2642,13 @@
             ],
             "title": "End Hour"
           },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionHourDTO"
+            },
+            "title": "Hours",
+            "type": "array"
+          },
           "kind": {
             "enum": [
               "ORDERS",
@@ -2606,7 +2660,8 @@
               "PRICE",
               "UNLINKED",
               "PEAK",
-              "DISCOUNT"
+              "DISCOUNT",
+              "TODAY"
             ],
             "title": "Kind",
             "type": "string"
@@ -2655,6 +2710,17 @@
             ],
             "title": "Partner Name"
           },
+          "projected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected"
+          },
           "start_hour": {
             "anyOf": [
               {
@@ -2693,6 +2759,37 @@
           "kind"
         ],
         "title": "DecisionEvidenceDTO",
+        "type": "object"
+      },
+      "DecisionHourDTO": {
+        "additionalProperties": false,
+        "description": "Orders placed before this hour of the day; `orders` is empty for hours that have not come.",
+        "properties": {
+          "expected": {
+            "title": "Expected",
+            "type": "number"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders"
+          }
+        },
+        "required": [
+          "hour",
+          "expected"
+        ],
+        "title": "DecisionHourDTO",
         "type": "object"
       },
       "DemandEffectDTO": {
@@ -6254,6 +6351,41 @@
         "title": "OwnerBriefPeakDTO",
         "type": "object"
       },
+      "OwnerBriefTodayDTO": {
+        "additionalProperties": false,
+        "description": "Orders placed so far today against what the forecast expects by this hour.",
+        "properties": {
+          "expected_so_far": {
+            "title": "Expected So Far",
+            "type": "integer"
+          },
+          "expected_total": {
+            "title": "Expected Total",
+            "type": "integer"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "USUAL",
+              "ABOVE",
+              "BELOW"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "orders",
+          "expected_so_far",
+          "expected_total",
+          "status"
+        ],
+        "title": "OwnerBriefTodayDTO",
+        "type": "object"
+      },
       "OwnerBriefYesterdayDTO": {
         "additionalProperties": false,
         "properties": {
@@ -6339,6 +6471,16 @@
             "default": "Asia/Aden",
             "title": "Timezone",
             "type": "string"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerBriefTodayDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "yesterday": {
             "anyOf": [

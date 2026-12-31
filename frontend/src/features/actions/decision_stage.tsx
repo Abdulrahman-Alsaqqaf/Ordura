@@ -119,7 +119,7 @@ export function DecisionStage({
               {panel === "later" ? "متى نذكّرك؟" : "ما السبب؟"}
             </p>
             {panel === "later"
-              ? reminder_choices(now).map((choice) => (
+              ? reminder_choices(now, item.evidence?.kind === "TODAY").map((choice) => (
                   <Button
                     key={choice.label}
                     variant="outline"

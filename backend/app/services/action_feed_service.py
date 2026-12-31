@@ -55,6 +55,7 @@ from backend.app.schemas.action_feed import (
     DecisionDishDTO,
     DecisionEvidenceDTO,
     OwnerBriefPeakDTO,
+    OwnerBriefTodayDTO,
     OwnerBriefYesterdayDTO,
     OwnerDailyBriefDTO,
     OwnerDailyBriefLineDTO,
@@ -97,6 +98,7 @@ from backend.app.services.unit_economics_service import (
     UnitEconomicsService,
     default_unit_economics_service,
 )
+from backend.app.services.today_pace_service import TodayPace, build_pace_signal, load_today_pace
 from backend.app.services.promo_intelligence_service import (
     PromoIntelligenceService,
     default_promo_intelligence_service,
@@ -230,6 +232,10 @@ def is_outdated_signal(
     row: DecisionItem, *, seen_ids: set[uuid.UUID], checked_sources: frozenset[str], now: datetime
 ) -> bool:
     """An undecided item whose cause is gone, such as updates that have since reached the apps."""
+    payload = row.payload_json if isinstance(row.payload_json, dict) else {}
+    if payload.get("indicator") == "TODAY_PACE" and row.status == "SNOOZED":
+        # A reminder about a day that is over helps nobody.
+        return payload.get("local_date") != now.astimezone(YEMEN_TIMEZONE).date().isoformat()
     if row.status != "PENDING" or row.id in seen_ids:
         return False
     if row.decision_type in LIVE_STATE_DECISION_TYPES or row.source_type in checked_sources:
@@ -256,7 +262,19 @@ def build_decision_evidence(
     dishes = [DecisionDishDTO(name=dish_name)] if dish_name else []
     values: Optional[dict[str, Any]] = None
 
-    if row.decision_type == "DEMAND_ANOMALY":
+    if indicator == "TODAY_PACE":
+        dishes = [DecisionDishDTO(**dish) for dish in payload.get("dishes") or []]
+        values = {
+            "kind": "TODAY",
+            "current": payload.get("orders"),
+            "usual": payload.get("expected_so_far"),
+            "total": payload.get("expected_total"),
+            "projected": payload.get("projected_total"),
+            "at_hour": payload.get("hour"),
+            "apps": payload.get("apps") or [],
+            "hours": payload.get("curve") or [],
+        }
+    elif row.decision_type == "DEMAND_ANOMALY":
         values = {"kind": "ORDERS", "current": payload.get("orders"), "usual": payload.get("baseline_mean")}
     elif indicator == "PARTNER_FLOW_STALL":
         values = {
@@ -335,6 +353,7 @@ def build_owner_daily_brief(
     daypart_report: Optional[BranchDaypartInsightsResponse],
     data_freshness_at: Optional[datetime],
     now: datetime,
+    today: Optional[TodayPace] = None,
 ) -> OwnerDailyBriefDTO:
     """
     Generates a deterministic 4-line Arabic Owner Daily Brief strictly from SQL/metrics
@@ -470,6 +489,16 @@ def build_owner_daily_brief(
         ],
         yesterday=yesterday,
         peak=peak,
+        today=(
+            OwnerBriefTodayDTO(
+                orders=today.pace.orders,
+                expected_so_far=round(today.pace.expected_so_far),
+                expected_total=round(today.pace.expected_total),
+                status=today.pace.status,
+            )
+            if today is not None
+            else None
+        ),
         alert_ar=alert_ar,
     )
 
@@ -703,6 +732,7 @@ class ActionFeedService:
                     baseline_latencies.append(lat_sec)
 
         has_any_orders = bool(order_rows)
+        overlay_active: set[Optional[uuid.UUID]] = set()
         if training_scope is not None:
             for sample in training.samples(tenant_id).values():
                 placed_utc = _ensure_utc(sample.placed_at)
@@ -723,6 +753,13 @@ class ActionFeedService:
                 order_meta[sample.id] = (iid, local_d, dp_code)
                 if local_d == today_local and dp_code == current_daypart:
                     current_dp_partner_orders[iid] += 1
+            overlay_active = {
+                integration_id_by_code.get(sample.source_code)
+                for sample in training.visible_samples(tenant_id).values()
+                if now - timedelta(hours=24) < _ensure_utc(sample.placed_at) <= now
+                and _ensure_utc(sample.placed_at).astimezone(YEMEN_TIMEZONE).date() == today_local
+                and classify_yemen_daypart(sample.placed_at) == current_daypart
+            }
 
         # Comparable baseline dates (same weekday over prior 8 weeks excluding yesterday)
         yesterday_orders: Optional[int] = daily_eligible.get(yesterday_local, 0) if has_any_orders else None
@@ -779,6 +816,8 @@ class ActionFeedService:
         # IE-AN-002 #1: Partner flow stall
         total_today_dp = sum(current_dp_partner_orders.values())
         for iid, pname in partner_name_by_id.items():
+            if iid in overlay_active:
+                continue  # Its orders of today are in the overlay, so it has not stopped.
             p_baseline_dates = [
                 d for d in sorted(daily_total) if d < today_local and d.weekday() == today_local.weekday()
             ]
@@ -1014,6 +1053,19 @@ class ActionFeedService:
                 include_training=include_training,
             )
         )
+
+        # Today so far against the forecast by this hour
+        today_pace = await _run_isolated_subsignal(
+            db,
+            "today_pace",
+            lambda: load_today_pace(
+                db, principal=principal, branch_id=branch_id, include_training=include_training, now=now_utc
+            ),
+            None,
+        )
+        pace_signal = build_pace_signal(today_pace, branch_id=branch_id) if today_pace is not None else None
+        if pace_signal is not None:
+            signals.append(pace_signal)
 
         # (a) Daypart peak readiness signal (items + window + expected qty ONLY — NO stock/recipes/HR)
         async def _load_dayparts() -> Optional[BranchDaypartInsightsResponse]:
@@ -1318,6 +1370,7 @@ class ActionFeedService:
             daypart_report=daypart_report,
             data_freshness_at=freshness,
             now=now_utc,
+            today=today_pace,
         )
 
         is_overlay = bool(daypart_report and daypart_report.is_training_overlay)

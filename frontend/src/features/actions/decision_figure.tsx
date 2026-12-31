@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { hour_ar } from "@/lib/hour_ar";
 import { count_ar, ITEM_FORMS, ORDER_FORMS, type ArabicCountForms } from "@/lib/plural_ar";
 import { sanaa_hour } from "./decision_text";
+import { TodayFigure } from "./today_figure";
 
 type Evidence = NonNullable<ActionFeedItemDTO["evidence"]>;
 
@@ -289,6 +290,8 @@ export function DecisionFigure({ item, restaurantName, now, sent = 0 }: Decision
   switch (evidence?.kind) {
     case "ORDERS":
       return <OrdersFigure evidence={evidence} />;
+    case "TODAY":
+      return <TodayFigure evidence={evidence} />;
     case "PARTNER_STOPPED":
     case "DISH_STOPPED":
       return <StoppedFigure evidence={evidence} restaurantName={restaurantName} />;

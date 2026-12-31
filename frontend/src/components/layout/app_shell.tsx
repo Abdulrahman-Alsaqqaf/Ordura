@@ -35,7 +35,7 @@ import { get_identity_scope_key } from "@/features/auth/role_utils";
 import { use_permissions_by_branch } from "@/features/cashier/use_order_ops_queries";
 import {
   use_circuit_breakers_query,
-  use_sync_events_query,
+  use_undelivered_updates_query,
 } from "@/features/catalog/use_outbound_sync_queries";
 import { trainingBranchId } from "@/features/forecasting/connected_history";
 import { use_branches_query } from "@/features/orders/use_orders_queries";
@@ -77,7 +77,7 @@ const FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS: readonly ShellNavItem[] = [
 const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
-  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
+  { to: "/catalog/sync", labelAr: "حالة المزامنة", icon: Activity },
 ];
 
 function read_sidebar_collapsed(): boolean {
@@ -115,7 +115,7 @@ function resolve_header_breadcrumb(pathname: string): {
   if (pathname === "/catalog/pricing") return { group: "القائمة والأسعار", page: "الأسعار والهوامش" };
   if (pathname === "/catalog/promotions") return { group: "القائمة والأسعار", page: "العروض" };
   if (pathname === "/catalog/sync") return { group: "القائمة والأسعار", page: "حالة المزامنة" };
-  if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الشركاء" };
+  if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الأصناف" };
   if (pathname.startsWith("/forecasting")) {
     return { group: "التحليلات", page: "التوقعات والأداء" };
   }
@@ -165,10 +165,7 @@ export function AppShell() {
 
   const branchesQuery = use_branches_query(isTenantManager);
   const breakersQuery = use_circuit_breakers_query({ refetchIntervalMs: 60_000 });
-  const failedEventsQuery = use_sync_events_query(
-    { sync_status: "FAILED" },
-    { refetchIntervalMs: 60_000 },
-  );
+  const failedEventsQuery = use_undelivered_updates_query(60_000);
 
   const firstActiveBranchId =
     (branchesQuery.data ?? []).find((b) => b.is_active)?.id ??

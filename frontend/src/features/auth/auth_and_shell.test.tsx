@@ -1333,7 +1333,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     });
 
     const { router } = render_f1_app({
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
       dataMode: "live",
       queryClient,
       apiClientFactory: (onSessionInvalidated) => {
@@ -1510,7 +1510,7 @@ describe("F1 Authentication, Role Guards & RTL Application Shell", () => {
     });
 
     const { router } = render_f1_app({
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
       dataMode: "live",
       queryClient,
       apiClientFactory: (onSessionInvalidated) => {

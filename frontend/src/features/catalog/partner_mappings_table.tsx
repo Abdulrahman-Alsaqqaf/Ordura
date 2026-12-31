@@ -119,7 +119,7 @@ export interface PartnerMappingsTableProps {
 
 /**
  * Simplified 7-column operational table (`F5.3.3`):
- * شركة التوصيل · المتجر الخارجي · فرع المطعم · الصنف الموحد · طريقة المطابقة · حالة الربط · الإجراءات.
+ * شركة التوصيل · المتجر في التطبيق · فرع المطعم · صنف القائمة · طريقة المطابقة · حالة الربط · الإجراءات.
  *
  * Preserves authoritative Backend order verbatim:
  * `(is_active DESC, source_code ASC, external_store_id ASC, match_method ASC, id ASC)`.
@@ -255,7 +255,7 @@ export function PartnerMappingsTable({
               ? "جرّب تعديل معايير التصفية أو إعادة ضبط الفلاتر لعرض جميع الروابط المتاحة."
               : isZeroBranchSupervisor
                 ? "لا توجد فروع مسندة لحسابك حالياً، لذا لا تظهر أي روابط شركاء."
-                : "لم تُسجَّل أي روابط بين أصناف شركات التوصيل وأصناف الكتالوج الموحد بعد."
+                : "لم تُسجَّل أي روابط بين أصناف شركات التوصيل وأصناف القائمة بعد."
           }
           action={
             hasActiveFilters && onResetFilters ? (
@@ -298,13 +298,13 @@ export function PartnerMappingsTable({
                 شركة التوصيل
               </th>
               <th scope="col" className="px-3.5 py-3 text-start whitespace-nowrap">
-                المتجر الخارجي
+                المتجر في التطبيق
               </th>
               <th scope="col" className="px-3.5 py-3 text-start whitespace-nowrap">
                 فرع المطعم
               </th>
               <th scope="col" className="px-3.5 py-3 text-start">
-                الصنف الموحد
+                صنف القائمة
               </th>
               <th scope="col" className="px-3.5 py-3 text-start whitespace-nowrap">
                 طريقة المطابقة
@@ -416,7 +416,7 @@ export function PartnerMappingsTable({
                       {isExternalId ? (
                         <Badge variant="accent" className="whitespace-nowrap">
                           <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          بمعرّف الصنف
+                          بالرقم
                         </Badge>
                       ) : (
                         <Badge variant="info" className="whitespace-nowrap">
@@ -464,7 +464,7 @@ export function PartnerMappingsTable({
                         >
                           {onEditMapping ? (
                             <DropdownMenuItem
-                              aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel}، ${mapping.source_name}`}
+                              aria-label={`تعديل صنف القائمة للربط ${mappingKeyLabel}، ${mapping.source_name}`}
                               onClick={() => onEditMapping(mapping)}
                             >
                               <Pencil
@@ -560,7 +560,7 @@ export function PartnerMappingsTable({
                 {isExternalId ? (
                   <Badge variant="accent" className="whitespace-nowrap">
                     <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    بمعرّف الصنف
+                    بالرقم
                   </Badge>
                 ) : (
                   <Badge variant="info" className="whitespace-nowrap">
@@ -631,7 +631,7 @@ export function PartnerMappingsTable({
                       variant="outline"
                       size="sm"
                       onClick={() => onEditMapping(mapping)}
-                      aria-label={`تعديل الصنف الموحّد للربط ${mappingKeyLabel}، ${mapping.source_name}`}
+                      aria-label={`تعديل صنف القائمة للربط ${mappingKeyLabel}، ${mapping.source_name}`}
                       className="min-h-[38px] flex-1"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />

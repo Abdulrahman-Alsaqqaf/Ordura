@@ -1,6 +1,6 @@
 /** Known technical reasons from the sync worker, in words a restaurant manager can act on. */
 const REASONS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/not configured|endpoint url/i, "التطبيق غير مربوط بعنوان استقبال التحديثات"],
+  [/not configured|endpoint url/i, "التطبيق لم يفعّل استقبال التحديثات لمطعمك بعد"],
   [/time[d ]?\s?out|timeout/i, "لم يرد التطبيق في الوقت المحدد"],
   [/circuit/i, "توقف الإرسال مؤقتاً بعد فشل متكرر"],
   [/connect|network|unreachable|refused|dns/i, "تعذّر الاتصال بالتطبيق"],

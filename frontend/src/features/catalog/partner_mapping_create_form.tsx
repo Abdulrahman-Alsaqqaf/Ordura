@@ -68,12 +68,12 @@ export interface PartnerMappingCreateFormProps {
 
 export function get_store_ineligibility_message_ar(store: TrustedStoreDTO): string {
   if (!store.is_active && !store.branch_is_active) {
-    return "المتجر الموثوق والفرع المرتبط به غير نشطَين حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير الصنف الموحّد.";
+    return "المتجر والفرع المرتبط به غير نشطَين حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير صنف القائمة.";
   }
   if (!store.is_active) {
-    return "المتجر الموثوق غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير الصنف الموحّد.";
+    return "المتجر غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير صنف القائمة.";
   }
-  return "الفرع المرتبط بهذا المتجر غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير الصنف الموحّد.";
+  return "الفرع المرتبط بهذا المتجر غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإنشاء الربط أو تغيير صنف القائمة.";
 }
 
 function StepHeading({
@@ -326,7 +326,7 @@ export function PartnerMappingCreateForm({
     const resolvedStore = storeByScopeKey.get(scopeKey);
     if (!resolvedStore) {
       setFormError(
-        "بيانات المتجر الموثوق المختار غير متاحة حالياً؛ يرجى إعادة تحميل المتاجر والتحقق من أهلية المتجر والفرع.",
+        "بيانات المتجر المختار غير متاحة حالياً؛ يرجى إعادة تحميل المتاجر والتحقق من أهلية المتجر والفرع.",
       );
       focusFormErrorBanner();
       return;
@@ -461,7 +461,7 @@ export function PartnerMappingCreateForm({
                 role="alert"
                 className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--primitive-radius-md)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3 text-xs text-[var(--color-status-danger-fg)] sm:col-span-2"
               >
-                <span>تعذّر تحميل قائمة المتاجر الموثوقة.</span>
+                <span>تعذّر تحميل قائمة متاجر المطعم في التطبيقات.</span>
                 {onRetryStores ? (
                   <Button
                     type="button"
@@ -504,10 +504,10 @@ export function PartnerMappingCreateForm({
           {/* STEP 2: Trusted Store Selector (composite identity preserved) */}
           {!storesError ? (
             <div className="space-y-1.5">
-              <StepHeading step={2} title="المتجر الخارجي" />
+              <StepHeading step={2} title="المتجر في التطبيق" />
               <div className="space-y-1">
                 <Label htmlFor={`${formId}-store`} className="sr-only">
-                  المتجر الموثوق
+                  المتجر
                 </Label>
                 <Select
                   ref={storeSelectRef}
@@ -520,8 +520,8 @@ export function PartnerMappingCreateForm({
                 >
                   <option value="">
                     {storesLoading && stores.length === 0
-                      ? "جارٍ تحميل المتاجر الموثوقة..."
-                      : "اختر متجراً موثوقاً مؤهلاً..."}
+                      ? "جارٍ تحميل متاجر المطعم في التطبيقات..."
+                      : "اختر متجراً مؤهلاً..."}
                   </option>
                   {filteredStores.map((store) => {
                     const scopeKey = get_trusted_store_scope_key(
@@ -537,7 +537,7 @@ export function PartnerMappingCreateForm({
 
                     return (
                       <option key={scopeKey} value={scopeKey} disabled={!isEligible}>
-                        {store.source_name} ({store.source_code}) — {store.branch_name} (
+                        {store.source_name} — {store.branch_name} (
                         {store.branch_code}) — {store.external_store_id}
                         {statusSuffix}
                       </option>
@@ -565,7 +565,7 @@ export function PartnerMappingCreateForm({
           >
             <Store className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="m-0">
-              لا توجد متاجر موثوقة مسجّلة لهذا المطعم حالياً، لذا لا يمكن إنشاء ربط جديد.
+              لا توجد متاجر مسجّلة لهذا المطعم حالياً، لذا لا يمكن إنشاء ربط جديد.
             </p>
           </div>
         ) : !storesLoading && !storesError && stores.length > 0 && eligibleStoresCount === 0 ? (
@@ -575,7 +575,7 @@ export function PartnerMappingCreateForm({
           >
             <Ban className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="m-0">
-              لا توجد متاجر موثوقة مؤهلة للإنشاء حالياً؛ يجب أن يكون المتجر والفرع نشطَين معاً.
+              لا توجد متاجر مؤهلة للإنشاء حالياً؛ يجب أن يكون المتجر والفرع نشطَين معاً.
             </p>
           </div>
         ) : null}
@@ -629,7 +629,7 @@ export function PartnerMappingCreateForm({
             </div>
           ) : (
             <p className="m-0 text-xs text-[var(--color-text-muted)]">
-              سيظهر فرع المطعم المرتبط تلقائياً بعد اختيار المتجر الخارجي.
+              سيظهر فرع المطعم المرتبط تلقائياً بعد اختيار المتجر في التطبيق.
             </p>
           )}
         </div>
@@ -637,7 +637,7 @@ export function PartnerMappingCreateForm({
 
       {/* STEP 4: Canonical Catalog Item Picker */}
       <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
-        <StepHeading step={4} title="الصنف الموحد" />
+        <StepHeading step={4} title="صنف القائمة" />
         <PartnerMappingCatalogItemPicker
           formId={formId}
           enabled={true}
@@ -645,14 +645,14 @@ export function PartnerMappingCreateForm({
           onChange={handleCatalogItemSelectionChange}
           disabled={isSubmitting}
           error={menuItemFieldError}
-          placeholderOptionLabel="اختر صنفاً من الكتالوج الموحّد..."
+          placeholderOptionLabel="اختر صنفاً من القائمة..."
           selectRef={menuItemSelectRef}
         />
       </div>
 
       {/* STEP 5: Match Method & Strictly Required Dependent Key */}
       <div className="space-y-2.5 border-t border-[var(--color-border-subtle)] pt-3">
-        <StepHeading step={5} title="طريقة المطابقة وقيمة المفتاح" />
+        <StepHeading step={5} title="كيف نعرف الصنف في طلبات التطبيق؟" />
 
         <fieldset className="space-y-2 border-0 p-0">
           <legend className="sr-only">اختيار طريقة المطابقة</legend>
@@ -683,10 +683,10 @@ export function PartnerMappingCreateForm({
               />
               <span className="space-y-0.5">
                 <span className="block text-xs font-semibold text-[var(--color-text-primary)]">
-                  معرّف خارجي لدى الشريك
+                  بالرقم
                 </span>
                 <span className="block text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                  مطابقة بالمعرّف الدقيق للصنف لدى الشريك.
+                  الأدق، لأن الرقم لا يتغير بتغيير الاسم.
                 </span>
               </span>
             </button>
@@ -713,10 +713,10 @@ export function PartnerMappingCreateForm({
               />
               <span className="space-y-0.5">
                 <span className="block text-xs font-semibold text-[var(--color-text-primary)]">
-                  اسم مطبّع (NORMALIZED_NAME)
+                  بالاسم
                 </span>
                 <span className="block text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                  يُرسَل اسم الصنف الخام ويتولى الخادم توليد المفتاح.
+                  للتطبيقات التي لا ترسل رقمًا مع الطلب.
                 </span>
               </span>
             </button>
@@ -727,7 +727,7 @@ export function PartnerMappingCreateForm({
         {createMatchMethod === "EXTERNAL_ID" ? (
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-external-item-id`}>
-              معرّف الصنف الخارجي لدى الشريك{" "}
+              الرقم المكتوب في التطبيق{" "}
               <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
                 *
               </span>
@@ -769,7 +769,7 @@ export function PartnerMappingCreateForm({
         ) : (
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-raw-item-name`}>
-              اسم الصنف الخام لدى الشريك{" "}
+              الاسم كما يظهر في التطبيق{" "}
               <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
                 *
               </span>

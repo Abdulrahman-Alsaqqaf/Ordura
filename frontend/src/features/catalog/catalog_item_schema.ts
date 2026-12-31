@@ -79,7 +79,7 @@ function validate_catalog_text_field(
 export const catalog_item_form_schema = z.object({
   internal_sku: z.string().superRefine((val, ctx) => {
     const error = validate_catalog_text_field(val, {
-      fieldLabelAr: "رمز الصنف الداخلي (SKU)",
+      fieldLabelAr: "رمز الصنف",
       required: true,
       maxLength: MAX_MENU_ITEM_SKU_LENGTH,
       allowZwnjZwj: false,
@@ -90,7 +90,7 @@ export const catalog_item_form_schema = z.object({
   }),
   canonical_name_ar: z.string().superRefine((val, ctx) => {
     const error = validate_catalog_text_field(val, {
-      fieldLabelAr: "الاسم الموحّد (بالعربية)",
+      fieldLabelAr: "اسم الصنف بالعربية",
       required: true,
       maxLength: MAX_MENU_ITEM_NAME_LENGTH,
       allowZwnjZwj: true,
@@ -101,7 +101,7 @@ export const catalog_item_form_schema = z.object({
   }),
   canonical_name_en: z.string().superRefine((val, ctx) => {
     const error = validate_catalog_text_field(val, {
-      fieldLabelAr: "الاسم الموحّد (بالإنجليزية)",
+      fieldLabelAr: "اسم الصنف بالإنجليزية",
       required: false,
       maxLength: MAX_MENU_ITEM_NAME_LENGTH,
       allowZwnjZwj: true,
@@ -218,9 +218,9 @@ export interface CatalogMutationErrorMapping {
 }
 
 const FIELD_LABELS_AR: Readonly<Record<CatalogFormFieldName, string>> = {
-  internal_sku: "رمز الصنف الداخلي (SKU)",
-  canonical_name_ar: "الاسم الموحّد (بالعربية)",
-  canonical_name_en: "الاسم الموحّد (بالإنجليزية)",
+  internal_sku: "رمز الصنف",
+  canonical_name_ar: "اسم الصنف بالعربية",
+  canonical_name_en: "اسم الصنف بالإنجليزية",
   category: "التصنيف",
   is_active: "حالة التفعيل",
 };
@@ -302,7 +302,7 @@ export function map_catalog_mutation_error(error: unknown): CatalogMutationError
     return {
       formError: null,
       fieldErrors: {
-        internal_sku: "رمز الصنف الداخلي (SKU) مستخدم بالفعل لصنف آخر في مطعمك.",
+        internal_sku: "رمز الصنف مستخدم بالفعل لصنف آخر في مطعمك.",
       },
       status: 409,
     };
@@ -311,7 +311,7 @@ export function map_catalog_mutation_error(error: unknown): CatalogMutationError
   if (error.status === 403) {
     return {
       formError:
-        "ليست لديك صلاحية لتنفيذ عمليات الإنشاء أو التعديل على أصناف الكتالوج (مقصورة على مدير المطعم).",
+        "ليست لديك صلاحية لتنفيذ عمليات الإنشاء أو التعديل على أصناف القائمة (مقصورة على مدير المطعم).",
       fieldErrors: {},
       status: 403,
     };
@@ -346,7 +346,7 @@ export function map_catalog_mutation_error(error: unknown): CatalogMutationError
       if (Object.keys(fieldErrors).length > 0) {
         return {
           formError: hasUnmappedIssue
-            ? "يرجى مراجعة الحقول المدخلة والتأكد من مطابقتها لشروط الكتالوج."
+            ? "يرجى مراجعة الحقول المدخلة والتأكد من مطابقتها لشروط القائمة."
             : null,
           fieldErrors,
           status: 422,
@@ -377,7 +377,7 @@ export function map_catalog_mutation_error(error: unknown): CatalogMutationError
     }
 
     return {
-      formError: "يرجى مراجعة الحقول المدخلة والتأكد من مطابقتها لشروط الكتالوج.",
+      formError: "يرجى مراجعة الحقول المدخلة والتأكد من مطابقتها لشروط القائمة.",
       fieldErrors: {},
       status: 422,
     };

@@ -168,7 +168,7 @@ export function PartnerMappingCatalogItemPicker({
     <div className="space-y-2.5">
       <div className="space-y-1.5">
         <Label htmlFor={`${formId}-item-search`} className="text-xs font-medium text-[var(--color-text-secondary)]">
-          البحث في أصناف الكتالوج الموحّد (اختياري)
+          البحث في أصناف القائمة (اختياري)
         </Label>
         <div className="relative">
           <Search
@@ -195,7 +195,7 @@ export function PartnerMappingCatalogItemPicker({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={`${formId}-menu-item`}>
-            الصنف الموحّد المستهدف{" "}
+            صنف القائمة المستهدف{" "}
             <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
               *
             </span>
@@ -213,7 +213,7 @@ export function PartnerMappingCatalogItemPicker({
             role="alert"
             className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--primitive-radius-md)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-2.5 text-xs text-[var(--color-status-danger-fg)]"
           >
-            <span>تعذّر تحميل أصناف الكتالوج الموحّد.</span>
+            <span>تعذّر تحميل أصناف القائمة.</span>
             <Button
               type="button"
               variant="outline"
@@ -243,7 +243,7 @@ export function PartnerMappingCatalogItemPicker({
             {placeholderOptionLabel !== undefined ? (
               <option value="">
                 {catalogItemsQuery.isPending && menuItemOptions.length === 0
-                  ? "جارٍ تحميل أصناف الكتالوج..."
+                  ? "جارٍ تحميل أصناف القائمة..."
                   : placeholderOptionLabel}
               </option>
             ) : null}
@@ -277,8 +277,8 @@ export function PartnerMappingCatalogItemPicker({
                   fetchedCatalogItems.length === 0
                 ? debouncedItemSearch !== ""
                   ? "لا توجد أصناف مطابقة لنص البحث الحالي."
-                  : "لا توجد أصناف مسجّلة في الكتالوج الموحّد حتى الآن."
-                : "يُسمح بالربط مع أي صنف في الكتالوج (يظهر تنبيه إذا كان غير نشط)."}
+                  : "لا توجد أصناف مسجّلة في القائمة حتى الآن."
+                : "يُسمح بالربط مع أي صنف في القائمة (يظهر تنبيه إذا كان غير نشط)."}
           </p>
         )}
 
@@ -289,7 +289,7 @@ export function PartnerMappingCatalogItemPicker({
           >
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              تنبيه: الصنف الموحّد المختار غير نشط حالياً في الكتالوج، لكن النظام يسمح بربطه بشكل
+              تنبيه: صنف القائمة المختار غير نشط حالياً في القائمة، لكن النظام يسمح بربطه بشكل
               مستقل عن حالة تفعيل الربط.
             </span>
           </p>

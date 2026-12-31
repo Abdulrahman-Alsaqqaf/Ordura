@@ -107,9 +107,9 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAttribute("dir", "rtl");
 
-    const skuInput = within(dialog).getByLabelText(/رمز الصنف الداخلي/i);
-    const nameArInput = within(dialog).getByLabelText(/الاسم الموحّد \(بالعربية\)/i);
-    const nameEnInput = within(dialog).getByLabelText(/الاسم الموحّد \(بالإنجليزية\)/i);
+    const skuInput = within(dialog).getByLabelText(/رمز الصنف/i);
+    const nameArInput = within(dialog).getByLabelText(/اسم الصنف بالعربية/i);
+    const nameEnInput = within(dialog).getByLabelText(/اسم الصنف بالإنجليزية/i);
     const categoryInput = within(dialog).getByLabelText(/التصنيف/i);
 
     // 1. Trigger 409 SKU duplicate conflict (Mock format) -> field-level inline error, inputs preserved
@@ -145,7 +145,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     await user.type(skuInput, "SKU-NEW-100");
     await user.click(within(dialog).getByRole("button", { name: /حفظ الصنف/i }));
     expect(
-      await within(dialog).findByText(/يحتوي حقل الاسم الموحّد \(بالعربية\) على محارف تنسيق مخفية/i),
+      await within(dialog).findByText(/يحتوي حقل اسم الصنف بالعربية على محارف تنسيق مخفية/i),
     ).toBeInTheDocument();
 
     // 3. Simulate Mock string-only 422 (`validationIssues: []`) -> maps field-level Arabic error
@@ -210,7 +210,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     expect(updateSpy).not.toHaveBeenCalled();
 
     // Clear canonical_name_en only -> sends strictly `{ canonical_name_en: null }`
-    const nameEnInput = within(dialog).getByLabelText(/الاسم الموحّد \(بالإنجليزية\)/i);
+    const nameEnInput = within(dialog).getByLabelText(/اسم الصنف بالإنجليزية/i);
     await user.clear(nameEnInput);
     expect(saveBtn).toBeEnabled();
     await user.click(saveBtn);
@@ -332,7 +332,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     // 2. Dirty form pressing Escape opens nested Radix confirm dialog; LIFO Escape closes ONLY confirm dialog
     await user.click(addTrigger);
     const formDialog = await screen.findByRole("dialog");
-    await user.type(within(formDialog).getByLabelText(/رمز الصنف الداخلي/i), "SKU-DRAFT-01");
+    await user.type(within(formDialog).getByLabelText(/رمز الصنف/i), "SKU-DRAFT-01");
     await user.keyboard("{Escape}");
 
     const discardTitle = await screen.findByText(/تجاهل التغييرات غير المحفوظة؟/i);
@@ -344,13 +344,13 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
       expect(screen.queryByText(/تجاهل التغييرات غير المحفوظة؟/i)).not.toBeInTheDocument();
     });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByLabelText(/رمز الصنف الداخلي/i)).toHaveValue("SKU-DRAFT-01");
+    expect(screen.getByLabelText(/رمز الصنف/i)).toHaveValue("SKU-DRAFT-01");
 
     // 3. In-flight submission locks submit/cancel/Escape (preventClose)
     const deferred = create_deferred<MenuItemDTO>();
     createSpy.mockReturnValueOnce(deferred.promise);
 
-    await user.type(screen.getByLabelText(/الاسم الموحّد \(بالعربية\)/i), "صنف قيد الحفظ");
+    await user.type(screen.getByLabelText(/اسم الصنف بالعربية/i), "صنف قيد الحفظ");
     await user.click(screen.getByRole("button", { name: /حفظ الصنف/i }));
 
     expect(await screen.findByRole("button", { name: /جارٍ الحفظ/i })).toBeDisabled();
@@ -432,9 +432,9 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
 
     await user.click(screen.getByRole("button", { name: /إضافة صنف جديد/i }));
     const createDialog = await screen.findByRole("dialog");
-    await user.type(within(createDialog).getByLabelText(/رمز الصنف الداخلي/i), "SKU-ALPHA-ONLY");
+    await user.type(within(createDialog).getByLabelText(/رمز الصنف/i), "SKU-ALPHA-ONLY");
     await user.type(
-      within(createDialog).getByLabelText(/الاسم الموحّد \(بالعربية\)/i),
+      within(createDialog).getByLabelText(/اسم الصنف بالعربية/i),
       "صنف ألفا الحصري",
     );
     await user.click(within(createDialog).getByRole("button", { name: /حفظ الصنف/i }));
@@ -582,7 +582,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     await user.click(mobileEditButton);
     const mobileEditDialog = await screen.findByRole("dialog");
     const mobileNameEnInput = within(mobileEditDialog).getByLabelText(
-      /الاسم الموحّد \(بالإنجليزية\)/i,
+      /اسم الصنف بالإنجليزية/i,
     );
     await user.clear(mobileNameEnInput);
     await user.type(mobileNameEnInput, "Grilled Beef Burger");
@@ -643,7 +643,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     });
 
     // 4. Return to list and toggle deactivate from mobile card DropdownMenu
-    await user.click(screen.getByRole("link", { name: /العودة إلى أصناف الكتالوج/i }));
+    await user.click(screen.getByRole("link", { name: /العودة إلى الأصناف/i }));
     const returnedTable = await screen.findByRole("table");
     const allReturnTriggers = screen.getAllByRole("button", {
       name: "إجراءات الصنف برمة لحم بلدي",
@@ -682,7 +682,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     // 1. Dirty form -> Cancel -> nested confirmation dialog opens; verify F3.3-MIN-2 overlay stacking
     await user.click(addTrigger);
     const formDialog = await screen.findByRole("dialog");
-    await user.type(within(formDialog).getByLabelText(/رمز الصنف الداخلي/i), "SKU-DISCARD-01");
+    await user.type(within(formDialog).getByLabelText(/رمز الصنف/i), "SKU-DISCARD-01");
     await user.click(within(formDialog).getByRole("button", { name: /إلغاء/i }));
 
     expect(await screen.findByText(/تجاهل التغييرات غير المحفوظة؟/i)).toBeInTheDocument();
@@ -710,7 +710,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     await waitFor(() => {
       expect(screen.queryByText(/تجاهل التغييرات غير المحفوظة؟/i)).not.toBeInTheDocument();
     });
-    expect(screen.getByLabelText(/رمز الصنف الداخلي/i)).toHaveValue("SKU-DISCARD-01");
+    expect(screen.getByLabelText(/رمز الصنف/i)).toHaveValue("SKU-DISCARD-01");
 
     // 3. Click Cancel again -> click "تجاهل وإغلاق" -> closes BOTH dialogs and restores focus to trigger
     await user.click(screen.getByRole("button", { name: /إلغاء/i }));
@@ -738,9 +738,9 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     // 5. Outside-click while isPending is blocked (`preventClose`), and re-enabled after settlement
     await user.click(addTrigger);
     const pendingDialog = await screen.findByRole("dialog");
-    await user.type(within(pendingDialog).getByLabelText(/رمز الصنف الداخلي/i), "SKU-OUT-01");
+    await user.type(within(pendingDialog).getByLabelText(/رمز الصنف/i), "SKU-OUT-01");
     await user.type(
-      within(pendingDialog).getByLabelText(/الاسم الموحّد \(بالعربية\)/i),
+      within(pendingDialog).getByLabelText(/اسم الصنف بالعربية/i),
       "صنف اختبار النقر الخارجي",
     );
 
@@ -813,7 +813,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     // Open Edit modal and type unsaved edits
     await user.click(screen.getByRole("button", { name: /تعديل الصنف/i }));
     const dialog = await screen.findByRole("dialog");
-    const nameArInput = within(dialog).getByLabelText(/الاسم الموحّد \(بالعربية\)/i);
+    const nameArInput = within(dialog).getByLabelText(/اسم الصنف بالعربية/i);
     await user.clear(nameArInput);
     await user.type(nameArInput, "برجر لحم غير محفوظ");
     expect(nameArInput).toHaveValue("برجر لحم غير محفوظ");
@@ -829,7 +829,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
     });
 
     // F3.3-MIN-1 proof: unsaved user input and enabled Submit state remain intact
-    expect(within(dialog).getByLabelText(/الاسم الموحّد \(بالعربية\)/i)).toHaveValue(
+    expect(within(dialog).getByLabelText(/اسم الصنف بالعربية/i)).toHaveValue(
       "برجر لحم غير محفوظ",
     );
     const saveBtn = within(dialog).getByRole("button", { name: /حفظ التعديلات/i });
@@ -890,7 +890,7 @@ describe("F3.3 — Canonical Catalog Write Management (Create, Partial Update, A
       await within(table).findByRole("menuitem", { name: "تعديل الصنف برمة لحم بلدي" }),
     );
     const editDialog = await screen.findByRole("dialog");
-    const skuInput = within(editDialog).getByLabelText(/رمز الصنف الداخلي/i);
+    const skuInput = within(editDialog).getByLabelText(/رمز الصنف/i);
     const saveBtn = within(editDialog).getByRole("button", { name: /حفظ التعديلات/i });
 
     // 1. Real 409 CONFLICT on PATCH against existing Alpha SKU ("SKU-SHW-002")

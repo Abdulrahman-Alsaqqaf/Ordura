@@ -38,6 +38,7 @@ import {
   CatalogPagination,
   CatalogTableSkeleton,
 } from "@/features/catalog/catalog_items_table";
+import { use_unlinked_order_items_query } from "@/features/catalog/item_links";
 import { use_items_pricing_query } from "@/features/catalog/use_catalog_s5_queries";
 import { use_catalog_items_list_query } from "@/features/catalog/use_catalog_queries";
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
@@ -48,6 +49,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 interface CatalogFeedbackBanner {
   readonly messageAr: string;
   readonly itemId?: string;
+  readonly problem?: string;
 }
 
 export function CatalogItemsListPage() {
@@ -167,8 +169,9 @@ export function CatalogItemsListPage() {
     setToggleTarget(targetItem);
   };
 
-  const handleFormSuccess = (savedItem: MenuItemDTO, mode: "create" | "edit") => {
+  const handleFormSuccess = (savedItem: MenuItemDTO, mode: "create" | "edit", problem?: string) => {
     setFeedbackBanner({
+      problem,
       messageAr:
         mode === "create"
           ? `تم إنشاء الصنف «${savedItem.canonical_name_ar}» بنجاح.`
@@ -185,6 +188,11 @@ export function CatalogItemsListPage() {
       itemId: updatedItem.id,
     });
   };
+
+  const soldUnlinked = use_unlinked_order_items_query(Boolean(user)).data ?? [];
+  const missingLinks = (pricingQuery.data ?? []).filter(
+    (item) => item.is_active && item.partner_prices.some((app) => !app.is_mapped),
+  ).length;
 
   return (
     <div className="space-y-5">
@@ -211,6 +219,9 @@ export function CatalogItemsListPage() {
           <div className="flex flex-wrap items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{feedbackBanner.messageAr}</span>
+            {feedbackBanner.problem ? (
+              <strong className="basis-full text-[var(--color-status-warning-fg)]">{feedbackBanner.problem}</strong>
+            ) : null}
             {feedbackBanner.itemId ? (
               <Link
                 to={`/catalog/items/${encodeURIComponent(feedbackBanner.itemId)}`}
@@ -231,6 +242,19 @@ export function CatalogItemsListPage() {
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
+        </div>
+      ) : null}
+
+      {soldUnlinked.length || missingLinks ? (
+        <div className="animate-ordura-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[var(--primitive-radius-md)] border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-4 py-2.5 text-sm text-[var(--color-status-warning-fg)]">
+          <span>
+            {soldUnlinked.length
+              ? `في طلباتك أصناف لم تُربط بهذه القائمة: ${count_ar(soldUnlinked.length, ITEM_FORMS)}.`
+              : `أصناف لم تُربط بكل التطبيقات: ${count_ar(missingLinks, ITEM_FORMS)}.`}
+          </span>
+          <Link to="/catalog/mappings" className="font-semibold underline underline-offset-4">
+            اربطها الآن
+          </Link>
         </div>
       ) : null}
 
@@ -303,15 +327,15 @@ export function CatalogItemsListPage() {
                 }
                 title={
                   errorStatus === 403
-                    ? "غير مصرّح بالوصول إلى أصناف الكتالوج"
+                    ? "غير مصرّح بالوصول إلى أصناف القائمة"
                     : errorStatus === 422
                       ? "معاملات التصفية غير صالحة"
-                      : "تعذّر تحميل أصناف الكتالوج"
+                      : "تعذّر تحميل أصناف القائمة"
                 }
                 description={
                   is_api_error(catalogQuery.error)
                     ? catalogQuery.error.userMessageAr
-                    : "حدث خطأ غير متوقع أثناء جلب أصناف الكتالوج. يرجى إعادة المحاولة."
+                    : "حدث خطأ غير متوقع أثناء جلب أصناف القائمة. يرجى إعادة المحاولة."
                 }
                 onRetry={() => void catalogQuery.refetch()}
                 isRetrying={catalogQuery.isFetching}
@@ -350,7 +374,7 @@ export function CatalogItemsListPage() {
                 title={
                   activeFilters
                     ? "لا توجد أصناف مطابقة لمعايير البحث أو التصفية"
-                    : "لا توجد أصناف مسجّلة في الكتالوج حتى الآن"
+                    : "لا توجد أصناف مسجّلة في القائمة حتى الآن"
                 }
                 description={
                   activeFilters

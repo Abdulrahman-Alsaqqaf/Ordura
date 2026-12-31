@@ -2876,6 +2876,10 @@ export class MockApiClient implements OrduraApiClient {
     };
   }
 
+  async list_unlinked_order_items(): Promise<import("@/api/api_types").UnlinkedOrderItemDTO[]> {
+    return [];
+  }
+
   async get_catalog_mapping_health(
     branchId?: string,
     options?: RequestControlOptions,

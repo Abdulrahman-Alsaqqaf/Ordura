@@ -2,7 +2,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, AlertTriangle, BookOpen } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import type { MenuItemDTO } from "@/api/api_types";
+import type { MenuItemDTO, UnlinkedOrderItemDTO } from "@/api/api_types";
+import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,9 @@ import {
   use_create_catalog_item_mutation,
   use_update_catalog_item_mutation,
 } from "@/features/catalog/use_catalog_queries";
+import { link_error_ar, suggest_item_code, use_delivery_apps, use_link_item } from "@/features/catalog/item_links";
+import { use_catalog_s5_mutations } from "@/features/catalog/use_catalog_s5_queries";
+import { parse_price_input } from "@/features/catalog/price_input";
 
 export interface CatalogItemFormDialogProps {
   readonly open: boolean;
@@ -28,7 +32,10 @@ export interface CatalogItemFormDialogProps {
   readonly item?: MenuItemDTO | null;
   readonly currentPageCategories?: readonly string[];
   readonly onOpenChange: (open: boolean) => void;
-  readonly onSuccess: (savedItem: MenuItemDTO, mode: "create" | "edit") => void;
+  /** Create only: a dish an app already sells, to be added here and linked to that app. */
+  readonly soldInApp?: UnlinkedOrderItemDTO | null;
+  /** `problem` says what is left to do when the dish was saved but a later step failed. */
+  readonly onSuccess: (savedItem: MenuItemDTO, mode: "create" | "edit", problem?: string) => void;
 }
 
 /**
@@ -42,15 +49,25 @@ export function CatalogItemFormDialog({
   mode,
   item = null,
   currentPageCategories = [],
+  soldInApp = null,
   onOpenChange,
   onSuccess,
 }: CatalogItemFormDialogProps) {
+  const updatePricing = use_catalog_s5_mutations().updatePricing;
   const formId = useId();
   const datalistId = useId();
 
   const createMutation = use_create_catalog_item_mutation();
   const updateMutation = use_update_catalog_item_mutation();
-  const isSubmitting = createMutation.isPending || updateMutation.isPending;
+  const linkMutation = use_link_item();
+  const [finishing, setFinishing] = useState(false);
+  const isSubmitting = createMutation.isPending || updateMutation.isPending || finishing;
+
+  const { apps } = use_delivery_apps(open && mode === "create");
+  const [priceInput, setPriceInput] = useState("");
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [skippedApps, setSkippedApps] = useState<ReadonlySet<string>>(new Set());
+  const price = parse_price_input(priceInput);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
@@ -74,6 +91,8 @@ export function CatalogItemFormDialog({
     control,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     setError,
     setFocus,
     formState: { errors, isDirty },
@@ -93,8 +112,11 @@ export function CatalogItemFormDialog({
     reset(
       nextBaseline
         ? menu_item_to_form_values(nextBaseline)
-        : DEFAULT_CATALOG_ITEM_FORM_VALUES,
+        : { ...DEFAULT_CATALOG_ITEM_FORM_VALUES, canonical_name_ar: soldInApp?.item_name ?? "" },
     );
+    setPriceInput(soldInApp ? String(Number(soldInApp.unit_price)) : "");
+    setPriceError(null);
+    setSkippedApps(new Set());
     setFormError(null);
     setConfirmDiscardOpen(false);
   }, [open, mode, targetItemId, reset]);
@@ -114,7 +136,7 @@ export function CatalogItemFormDialog({
     });
   }, [mode, activeEditItem, watchedValues, initialValues]);
 
-  const hasUnsavedChanges = mode === "edit" ? pendingUpdatePayload !== null : isDirty;
+  const hasUnsavedChanges = mode === "edit" ? pendingUpdatePayload !== null : isDirty || priceInput !== "";
   const submitDisabled = isSubmitting || (mode === "edit" && pendingUpdatePayload === null);
 
   const handleDialogOpenChange = (nextOpen: boolean) => {
@@ -137,6 +159,34 @@ export function CatalogItemFormDialog({
     onOpenChange(false);
   };
 
+  /**
+   * Links first and the price last: saving the price is what sends the dish to its linked apps.
+   * The dish is already saved here, so a failure is reported as work left to do.
+   */
+  const finish_new_item = async (created: MenuItemDTO, newPrice: string): Promise<string | undefined> => {
+    const problems: string[] = [];
+    for (const app of apps.filter((entry) => !skippedApps.has(entry.integrationId))) {
+      const sold = soldInApp?.integration_id === app.integrationId ? soldInApp : null;
+      try {
+        await linkMutation.mutateAsync({
+          itemId: created.id,
+          stores: app.stores,
+          appItemId: sold ? (sold.external_item_id ?? null) : created.internal_sku,
+          appItemName: sold?.item_name ?? created.canonical_name_ar,
+          sendToApp: false,
+        });
+      } catch (error) {
+        problems.push(`لم يُربط في ${app.name}: ${link_error_ar(error)}`);
+      }
+    }
+    try {
+      await updatePricing.mutateAsync({ id: created.id, payload: { base_price: newPrice } });
+    } catch {
+      problems.push("لم يُحفظ السعر. حدّده من صفحة الأسعار.");
+    }
+    return problems.length ? problems.join(" ") : undefined;
+  };
+
   const onSubmit = async (values: CatalogItemFormValues) => {
     setFormError(null);
 
@@ -144,9 +194,15 @@ export function CatalogItemFormDialog({
       if (mode === "create") {
         const payload = build_catalog_create_payload(values);
         const created = await createMutation.mutateAsync(payload);
+        let problem: string | undefined;
+        if (price) {
+          setFinishing(true);
+          problem = await finish_new_item(created, price);
+          setFinishing(false);
+        }
         setConfirmDiscardOpen(false);
         onOpenChange(false);
-        onSuccess(created, "create");
+        onSuccess(created, "create", problem);
         return;
       }
 
@@ -192,7 +248,7 @@ export function CatalogItemFormDialog({
   const titleAr = mode === "create" ? "إضافة صنف جديد" : "تعديل بيانات الصنف";
   const descriptionAr =
     mode === "create"
-      ? "أدخل بيانات الصنف لإضافته إلى كتالوج المطعم."
+      ? "اكتب اسمه وسعره، واختر التطبيقات التي يُباع فيها."
       : "عدّل الحقول المطلوبة ثم احفظ التغييرات.";
 
   return (
@@ -236,6 +292,16 @@ export function CatalogItemFormDialog({
           id={formId}
           noValidate
           onSubmit={(event) => {
+            event.preventDefault();
+            if (mode === "create") {
+              if (priceInput.trim() && !price) {
+                setPriceError("اكتب السعر رقمًا أكبر من صفر.");
+                return;
+              }
+              if (!getValues("internal_sku").trim()) {
+                setValue("internal_sku", suggest_item_code(getValues("canonical_name_en")));
+              }
+            }
             void handleSubmit(onSubmit)(event);
           }}
           className="space-y-4"
@@ -253,7 +319,7 @@ export function CatalogItemFormDialog({
           {/* 1. Arabic name */}
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-name-ar`}>
-              الاسم الموحّد (بالعربية){" "}
+              اسم الصنف بالعربية{" "}
               <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
                 *
               </span>
@@ -279,9 +345,71 @@ export function CatalogItemFormDialog({
             ) : null}
           </div>
 
+          {mode === "create" ? (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-price`}>السعر بالريال</Label>
+                <Input
+                  id={`${formId}-price`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="1500"
+                  value={priceInput}
+                  disabled={isSubmitting}
+                  aria-invalid={Boolean(priceError)}
+                  aria-describedby={`${formId}-price-hint`}
+                  onChange={(event) => {
+                    setPriceInput(event.target.value);
+                    setPriceError(null);
+                  }}
+                />
+                <p
+                  id={`${formId}-price-hint`}
+                  role={priceError ? "alert" : undefined}
+                  className={
+                    priceError
+                      ? "m-0 text-xs text-[var(--color-status-danger-fg)]"
+                      : "m-0 text-xs text-[var(--color-text-muted)]"
+                  }
+                >
+                  {priceError ?? (price ? "سعر واحد لكل التطبيقات. تستطيع تغييره لكل تطبيق من صفحة الأسعار." : "بلا سعر يُحفظ الصنف هنا فقط ولا يصل إلى التطبيقات.")}
+                </p>
+              </div>
+              {price && apps.length ? (
+                <fieldset className="animate-ordura-panel m-0 border-0 p-0" disabled={isSubmitting}>
+                  <legend className="mb-1.5 p-0 text-sm font-medium text-[var(--color-text-primary)]">
+                    يُباع في
+                  </legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {apps.map((app) => (
+                      <label
+                        key={app.integrationId}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] px-3 py-2 text-sm font-semibold transition-colors has-checked:border-[var(--color-action-primary)] has-checked:bg-[var(--color-bg-brand-subtle)]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!skippedApps.has(app.integrationId)}
+                          onChange={(event) => {
+                            const next = new Set(skippedApps);
+                            if (event.target.checked) next.delete(app.integrationId);
+                            else next.add(app.integrationId);
+                            setSkippedApps(next);
+                          }}
+                          className="size-4 accent-[var(--color-action-primary)]"
+                        />
+                        <PartnerMonogram code={app.code} size="sm" />
+                        {app.name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* 2. English name (optional) */}
           <div className="space-y-1.5">
-            <Label htmlFor={`${formId}-name-en`}>الاسم الموحّد (بالإنجليزية)</Label>
+            <Label htmlFor={`${formId}-name-en`}>اسم الصنف بالإنجليزية</Label>
             <Input
               id={`${formId}-name-en`}
               type="text"
@@ -307,10 +435,12 @@ export function CatalogItemFormDialog({
           {/* 3. Internal SKU */}
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-sku`}>
-              رمز الصنف الداخلي (SKU){" "}
-              <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
-                *
-              </span>
+              رمز الصنف
+              {mode === "edit" ? (
+                <span className="text-[var(--color-status-danger-fg)]" aria-hidden="true">
+                  {" *"}
+                </span>
+              ) : null}
             </Label>
             <Input
               id={`${formId}-sku`}
@@ -337,7 +467,9 @@ export function CatalogItemFormDialog({
                 id={`${formId}-sku-hint`}
                 className="m-0 text-xs text-[var(--color-text-muted)]"
               >
-                فريد داخل المطعم وحساس لحالة الأحرف.
+                {mode === "create"
+                  ? "اختياري. اتركه فارغًا وننشئ له رمزًا."
+                  : "لا يتكرر بين أصناف المطعم."}
               </p>
             )}
           </div>

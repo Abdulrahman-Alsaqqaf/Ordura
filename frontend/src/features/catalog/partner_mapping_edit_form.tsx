@@ -26,7 +26,7 @@ import { use_update_partner_mapping_mutation } from "@/features/catalog/use_cata
 type EditStoreEligibilityState = "eligible" | "ineligible" | "unavailable";
 
 const EDIT_STORE_UNAVAILABLE_MESSAGE_AR =
-  "بيانات أهلية المتجر والفرع غير متاحة حالياً؛ لا يمكن تغيير الصنف الموحّد قبل التحقق من نشاط المتجر والفرع معاً (بينما يظل إيقاف الربط فقط متاحاً من الإجراء المخصص).";
+  "بيانات أهلية المتجر والفرع غير متاحة حالياً؛ لا يمكن تغيير صنف القائمة قبل التحقق من نشاط المتجر والفرع معاً (بينما يظل إيقاف الربط فقط متاحاً من الإجراء المخصص).";
 
 function format_nullable_key(value: string | null | undefined): string {
   if (value === null || value === undefined || value === "") {
@@ -151,7 +151,7 @@ export function PartnerMappingEditForm({
       is_active: mapping.is_active,
     });
     if (!diffPayload) {
-      setFormError("لم يتم تغيير الصنف الموحّد لحفظ التعديل.");
+      setFormError("لم يتم تغيير صنف القائمة لحفظ التعديل.");
       focusFormErrorBanner();
       return;
     }
@@ -244,7 +244,7 @@ export function PartnerMappingEditForm({
         </div>
 
         <div className="min-w-0 space-y-0.5">
-          <dt className="text-[var(--color-text-muted)]">المتجر الخارجي</dt>
+          <dt className="text-[var(--color-text-muted)]">المتجر في التطبيق</dt>
           <dd className="m-0 text-start">
             <code className="ltr-isolate inline-block max-w-full break-all font-mono font-semibold text-[var(--color-text-primary)]">
               {mapping.external_store_id}
@@ -253,13 +253,13 @@ export function PartnerMappingEditForm({
         </div>
 
         <div className="min-w-0 space-y-1">
-          <dt className="text-[var(--color-text-muted)]">طريقة المطابقة والمفتاح</dt>
+          <dt className="text-[var(--color-text-muted)]">كيف نعرفه في الطلبات</dt>
           <dd className="m-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
               {mapping.match_method === "EXTERNAL_ID" ? (
                 <Badge variant="accent" className="whitespace-nowrap">
                   <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  بمعرّف الصنف
+                  بالرقم
                 </Badge>
               ) : (
                 <Badge variant="info" className="whitespace-nowrap">
@@ -296,8 +296,8 @@ export function PartnerMappingEditForm({
           >
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
             <p className="m-0">
-              جارٍ تحميل بيانات المتجر الموثوق للتحقق من أهلية المتجر والفرع قبل السماح بتعديل
-              الصنف الموحّد...
+              جارٍ تحميل بيانات المتجر للتحقق من أهلية المتجر والفرع قبل السماح بتعديل
+              صنف القائمة...
             </p>
           </div>
         ) : (
@@ -309,7 +309,7 @@ export function PartnerMappingEditForm({
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <p className="m-0">
                 {storesError
-                  ? `تعذّر تحميل بيانات المتاجر الموثوقة. ${EDIT_STORE_UNAVAILABLE_MESSAGE_AR}`
+                  ? `تعذّر تحميل بيانات متاجر المطعم في التطبيقات. ${EDIT_STORE_UNAVAILABLE_MESSAGE_AR}`
                   : EDIT_STORE_UNAVAILABLE_MESSAGE_AR}
               </p>
             </div>
@@ -353,7 +353,7 @@ export function PartnerMappingEditForm({
         >
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p className="m-0">
-            التكامل غير نشط حالياً (معلومة تشغيلية فقط). يمكنك تعديل الصنف الموحّد ما دام المتجر
+            التكامل غير نشط حالياً (معلومة تشغيلية فقط). يمكنك تعديل صنف القائمة ما دام المتجر
             والفرع نشطَين.
           </p>
         </div>
@@ -375,7 +375,7 @@ export function PartnerMappingEditForm({
 
       {pendingEditPayload === null && !isEditBlockedByStoreEligibility ? (
         <p className="m-0 text-xs text-[var(--color-text-muted)]">
-          لم يتم تغيير الصنف الموحّد حتى الآن.
+          لم يتم تغيير صنف القائمة حتى الآن.
         </p>
       ) : null}
     </form>

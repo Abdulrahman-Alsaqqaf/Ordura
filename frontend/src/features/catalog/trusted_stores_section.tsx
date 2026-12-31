@@ -76,7 +76,7 @@ export function TrustedStoresSectionSkeleton() {
   return (
     <div
       role="status"
-      aria-label="جارٍ تحميل المتاجر الموثوقة"
+      aria-label="جارٍ تحميل متاجر المطعم في التطبيقات"
       className="divide-y divide-[var(--color-border-subtle)]"
     >
       {Array.from({ length: 3 }).map((_, index) => (
@@ -194,7 +194,7 @@ export function TrustedStoresSection({
                 aria-hidden="true"
               />
               <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                المتاجر الموثوقة
+                متاجر المطعم في التطبيقات
               </span>
 
               {!isLoading && !isError ? (
@@ -309,13 +309,13 @@ export function TrustedStoresSection({
                 <div className="space-y-0.5">
                   <h3 className="m-0 text-sm font-semibold text-[var(--color-text-primary)]">
                     {errorStatus === 403
-                      ? "غير مصرّح بالوصول إلى قائمة المتاجر الموثوقة"
-                      : "تعذّر تحميل المتاجر الموثوقة"}
+                      ? "غير مصرّح بالوصول إلى قائمة متاجر المطعم في التطبيقات"
+                      : "تعذّر تحميل متاجر المطعم في التطبيقات"}
                   </h3>
                   <p className="m-0 text-xs leading-relaxed text-[var(--color-text-secondary)]">
                     {is_api_error(error)
                       ? error.userMessageAr
-                      : "حدث خطأ غير متوقع أثناء جلب المتاجر الموثوقة. يرجى إعادة المحاولة."}
+                      : "حدث خطأ غير متوقع أثناء جلب متاجر المطعم في التطبيقات. يرجى إعادة المحاولة."}
                   </p>
                   <p className="m-0 text-xs text-[var(--color-text-muted)]">
                     يمكنك مواصلة استعراض جدول روابط الشركاء أدناه بشكل مستقل.
@@ -350,12 +350,12 @@ export function TrustedStoresSection({
                 icon={<Store className="h-6 w-6" aria-hidden="true" />}
                 title={
                   isZeroBranchSupervisor
-                    ? "لا توجد متاجر موثوقة ضمن نطاق صلاحياتك"
-                    : "لا توجد متاجر موثوقة مسجّلة حالياً"
+                    ? "لا توجد متاجر ضمن نطاق صلاحياتك"
+                    : "لا توجد متاجر مسجّلة حالياً"
                 }
                 description={
                   isZeroBranchSupervisor
-                    ? "لا توجد فروع مسندة لحسابك حالياً، لذا لا تظهر أي متاجر موثوقة مرتبطة بشركات التوصيل."
+                    ? "لا توجد فروع مسندة لحسابك حالياً، لذا لا تظهر أي متاجر مرتبطة بشركات التوصيل."
                     : "لم تُسجَّل متاجر لشركات التوصيل مرتبطة بفروع هذا المطعم حتى الآن."
                 }
               />

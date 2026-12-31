@@ -40,7 +40,7 @@ from decimal import Decimal
 from typing import Any, Mapping, Optional
 import uuid
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.exceptions import OrduraDomainError
@@ -54,6 +54,7 @@ from backend.app.services import training_history as training
 from backend.app.models.branch import Branch
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.order_models import Order, OrderItem, OrderStatusHistory
+from backend.app.models.order_ops_models import OrderOperationsState
 from backend.app.schemas.common import PaginatedResponse
 from backend.app.schemas.order import (
     TENANT_DASHBOARD_ALLOWED_ROLES,
@@ -93,6 +94,38 @@ class OrderNotFoundError(OrduraDomainError):
 # =============================================================================
 # 2. Pure Query & Mapping Helpers
 # =============================================================================
+
+# What the cashier did with the order. Delivery apps do not report back every step, so an order that was
+# handed over or rejected here can keep the app's first status ("NEW") for ever.
+_CASHIER_STATUS = (
+    select(OrderOperationsState.operational_status)
+    .where(
+        OrderOperationsState.tenant_id == Order.tenant_id,
+        OrderOperationsState.order_id == Order.id,
+    )
+    .correlate(Order)
+    .scalar_subquery()
+)
+_CASHIER_DONE = ("HANDED_TO_COURIER", "REJECTED", "CANCELLED_EXCEPTION")
+
+# The status people see: the app's own once the order left the restaurant, else what the cashier did.
+_SHOWN_STATUS = case(
+    (Order.status.in_(("OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED")), Order.status),
+    (_CASHIER_STATUS.in_(("REJECTED", "CANCELLED_EXCEPTION")), "CANCELLED"),
+    (_CASHIER_STATUS == "HANDED_TO_COURIER", "OUT_FOR_DELIVERY"),
+    (_CASHIER_STATUS == "READY_FOR_PICKUP", "READY"),
+    (_CASHIER_STATUS.in_(("ACCEPTED", "PREPARING")), "PREPARING"),
+    else_=Order.status,
+)
+
+# The same orders the cashier screen lists as current (`stage=active` in `OrderOpsService.list_queue`).
+_IS_WITH_RESTAURANT = or_(
+    and_(_CASHIER_STATUS.is_(None), Order.status.notin_(("DELIVERED", "CANCELLED"))),
+    and_(
+        _CASHIER_STATUS.notin_(_CASHIER_DONE),
+        or_(_CASHIER_STATUS != "PENDING_RESTAURANT", Order.status != "CANCELLED"),
+    ),
+)
 
 _SORT_COLUMN_MAP = {
     "placed_at": Order.placed_at,
@@ -345,7 +378,7 @@ class OrderQueryService:
 
         # 2. Query Filters (`S6-D3`)
         if effective_filters.statuses:
-            predicates.append(Order.status.in_(effective_filters.statuses))
+            predicates.append(_SHOWN_STATUS.in_(effective_filters.statuses))
 
         if effective_filters.source_code is not None:
             predicates.append(DeliveryPartner.code == effective_filters.source_code)
@@ -435,7 +468,7 @@ class OrderQueryService:
                 Order.branch_id.label("branch_id"),
                 Branch.code.label("branch_code"),
                 Branch.name.label("branch_name"),
-                Order.status.label("status"),
+                _SHOWN_STATUS.label("status"),
                 Order.placed_at.label("placed_at"),
                 Order.status_event_time.label("status_event_time"),
                 Order.updated_at.label("updated_at"),
@@ -510,7 +543,7 @@ class OrderQueryService:
                 Order.branch_id.label("branch_id"),
                 Branch.code.label("branch_code"),
                 Branch.name.label("branch_name"),
-                Order.status.label("status"),
+                _SHOWN_STATUS.label("status"),
                 Order.placed_at.label("placed_at"),
                 Order.status_event_time.label("status_event_time"),
                 Order.updated_at.label("updated_at"),
@@ -658,6 +691,7 @@ class OrderQueryService:
         plus a bounded `Asia/Aden` trend series for `days` (`1..365`).
 
         `total_orders`, `active_orders_count` and `attention_count` cover all time;
+        `active_orders_count` is exactly what the cashier screen shows as current orders.
         `status_counts` and `partner_counts` cover only the selected period.
         """
         _validate_principal_role(principal)
@@ -733,7 +767,7 @@ class OrderQueryService:
         totals_stmt = select(
             func.count(Order.id).label("total_orders"),
             func.coalesce(
-                func.sum(case((Order.status.notin_(("DELIVERED", "CANCELLED")), 1), else_=0)),
+                func.sum(case((_IS_WITH_RESTAURANT, 1), else_=0)),
                 0,
             ).label("active_orders_count"),
             func.coalesce(
@@ -758,7 +792,7 @@ class OrderQueryService:
         # The previous period is read with it, only for the two comparison totals.
         period_stmt = select(
             Order.placed_at.label("placed_at"),
-            Order.status.label("status"),
+            _SHOWN_STATUS.label("status"),
             Order.currency.label("currency"),
             Order.total_amount.label("total_amount"),
             Order.delivery_fee.label("delivery_fee"),
@@ -835,7 +869,6 @@ class OrderQueryService:
                 for sample in training.visible_samples(principal.tenant_id).values():
                     total_orders += 1
                     sample_status = training.status_of(sample)
-                    active_orders_count += sample_status != "DELIVERED"
                     local_dt = sample.placed_at.astimezone(YEMEN_TIMEZONE)
                     local_date = local_dt.date()
                     sample_rev = max(_ZERO_MONEY, Decimal(sample.total_amount - 550))

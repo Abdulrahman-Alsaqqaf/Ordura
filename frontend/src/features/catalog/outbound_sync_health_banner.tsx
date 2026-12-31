@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   use_circuit_breakers_query,
-  use_sync_events_query,
+  use_undelivered_updates_query,
 } from "@/features/catalog/use_outbound_sync_queries";
 import { cn } from "@/lib/cn";
 
@@ -27,10 +27,7 @@ export function OutboundSyncHealthBanner({
   refetchIntervalMs = 20_000,
 }: OutboundSyncHealthBannerProps) {
   const breakersQuery = use_circuit_breakers_query({ refetchIntervalMs });
-  const failedEventsQuery = use_sync_events_query(
-    { sync_status: "FAILED" },
-    { refetchIntervalMs },
-  );
+  const failedEventsQuery = use_undelivered_updates_query(refetchIntervalMs);
 
   const openBreakers = (breakersQuery.data ?? []).filter(
     (cb) => cb.state === "OPEN" || cb.state === "HALF_OPEN",

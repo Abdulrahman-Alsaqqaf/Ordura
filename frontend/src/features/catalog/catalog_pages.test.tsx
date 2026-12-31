@@ -17,6 +17,7 @@ import { create_app_routes } from "@/app/router";
 import { create_query_client } from "@/lib/query_client";
 import { MockApiClient } from "@/mocks/mock_api_client";
 import { MOCK_DEV_PASSWORD, MOCK_IDS } from "@/mocks/seed_fixtures";
+import { price_the_menu } from "@/test/menu_pricing";
 
 function create_deferred<T>() {
   let resolve!: (value: T) => void;
@@ -270,9 +271,10 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     expect(await screen.findByText(/صنفان/i)).toBeInTheDocument();
   });
 
-  it("displays all 8 MenuItemDTO fields, handles null optionals, preserves returnSearch, and sends ZERO API calls for invalid UUIDs", async () => {
+  it("displays the item fields, handles null optionals, preserves returnSearch, and sends ZERO API calls for invalid UUIDs", async () => {
     const user = userEvent.setup();
     const mockClient = new MockApiClient({ initialUser: ALPHA_ADMIN });
+    price_the_menu(mockClient);
     const getItemSpy = vi.spyOn(mockClient, "get_catalog_item");
 
     const { router } = render_catalog_app({
@@ -292,7 +294,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
       );
     });
 
-    // All 8 MenuItemDTO fields rendered cleanly
+    // The fields a manager uses
     expect(
       await screen.findByRole("heading", { level: 1, name: "برمة لحم بلدي" }),
     ).toBeInTheDocument();
@@ -300,12 +302,13 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     expect(screen.getAllByText("SKU-BRG-001").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "الأطباق الرئيسية" })).toBeInTheDocument();
     expect(screen.getAllByText("نشط").length).toBeGreaterThan(0);
-    expect(screen.getByText(MOCK_IDS.menuAlphaClassicBurger)).toBeInTheDocument();
-    expect(screen.getByText(/تاريخ الإنشاء/i)).toBeInTheDocument();
-    expect(screen.getByText(/آخر تحديث/i)).toBeInTheDocument();
+    expect(screen.getByText(/آخر تعديل/i)).toBeInTheDocument();
+    // Internal identifiers mean nothing to a manager.
+    expect(screen.queryByText(MOCK_IDS.menuAlphaClassicBurger)).not.toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "الصنف في التطبيقات" })).toBeInTheDocument();
 
     // Back button preserves exact returnSearch query string
-    await user.click(screen.getByRole("link", { name: /العودة إلى أصناف الكتالوج/i }));
+    await user.click(screen.getByRole("link", { name: /العودة إلى الأصناف/i }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/catalog/items");
       expect(router.state.location.search).toBe("?is_active=true&page_size=5");
@@ -397,7 +400,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
       }),
     );
     await user.selectOptions(screen.getByLabelText(/^الحالة$/), "true");
-    expect(await screen.findByText(/تعذّر تحميل أصناف الكتالوج/i)).toBeInTheDocument();
+    expect(await screen.findByText(/تعذّر تحميل أصناف القائمة/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
     expect(await screen.findByText(/7 أصناف/i)).toBeInTheDocument();
@@ -772,7 +775,7 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
     });
 
     expect(
-      await screen.findByText(/لا توجد أصناف مسجّلة في الكتالوج حتى الآن/i),
+      await screen.findByText(/لا توجد أصناف مسجّلة في القائمة حتى الآن/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /مسح الفلاتر/i })).not.toBeInTheDocument();
     // RESTAURANT_ADMIN gets empty-catalog create CTA, still ZERO delete button
@@ -781,8 +784,8 @@ describe("F3.2 — Canonical Catalog Read Experience (List, Filters, Detail & Is
   });
 });
 
-describe("F5.3.2-R1 — Catalog UX Simplification (Minimal Header, 5-Column Table & Dropdown Actions)", () => {
-  it("renders a minimal header without summary cards or duplicated Mock Mode badge, and displays exactly 5 clean table columns", async () => {
+describe("F5.3.2-R1 — Catalog UX Simplification (Minimal Header, 6-Column Table & Dropdown Actions)", () => {
+  it("renders a minimal header without summary cards or duplicated Mock Mode badge, and displays exactly 6 clean table columns", async () => {
     const user = userEvent.setup();
     const mockClient = new MockApiClient({ initialUser: ALPHA_ADMIN });
 
@@ -797,19 +800,19 @@ describe("F5.3.2-R1 — Catalog UX Simplification (Minimal Header, 5-Column Tabl
     expect(header).not.toBeNull();
 
     // No summary cards region, no duplicated Mock Mode badge or count badge inside header
-    expect(screen.queryByRole("region", { name: /ملخص أصناف الكتالوج/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /ملخص أصناف القائمة/i })).not.toBeInTheDocument();
     expect(within(header!).queryByText("Mock Mode")).not.toBeInTheDocument();
     expect(within(header!).queryByText(/9 أصناف/)).not.toBeInTheDocument();
     // Single primary action inside header
     expect(within(header!).getAllByRole("button").length).toBe(1);
     expect(within(header!).getByRole("button", { name: /إضافة صنف جديد/i })).toBeInTheDocument();
 
-    // Exactly 5 columns, with the price beside the item
+    // Exactly 6 columns, with the price beside the item
     const table = await screen.findByRole("table");
     const columnHeaders = within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent?.trim());
-    expect(columnHeaders).toEqual(["الصنف", "التصنيف", "السعر", "الحالة", "الإجراءات"]);
+    expect(columnHeaders).toEqual(["الصنف", "التصنيف", "السعر", "التطبيقات", "الحالة", "الإجراءات"]);
 
     // No noisy "بلا اسم إنجليزي" placeholder text when English name is null
     expect(screen.queryByText("بلا اسم إنجليزي")).not.toBeInTheDocument();

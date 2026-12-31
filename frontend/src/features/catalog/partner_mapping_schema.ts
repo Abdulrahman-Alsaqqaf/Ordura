@@ -145,12 +145,12 @@ export const partner_mapping_create_form_schema = z
       ctx.addIssue({
         code: "custom",
         path: ["integration_id"],
-        message: "يرجى اختيار تكامل ومتجر موثوق صالحين.",
+        message: "يرجى اختيار تكامل ومتجر صالحين.",
       });
     }
 
     const storeError = validate_opaque_identifier(values.external_store_id, {
-      fieldLabelAr: "معرّف المتجر الموثوق",
+      fieldLabelAr: "معرّف المتجر",
       maxLength: MAX_EXTERNAL_STORE_ID_LENGTH,
     });
     if (storeError) {
@@ -165,7 +165,7 @@ export const partner_mapping_create_form_schema = z
       ctx.addIssue({
         code: "custom",
         path: ["menu_item_id"],
-        message: "يرجى اختيار صنف الكتالوج الموحد المستهدف.",
+        message: "يرجى اختيار صنف القائمة الموحد المستهدف.",
       });
     }
 
@@ -216,7 +216,7 @@ export const partner_mapping_create_payload_schema = z
     }),
     external_store_id: z.string().superRefine((val, ctx) => {
       const error = validate_opaque_identifier(val, {
-        fieldLabelAr: "معرّف المتجر الموثوق",
+        fieldLabelAr: "معرّف المتجر",
         maxLength: MAX_EXTERNAL_STORE_ID_LENGTH,
       });
       if (error) {
@@ -224,7 +224,7 @@ export const partner_mapping_create_payload_schema = z
       }
     }),
     menu_item_id: z.string().refine((v) => is_valid_catalog_uuid(v), {
-      message: "معرّف الصنف الموحد غير صالح.",
+      message: "معرّف صنف القائمة غير صالح.",
     }),
     match_method: z.enum(["EXTERNAL_ID", "NORMALIZED_NAME"]),
     external_item_id: z.string().nullable().optional(),
@@ -273,7 +273,7 @@ export const partner_mapping_create_payload_schema = z
         ctx.addIssue({
           code: "custom",
           path: ["external_item_id"],
-          message: "لا يُسمح بإرسال المعرّف الخارجي عند اختيار المطابقة بالاسم المطبّع.",
+          message: "لا يُسمح بإرسال المعرّف الخارجي عند اختيار الربط بالاسم.",
         });
       }
     }
@@ -286,7 +286,7 @@ export const partner_mapping_create_payload_schema = z
 export const partner_mapping_edit_form_schema = z
   .object({
     menu_item_id: z.string().refine((v) => is_valid_catalog_uuid(v), {
-      message: "يرجى اختيار صنف الكتالوج الموحد المستهدف.",
+      message: "يرجى اختيار صنف القائمة الموحد المستهدف.",
     }),
     is_active: z.boolean(),
   })
@@ -305,7 +305,7 @@ export const partner_mapping_update_payload_schema = z
     menu_item_id: z
       .string()
       .refine((v) => is_valid_catalog_uuid(v), {
-        message: "معرّف الصنف الموحد غير صالح.",
+        message: "معرّف صنف القائمة غير صالح.",
       })
       .optional(),
     is_active: z.boolean().optional(),
@@ -391,8 +391,8 @@ export interface PartnerMappingErrorMapping {
 
 const FIELD_LABELS_AR: Readonly<Record<PartnerMappingFormFieldName, string>> = {
   integration_id: "التكامل",
-  external_store_id: "معرّف المتجر الموثوق",
-  menu_item_id: "الصنف الموحد",
+  external_store_id: "معرّف المتجر",
+  menu_item_id: "صنف القائمة",
   match_method: "طريقة المطابقة",
   external_item_id: "معرّف الصنف الخارجي",
   raw_item_name: "اسم الصنف لدى الشريك",
@@ -423,7 +423,7 @@ function translate_mapping_validation_message_ar(
   }
   if (lower.includes("exceeds maximum") || lower.includes("at most")) {
     if (field === "raw_item_name" && lower.includes("255")) {
-      return `يجب ألا يتجاوز اسم الصنف المطبّع ${MAX_NORMALIZED_NAME_KEY_LENGTH} حرفاً.`;
+      return `يجب ألا يتجاوز اسم الصنف ${MAX_NORMALIZED_NAME_KEY_LENGTH} حرفاً.`;
     }
     const maxLen = FIELD_MAX_LENGTHS[field];
     return maxLen
@@ -495,8 +495,8 @@ export function map_partner_mapping_error(
   if (error.status === 409) {
     const formError =
       operation === "create"
-        ? "تعذّر إنشاء الربط (تعارض 409): قد يوجد ربط مسجّل مسبقاً لنفس المتجر ومفتاح الصنف (بما في ذلك الروابط غير النشطة وفق سياسة Option A، يرجى تعديله أو إعادة تفعيله عبر التحديث بدلاً من إنشاء ربط جديد)، أو أن المتجر الموثوق أو الفرع المرتبط به غير نشط حالياً."
-        : "تعذّر حفظ التعديل أو إعادة التفعيل (تعارض 409): يتطلب تغيير الصنف الموحد أو إعادة تفعيل الربط أن يكون كلّ من المتجر الموثوق والفرع المرتبط به نشطين، بينما يظل إيقاف الربط فقط متاحاً.";
+        ? "تعذّر إنشاء الربط (تعارض 409): قد يوجد ربط مسجّل مسبقاً لنفس المتجر ومفتاح الصنف (بما في ذلك الروابط غير النشطة وفق سياسة Option A، يرجى تعديله أو إعادة تفعيله عبر التحديث بدلاً من إنشاء ربط جديد)، أو أن المتجر أو الفرع المرتبط به غير نشط حالياً."
+        : "تعذّر حفظ التعديل أو إعادة التفعيل (تعارض 409): يتطلب تغيير صنف القائمة أو إعادة تفعيل الربط أن يكون كلّ من المتجر والفرع المرتبط به نشطين، بينما يظل إيقاف الربط فقط متاحاً.";
     return {
       formError,
       fieldErrors: {},
@@ -516,8 +516,8 @@ export function map_partner_mapping_error(
   if (error.status === 404) {
     const formError =
       operation === "create"
-        ? "المتجر الموثوق أو الصنف الموحد المحدد غير موجود ضمن نطاق مطعمك الحالي."
-        : "الربط المطلوب أو الصنف الموحد المستهدف غير موجود ضمن نطاق مطعمك الحالي.";
+        ? "المتجر أو صنف القائمة المحدد غير موجود ضمن نطاق مطعمك الحالي."
+        : "الربط المطلوب أو صنف القائمة المستهدف غير موجود ضمن نطاق مطعمك الحالي.";
     return {
       formError,
       fieldErrors: {},

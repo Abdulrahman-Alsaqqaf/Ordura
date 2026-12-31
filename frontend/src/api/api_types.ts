@@ -63,6 +63,7 @@ export type BranchItemInsightsResponse =
 export type UnmappedCatalogItemDTO = components["schemas"]["UnmappedCatalogItemDTO"];
 export type BranchPartnerMappingHealthDTO =
   components["schemas"]["BranchPartnerMappingHealthDTO"];
+export type UnlinkedOrderItemDTO = components["schemas"]["UnlinkedOrderItemDTO"];
 export type CatalogMappingHealthResponse =
   components["schemas"]["CatalogMappingHealthResponse"];
 export type UnsettledBalanceAgingDTO = components["schemas"]["UnsettledBalanceAgingDTO"];

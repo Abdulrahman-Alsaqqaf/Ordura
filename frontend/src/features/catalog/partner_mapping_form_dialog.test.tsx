@@ -135,12 +135,12 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
 
     // 1. Error state + Retry recovery
     expect(
-      await screen.findByText(/تعذّر تحميل أصناف الكتالوج الموحّد/i, {}, { timeout: 4000 }),
+      await screen.findByText(/تعذّر تحميل أصناف القائمة/i, {}, { timeout: 4000 }),
     ).toBeInTheDocument();
     shouldFail = false;
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
 
-    const select = (await screen.findByLabelText(/الصنف الموحّد المستهدف/i)) as HTMLSelectElement;
+    const select = (await screen.findByLabelText(/صنف القائمة المستهدف/i)) as HTMLSelectElement;
     await waitFor(() => {
       expect(within(select).getByRole("option", { name: /\[الحالي\]/i })).toBeInTheDocument();
       expect(
@@ -154,11 +154,11 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
     }) as HTMLOptionElement;
     await user.selectOptions(select, inactiveOption.value);
     expect(
-      screen.getByText(/تنبيه: الصنف الموحّد المختار غير نشط حالياً في الكتالوج/i),
+      screen.getByText(/تنبيه: صنف القائمة المختار غير نشط حالياً في القائمة/i),
     ).toBeInTheDocument();
 
     // 3. Debounced search with zero matches retains both baseline and selected snapshot in <select>
-    await user.type(screen.getByLabelText(/البحث في أصناف الكتالوج الموحّد/i), "NONEXISTENT-XYZ");
+    await user.type(screen.getByLabelText(/البحث في أصناف القائمة/i), "NONEXISTENT-XYZ");
     expect(
       await screen.findByText(/لا توجد أصناف مطابقة لنص البحث الحالي/i, {}, { timeout: 2500 }),
     ).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
       </AppProviders>,
     );
 
-    expect(await screen.findByText(/تعذّر تحميل قائمة المتاجر الموثوقة/i)).toBeInTheDocument();
+    expect(await screen.findByText(/تعذّر تحميل قائمة متاجر المطعم في التطبيقات/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
     expect(onRetryStores).toHaveBeenCalledTimes(1);
 
@@ -226,7 +226,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
     ).toBeInTheDocument();
 
     // Dirty draft triggers nested discard confirmation on Cancel; "متابعة التعديل" preserves draft
-    const extIdInput = screen.getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i);
+    const extIdInput = screen.getByLabelText(/الرقم المكتوب في التطبيق/i);
     await user.type(extIdInput, "0099-R6-DRAFT");
     await user.click(screen.getByRole("button", { name: /^إلغاء$/i }));
 
@@ -239,7 +239,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
         screen.queryByRole("dialog", { name: /تجاهل التغييرات غير المحفوظة/i }),
       ).not.toBeInTheDocument();
     });
-    expect(screen.getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i)).toHaveValue("0099-R6-DRAFT");
+    expect(screen.getByLabelText(/الرقم المكتوب في التطبيق/i)).toHaveValue("0099-R6-DRAFT");
 
     // Closing (`open=false`) and reopening (`open=true`) starts cleanly with empty input
     view.rerender(
@@ -273,7 +273,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
         />
       </AppProviders>,
     );
-    expect(await screen.findByLabelText(/معرّف الصنف الخارجي لدى الشريك/i)).toHaveValue("");
+    expect(await screen.findByLabelText(/الرقم المكتوب في التطبيق/i)).toHaveValue("");
   });
 
   it("Edit mode enforces fail-closed 3-state store eligibility and preserves unsaved edits across background mapping prop refetches", async () => {
@@ -305,7 +305,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
     );
 
     expect(
-      await screen.findByText(/جارٍ تحميل بيانات المتجر الموثوق للتحقق من أهلية المتجر والفرع/i),
+      await screen.findByText(/جارٍ تحميل بيانات المتجر للتحقق من أهلية المتجر والفرع/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /حفظ التعديل/i })).toBeDisabled();
 
@@ -350,7 +350,7 @@ describe("F4.6 / R6 — Decomposed PartnerMappingFormDialog, Picker, Create & Ed
       </AppProviders>,
     );
 
-    const itemSelect = (await screen.findByLabelText(/الصنف الموحّد المستهدف/i)) as HTMLSelectElement;
+    const itemSelect = (await screen.findByLabelText(/صنف القائمة المستهدف/i)) as HTMLSelectElement;
     await waitFor(() => {
       expect(
         within(itemSelect).getByRole("option", { name: /شاي عدني/i }),

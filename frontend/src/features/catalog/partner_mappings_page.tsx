@@ -1,10 +1,10 @@
 import { PageHeader } from "@/components/layout/page_header";
 import { SectionTabs } from "@/components/layout/section_tabs";
 import { SYNC_SECTION_TABS } from "@/features/catalog/sync_section_tabs";
-import { UnmappedItemsNotice } from "@/features/catalog/unmapped_items_notice";
-import { CheckCircle2, Info, Plus, RefreshCw, X } from "lucide-react";
+import { LinkOverview } from "@/features/catalog/link_overview";
+import { ArrowRight, CheckCircle2, Info, Plus, RefreshCw, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type {
   MenuItemDTO,
   PartnerMappingDTO,
@@ -105,6 +105,16 @@ function describe_mapping_key(mapping: PartnerMappingDTO): string {
   return mapping.normalized_name_key ?? "—";
 }
 
+/** `/catalog/mappings` shows dishes against apps; `?view=links` lists the single links behind them. */
+export function PartnerMappingsPage() {
+  const { user } = use_auth();
+  const [searchParams] = useSearchParams();
+  if (user && is_restaurant_role(user.role) && searchParams.get("view") !== "links") {
+    return <LinkOverview canWrite={can_write_catalog(user.role)} />;
+  }
+  return <PartnerLinksPage />;
+}
+
 /**
  * Simplified Partner Mappings Management Page (`/catalog/mappings` — `F5.3.3`).
  *
@@ -113,7 +123,7 @@ function describe_mapping_key(mapping: PartnerMappingDTO): string {
  * URL-synced Back/Forward filtering, `BRANCH_SUPERVISOR` read-only access, zero tenant
  * API calls for `PLATFORM_SUPER_ADMIN`, and central `AppShell` identity remount (`R3`).
  */
-export function PartnerMappingsPage() {
+function PartnerLinksPage() {
   const { user } = use_auth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -292,7 +302,7 @@ export function PartnerMappingsPage() {
       messageAr:
         mode === "create"
           ? `تم إنشاء ربط المفتاح «${keyLabel}» بالصنف «${savedMapping.menu_item_name_ar}» بنجاح.`
-          : `تم تحديث الصنف الموحّد للربط «${keyLabel}» إلى «${savedMapping.menu_item_name_ar}» بنجاح.`,
+          : `تم تحديث صنف القائمة للربط «${keyLabel}» إلى «${savedMapping.menu_item_name_ar}» بنجاح.`,
     });
   };
 
@@ -318,9 +328,16 @@ export function PartnerMappingsPage() {
     <div className="space-y-5">
       <SectionTabs label="أقسام المزامنة وربط الأصناف" tabs={SYNC_SECTION_TABS} />
 
+      <Button asChild variant="ghost" size="sm">
+        <Link to="/catalog/mappings">
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          العودة إلى الأصناف والتطبيقات
+        </Link>
+      </Button>
+
       <PageHeader
-        title="ربط الأصناف بتطبيقات التوصيل"
-        description={`كل صنف في التطبيق مربوط بصنفه هنا، فتصل الأسعار والتوفر صحيحة وتُحسب المبيعات على الصنف الصحيح.${isReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}`}
+        title="كل الروابط"
+        description={`كل رابط على حدة، لتغيير صنفه أو إيقافه.${isReadOnlySupervisor ? " للقراءة فقط (مشرف فرع)." : ""}`}
         actions={
           canWrite ? (
             <Button type="button" variant="primary" size="sm" onClick={() => openCreateDialog(null)}>
@@ -362,8 +379,6 @@ export function PartnerMappingsPage() {
           </Button>
         </div>
       ) : null}
-
-      <UnmappedItemsNotice />
 
       {/* Section 1: Trusted Delivery Partner Stores — visually distinct & independently isolated */}
       <TrustedStoresSection

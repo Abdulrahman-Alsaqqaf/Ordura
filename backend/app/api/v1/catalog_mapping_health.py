@@ -15,13 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_db, require_tenant_dashboard_user
 from backend.app.core.rls import clear_rls_context
-from backend.app.schemas.insights import CatalogMappingHealthResponse
+from backend.app.schemas.insights import CatalogMappingHealthResponse, UnlinkedOrderItemDTO
 from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.services.catalog_mapping_health_service import (
     CatalogMappingHealthService,
     MappingHealthAccessDeniedError,
     default_catalog_mapping_health_service,
 )
+from backend.app.services.unlinked_order_items_service import load_unlinked_order_items
 
 router = APIRouter()
 
@@ -68,3 +69,31 @@ async def get_catalog_mapping_health(
     except MappingHealthAccessDeniedError as exc:
         await clear_rls_context(db)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
+
+
+@router.get(
+    "/unlinked-order-items",
+    response_model=list[UnlinkedOrderItemDTO],
+    status_code=status.HTTP_200_OK,
+    summary="List dishes received in orders of the last 90 days without an active link",
+    description=(
+        "Groups order lines that reached the kitchen without a unified menu item by the app's own "
+        "item number (or name when the app sends none), and leaves out dishes linked since. "
+        "Read-only, scoped to the tenant and, for BRANCH_SUPERVISOR, to the assigned branches."
+    ),
+    responses={
+        401: {"description": "Missing or invalid Bearer JWT."},
+        403: {"description": "Forbidden role."},
+    },
+)
+async def list_unlinked_order_items(
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[UnlinkedOrderItemDTO]:
+    if principal.role not in {"RESTAURANT_ADMIN", "BRANCH_SUPERVISOR"}:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Linking requires RESTAURANT_ADMIN or BRANCH_SUPERVISOR role.",
+        )
+    return await load_unlinked_order_items(db, principal=principal)

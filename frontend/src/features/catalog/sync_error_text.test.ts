@@ -3,7 +3,7 @@ import { sync_error_ar } from "@/features/catalog/sync_error_text";
 
 describe("sync_error_ar", () => {
   it("explains known technical reasons in Arabic", () => {
-    expect(sync_error_ar("Partner outbound endpoint URL not configured")).toBe("التطبيق غير مربوط بعنوان استقبال التحديثات");
+    expect(sync_error_ar("Partner outbound endpoint URL not configured")).toBe("التطبيق لم يفعّل استقبال التحديثات لمطعمك بعد");
     expect(sync_error_ar("HTTP 503")).toBe("حدث عطل في التطبيق");
     expect(sync_error_ar("Request timed out")).toBe("لم يرد التطبيق في الوقت المحدد");
   });

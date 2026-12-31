@@ -32,10 +32,10 @@ const REACTIVATION_STORE_UNAVAILABLE_MESSAGE_AR =
 
 function get_reactivation_ineligibility_message_ar(store: TrustedStoreDTO): string {
   if (!store.is_active && !store.branch_is_active) {
-    return "المتجر الموثوق والفرع المرتبط به غير نشطَين حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإعادة تفعيل الربط.";
+    return "المتجر والفرع المرتبط به غير نشطَين حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإعادة تفعيل الربط.";
   }
   if (!store.is_active) {
-    return "المتجر الموثوق غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإعادة تفعيل الربط.";
+    return "المتجر غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإعادة تفعيل الربط.";
   }
   return "الفرع المرتبط بهذا المتجر غير نشط حالياً؛ يشترط النظام نشاط المتجر والفرع معاً لإعادة تفعيل الربط.";
 }
@@ -214,7 +214,7 @@ export function PartnerMappingToggleDialog({
   const titleAr = isDeactivating ? "تأكيد إيقاف ربط الصنف" : "تأكيد إعادة تفعيل ربط الصنف";
   const descriptionAr = isDeactivating
     ? "سيُحوَّل الربط إلى غير نشط دون حذفه من السجل."
-    : "سيعود الربط لمطابقة أصناف هذا المتجر مع الصنف الموحّد.";
+    : "سيعود الربط لمطابقة أصناف هذا المتجر مع صنف القائمة.";
 
   const isExternalId = activeMapping?.match_method === "EXTERNAL_ID";
 
@@ -320,12 +320,12 @@ export function PartnerMappingToggleDialog({
             </div>
 
             <div className="min-w-0 space-y-1 border-t border-[var(--color-border-subtle)] pt-2.5">
-              <dt className="text-[var(--color-text-muted)]">طريقة المطابقة والمفتاح</dt>
+              <dt className="text-[var(--color-text-muted)]">كيف نعرفه في الطلبات</dt>
               <dd className="m-0 space-y-1">
                 {isExternalId ? (
                   <Badge variant="accent" className="whitespace-nowrap">
                     <Hash className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    بمعرّف الصنف
+                    بالرقم
                   </Badge>
                 ) : (
                   <Badge variant="info" className="whitespace-nowrap">
@@ -348,7 +348,7 @@ export function PartnerMappingToggleDialog({
             </div>
 
             <div className="min-w-0 space-y-1 border-t border-[var(--color-border-subtle)] pt-2.5">
-              <dt className="text-[var(--color-text-muted)]">الصنف الموحّد</dt>
+              <dt className="text-[var(--color-text-muted)]">صنف القائمة</dt>
               <dd className="m-0 space-y-1">
                 <span className="block font-semibold text-[var(--color-text-primary)]">
                   {activeMapping.menu_item_name_ar}
@@ -389,7 +389,7 @@ export function PartnerMappingToggleDialog({
               >
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
                 <p className="m-0">
-                  جارٍ تحميل بيانات المتجر الموثوق للتحقق من أهلية المتجر والفرع قبل السماح بإعادة
+                  جارٍ تحميل بيانات المتجر للتحقق من أهلية المتجر والفرع قبل السماح بإعادة
                   التفعيل...
                 </p>
               </div>
@@ -402,7 +402,7 @@ export function PartnerMappingToggleDialog({
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <p className="m-0">
                     {storesError
-                      ? `تعذّر تحميل بيانات المتاجر الموثوقة. ${REACTIVATION_STORE_UNAVAILABLE_MESSAGE_AR}`
+                      ? `تعذّر تحميل بيانات متاجر المطعم في التطبيقات. ${REACTIVATION_STORE_UNAVAILABLE_MESSAGE_AR}`
                       : REACTIVATION_STORE_UNAVAILABLE_MESSAGE_AR}
                   </p>
                 </div>
@@ -444,7 +444,7 @@ export function PartnerMappingToggleDialog({
               >
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p className="m-0">
-                  المتجر الموثوق والفرع المرتبط به نشطان حالياً. بتأكيد إعادة التفعيل سيعود هذا
+                  المتجر والفرع المرتبط به نشطان حالياً. بتأكيد إعادة التفعيل سيعود هذا
                   الربط للعمل فوراً للطلبات الواردة على هذا المتجر والمفتاح.
                 </p>
               </div>
@@ -470,7 +470,7 @@ export function PartnerMappingToggleDialog({
                 >
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <p className="m-0">
-                    ملاحظة: الصنف الموحّد المرتبط غير نشط حالياً في الكتالوج، ويمكن إعادة تفعيل
+                    ملاحظة: صنف القائمة المرتبط غير نشط حالياً في القائمة، ويمكن إعادة تفعيل
                     الربط بشكل مستقل عنه وفق عقد النظام.
                   </p>
                 </div>

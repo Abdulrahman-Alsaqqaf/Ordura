@@ -185,6 +185,13 @@ export class LiveApiClient implements OrduraApiClient {
     });
   }
 
+  list_unlinked_order_items(options?: RequestControlOptions) {
+    return this.http.request<import("./api_types").UnlinkedOrderItemDTO[]>(
+      "/api/v1/catalog/unlinked-order-items",
+      { method: "GET", signal: options?.signal },
+    );
+  }
+
   get_partner_scorecard(
     params: import("./api_client").PartnerScorecardQueryParams,
     options?: RequestControlOptions,

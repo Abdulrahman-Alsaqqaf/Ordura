@@ -578,7 +578,8 @@ class Settings(BaseSettings):
 
     # Outbound Catalog Synchronization (`ADR-007`, Slice S6 — Outbox / Retry / Circuit Breaker)
     OUTBOUND_SYNC_TIMEOUT_SECONDS: float = 5.0
-    OUTBOUND_SYNC_MAX_ATTEMPTS: int = 5
+    # About half an hour of retries: a partner server that sleeps or restarts must not lose updates.
+    OUTBOUND_SYNC_MAX_ATTEMPTS: int = 20
     OUTBOUND_SYNC_BASE_BACKOFF_SECONDS: float = 2.0
     OUTBOUND_SYNC_MAX_BACKOFF_SECONDS: float = 120.0
     OUTBOUND_SYNC_CB_FAILURE_THRESHOLD: int = 3

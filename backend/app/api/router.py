@@ -16,6 +16,7 @@ from backend.app.api.v1.permissions import router as permissions_router
 from backend.app.api.v1.platform_admin import router as platform_admin_router
 from backend.app.api.v1.promo_intelligence import router as promo_intelligence_router
 from backend.app.api.v1.promotions import router as promotions_router
+from backend.app.api.v1.sales_goal import router as sales_goal_router
 from backend.app.api.v1.settlements import router as settlements_router
 from backend.app.api.v1.unit_economics import router as unit_economics_router
 from backend.app.api.v1.users import router as users_router
@@ -24,6 +25,7 @@ from backend.app.api.v1.item_insights import router as insights_router
 
 api_router = APIRouter()
 api_router.include_router(insights_router, prefix="/insights", tags=["Analytics"])
+api_router.include_router(sales_goal_router, prefix="/insights", tags=["Analytics"])
 
 # Include version 1 routers
 api_router.include_router(health_router, prefix="", tags=["Health"])

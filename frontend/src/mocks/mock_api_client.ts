@@ -2953,6 +2953,27 @@ export class MockApiClient implements OrduraApiClient {
     });
   }
 
+  private readonly salesGoals = new Map<string, { goal_yer: string | null; set_at: string }>();
+
+  async get_sales_goal(branchId: string, options?: RequestControlOptions) {
+    assert_not_aborted(options?.signal);
+    const endpoint = "/api/v1/insights/sales-goal";
+    if (!this.get_authorized_branch_ids(this.require_restaurant_user(endpoint)).has(branchId)) {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Branch access denied" });
+    }
+    return { branch_id: branchId, goal_yer: null, set_at: null, ...this.salesGoals.get(branchId) };
+  }
+
+  async set_sales_goal(branchId: string, goalYer: number | null) {
+    const endpoint = "/api/v1/insights/sales-goal";
+    if (this.require_restaurant_user(endpoint).role !== "RESTAURANT_ADMIN") {
+      throw new ApiError({ status: 403, code: "FORBIDDEN", endpoint, detail: "Only the restaurant admin sets the goal" });
+    }
+    await this.get_sales_goal(branchId);
+    this.salesGoals.set(branchId, { goal_yer: goalYer === null ? null : String(goalYer), set_at: new Date().toISOString() });
+    return this.get_sales_goal(branchId);
+  }
+
   async get_partner_scorecard(
     params: import("@/api/api_client").PartnerScorecardQueryParams,
     options?: RequestControlOptions,

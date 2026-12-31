@@ -15,7 +15,7 @@ import { ForecastPage } from "./forecast_page";
 
 const forecast: OrdersForecast = {
   model: "YemenCalendarRidge", is_machine_learning: true, wape: 0.21, baseline_model: "SeasonalNaive(7)",
-  baseline_wape: 0.26, evaluated_days: 90,
+  baseline_wape: 0.31, evaluated_days: 90,
   days: [
     { date: "2026-12-30", expected: 21, low: 13, high: 28 },
     { date: "2026-12-31", expected: 26, low: 19, high: 34 },
@@ -28,6 +28,11 @@ const item = (name: string, recent: number, prior: number, daily: number[]): Ite
   name, sku: name, category: "STAR", sold: 500, recent, prior, daily, advice: "",
 });
 
+/** Ten orders a day of the given price, from the first of November to 30 December. */
+const december = (price: number) => Array.from({ length: 60 }, (_, i) => ({
+  bucket_label: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10), orders_count: 10, revenue_yer: `${10 * price}.000`,
+}));
+
 let client: MockApiClient;
 
 beforeEach(() => {
@@ -38,7 +43,7 @@ beforeEach(() => {
     through: "2026-12-29", orders: 4000, orders_forecast: forecast,
     items: [item("كبير", 100, 95, [9, 12]), item("وسط", 60, 100, [4, 5]), item("نادر", 3, 2, [])],
   });
-  vi.spyOn(client, "get_order_summary").mockResolvedValue({ today_orders_count: 14 } as never);
+  vi.spyOn(client, "get_order_summary").mockResolvedValue({ today_orders_count: 14, trend_series: december(1000) } as never);
 });
 
 const show = (path = "/forecasting") =>
@@ -65,10 +70,42 @@ it("opens on today and changes the orders and the dishes with the picked day", a
   expect(week).toHaveTextContent("لا يمكن توقعها بعد: نادر");
 });
 
+it("lets the owner pick a monthly goal, and says how far this month will fall short", async () => {
+  show("/forecasting/goal");
+  const picker = await screen.findByTestId("goal-picker");
+  expect(picker).toHaveTextContent("بعت الشهر الماضي 300,000 ر.ي");
+  await userEvent.click(within(picker).getByRole("button", { name: /أعلى بـ20%/ }));
+  expect(within(picker).getByRole("textbox")).toHaveValue("360,000");
+  await userEvent.click(within(picker).getByRole("button", { name: "احفظ الهدف" }));
+
+  // 29 days at 10,000, then 21 orders today and 26 tomorrow at 1,000: 337,000 of 360,000.
+  const progress = await screen.findByTestId("goal-progress");
+  expect(progress).toHaveTextContent("نتوقع أن ينقصك 23,000 ر.ي عن هدف ديسمبر");
+  expect(progress).toHaveTextContent("الفرق كبير على ما بقي من الشهر");
+
+  await userEvent.click(within(progress).getByRole("button", { name: "غيّر الهدف" }));
+  const input = within(screen.getByTestId("goal-picker")).getByRole("textbox");
+  await userEvent.clear(input);
+  expect(screen.getByRole("button", { name: "احفظ الهدف" })).toBeDisabled();
+  await userEvent.type(input, "٣٤٣٠٠٠");
+  expect(input).toHaveValue("343,000");
+  await userEvent.click(screen.getByRole("button", { name: "احفظ الهدف" }));
+  expect(await screen.findByText("تحتاج 3 طلبات فوق المتوقع كل يوم حتى نهاية الشهر.")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "غيّر الهدف" }));
+  await userEvent.clear(screen.getByRole("textbox"));
+  await userEvent.type(screen.getByRole("textbox"), "330000{Enter}");
+  expect(await screen.findByText("نتوقع أن تصل إلى هدفك يوم 31 ديسمبر")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "غيّر الهدف" }));
+  await userEvent.click(screen.getByRole("button", { name: "احذف الهدف" }));
+  expect(await screen.findByTestId("goal-picker")).toBeInTheDocument();
+});
+
 it("compares the delivery apps and shows which dishes lost orders", async () => {
   show("/forecasting/performance");
   const dishes = await screen.findByTestId("dish-changes");
-  expect(dishes).toHaveTextContent("صنف واحد نقص طلبه هذا الشهر");
+  expect(dishes).toHaveTextContent("صنف واحد نقص طلبه في آخر 30 يومًا");
   await userEvent.click(within(dishes).getByRole("button", { name: "نقص طلبها" }));
   expect(within(dishes).getByText("وسط")).toBeInTheDocument();
   expect(within(dishes).queryByText("كبير")).not.toBeInTheDocument();
@@ -94,15 +131,15 @@ it("says the forecast is not ready when the branch has too little history", asyn
   expect(await screen.findByText("لا يكفي السجل للتوقع بعد")).toBeInTheDocument();
 });
 
-it("shows the tested error, and claims no improvement or machine learning for a simple average", () => {
-  const { rerender } = render(<AccuracyView forecast={forecast} orders={4000} />);
-  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("لو كررنا الأسبوع السابق26");
-  expect(screen.getByTestId("forecast-method")).toHaveTextContent("نموذج تعلم آلي");
-  rerender(<AccuracyView orders={4000} forecast={{ ...forecast, model: "MovingAverage(28)", is_machine_learning: false, wape: 0.3, effects: [] }} />);
+it("shows the tested error, and claims no improvement for a simple average", () => {
+  const { rerender } = render(<AccuracyView forecast={forecast} />);
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("توقع المنصة4");
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("توقعنا 19 ووصل 17");
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("لو اعتمدت على أرقام الأسبوع السابق5");
+  rerender(<AccuracyView forecast={{ ...forecast, model: "MovingAverage(28)", is_machine_learning: false, wape: 0.3, effects: [] }} />);
   expect(screen.getByTestId("forecast-accuracy")).not.toHaveTextContent("الأسبوع السابق");
-  expect(screen.getByTestId("forecast-method")).not.toHaveTextContent("تعلم آلي");
   expect(screen.queryByTestId("demand-effects")).not.toBeInTheDocument();
-  rerender(<AccuracyView orders={4000} forecast={{ ...forecast, backtest: [] }} />);
+  rerender(<AccuracyView forecast={{ ...forecast, backtest: [] }} />);
   expect(screen.getByText("لم نختبر التوقع بعد")).toBeInTheDocument();
 });
 
@@ -113,8 +150,8 @@ it("shows the actual and predicted value of a past day, and the range of a comin
   await userEvent.keyboard("{ArrowRight}");
   expect(screen.getByRole("status")).toHaveTextContent("من 19 إلى 34");
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-  expect(screen.getByRole("status")).toHaveTextContent("الفعلي 17");
-  expect(screen.getByRole("status")).toHaveTextContent("التوقع 19");
+  expect(screen.getByRole("status")).toHaveTextContent("وصل 17");
+  expect(screen.getByRole("status")).toHaveTextContent("توقعنا 19");
 });
 
 it("splits a day so that its parts add up to the day", () => {

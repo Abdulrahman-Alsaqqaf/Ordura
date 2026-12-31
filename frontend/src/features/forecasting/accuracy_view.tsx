@@ -1,13 +1,10 @@
 import { useMemo, useState } from "react";
 import type { OrdersForecast } from "@/api/api_client";
-import type { ForecastEvaluationSummaryDTO } from "@/api/api_types";
 import { EmptyState } from "@/components/feedback/empty_state";
 import { RollingNumber } from "@/components/ui/rolling_number";
 import { SegmentedChoice } from "@/components/ui/segmented_choice";
-import { format_datetime_ar } from "@/lib/format_datetime";
 import { ForecastChart, forecast_chart_points } from "./forecast_chart";
-import { type DemandEffect, format_orders_count, format_percent } from "./forecast_format";
-import { forecast_model_label } from "./forecast_model_label";
+import { type DemandEffect, format_forecast_weekday, format_orders_count } from "./forecast_format";
 
 const EFFECT_LABELS: Readonly<Record<DemandEffect["code"], string>> = {
   SATURDAY: "السبت", SUNDAY: "الأحد", MONDAY: "الاثنين", TUESDAY: "الثلاثاء", WEDNESDAY: "الأربعاء",
@@ -24,35 +21,41 @@ const signed_percent = (share: number) => {
 
 export interface AccuracyViewProps {
   readonly forecast: OrdersForecast;
-  readonly evaluation?: ForecastEvaluationSummaryDTO | null | undefined;
-  readonly orders: number;
 }
 
 /** How far the forecast can be trusted: tested on days it had not seen, and what it learned. */
-export function AccuracyView({ forecast, evaluation, orders }: AccuracyViewProps) {
+export function AccuracyView({ forecast }: AccuracyViewProps) {
   const [pastDays, setPastDays] = useState(35);
   const points = useMemo(() => forecast_chart_points(forecast, pastDays), [forecast, pastDays]);
   if (!forecast.backtest?.length) {
     return <EmptyState title="لم نختبر التوقع بعد" description="نحتاج سجلًا أطول لنقارن التوقع بما حدث فعلًا." />;
   }
+  // Shares of error mean little to an owner; the same figures in orders a day do.
+  const average = forecast.backtest.reduce((sum, d) => sum + d.actual, 0) / forecast.backtest.length;
+  const last = forecast.backtest.at(-1)!;
   const errors = [
-    { label: "توقع ORDURA", value: Math.round(forecast.wape * 100), color: "var(--color-action-primary)" },
-    { label: "لو كررنا الأسبوع السابق", value: Math.round(forecast.baseline_wape * 100), color: "var(--color-border-control)" },
+    { label: "توقع المنصة", value: Math.round(forecast.wape * average), color: "var(--color-action-primary)" },
+    { label: "لو اعتمدت على أرقام الأسبوع السابق", value: Math.round(forecast.baseline_wape * average), color: "var(--color-border-control)" },
   ];
-  const better = forecast.wape < forecast.baseline_wape;
+  const better = errors[0]!.value < errors[1]!.value;
 
   return (
     <div className="space-y-5">
       <section className={PANEL} data-testid="forecast-accuracy">
         <div className="grid gap-x-12 gap-y-6 md:grid-cols-2 md:items-end">
           <div>
-            <h2 className="m-0 text-sm font-medium text-[var(--color-text-secondary)]">مقدار الخطأ في كل 100 طلب</h2>
-            <p className="m-0 mt-1 text-5xl leading-none font-bold tabular-nums"><RollingNumber value={errors[0]!.value} format={String} /></p>
+            <h2 className="m-0 text-sm font-medium text-[var(--color-text-secondary)]">الفرق المعتاد بين توقعنا وما وصل في اليوم</h2>
+            <p className="m-0 mt-1 text-5xl leading-none font-bold tabular-nums">
+              <RollingNumber value={errors[0]!.value} format={String} />
+              <span className="ms-2 text-lg font-semibold">{format_orders_count(errors[0]!.value).replace(/^[\d,]+ /, "")}</span>
+            </p>
             <p className="m-0 mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              قارنّا التوقع بما حدث في {forecast.evaluated_days} يومًا لم يرها عند التعلم.
+              يصلك نحو {format_orders_count(Math.round(average))} في اليوم. مثال: يوم {format_forecast_weekday(last.date)} توقعنا {last.predicted} ووصل {last.actual}.
             </p>
           </div>
           {better ? (
+            <div>
+            <h3 className="m-0 mb-3 text-sm font-bold">كم يخطئ كل توقع في اليوم؟ الأقل أفضل</h3>
             <ul className="m-0 list-none space-y-3 p-0 text-sm">
               {errors.map((e, i) => (
                 <li key={e.label}>
@@ -63,10 +66,11 @@ export function AccuracyView({ forecast, evaluation, orders }: AccuracyViewProps
                 </li>
               ))}
             </ul>
+            </div>
           ) : null}
         </div>
         <div className="mt-7 mb-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-5">
-          <h3 className="m-0 text-base font-bold">ما توقعناه وما حدث</h3>
+          <h3 className="m-0 text-base font-bold">ما توقعناه وما وصل فعلًا</h3>
           <SegmentedChoice
             label="مدة الرسم"
             options={[{ value: 35, label: "5 أسابيع" }, { value: 90, label: "3 أشهر" }]}
@@ -78,34 +82,6 @@ export function AccuracyView({ forecast, evaluation, orders }: AccuracyViewProps
       </section>
 
       {forecast.effects?.length ? <DemandEffects effects={forecast.effects} /> : null}
-
-      <details className={`${PANEL} text-sm`} data-testid="forecast-method">
-        <summary className="cursor-pointer font-medium">كيف حسبنا التوقع</summary>
-        <div className="mt-3 max-w-3xl space-y-3 leading-relaxed text-[var(--color-text-secondary)]">
-          <p className="m-0">
-            الطريقة المستخدمة: {forecast_model_label(forecast.model)}
-            {forecast.is_machine_learning ? "، وهي نموذج تعلم آلي (Ridge Regression)" : ""}. اختيرت لأنها كانت الأدق على سجل هذا الفرع
-            ({format_orders_count(orders)} في 180 يومًا).
-          </p>
-          <p className="m-0">
-            الاختبار: ثلاث جولات، كل منها 30 يومًا. في كل جولة يتعلم النموذج من الأيام السابقة فقط، ثم يتوقع الأيام التالية ونقارنها بما حدث.
-            النطاق المرجح يغطي الخطأ في 8 أيام من كل 10.
-          </p>
-          <table className="tabular-nums text-[var(--color-text-primary)]">
-            <thead className="text-xs text-[var(--color-text-secondary)]">
-              <tr><th className="pe-8 text-start font-normal">نسبة الخطأ (WAPE)</th><th scope="col" className="pe-8 text-start font-normal">الطريقة المستخدمة</th><th scope="col" className="text-start font-normal">تكرار الأسبوع السابق</th></tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-[var(--color-border-subtle)]"><th scope="row" className="py-1.5 pe-8 text-start font-normal">طلبات اليوم</th><td>{format_percent(forecast.wape, 1)}</td><td>{format_percent(forecast.baseline_wape, 1)}</td></tr>
-              {typeof evaluation?.wape === "number" && typeof evaluation.baseline_wape === "number" ? (
-                <tr className="border-t border-[var(--color-border-subtle)]"><th scope="row" className="py-1.5 pe-8 text-start font-normal">كمية كل صنف</th><td>{format_percent(evaluation.wape, 1)}</td><td>{format_percent(evaluation.baseline_wape, 1)}</td></tr>
-              ) : null}
-            </tbody>
-          </table>
-          <p className="m-0">توقع كل صنف وحده أصعب من توقع مجموع الطلبات، لأن كمياته اليومية صغيرة.</p>
-          {evaluation?.data_freshness_at ? <p className="m-0">آخر طلب دخل في الحساب: {format_datetime_ar(evaluation.data_freshness_at)}.</p> : null}
-        </div>
-      </details>
     </div>
   );
 }
@@ -119,7 +95,7 @@ function DemandEffects({ effects }: { readonly effects: readonly DemandEffect[] 
       <h2 className="m-0 text-lg leading-snug font-bold">
         {strongest.change > 0 ? `${EFFECT_LABELS[strongest.code]} أكثر ما يرفع طلباتك` : "ما الذي يغيّر طلباتك؟"}
       </h2>
-      <p className="m-0 mt-1 mb-5 text-sm text-[var(--color-text-secondary)]">ما تعلمه النموذج من سجلك، مقارنة بيوم متوسط.</p>
+      <p className="m-0 mt-1 mb-5 text-sm text-[var(--color-text-secondary)]">كم يزيد كل يوم أو يقل عن يومك المعتاد، حسب سجل طلباتك.</p>
       <ul className="m-0 grid list-none gap-x-12 gap-y-1.5 p-0 text-sm md:grid-flow-col md:grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(rows.length / 2)}, auto)` }}>
         {rows.map((e, i) => {
           const width = `${(100 * Math.abs(e.change)) / scale}%`;

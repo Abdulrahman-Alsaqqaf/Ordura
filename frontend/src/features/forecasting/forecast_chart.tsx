@@ -57,15 +57,15 @@ export function ForecastChart({ points }: { readonly points: readonly ForecastCh
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--color-text-secondary)]">
         <span className="inline-flex items-center gap-2">
           <svg width="20" height="4" aria-hidden="true"><path d="M0 2H20" stroke="var(--color-action-primary)" strokeWidth="2.5" /></svg>
-          الطلبات الفعلية
+          ما وصل فعلًا
         </span>
         <span className="inline-flex items-center gap-2">
           <svg width="20" height="4" aria-hidden="true"><path d="M0 2H20" stroke="var(--color-action-accent)" strokeWidth="2.5" strokeDasharray="5 3" /></svg>
-          التوقع
+          ما توقعناه
         </span>
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="h-3 w-5 rounded-sm bg-[var(--color-action-accent)] opacity-20" />
-          النطاق المرجح
+          أقل وأكثر عدد نتوقعه للأيام القادمة
         </span>
       </div>
       <div ref={frame} className="relative" dir="ltr">
@@ -77,8 +77,8 @@ export function ForecastChart({ points }: { readonly points: readonly ForecastCh
             className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-[var(--primitive-radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs shadow-[var(--elevation-popover)]"
           >
             <p className="m-0 text-[var(--color-text-secondary)]">{format_forecast_day(point.date)}</p>
-            {point.actual !== null ? <p className="m-0 font-bold">الفعلي {point.actual}</p> : null}
-            <p className="m-0 font-bold">التوقع {point.predicted}</p>
+            {point.actual !== null ? <p className="m-0 font-bold">وصل {point.actual}</p> : null}
+            <p className="m-0 font-bold">توقعنا {point.predicted}</p>
             {point.low !== null ? <p className="m-0">من {point.low} إلى {point.high}</p> : null}
           </div>
         ) : null}

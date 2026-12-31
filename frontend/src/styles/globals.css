@@ -734,6 +734,15 @@
   }
 
   .forecast-dishes li,
+  .goal-line {
+    animation: ordura-fade-in 500ms var(--primitive-ease-standard) 300ms backwards;
+  }
+
+  .goal-choice {
+    animation: ordura-scale-in 260ms var(--primitive-ease-standard) backwards;
+    transition: border-color 200ms, background-color 200ms;
+  }
+
   .top-dishes li {
     animation: ordura-scale-in 260ms var(--primitive-ease-standard) backwards;
   }

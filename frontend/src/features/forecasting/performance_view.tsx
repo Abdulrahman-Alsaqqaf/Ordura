@@ -12,7 +12,7 @@ import { SegmentedChoice } from "@/components/ui/segmented_choice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use_auth } from "@/features/auth/auth_context";
 import { format_money } from "@/lib/format_money";
-import { format_orders_count, format_percent, type InsightItem } from "./forecast_format";
+import { daypart_hours_ar, format_orders_count, format_percent, type InsightItem } from "./forecast_format";
 
 type Partner = PartnerCommercialScorecardResponse["partners"][number];
 
@@ -112,7 +112,7 @@ function PartnerMetrics({ partners, color_of }: { readonly partners: readonly Pa
   const metrics: { title: string; value: (p: Partner) => number; text: (value: number) => string; bare?: boolean }[] = [
     { title: "الطلبات", value: (p) => p.eligible_orders_count, text: (v) => v.toLocaleString("en-US") },
     { title: "المبيعات", value: (p) => Number(p.restaurant_sales_yer), text: rial },
-    { title: "متوسط الطلب", value: (p) => Number(p.aov_yer ?? 0), text: rial },
+    { title: "متوسط قيمة الطلب الواحد", value: (p) => Number(p.aov_yer ?? 0), text: rial },
     { title: "الطلبات الملغاة", value: (p) => p.cancelled_orders_count, text: (v) => (v === 0 ? "لا شيء" : v.toLocaleString("en-US")), bare: true },
   ];
   // Never a guess: shown only when every app has an agreed commission.
@@ -158,6 +158,7 @@ function DaypartShares({ dayparts, color_of }: { readonly dayparts: BranchDaypar
     .map((d) => ({
       code: d.daypart_code,
       label: d.label_ar,
+      hours: daypart_hours_ar(d),
       parts: channels.map((c) => ({
         code: c.partner_source_code,
         name: c.partner_name,
@@ -168,7 +169,7 @@ function DaypartShares({ dayparts, color_of }: { readonly dayparts: BranchDaypar
   return (
     <div className="mt-7 border-t border-[var(--color-border-subtle)] pt-5" data-testid="daypart-shares">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
-        <h3 className="m-0 font-bold">وقت الطلبات في آخر {dayparts.history_days} يومًا</h3>
+        <h3 className="m-0 font-bold">متى تصل طلبات كل تطبيق؟ (آخر {dayparts.history_days} يومًا)</h3>
         <ul className="m-0 flex list-none gap-4 p-0 text-xs text-[var(--color-text-secondary)]">
           {channels.map((c) => (
             <li key={c.partner_integration_id} className="flex items-center gap-1.5">
@@ -180,8 +181,11 @@ function DaypartShares({ dayparts, color_of }: { readonly dayparts: BranchDaypar
       </div>
       <ul className="m-0 list-none space-y-2 p-0 text-sm">
         {rows.map((row, i) => (
-          <li key={row.code} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-3">
-            <span>{row.label}</span>
+          <li key={row.code} className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3">
+            <span className="leading-snug">
+              {row.label}
+              <span className="block text-xs text-[var(--color-text-secondary)]">{row.hours}</span>
+            </span>
             <span className="forecast-bar flex h-7 gap-0.5" style={{ animationDelay: `${i * 80}ms` }}>
               {row.parts.map((p) => (
                 <span
@@ -191,7 +195,7 @@ function DaypartShares({ dayparts, color_of }: { readonly dayparts: BranchDaypar
                   style={{ width: `${(100 * p.count) / top}%`, background: color_of(p.code) } as CSSProperties}
                 >
                   <span className="sr-only">{p.name} </span>
-                  <span className={p.count / top < 0.12 ? "max-sm:sr-only" : undefined}>{p.count}</span>
+                  <span className={p.count / top < 0.16 ? "max-sm:sr-only" : undefined}>{p.count}</span>
                 </span>
               ))}
             </span>
@@ -222,8 +226,8 @@ function DishChanges({ items }: { readonly items: readonly InsightItem[] }) {
   const shown = filter === "ALL" ? rows : rows.filter((r) => r.trend === filter);
   const top = Math.max(1, ...rows.flatMap((r) => [r.item.recent, r.item.prior]));
   const down = rows.filter((r) => r.trend === "DOWN").length;
-  const title = !rows.length ? "الأصناف" : down === 0 ? "لا صنف نقص طلبه هذا الشهر"
-    : down === 1 ? "صنف واحد نقص طلبه هذا الشهر" : down === 2 ? "صنفان نقص طلبهما هذا الشهر" : `${down} أصناف نقص طلبها هذا الشهر`;
+  const title = !rows.length ? "الأصناف" : down === 0 ? "لا صنف نقص طلبه في آخر 30 يومًا"
+    : down === 1 ? "صنف واحد نقص طلبه في آخر 30 يومًا" : down === 2 ? "صنفان نقص طلبهما في آخر 30 يومًا" : `${down} أصناف نقص طلبها في آخر 30 يومًا`;
 
   return (
     <Panel testId="dish-changes" title={title} action={rows.length ? <SegmentedChoice label="الأصناف" options={FILTERS} value={filter} onChange={setFilter} /> : null}>
@@ -234,7 +238,7 @@ function DishChanges({ items }: { readonly items: readonly InsightItem[] }) {
       {shown.length ? (
         <ul key={filter} className="m-0 list-none divide-y divide-[var(--color-border-subtle)] p-0">
           {shown.map(({ item, change, trend }, i) => (
-            <li key={item.sku} className="grid grid-cols-[3rem_minmax(0,1fr)_5.5rem] items-center gap-3 py-3 sm:grid-cols-[3rem_minmax(0,14rem)_minmax(0,1fr)_7rem] sm:gap-5">
+            <li key={item.sku} className="grid grid-cols-[3rem_minmax(0,1fr)_7.5rem] items-center gap-3 py-3 sm:grid-cols-[3rem_minmax(0,14rem)_minmax(0,1fr)_8.5rem] sm:gap-5">
               <DishPhoto name={item.name} />
               <Link to={`/catalog/items?search=${encodeURIComponent(item.name)}`} className="col-start-2 text-sm font-semibold hover:underline">
                 {item.name}
@@ -244,8 +248,8 @@ function DishChanges({ items }: { readonly items: readonly InsightItem[] }) {
                 <span className="forecast-bar block h-1.5 bg-[var(--color-border-control)]" style={{ width: `${(100 * item.prior) / top}%`, animationDelay: `${i * 60 + 60}ms` }} />
               </span>
               <span className="text-end text-sm tabular-nums max-sm:col-start-3 max-sm:row-start-1">
-                <strong className="block">{trend === "SAME" ? "ثابت" : `${trend === "UP" ? "زاد" : "نقص"} ${format_percent(Math.abs(change))}`}</strong>
-                <span className="text-xs text-[var(--color-text-secondary)]">{item.recent} بعد {item.prior}</span>
+                <strong className="block">{trend === "SAME" ? "قريب من السابق" : `${trend === "UP" ? "زاد" : "نقص"} ${format_percent(Math.abs(change))}`}</strong>
+                <span className="text-xs text-[var(--color-text-secondary)]">كان {item.prior} وصار {item.recent}</span>
               </span>
             </li>
           ))}

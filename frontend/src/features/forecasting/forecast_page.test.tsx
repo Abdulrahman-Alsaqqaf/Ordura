@@ -15,7 +15,7 @@ import { ForecastPage } from "./forecast_page";
 
 const forecast: OrdersForecast = {
   model: "YemenCalendarRidge", is_machine_learning: true, wape: 0.21, baseline_model: "SeasonalNaive(7)",
-  baseline_wape: 0.26, evaluated_days: 90,
+  baseline_wape: 0.31, evaluated_days: 90,
   days: [
     { date: "2026-12-30", expected: 21, low: 13, high: 28 },
     { date: "2026-12-31", expected: 26, low: 19, high: 34 },
@@ -68,7 +68,7 @@ it("opens on today and changes the orders and the dishes with the picked day", a
 it("compares the delivery apps and shows which dishes lost orders", async () => {
   show("/forecasting/performance");
   const dishes = await screen.findByTestId("dish-changes");
-  expect(dishes).toHaveTextContent("صنف واحد نقص طلبه هذا الشهر");
+  expect(dishes).toHaveTextContent("صنف واحد نقص طلبه في آخر 30 يومًا");
   await userEvent.click(within(dishes).getByRole("button", { name: "نقص طلبها" }));
   expect(within(dishes).getByText("وسط")).toBeInTheDocument();
   expect(within(dishes).queryByText("كبير")).not.toBeInTheDocument();
@@ -96,7 +96,9 @@ it("says the forecast is not ready when the branch has too little history", asyn
 
 it("shows the tested error, and claims no improvement or machine learning for a simple average", () => {
   const { rerender } = render(<AccuracyView forecast={forecast} orders={4000} />);
-  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("لو كررنا الأسبوع السابق26");
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("توقع المنصة4");
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("توقعنا 19 ووصل 17");
+  expect(screen.getByTestId("forecast-accuracy")).toHaveTextContent("لو اعتمدت على أرقام الأسبوع السابق5");
   expect(screen.getByTestId("forecast-method")).toHaveTextContent("نموذج تعلم آلي");
   rerender(<AccuracyView orders={4000} forecast={{ ...forecast, model: "MovingAverage(28)", is_machine_learning: false, wape: 0.3, effects: [] }} />);
   expect(screen.getByTestId("forecast-accuracy")).not.toHaveTextContent("الأسبوع السابق");
@@ -113,8 +115,8 @@ it("shows the actual and predicted value of a past day, and the range of a comin
   await userEvent.keyboard("{ArrowRight}");
   expect(screen.getByRole("status")).toHaveTextContent("من 19 إلى 34");
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-  expect(screen.getByRole("status")).toHaveTextContent("الفعلي 17");
-  expect(screen.getByRole("status")).toHaveTextContent("التوقع 19");
+  expect(screen.getByRole("status")).toHaveTextContent("وصل 17");
+  expect(screen.getByRole("status")).toHaveTextContent("توقعنا 19");
 });
 
 it("splits a day so that its parts add up to the day", () => {

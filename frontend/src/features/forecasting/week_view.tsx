@@ -5,12 +5,11 @@ import type { DaypartForecastWindowDTO } from "@/api/api_types";
 import { DishPhoto } from "@/components/brand/dish_photo";
 import { Button } from "@/components/ui/button";
 import { RollingNumber } from "@/components/ui/rolling_number";
-import { hour_ar } from "@/lib/hour_ar";
 import { smooth_path, use_width } from "@/lib/line_path";
 import { build_preparation_print_html, open_and_print_html } from "@/lib/print_document";
 import { dish_photo_url } from "@/lib/restaurant_media";
 import {
-  day_reason_ar, format_forecast_day, format_orders_count, type InsightItem, near_day_name, split_by_weight,
+  day_reason_ar, daypart_hours_ar, format_forecast_day, format_orders_count, type InsightItem, near_day_name, split_by_weight,
 } from "./forecast_format";
 
 type ForecastDay = OrdersForecast["days"][number];
@@ -45,6 +44,9 @@ export function WeekView({ forecast, items, dayparts, todayOrders, branchName }:
       <h2 className="m-0 px-4 pt-4 text-lg leading-snug font-bold sm:px-6 sm:pt-5">
         {`نحو ${format_orders_count(total)} في سبعة أيام، وأكثرها ازدحامًا ${near_day_name(days.indexOf(busiest), busiest.date)}`}
       </h2>
+      <p className="m-0 mt-1 px-4 text-sm text-[var(--color-text-secondary)] sm:px-6">
+        اضغط على أي يوم لترى تفاصيله. المساحة المظللة حول الخط تبيّن أقل وأكثر عدد نتوقعه.
+      </p>
       <WeekLine days={days} selected={index} onSelect={setSelected} />
       <div className="grid border-t border-[var(--color-border-default)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="grid content-start gap-5 border-[var(--color-border-default)] p-4 max-lg:border-b sm:p-6 lg:border-e">
@@ -58,7 +60,7 @@ export function WeekView({ forecast, items, dayparts, todayOrders, branchName }:
               <RollingNumber value={day.expected} format={String} />
               <span className="ms-2 text-lg font-semibold">{format_orders_count(day.expected).replace(/^[\d,]+ /, "")}</span>
             </p>
-            <p className="m-0 mt-2.5 text-sm text-[var(--color-text-secondary)]">الأرجح بين {day.low} و{day.high}</p>
+            <p className="m-0 mt-2.5 text-sm text-[var(--color-text-secondary)]">قد يقل إلى {day.low} أو يزيد إلى {day.high}</p>
           </div>
           {index === 0 && todayOrders !== undefined ? <TodayProgress done={todayOrders} expected={day.expected} /> : null}
           {day_reason_ar(day.date, forecast.effects) ? (
@@ -139,7 +141,7 @@ function WeekLine({ days, selected, onSelect }: {
 function TodayProgress({ done, expected }: { readonly done: number; readonly expected: number }) {
   return (
     <div>
-      <p className="m-0 mb-2 text-sm"><strong>وصل حتى الآن {done}</strong> من {expected}</p>
+      <p className="m-0 mb-2 text-sm"><strong>وصل حتى الآن {done}</strong> من نحو {expected} متوقعة</p>
       <div
         role="progressbar"
         aria-label="طلبات اليوم من المتوقع"
@@ -165,11 +167,14 @@ function DaySpread({ expected, dayparts }: { readonly expected: number; readonly
   if (!open.length) return null;
   return (
     <div data-testid="forecast-day-spread">
-      <h3 className="m-0 mb-3 text-sm font-bold">متى تأتي عادةً؟</h3>
+      <h3 className="m-0 mb-3 text-sm font-bold">متى تصل الطلبات؟</h3>
       <ul className="m-0 list-none space-y-2.5 p-0 text-sm">
         {open.map((d, i) => (
-          <li key={d.daypart_code} className="grid grid-cols-[4.25rem_minmax(0,1fr)_1.75rem] items-center gap-3">
-            <span title={`من ${hour_ar(d.start_hour_local)} إلى ${hour_ar((d.end_hour_local + 1) % 24)}`}>{d.label_ar}</span>
+          <li key={d.daypart_code} className="grid grid-cols-[8rem_minmax(0,1fr)_1.75rem] items-center gap-3">
+            <span className="leading-snug">
+              {d.label_ar}
+              <span className="block text-xs text-[var(--color-text-secondary)]">{daypart_hours_ar(d)}</span>
+            </span>
             <span aria-hidden="true" className="h-4 bg-[var(--color-bg-subtle)]">
               <span
                 className={`forecast-bar block h-full ${counts[i] === top ? "bg-[var(--ordura-accent-500)]" : "bg-[var(--color-action-primary)]"}`}
@@ -195,7 +200,10 @@ function DishesToPrepare({ items, dayIndex, dayName, onPrint }: {
   return (
     <div className="p-4 sm:p-6" data-testid="preparation-list">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 className="m-0 text-base font-bold">{`جهّز ${dayName}`}</h3>
+        <div>
+          <h3 className="m-0 text-base font-bold">{`جهّز ${dayName}`}</h3>
+          {known.length ? <p className="m-0 mt-0.5 text-sm text-[var(--color-text-secondary)]">الرقم هو العدد المتوقع بيعه من كل صنف.</p> : null}
+        </div>
         {known.length ? (
           <Button type="button" variant="outline" size="sm" onClick={onPrint}>
             <Printer className="h-4 w-4" aria-hidden="true" />

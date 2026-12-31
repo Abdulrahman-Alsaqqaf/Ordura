@@ -1,4 +1,5 @@
 import type { ItemInsights, OrdersForecast } from "@/api/api_client";
+import { hour_ar } from "@/lib/hour_ar";
 import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 
 export type InsightItem = ItemInsights["items"][number];
@@ -14,6 +15,10 @@ export const format_forecast_weekday = (iso: string) => weekdayFormat.format(Dat
 export const format_percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
 export const format_orders_count = (count: number) => count_ar(count, ORDER_FORMS);
+
+/** The hours a part of the day covers; the stored end hour is its last full hour. */
+export const daypart_hours_ar = (d: { readonly start_hour_local: number; readonly end_hour_local: number }) =>
+  `${hour_ar(d.start_hour_local)} إلى ${hour_ar((d.end_hour_local + 1) % 24)}`;
 
 /** The first forecast day is today. */
 export const near_day_name = (index: number, iso: string) =>

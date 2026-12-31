@@ -62,16 +62,6 @@ jobs:
       ORDURA_WORKER_APPLY_PASSWORD: ci-throwaway-db
       ALEMBIC_DATABASE_URL: postgresql+asyncpg://ordura_migrator:ci-throwaway-db@127.0.0.1:5432/ordura_dev
       APP_DATABASE_URL: postgresql+asyncpg://ordura_app:ci-throwaway-db@127.0.0.1:5432/ordura_dev
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: ci-throwaway-db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -85,6 +75,12 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      # On the host network, because `dev_db_guard.py` accepts only a server that itself answers on loopback.
+      - name: Start PostgreSQL 17
+        run: |
+          docker run -d --name db --network host -e POSTGRES_PASSWORD=ci-throwaway-db postgres:17 -c listen_addresses=127.0.0.1
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
 
       # The bootstrap stops at migration 006 and then reports the later ones as missing; the upgrade adds them,
       # and fails here if the bootstrap did not really finish.

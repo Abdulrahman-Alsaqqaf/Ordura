@@ -1,4 +1,4 @@
-import { OPERATIONAL_TERMINAL_STATUSES } from "@/features/cashier/order_ops_constants";
+import { is_finished_order, is_withdrawn_before_acceptance } from "@/features/cashier/order_ops_constants";
 import { restaurant_amount } from "@/lib/format_money";
 import {
   classifyYemenDaypartFromIso,
@@ -2228,12 +2228,17 @@ export class MockApiClient implements OrduraApiClient {
         };
       })
       .filter((st) =>
-        query?.operational_status ? st.operational_status === query.operational_status : true,
+        query?.operational_status
+          ? st.operational_status === query.operational_status ||
+            (query.stage === "finished" &&
+              query.operational_status === "CANCELLED_EXCEPTION" &&
+              is_withdrawn_before_acceptance(st))
+          : true,
       )
       .filter((st) => (query?.overdue_only ? st.is_acceptance_overdue : true))
       .filter((st) =>
         query?.stage
-          ? OPERATIONAL_TERMINAL_STATUSES.has(st.operational_status) === (query.stage === "finished")
+          ? is_finished_order(st) === (query.stage === "finished")
           : true,
       )
       .sort((a, b) =>

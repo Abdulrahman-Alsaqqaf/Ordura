@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 import uuid
 
 import pytest
 
 from backend.app.models.order_ops_models import OrderOperationEvent, OrderOperationsState
-from backend.app.models.permission_models import INITIAL_PERMISSION_KEYS
+from backend.app.models.permission_models import ALL_PERMISSION_KEYS, INITIAL_PERMISSION_KEYS
 from backend.app.services.order_ops_service import (
     ALLOWED_OPS_TRANSITIONS,
     REQUIRED_PERMISSION_BY_TARGET,
@@ -24,6 +26,8 @@ from backend.app.services.order_ops_service import (
 )
 from backend.app.services.permission_service import (
     OverrideRule,
+    PermissionService,
+    PermissionValidationError,
     evaluate_effective_permissions,
 )
 
@@ -44,6 +48,39 @@ def test_s1_initial_permission_keys_exact_eleven() -> None:
         "users.manage",
         "permissions.manage",
     }
+
+
+def test_cashier_never_holds_settlement_permissions_even_with_stored_overrides() -> None:
+    branch = uuid.uuid4()
+    keys = [key for key in ALL_PERMISSION_KEYS if key.startswith("settlements.")]
+    overrides = [OverrideRule(key, scope, True) for key in keys for scope in (None, branch)]
+    assert len(keys) == 4
+
+    def effective(role: str) -> frozenset[str]:
+        return evaluate_effective_permissions(
+            role=role, assigned_branch_ids=[branch], overrides=overrides, branch_id=branch
+        )
+
+    assert effective("CASHIER") == {"orders.read"}
+    assert effective("BRANCH_SUPERVISOR") == {"orders.read", *keys}
+
+
+@pytest.mark.asyncio
+async def test_granting_a_settlement_permission_to_a_cashier_is_refused(monkeypatch) -> None:
+    service = PermissionService()
+    monkeypatch.setattr(
+        service, "_get_tenant_user", AsyncMock(return_value=SimpleNamespace(id=uuid.uuid4(), role="CASHIER"))
+    )
+    with pytest.raises(PermissionValidationError):
+        await service.upsert_user_permission(
+            AsyncMock(),
+            tenant_id=uuid.uuid4(),
+            actor_user_id=uuid.uuid4(),
+            target_user_id=uuid.uuid4(),
+            permission_key="settlements.read",
+            branch_id=None,
+            is_granted=True,
+        )
 
 
 def test_s1_dynamic_permission_precedence_and_isolation() -> None:

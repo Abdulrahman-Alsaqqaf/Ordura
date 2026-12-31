@@ -111,9 +111,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
   const permitted = actions.filter((action) => action.permitted);
   const primary = permitted.find((action) => !action.requiresReason);
   // Cancelling after acceptance is rare and final, so it stays inside the order details.
-  const secondary = permitted.find(
-    (action) => action.requiresReason && (action.targetStatus === "REJECTED" || item.cancelled_by_partner),
-  );
+  const secondary = permitted.find((action) => action.targetStatus === "REJECTED");
 
   return (
     <article
@@ -124,7 +122,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
         "@container relative rounded-[var(--primitive-radius-md)] border bg-[var(--color-bg-surface)] shadow-[var(--elevation-raised)]",
         isOpen
           ? "border-[var(--color-action-primary)] ring-1 ring-[var(--color-action-primary)]"
-          : time.tone === "late" || item.cancelled_by_partner
+          : time.tone === "late"
             ? "border-[var(--color-status-danger-border)]"
             : "border-[var(--color-border-default)] hover:border-[var(--color-border-control)]",
         isNew && !isOpen && "ring-2 ring-[var(--primitive-orange-400)]",
@@ -166,12 +164,6 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
         </span>
       </div>
 
-      {item.cancelled_by_partner ? (
-        <p className="m-0 mt-2 bg-[var(--color-status-danger-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--color-status-danger-fg)]">
-          ألغاه تطبيق التوصيل. أوقف التجهيز.
-        </p>
-      ) : null}
-
       <ul className="m-0 mt-2 list-none space-y-0.5 px-3 text-sm text-[var(--color-text-primary)]">
         {lines.slice(0, MAX_TICKET_LINES).map((line, index) => (
           <li key={`${line.item_name}-${index}`} className="flex gap-1.5 leading-snug">
@@ -198,7 +190,7 @@ function OrderTicket({ item, nowMs, actions, isOpen, isNew, isBusy, branchName, 
               onClick={() => onAction(secondary)}
               className="relative z-10 min-h-10 px-3 text-sm text-[var(--color-status-danger-fg)]"
             >
-              {secondary.targetStatus === "REJECTED" ? "رفض" : "إلغاء الطلب"}
+              رفض
             </Button>
           ) : null}
           {/* Accepting is the urgent step, so only new orders get the filled button. */}

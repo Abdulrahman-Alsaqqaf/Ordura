@@ -69,8 +69,8 @@ def test_queue_item_carries_app_value_and_lines():
 
 
 @pytest.mark.parametrize(("stage", "where", "order_by"), [
-    ("active", "NOT IN", "accept_deadline_at ASC"),
-    ("finished", "IN", "updated_at DESC"),
+    ("active", "NOT (order_operations_states.operational_status IN", "accept_deadline_at ASC"),
+    ("finished", "AND (order_operations_states.operational_status IN", "updated_at DESC"),
 ])
 def test_queue_stage_keeps_finished_orders_out_of_the_working_list(monkeypatch, stage, where, order_by):
     statements: list[str] = []
@@ -86,5 +86,7 @@ def test_queue_stage_keeps_finished_orders_out_of_the_working_list(monkeypatch, 
         Db(), tenant_id=uuid4(), role="RESTAURANT_ADMIN", assigned_branch_ids=[], sla_seconds=300, stage=stage))
 
     count, rows = statements
-    assert f"operational_status {where} (" in count
+    assert where in count
+    # An order the partner cancelled before acceptance is finished, not new.
+    assert "OR order_operations_states.operational_status = " in count and "orders.status = " in count
     assert order_by in rows

@@ -13771,7 +13771,7 @@
             }
           },
           {
-            "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, newest first.",
+            "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, and orders the partner cancelled before they were accepted, newest first.",
             "in": "query",
             "name": "stage",
             "required": false,
@@ -13788,7 +13788,7 @@
                   "type": "null"
                 }
               ],
-              "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, newest first.",
+              "description": "`active`: orders that still need work, earliest deadline first. `finished`: handed over, rejected or cancelled orders, and orders the partner cancelled before they were accepted, newest first.",
               "title": "Stage"
             }
           },

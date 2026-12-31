@@ -233,7 +233,10 @@ export function UsersPermissionsPage() {
                   </Select>
                 </div>
 
-                {PERMISSION_GROUPS.map((group) => ({
+                {PERMISSION_GROUPS.filter(
+                  // A cashier never sees the settlements, so there is nothing to grant.
+                  (group) => activeUser.role !== "CASHIER" || !group.prefixes.includes("settlements"),
+                ).map((group) => ({
                   ...group,
                   defs: defs.filter((d) => group.prefixes.includes(d.key.split(".")[0]!)),
                 }))

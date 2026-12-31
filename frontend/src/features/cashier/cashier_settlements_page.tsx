@@ -338,7 +338,7 @@ export function CashierSettlementsPage() {
   return (
     <div
       className={cn(
-        "grid flex-1 grid-cols-1",
+        "grid grid-cols-1 overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)]",
         // The detail pane has nothing to show until a statement exists.
         items.length > 0 && "xl:grid-cols-[minmax(0,1.25fr)_30rem]",
       )}
@@ -346,7 +346,7 @@ export function CashierSettlementsPage() {
       {/* MASTER: Settlements Ledger List */}
       <section
         aria-label="قائمة تسويات شركات التوصيل"
-        className="flex min-w-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] xl:border-e"
+        className="flex min-w-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] not-only:xl:border-e"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-default)] px-4 py-3">
           <div>

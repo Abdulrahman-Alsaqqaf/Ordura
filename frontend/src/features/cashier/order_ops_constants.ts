@@ -11,7 +11,7 @@
  */
 import { count_ar, ITEM_FORMS } from "@/lib/plural_ar";
 import { is_api_error } from "@/api/api_error";
-import type { OperationalOrderStatus, PermissionKey } from "@/api/order_ops_types";
+import type { OperationalOrderStatus, OrderOpsQueueItemDTO, PermissionKey } from "@/api/order_ops_types";
 import type { BadgeProps } from "@/components/ui/badge";
 
 export const OPERATIONAL_ORDER_STATUSES: readonly OperationalOrderStatus[] = [
@@ -192,6 +192,23 @@ export function get_available_ops_actions(
     ...spec,
     permitted: effectivePermissions?.has(spec.requiredPermission) ?? false,
   }));
+}
+
+type OrderProgress = Pick<OrderOpsQueueItemDTO, "operational_status" | "cancelled_by_partner">;
+
+/** The delivery app cancelled the order before the restaurant accepted it, so nobody ever worked on it. */
+export function is_withdrawn_before_acceptance(order: OrderProgress): boolean {
+  return Boolean(order.cancelled_by_partner) && order.operational_status === "PENDING_RESTAURANT";
+}
+
+export const WITHDRAWN_META = {
+  labelAr: "ألغته شركة التوصيل",
+  shortLabelAr: "ألغته الشركة",
+  badgeVariant: "danger",
+} as const;
+
+export function is_finished_order(order: OrderProgress): boolean {
+  return OPERATIONAL_TERMINAL_STATUSES.has(order.operational_status) || is_withdrawn_before_acceptance(order);
 }
 
 export function format_overdue_duration_ar(overdueSeconds: number): string {

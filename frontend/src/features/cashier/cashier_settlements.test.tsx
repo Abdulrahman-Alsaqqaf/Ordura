@@ -48,7 +48,7 @@ function make_readonly_supervisor_client() {
 function render_settlements(mockClient = make_admin_client()) {
   const queryClient = create_query_client();
   const router = createMemoryRouter(create_app_routes(), {
-    initialEntries: ["/cashier/settlements"],
+    initialEntries: ["/settlements"],
   });
   return {
     mockClient,

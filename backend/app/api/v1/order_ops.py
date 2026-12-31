@@ -81,7 +81,8 @@ async def list_order_ops_queue(
     stage: Optional[OrderOpsQueueStage] = Query(
         default=None,
         description="`active`: orders that still need work, earliest deadline first. "
-        "`finished`: handed over, rejected or cancelled orders, newest first.",
+        "`finished`: handed over, rejected or cancelled orders, and orders the partner cancelled "
+        "before they were accepted, newest first.",
     ),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),

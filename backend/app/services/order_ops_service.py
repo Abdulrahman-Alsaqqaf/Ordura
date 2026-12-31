@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 import uuid
 
-from sqlalchemy import func, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -384,11 +384,22 @@ class OrderOpsService:
         )
         if allowed_branches is not None:
             stmt = stmt.where(OrderOperationsState.branch_id.in_(allowed_branches))
+        # The partner cancelled it before the restaurant accepted: nobody has to work on it.
+        is_withdrawn = and_(
+            OrderOperationsState.operational_status == "PENDING_RESTAURANT",
+            Order.status == "CANCELLED",
+        )
         if operational_status is not None:
-            stmt = stmt.where(OrderOperationsState.operational_status == operational_status)
+            matches = OrderOperationsState.operational_status == operational_status
+            if stage == "finished" and operational_status == "CANCELLED_EXCEPTION":
+                matches = or_(matches, is_withdrawn)
+            stmt = stmt.where(matches)
 
         if stage is not None:
-            is_finished = OrderOperationsState.operational_status.in_(OPERATIONAL_TERMINAL_STATUSES)
+            is_finished = or_(
+                OrderOperationsState.operational_status.in_(OPERATIONAL_TERMINAL_STATUSES),
+                is_withdrawn,
+            )
             stmt = stmt.where(is_finished if stage == "finished" else ~is_finished)
 
         now_utc = datetime.now(timezone.utc)

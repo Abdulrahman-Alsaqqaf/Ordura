@@ -13,14 +13,15 @@ import { use_auth } from "@/features/auth/auth_context";
 import { CashierFinishedOrders } from "@/features/cashier/cashier_finished_orders";
 import { CashierOrderBoard } from "@/features/cashier/cashier_order_board";
 import { CashierOrderPanel } from "@/features/cashier/cashier_order_panel";
+import { CashierStoppedOrders } from "@/features/cashier/cashier_stopped_orders";
 import { CashierReasonDialog } from "@/features/cashier/cashier_reject_dialog";
 import {
   type EvaluatedOpsAction,
   generate_idempotency_key,
   get_available_ops_actions,
+  is_finished_order,
   map_order_ops_error_ar,
   OPERATIONAL_STATUS_META,
-  OPERATIONAL_TERMINAL_STATUSES,
   play_new_order_chime,
   short_order_number,
 } from "@/features/cashier/order_ops_constants";
@@ -112,12 +113,15 @@ export function CashierInvoicesPage() {
   const branches = branchesQuery.data ?? [];
   const hasSeveralBranches = branches.length > 1;
 
-  const boardItems = useMemo(
-    () => (boardQuery.data?.items ?? []).filter((item) => !OPERATIONAL_TERMINAL_STATUSES.has(item.operational_status)),
+  const openItems = useMemo(
+    () => (boardQuery.data?.items ?? []).filter((item) => !is_finished_order(item)),
     [boardQuery.data],
   );
+  // Orders the delivery app cancelled while the kitchen was on them. They never mix with the lanes.
+  const boardItems = useMemo(() => openItems.filter((item) => !item.cancelled_by_partner), [openItems]);
+  const stoppedItems = useMemo(() => openItems.filter((item) => item.cancelled_by_partner), [openItems]);
   const finishedItems = useMemo(
-    () => (finishedQuery.data?.items ?? []).filter((item) => OPERATIONAL_TERMINAL_STATUSES.has(item.operational_status)),
+    () => (finishedQuery.data?.items ?? []).filter(is_finished_order),
     [finishedQuery.data],
   );
 
@@ -125,7 +129,7 @@ export function CashierInvoicesPage() {
   const orderDetailQuery = use_order_detail_query(openOrderId ?? "");
   const transitionMutation = use_order_ops_transition_mutation();
 
-  const openQueueItem = [...boardItems, ...finishedItems].find((item) => item.order_id === openOrderId);
+  const openQueueItem = [...openItems, ...finishedItems].find((item) => item.order_id === openOrderId);
   // The queue is polled and the detail is not, so the higher version is the current one.
   const openOps =
     opsDetailQuery.data && opsDetailQuery.data.version >= (openQueueItem?.version ?? 0)
@@ -134,8 +138,8 @@ export function CashierInvoicesPage() {
 
   const permissionBranchIds = useMemo(
     () =>
-      [...new Set([...boardItems.map((item) => item.branch_id), ...(openOps ? [openOps.branch_id] : [])])].sort(),
-    [boardItems, openOps],
+      [...new Set([...openItems.map((item) => item.branch_id), ...(openOps ? [openOps.branch_id] : [])])].sort(),
+    [openItems, openOps],
   );
   const permissions = use_permissions_by_branch(permissionBranchIds);
 
@@ -145,7 +149,7 @@ export function CashierInvoicesPage() {
         order.operational_status,
         permissions.byBranch.get(order.branch_id) ?? null,
       );
-      return cancelledByPartner ? actions.filter((action) => action.requiresReason) : actions;
+      return cancelledByPartner ? actions.filter((action) => action.targetStatus === "CANCELLED_EXCEPTION") : actions;
     },
     [permissions.byBranch],
   );
@@ -473,6 +477,16 @@ export function CashierInvoicesPage() {
           ) : null}
           {openOrderId ? null : feedbackNote}
         </div>
+
+        {stage === "active" && !loadError && stoppedItems.length > 0 ? (
+          <CashierStoppedOrders
+            items={stoppedItems}
+            busyOrderIds={busyOrderIds}
+            stop_action_for={(item) => actions_for(item, true).find((action) => action.permitted) ?? null}
+            onOpen={open_order}
+            onStopped={(item, action) => void run_transition(item, action, "ألغته شركة التوصيل")}
+          />
+        ) : null}
 
         {hasNoBranch ? null : loadError ? (
           <div className="p-6">

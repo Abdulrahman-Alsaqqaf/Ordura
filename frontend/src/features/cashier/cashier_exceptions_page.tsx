@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/feedback/empty_state";
 import { ErrorState } from "@/components/feedback/feedback_states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { use_auth } from "@/features/auth/auth_context";
 import { OrderFlagsBadges, OrderStatusBadge } from "@/features/orders/order_status_badge";
 import { OrdersPagination } from "@/features/orders/orders_table";
 import { use_orders_list_query } from "@/features/orders/use_orders_queries";
@@ -26,6 +27,8 @@ const EXCEPTIONS_PAGE_SIZE = 20;
 export function CashierExceptionsPage() {
   const [mode, setMode] = useState<ExceptionMode>("cancelled");
   const [page, setPage] = useState(1);
+  // The full order page belongs to the managers' side.
+  const canOpenOrders = use_auth().user?.role !== "CASHIER";
 
   const query = use_orders_list_query(
     {
@@ -137,21 +140,27 @@ export function CashierExceptionsPage() {
                     <th scope="col" className="px-3.5 py-2.5 text-end whitespace-nowrap">
                       الوقت
                     </th>
-                    <th scope="col" className="px-3.5 py-2.5 text-end whitespace-nowrap">
-                      التفاصيل
-                    </th>
+                    {canOpenOrders ? (
+                      <th scope="col" className="px-3.5 py-2.5 text-end whitespace-nowrap">
+                        التفاصيل
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border-subtle)]">
                   {orders.map((order) => (
                     <tr key={order.id} className="hover:bg-[var(--color-bg-canvas)]">
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <Link
-                          to={`/orders/${encodeURIComponent(order.id)}`}
-                          className="ltr-isolate font-mono font-bold text-[var(--color-text-brand)] hover:underline"
-                        >
-                          {order.external_order_id}
-                        </Link>
+                        {canOpenOrders ? (
+                          <Link
+                            to={`/orders/${encodeURIComponent(order.id)}`}
+                            className="ltr-isolate font-bold text-[var(--color-text-brand)] hover:underline"
+                          >
+                            {order.external_order_id}
+                          </Link>
+                        ) : (
+                          <span className="ltr-isolate font-bold">{order.external_order_id}</span>
+                        )}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5">
@@ -175,17 +184,19 @@ export function CashierExceptionsPage() {
                       <td className="px-3.5 py-2.5 text-end tabular-nums whitespace-nowrap text-[var(--color-text-muted)]">
                         {format_datetime_ar(order.placed_at)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-end whitespace-nowrap">
-                        <Button asChild variant="outline" size="sm">
-                          <Link
-                            to={`/orders/${encodeURIComponent(order.id)}`}
-                            aria-label={`عرض تفاصيل الطلب ${order.external_order_id}`}
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            عرض
-                          </Link>
-                        </Button>
-                      </td>
+                      {canOpenOrders ? (
+                        <td className="px-3.5 py-2.5 text-end whitespace-nowrap">
+                          <Button asChild variant="outline" size="sm">
+                            <Link
+                              to={`/orders/${encodeURIComponent(order.id)}`}
+                              aria-label={`عرض تفاصيل الطلب ${order.external_order_id}`}
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              عرض
+                            </Link>
+                          </Button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

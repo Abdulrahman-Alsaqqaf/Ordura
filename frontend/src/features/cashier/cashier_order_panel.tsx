@@ -9,10 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { print_order_receipt, type ReceiptTemplateKind } from "@/features/cashier/cashier_print_receipt";
+import { use_auth } from "@/features/auth/auth_context";
 import {
   type EvaluatedOpsAction,
   OPERATIONAL_STATUS_META,
   OPERATIONAL_TERMINAL_STATUSES,
+  WITHDRAWN_META,
+  is_withdrawn_before_acceptance,
   short_order_number,
 } from "@/features/cashier/order_ops_constants";
 import { format_order_item_option_safe } from "@/features/orders/order_items_table";
@@ -114,7 +117,15 @@ export function CashierOrderPanel({
   }, [orderId]);
 
   const permitted = actions.filter((action) => action.permitted);
-  const isTerminal = ops !== null && OPERATIONAL_TERMINAL_STATUSES.has(ops.operational_status);
+  const isWithdrawn =
+    ops !== null &&
+    is_withdrawn_before_acceptance({ ...ops, cancelled_by_partner: order?.status === "CANCELLED" });
+  const isTerminal = isWithdrawn || (ops !== null && OPERATIONAL_TERMINAL_STATUSES.has(ops.operational_status));
+  // The full order page belongs to the managers' side.
+  const canOpenOrderPage = use_auth().user?.role !== "CASHIER";
+  const status = ops
+    ? { ...OPERATIONAL_STATUS_META[ops.operational_status], ...(isWithdrawn ? WITHDRAWN_META : {}) }
+    : null;
 
   return (
     <aside
@@ -131,9 +142,9 @@ export function CashierOrderPanel({
             {ops?.external_order_id}
           </p>
         </div>
-        {ops ? (
-          <Badge variant={OPERATIONAL_STATUS_META[ops.operational_status].badgeVariant} dot className="mt-1">
-            {OPERATIONAL_STATUS_META[ops.operational_status].shortLabelAr}
+        {status ? (
+          <Badge variant={status.badgeVariant} dot className="mt-1">
+            {status.shortLabelAr}
           </Badge>
         ) : null}
         <Button variant="ghost" size="icon" aria-label="إغلاق التفاصيل" onClick={onClose}>
@@ -152,7 +163,7 @@ export function CashierOrderPanel({
             ألغى تطبيق التوصيل هذا الطلب. أوقف التجهيز ثم سجّل الإلغاء من الزر في الأسفل.
           </div>
         ) : null}
-        {ops?.is_acceptance_overdue ? (
+        {ops?.is_acceptance_overdue && !isWithdrawn ? (
           <p className="m-0 rounded-[var(--primitive-radius-sm)] bg-[var(--color-status-danger-bg)] p-3 text-sm font-semibold text-[var(--color-status-danger-fg)]">
             انتهت مهلة القبول. الطلب لا يُرفض تلقائياً، فاقبله أو ارفضه.
           </p>
@@ -228,7 +239,7 @@ export function CashierOrderPanel({
               ))}
             </ol>
           )}
-          {ops ? (
+          {ops && canOpenOrderPage ? (
             <Link
               to={`/orders/${encodeURIComponent(ops.order_id)}`}
               className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-semibold text-[var(--color-text-brand)]"
@@ -246,7 +257,9 @@ export function CashierOrderPanel({
           <Skeleton className="h-12 w-full" />
         ) : isTerminal ? (
           <p className="m-0 text-sm text-[var(--color-text-secondary)]">
-            انتهى هذا الطلب ({OPERATIONAL_STATUS_META[ops.operational_status].labelAr}) ولا يلزمه أي إجراء.
+            {isWithdrawn
+              ? "ألغته شركة التوصيل قبل قبوله، ولا يلزمه أي إجراء."
+              : `انتهى هذا الطلب (${status?.labelAr}) ولا يلزمه أي إجراء.`}
           </p>
         ) : permitted.length === 0 ? (
           <p role="note" className="m-0 flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">

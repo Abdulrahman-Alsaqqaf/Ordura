@@ -214,6 +214,9 @@ export interface OrduraApiClient {
     branchId?: string,
     options?: RequestControlOptions,
   ): Promise<CatalogMappingHealthResponse>;
+  list_unlinked_order_items?(
+    options?: RequestControlOptions,
+  ): Promise<import("./api_types").UnlinkedOrderItemDTO[]>;
   get_partner_scorecard?(
     params: PartnerScorecardQueryParams,
     options?: RequestControlOptions,

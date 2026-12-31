@@ -195,6 +195,26 @@ class CatalogMappingHealthResponse(BaseModel):
     channels: list[BranchPartnerMappingHealthDTO]
 
 
+class UnlinkedOrderItemDTO(BaseModel):
+    """A dish an app sold that has no active link to the menu."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    branch_id: uuid.UUID
+    branch_name: str
+    integration_id: uuid.UUID
+    source_code: str
+    partner_name: str
+    external_store_id: str
+    external_item_id: Optional[str] = None
+    item_name: str
+    unit_price: Decimal
+    orders_count: int
+    quantity: int
+    last_ordered_at: datetime
+    suggested_menu_item_id: Optional[uuid.UUID] = None
+
+
 # =============================================================================
 # 3. Partner Commercial Scorecard & Unsettled Balance Aging (`IE-PAR-001/002/003`)
 # =============================================================================

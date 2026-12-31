@@ -24,6 +24,7 @@ import {
   safe_return_catalog_href,
 } from "@/features/catalog/catalog_filters";
 import { CatalogItemFormDialog } from "@/features/catalog/catalog_item_form_dialog";
+import { ItemAppsSection } from "@/features/catalog/item_apps_section";
 import { CatalogItemToggleDialog } from "@/features/catalog/catalog_item_toggle_dialog";
 import { use_catalog_item_detail_query } from "@/features/catalog/use_catalog_queries";
 import { format_datetime_ar } from "@/lib/format_datetime";
@@ -72,7 +73,7 @@ export function CatalogItemDetailPage() {
         <Button asChild variant="ghost" size="sm">
           <Link to={backToCatalogHref}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            العودة إلى أصناف الكتالوج
+            العودة إلى الأصناف
           </Link>
         </Button>
 
@@ -86,13 +87,13 @@ export function CatalogItemDetailPage() {
               معرّف الصنف غير صالح
             </h1>
             <p className="m-0 max-w-md text-sm text-[var(--color-text-secondary)]">
-              رابط الصنف غير صالح أو غير مكتمل. يرجى العودة إلى قائمة الكتالوج والمحاولة مجدداً.
+              رابط الصنف غير صالح أو غير مكتمل. يرجى العودة إلى قائمة القائمة والمحاولة مجدداً.
             </p>
           </div>
           <Button asChild variant="primary" size="sm">
             <Link to={backToCatalogHref}>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              العودة إلى أصناف الكتالوج
+              العودة إلى الأصناف
             </Link>
           </Button>
         </div>
@@ -106,7 +107,7 @@ export function CatalogItemDetailPage() {
         <Button asChild variant="ghost" size="sm">
           <Link to={backToCatalogHref}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            العودة إلى أصناف الكتالوج
+            العودة إلى الأصناف
           </Link>
         </Button>
         <CatalogDetailSkeleton />
@@ -133,7 +134,7 @@ export function CatalogItemDetailPage() {
       : isNotFound
         ? "الصنف المطلوب غير موجود أو لا ينتمي إلى نطاق مطعمك الحالي."
         : isValidation
-          ? "رابط الصنف غير صالح أو غير مكتمل. يرجى العودة إلى قائمة الكتالوج والمحاولة مجدداً."
+          ? "رابط الصنف غير صالح أو غير مكتمل. يرجى العودة إلى قائمة القائمة والمحاولة مجدداً."
           : is_api_error(detailQuery.error)
             ? detailQuery.error.userMessageAr
             : "حدث خطأ غير متوقع أثناء جلب تفاصيل الصنف.";
@@ -143,7 +144,7 @@ export function CatalogItemDetailPage() {
         <Button asChild variant="ghost" size="sm">
           <Link to={backToCatalogHref}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            العودة إلى أصناف الكتالوج
+            العودة إلى الأصناف
           </Link>
         </Button>
 
@@ -168,7 +169,7 @@ export function CatalogItemDetailPage() {
             <Button asChild variant="primary" size="sm">
               <Link to={backToCatalogHref}>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                العودة إلى أصناف الكتالوج
+                العودة إلى الأصناف
               </Link>
             </Button>
             {!isForbidden && !isNotFound && !isValidation ? (
@@ -199,7 +200,7 @@ export function CatalogItemDetailPage() {
         <Button asChild variant="ghost" size="sm">
           <Link to={backToCatalogHref}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            العودة إلى أصناف الكتالوج
+            العودة إلى الأصناف
           </Link>
         </Button>
 
@@ -289,44 +290,18 @@ export function CatalogItemDetailPage() {
         ) : null}
       </header>
 
-      {/* Clean Single Surface for all 8 MenuItemDTO Fields */}
-      <section
-        aria-label="بيانات الصنف الموحد"
-        className="rounded-[var(--comp-card-radius)] border border-[var(--color-border-subtle)] bg-[var(--comp-card-bg)] px-5 py-2 shadow-[var(--elevation-surface)] sm:px-6"
-      >
-        <dl className="m-0 divide-y divide-[var(--color-border-subtle)] text-sm">
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">الاسم الموحّد (بالعربية)</dt>
-            <dd className="m-0 break-words font-semibold text-[var(--color-text-primary)] sm:col-span-2">
-              {item.canonical_name_ar}
-            </dd>
-          </div>
+      <ItemAppsSection item={item} canWrite={canWrite} onMessage={setFeedbackMessage} />
 
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">الاسم الموحّد (بالإنجليزية)</dt>
-            <dd className="m-0 break-words text-[var(--color-text-primary)] sm:col-span-2">
-              {item.canonical_name_en ? (
-                <span className="ltr-isolate">{item.canonical_name_en}</span>
-              ) : (
-                <span className="text-[var(--color-text-muted)]">غير محدد</span>
-              )}
-            </dd>
-          </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">رمز الصنف الداخلي (SKU)</dt>
-            <dd className="m-0 break-all font-mono font-semibold text-[var(--color-text-primary)] sm:col-span-2">
-              <span className="ltr-isolate">{item.internal_sku}</span>
-            </dd>
-          </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">التصنيف</dt>
-            <dd className="m-0 sm:col-span-2">
+      <section aria-label="بيانات الصنف" className="space-y-2">
+        <h2 className="m-0 text-base font-bold">بيانات الصنف</h2>
+        <dl className="m-0 grid gap-x-8 gap-y-3 rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--comp-card-bg)] px-4 py-3.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-xs text-[var(--color-text-secondary)]">التصنيف</dt>
+            <dd className="m-0 mt-0.5 font-semibold">
               {item.category ? (
                 <Link
                   to={`/catalog/items?category=${encodeURIComponent(item.category)}`}
-                  className="font-medium text-[var(--color-text-brand)] hover:underline"
+                  className="text-[var(--color-text-brand)] hover:underline"
                 >
                   {item.category}
                 </Link>
@@ -335,35 +310,25 @@ export function CatalogItemDetailPage() {
               )}
             </dd>
           </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">حالة التفعيل</dt>
-            <dd className="m-0 sm:col-span-2">
-              <Badge variant={item.is_active ? "success" : "neutral"} dot>
-                {item.is_active ? "نشط" : "غير نشط"}
-              </Badge>
+          <div>
+            <dt className="text-xs text-[var(--color-text-secondary)]">اسم الصنف بالإنجليزية</dt>
+            <dd className="m-0 mt-0.5 font-semibold break-words">
+              {item.canonical_name_en ? (
+                <span className="ltr-isolate">{item.canonical_name_en}</span>
+              ) : (
+                <span className="text-[var(--color-text-muted)]">غير محدد</span>
+              )}
             </dd>
           </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">المعرّف المرجعي للصنف</dt>
-            <dd className="m-0 break-all font-mono text-xs text-[var(--color-text-secondary)] sm:col-span-2">
-              <span className="ltr-isolate">{item.id}</span>
+          <div>
+            <dt className="text-xs text-[var(--color-text-secondary)]">رمز الصنف</dt>
+            <dd className="m-0 mt-0.5 font-semibold break-all">
+              <span className="ltr-isolate">{item.internal_sku}</span>
             </dd>
           </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">تاريخ الإنشاء</dt>
-            <dd className="m-0 tabular-nums text-[var(--color-text-secondary)] sm:col-span-2">
-              {format_datetime_ar(item.created_at)}
-            </dd>
-          </div>
-
-          <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
-            <dt className="text-[var(--color-text-muted)]">آخر تحديث</dt>
-            <dd className="m-0 tabular-nums text-[var(--color-text-secondary)] sm:col-span-2">
-              {format_datetime_ar(item.updated_at)}
-            </dd>
+          <div>
+            <dt className="text-xs text-[var(--color-text-secondary)]">آخر تعديل</dt>
+            <dd className="m-0 mt-0.5 font-semibold tabular-nums">{format_datetime_ar(item.updated_at)}</dd>
           </div>
         </dl>
       </section>

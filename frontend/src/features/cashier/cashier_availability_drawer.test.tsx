@@ -172,7 +172,7 @@ describe("CashierAvailabilityDrawer (quick out-of-stock inside /cashier)", () =>
 
     // Per-partner sync confirmation badges are visible.
     expect(within(card).getByText("وصّلي:")).toBeInTheDocument();
-    expect(within(card).getByText("وصل وتأكد")).toBeInTheDocument();
+    expect(within(card).getByText("وصل")).toBeInTheDocument();
     expect(within(card).getByText("لقمة:")).toBeInTheDocument();
     expect(within(card).getByText("لم يصل")).toBeInTheDocument();
 

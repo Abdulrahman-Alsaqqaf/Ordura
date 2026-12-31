@@ -833,3 +833,66 @@
     transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
   }
 }
+
+/* Sync page: the way from the restaurant (right) to the delivery app (left). */
+.sync-route {
+  position: relative;
+  display: flex;
+  width: clamp(3rem, 14vw, 7rem);
+  height: 1.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-route-line {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-status-success-fg);
+  transform-origin: right;
+  animation: ordura-grow 700ms var(--primitive-ease-standard) backwards;
+}
+
+.sync-route[data-state="idle"] .sync-route-line {
+  background: var(--color-border-default);
+}
+
+.sync-route[data-state="failed"] .sync-route-line {
+  background: repeating-linear-gradient(90deg, var(--color-status-danger-fg) 0 6px, transparent 6px 11px);
+}
+
+.sync-route[data-state="sending"] .sync-route-line {
+  background: var(--color-border-default);
+}
+
+.sync-route[data-state="sending"]::after {
+  position: absolute;
+  right: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 3px;
+  background: var(--color-action-primary);
+  content: "";
+  animation: sync-travel 1.4s var(--primitive-ease-standard) infinite;
+}
+
+.sync-route-mark {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 1px;
+  background: var(--comp-card-bg);
+  stroke-width: 3;
+  animation: ordura-fade-in 260ms 520ms var(--primitive-ease-standard) backwards;
+}
+
+@keyframes sync-travel {
+  from {
+    right: 0;
+  }
+  to {
+    right: calc(100% - 0.625rem);
+  }
+}

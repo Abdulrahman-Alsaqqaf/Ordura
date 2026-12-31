@@ -114,7 +114,7 @@ function render_partner_mappings_app(options: {
     queryClient.setDefaultOptions({ queries: { retry: false } });
   }
   const router = createMemoryRouter(create_app_routes(), {
-    initialEntries: options.initialEntries ?? ["/catalog/mappings"],
+    initialEntries: options.initialEntries ?? ["/catalog/mappings?view=links"],
   });
 
   const view = render(
@@ -144,11 +144,11 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
         canWrite={true}
       />,
     );
-    const toggleBtn = screen.getByRole("button", { name: /المتاجر الموثوقة/i });
+    const toggleBtn = screen.getByRole("button", { name: /متاجر المطعم في التطبيقات/i });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(toggleBtn).toHaveAttribute("aria-controls");
     expect(
-      screen.queryByRole("status", { name: /جارٍ تحميل المتاجر الموثوقة/i }),
+      screen.queryByRole("status", { name: /جارٍ تحميل متاجر المطعم في التطبيقات/i }),
     ).not.toBeInTheDocument();
 
     // Keyboard open (Enter) & close (Space)
@@ -156,13 +156,13 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
     await user.keyboard("{Enter}");
     expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.getByRole("status", { name: /جارٍ تحميل المتاجر الموثوقة/i }),
+      screen.getByRole("status", { name: /جارٍ تحميل متاجر المطعم في التطبيقات/i }),
     ).toBeInTheDocument();
 
     await user.keyboard(" ");
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.queryByRole("status", { name: /جارٍ تحميل المتاجر الموثوقة/i }),
+      screen.queryByRole("status", { name: /جارٍ تحميل متاجر المطعم في التطبيقات/i }),
     ).not.toBeInTheDocument();
 
     // Expand via click to test all inner states
@@ -189,7 +189,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
       />,
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByText(/تعذّر تحميل المتاجر الموثوقة/i)).toBeInTheDocument();
+    expect(screen.getByText(/تعذّر تحميل متاجر المطعم في التطبيقات/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /إعادة المحاولة/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
 
@@ -215,7 +215,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
         isZeroBranchSupervisor={false}
       />,
     );
-    expect(screen.getByText(/لا توجد متاجر موثوقة مسجّلة حالياً/i)).toBeInTheDocument();
+    expect(screen.getByText(/لا توجد متاجر مسجّلة حالياً/i)).toBeInTheDocument();
 
     view.rerender(
       <TrustedStoresSection
@@ -226,7 +226,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
       />,
     );
     expect(
-      screen.getByText(/لا توجد متاجر موثوقة ضمن نطاق صلاحياتك/i),
+      screen.getByText(/لا توجد متاجر ضمن نطاق صلاحياتك/i),
     ).toBeInTheDocument();
 
     // 4. Success state renders count & eligible tally
@@ -256,7 +256,7 @@ describe("F4.4 — Axis A: TrustedStoresSection Behavioral Tests", () => {
     );
 
     // Collapsed by default — expand before verifying store eligibility controls
-    const toggleBtn = screen.getByRole("button", { name: /المتاجر الموثوقة/i });
+    const toggleBtn = screen.getByRole("button", { name: /متاجر المطعم في التطبيقات/i });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("STORE-ALP-A-01")).not.toBeInTheDocument();
     await user.click(toggleBtn);
@@ -310,7 +310,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
 
     const { router } = render_partner_mappings_app({
       initialEntries: [
-        `/catalog/mappings?utm_source=demo&tag=ops&tag=qa&page=1&page_size=2&integration_id=${MOCK_IDS.integrationAlphaA}&branch_id=${MOCK_IDS.branchAlpha01}&external_store_id=STORE-ALP-A-01&menu_item_id=${MOCK_IDS.menuAlphaClassicBurger}&match_method=EXTERNAL_ID&is_active=true`,
+        `/catalog/mappings?view=links&utm_source=demo&tag=ops&tag=qa&page=1&page_size=2&integration_id=${MOCK_IDS.integrationAlphaA}&branch_id=${MOCK_IDS.branchAlpha01}&external_store_id=STORE-ALP-A-01&menu_item_id=${MOCK_IDS.menuAlphaClassicBurger}&match_method=EXTERNAL_ID&is_active=true`,
       ],
       apiClient: mockClient,
     });
@@ -318,7 +318,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     expect(
       await screen.findByRole(
         "heading",
-        { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i },
+        { level: 1, name: "كل الروابط" },
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
@@ -450,12 +450,12 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     });
 
     const { router } = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings?utm_campaign=composite"],
+      initialEntries: ["/catalog/mappings?view=links&utm_campaign=composite"],
       apiClient: mockClient,
     });
 
     // F5.3.3-R1: Trusted Stores starts collapsed by default; expand to filter by store
-    const storesToggle = await screen.findByRole("button", { name: /المتاجر الموثوقة/i });
+    const storesToggle = await screen.findByRole("button", { name: /متاجر المطعم في التطبيقات/i });
     expect(storesToggle).toHaveAttribute("aria-expanded", "false");
     await user.click(storesToggle);
 
@@ -562,7 +562,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
 
     // 1. Out-of-range page (page=9 > total_pages=1) recovers cleanly to page=1
     const { router, container } = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings?page=9&page_size=2"],
+      initialEntries: ["/catalog/mappings?view=links&page=9&page_size=2"],
       apiClient: mockClient,
     });
 
@@ -572,7 +572,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
     await user.click(screen.getByRole("button", { name: /العودة إلى الصفحة الأولى/i }));
 
     await waitFor(() => {
-      expect(router.state.location.search).toBe("?page_size=2");
+      expect(router.state.location.search).toBe("?view=links&page_size=2");
     });
 
     // 2. Desktop table preserves EXACT Backend order (FIRST-FROM-BACKEND before SECOND-FROM-BACKEND)
@@ -591,7 +591,7 @@ describe("F4.4 — Axis B: Filters, Table, Pagination & URL State Behavioral Tes
       mobileText.indexOf("FIRST-FROM-BACKEND"),
     );
     expect(
-      within(mobileCardsWrapper as HTMLElement).getAllByRole("button", { name: /تعديل الصنف/i }),
+      within(mobileCardsWrapper as HTMLElement).getAllByRole("button", { name: /تعديل صنف القائمة/ }),
     ).toHaveLength(2);
 
     // 4. Table standalone Loading / Error / Empty states
@@ -700,14 +700,14 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     }) as HTMLOptionElement;
     expect(ineligibleOption.disabled).toBe(true);
 
-    await user.type(within(dialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i), "0042-AbC");
+    await user.type(within(dialog).getByLabelText(/الرقم المكتوب في التطبيق/i), "0042-AbC");
     await waitFor(() => {
       expect(
         within(dialog).getByRole("option", { name: /برمة لحم بلدي/i }),
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(dialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(dialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaClassicBurger,
     );
     await user.click(within(dialog).getByRole("button", { name: /حفظ الربط/i }));
@@ -748,9 +748,9 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     );
 
     const nameDialog = await screen.findByRole("dialog");
-    await user.click(within(nameDialog).getByRole("radio", { name: /اسم مطبّع/i }));
+    await user.click(within(nameDialog).getByRole("radio", { name: /بالاسم/ }));
     await user.type(
-      within(nameDialog).getByLabelText(/اسم الصنف الخام لدى الشريك/i),
+      within(nameDialog).getByLabelText(/الاسم كما يظهر في التطبيق/i),
       verbatimRawArabic,
     );
     await waitFor(() => {
@@ -759,7 +759,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(nameDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(nameDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaChickenShawarma,
     );
     await user.click(within(nameDialog).getByRole("button", { name: /حفظ الربط/i }));
@@ -807,7 +807,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
       </AppProviders>,
     );
     expect(
-      await screen.findByText(/لا توجد متاجر موثوقة مسجّلة لهذا المطعم حالياً/i),
+      await screen.findByText(/لا توجد متاجر مسجّلة لهذا المطعم حالياً/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /حفظ الربط/i })).toBeDisabled();
 
@@ -850,7 +850,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
       </AppProviders>,
     );
     expect(
-      screen.getByText(/لا توجد متاجر موثوقة مؤهلة للإنشاء حالياً/i),
+      screen.getByText(/لا توجد متاجر مؤهلة للإنشاء حالياً/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /حفظ الربط/i })).toBeDisabled();
 
@@ -874,7 +874,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
         />
       </AppProviders>,
     );
-    expect(screen.getByLabelText(/الصنف الموحّد المستهدف/i)).toBeDisabled();
+    expect(screen.getByLabelText(/صنف القائمة المستهدف/i)).toBeDisabled();
     expect(screen.getByRole("button", { name: /حفظ التعديل/i })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /إعادة تحميل المتاجر/i }));
     expect(onRetryStores).toHaveBeenCalledTimes(2);
@@ -904,7 +904,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     expect(
       screen.getByText(/الفرع المرتبط بهذا المتجر غير نشط حالياً/i),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/الصنف الموحّد المستهدف/i)).toBeDisabled();
+    expect(screen.getByLabelText(/صنف القائمة المستهدف/i)).toBeDisabled();
     expect(screen.getByRole("button", { name: /حفظ التعديل/i })).toBeDisabled();
     expect(createSpy).not.toHaveBeenCalled();
     expect(updateSpy).not.toHaveBeenCalled();
@@ -943,7 +943,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     expect(within(dialog).getByText("STORE-ALP-A-01")).toBeInTheDocument();
     expect(within(dialog).getByText("0042-BRG")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/معرّف الصنف الخارجي/i)).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/المتجر الموثوق/i)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/المتجر/i)).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /حفظ التعديل/i })).toBeDisabled();
 
     // Wait for catalog items to populate, dirty menu_item_id
@@ -953,7 +953,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(dialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(dialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaMintLemonade,
     );
 
@@ -968,7 +968,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     await waitFor(() => {
       expect(screen.queryByText(/تجاهل التغييرات غير المحفوظة؟/i)).not.toBeInTheDocument();
     });
-    expect(within(dialog).getByLabelText(/الصنف الموحّد المستهدف/i)).toHaveValue(
+    expect(within(dialog).getByLabelText(/صنف القائمة المستهدف/i)).toHaveValue(
       MOCK_IDS.menuAlphaMintLemonade,
     );
 
@@ -983,7 +983,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     );
     await user.click(within(dialog).getByRole("button", { name: /حفظ التعديل/i }));
     expect(
-      await within(dialog).findByText(/الربط المطلوب أو الصنف الموحد المستهدف غير موجود/i),
+      await within(dialog).findByText(/الربط المطلوب أو صنف القائمة المستهدف غير موجود/i),
     ).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
 
@@ -1011,7 +1011,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
       }),
     );
     await user.click(within(dialog).getByRole("button", { name: /حفظ التعديل/i }));
-    expect(await within(dialog).findByText(/معرّف الصنف الموحد غير صالح/i)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/معرّف صنف القائمة غير صالح/i)).toBeInTheDocument();
 
     // 3. Prevent closing Dialog while isPending (`Escape` and Close/Cancel ignored) + diff-only PATCH
     updateSpy.mockImplementationOnce(
@@ -1067,7 +1067,7 @@ describe("F4.4 — Axis C: Create/Edit Dialog (PartnerMappingFormDialog) Behavio
     );
 
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i), "DRAFT-01");
+    await user.type(within(dialog).getByLabelText(/الرقم المكتوب في التطبيق/i), "DRAFT-01");
     await user.keyboard("{Escape}");
 
     expect(await screen.findByText(/تجاهل التغييرات غير المحفوظة؟/i)).toBeInTheDocument();
@@ -1268,7 +1268,7 @@ describe("F4.4 — Axis D: Activation / Deactivation Dialog (PartnerMappingToggl
         />
       </AppProviders>,
     );
-    expect(screen.getByText(/المتجر الموثوق غير نشط حالياً/i)).toBeInTheDocument();
+    expect(screen.getByText(/المتجر غير نشط حالياً/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /تأكيد إعادة التفعيل/i })).toBeDisabled();
 
     // State 5: Parent branch inactive (`is_active: true, branch_is_active: false`) -> Confirm DISABLED
@@ -1384,16 +1384,16 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
 
     const { router } = render_partner_mappings_app({
       initialEntries: [
-        `/catalog/mappings?utm_source=locate&is_active=true&branch_id=${MOCK_IDS.branchAlpha01}&menu_item_id=${MOCK_IDS.menuAlphaClassicBurger}`,
+        `/catalog/mappings?view=links&utm_source=locate&is_active=true&branch_id=${MOCK_IDS.branchAlpha01}&menu_item_id=${MOCK_IDS.menuAlphaClassicBurger}`,
       ],
       apiClient: mockClient,
     });
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i }, { timeout: 5000 }),
+      await screen.findByRole("heading", { level: 1, name: "كل الروابط" }, { timeout: 5000 }),
     ).toBeInTheDocument();
     // F5.3.3 simplification guard: no duplicate Mock Mode badge in page header
-    const pageHeader = screen.getByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i }).closest("header");
+    const pageHeader = screen.getByRole("heading", { level: 1, name: "كل الروابط" }).closest("header");
     expect(pageHeader).not.toBeNull();
     expect(pageHeader!.textContent ?? "").not.toMatch(/Mock Mode|وضع البيانات التجريبية/i);
 
@@ -1411,7 +1411,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     });
 
     // 1. Preselected Create from U1 card (expand Trusted Stores first — default collapsed)
-    const storesToggle = await screen.findByRole("button", { name: /المتاجر الموثوقة/i });
+    const storesToggle = await screen.findByRole("button", { name: /متاجر المطعم في التطبيقات/i });
     expect(storesToggle).toHaveAttribute("aria-expanded", "false");
     await user.click(storesToggle);
     await user.click(
@@ -1421,7 +1421,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     );
     const createDialog = await screen.findByRole("dialog");
     await user.type(
-      within(createDialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i),
+      within(createDialog).getByLabelText(/الرقم المكتوب في التطبيق/i),
       "0077-PAGE",
     );
     await waitFor(() => {
@@ -1430,7 +1430,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(createDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(createDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaClassicBurger,
     );
     await user.click(within(createDialog).getByRole("button", { name: /حفظ الربط/i }));
@@ -1451,7 +1451,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     );
     await user.click(
       await screen.findByRole("menuitem", {
-        name: /تعديل الصنف الموحّد للربط 0077-PAGE، تطبيق وصّلي/i,
+        name: /تعديل صنف القائمة للربط 0077-PAGE، تطبيق وصّلي/i,
       }),
     );
     const editDialog = await screen.findByRole("dialog");
@@ -1461,14 +1461,14 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(editDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(editDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaChickenShawarma,
     );
     await user.click(within(editDialog).getByRole("button", { name: /حفظ التعديل/i }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(await screen.findByText(/تم تحديث الصنف الموحّد للربط «0077-PAGE»/i)).toBeInTheDocument();
+    expect(await screen.findByText(/تم تحديث صنف القائمة للربط «0077-PAGE»/i)).toBeInTheDocument();
 
     // 3. Toggle (Deactivate) from table row opens U4 via `⋮` actions menu & updates status
     const row0042 = within(await screen.findByRole("table")).getByText("0042-BRG").closest("tr")!;
@@ -1486,11 +1486,11 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     await user.click(screen.getByRole("button", { name: /إنشاء ربط جديد/i }));
     const conflictDialog = await screen.findByRole("dialog");
     await user.selectOptions(
-      within(conflictDialog).getByLabelText(/المتجر الموثوق/i),
+      within(conflictDialog).getByLabelText(/المتجر/i),
       `${MOCK_IDS.integrationAlphaA}::STORE-ALP-A-01`,
     );
     await user.type(
-      within(conflictDialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i),
+      within(conflictDialog).getByLabelText(/الرقم المكتوب في التطبيق/i),
       "0099-DRK",
     );
     await waitFor(() => {
@@ -1499,7 +1499,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(conflictDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(conflictDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaClassicBurger,
     );
     await user.click(within(conflictDialog).getByRole("button", { name: /حفظ الربط/i }));
@@ -1540,12 +1540,12 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     );
 
     const view1 = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
       apiClient: failingStoresClient,
       disableQueryRetry: true,
     });
     // Table remains usable while collapsed stores header indicates failure
-    const storesToggle1 = await screen.findByRole("button", { name: /المتاجر الموثوقة/i });
+    const storesToggle1 = await screen.findByRole("button", { name: /متاجر المطعم في التطبيقات/i });
     await waitFor(() => {
       expect(storesToggle1).toHaveTextContent(/تعذّر التحميل/i);
     });
@@ -1553,13 +1553,13 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     const table1 = await screen.findByRole("table");
     expect(within(table1).getByText("B-007-OLD")).toBeInTheDocument();
     await user.click(storesToggle1);
-    expect(await screen.findByText(/تعذّر تحميل المتاجر الموثوقة/i)).toBeInTheDocument();
+    expect(await screen.findByText(/تعذّر تحميل متاجر المطعم في التطبيقات/i)).toBeInTheDocument();
     view1.unmount();
 
     // 2. BRANCH_SUPERVISOR (assigned branch 1) & Zero-Branch Supervisor: strictly read-only
     const supClient = new MockApiClient({ initialUser: ALPHA_SUPERVISOR_USER });
     const view2 = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
       apiClient: supClient,
     });
     expect(await screen.findByText(/للقراءة فقط \(مشرف فرع\)/i)).toBeInTheDocument();
@@ -1574,11 +1574,11 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
 
     const zeroSupClient = new MockApiClient({ initialUser: ZERO_BRANCH_SUPERVISOR_USER });
     const view3 = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
       apiClient: zeroSupClient,
     });
-    await user.click(await screen.findByRole("button", { name: /المتاجر الموثوقة/i }));
-    expect(await screen.findByText(/لا توجد متاجر موثوقة ضمن نطاق صلاحياتك/i)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /متاجر المطعم في التطبيقات/i }));
+    expect(await screen.findByText(/لا توجد متاجر ضمن نطاق صلاحياتك/i)).toBeInTheDocument();
     expect(await screen.findByText(/لا توجد روابط ضمن نطاق صلاحياتك/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /إضافة ربط/i })).not.toBeInTheDocument();
     view3.unmount();
@@ -1596,7 +1596,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
     ];
 
     const view4 = render_partner_mappings_app({
-      initialEntries: ["/catalog/mappings?is_active=true"],
+      initialEntries: ["/catalog/mappings?view=links&is_active=true"],
       apiClient: platformClient,
     });
     await waitFor(() => {
@@ -1609,7 +1609,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
 
     const directRouter = createMemoryRouter(
       [{ path: "/catalog/mappings", element: <PartnerMappingsPage /> }],
-      { initialEntries: ["/catalog/mappings"] },
+      { initialEntries: ["/catalog/mappings?view=links"] },
     );
     render(
       <AppProviders
@@ -1621,7 +1621,7 @@ describe("F4.4 — Axis E: PartnerMappingsPage Full Integration, 409 Locate & Ro
       </AppProviders>,
     );
     await waitFor(() => {
-      expect(screen.getByRole("heading", { level: 1, name: /ربط الأصناف بتطبيقات التوصيل/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "كل الروابط" })).toBeInTheDocument();
     });
     for (const spy of tenantSpies) {
       expect(spy).not.toHaveBeenCalled();
@@ -1646,7 +1646,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     const betaCommits: LayoutCommitSnapshot[] = [];
 
     const router = createMemoryRouter(create_app_routes(), {
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
     });
 
     function LayoutCommitProbe() {
@@ -1682,7 +1682,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
 
     // Create mapping to produce FeedbackBanner, then open Edit Dialog so BOTH Dialog + Banner + Alpha rows exist
     await user.click(
-      await screen.findByRole("button", { name: /المتاجر الموثوقة/i }, { timeout: 5000 }),
+      await screen.findByRole("button", { name: /متاجر المطعم في التطبيقات/i }, { timeout: 5000 }),
     );
     await user.click(
       await screen.findByRole(
@@ -1693,7 +1693,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     );
     const createDialog = await screen.findByRole("dialog");
     await user.type(
-      within(createDialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i),
+      within(createDialog).getByLabelText(/الرقم المكتوب في التطبيق/i),
       "0088-ALPHA",
     );
     await waitFor(() => {
@@ -1702,7 +1702,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(createDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(createDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaClassicBurger,
     );
     await user.click(within(createDialog).getByRole("button", { name: /حفظ الربط/i }));
@@ -1716,7 +1716,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     );
     await user.click(
       await screen.findByRole("menuitem", {
-        name: /تعديل الصنف الموحّد للربط 0088-ALPHA، تطبيق وصّلي/i,
+        name: /تعديل صنف القائمة للربط 0088-ALPHA، تطبيق وصّلي/i,
       }),
     );
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -1753,7 +1753,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     const supervisorCommits: LayoutCommitSnapshot[] = [];
 
     const router = createMemoryRouter(create_app_routes(), {
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
     });
 
     function LayoutCommitProbe() {
@@ -1824,7 +1824,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     const betaLoginCommits: LayoutCommitSnapshot[] = [];
 
     const router = createMemoryRouter(create_app_routes(), {
-      initialEntries: ["/catalog/mappings?match_method=EXTERNAL_ID"],
+      initialEntries: ["/catalog/mappings?view=links&match_method=EXTERNAL_ID"],
     });
     const listMappingsSpy = vi.spyOn(mockClient, "list_partner_mappings");
 
@@ -1871,34 +1871,34 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
       within(createDialog).queryByRole("option", { name: /STORE-ALP-B-01/i }),
     ).not.toBeInTheDocument();
     await user.selectOptions(
-      within(createDialog).getByLabelText(/المتجر الموثوق/i),
+      within(createDialog).getByLabelText(/المتجر/i),
       `${MOCK_IDS.integrationAlphaA}::STORE-ALP-A-01`,
     );
     // Step 3 auto-displays resolved linked branch (exact span, distinct from Step 2 option text)
     expect(within(createDialog).getByText("فرع حدة — صنعاء")).toBeInTheDocument();
     await user.type(
-      within(createDialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i),
+      within(createDialog).getByLabelText(/الرقم المكتوب في التطبيق/i),
       "0055-STABLE",
     );
-    expect(within(createDialog).queryByLabelText(/اسم الصنف الخام لدى الشريك/i)).not.toBeInTheDocument();
+    expect(within(createDialog).queryByLabelText(/الاسم كما يظهر في التطبيق/i)).not.toBeInTheDocument();
     await waitFor(() => {
       expect(
         within(createDialog).getByRole("option", { name: /برمة لحم بلدي/i }),
       ).toBeInTheDocument();
     });
     await user.selectOptions(
-      within(createDialog).getByLabelText(/الصنف الموحّد المستهدف/i),
+      within(createDialog).getByLabelText(/صنف القائمة المستهدف/i),
       MOCK_IDS.menuAlphaClassicBurger,
     );
     // Input draft & URL filter stay intact while user identity is unchanged
     expect(
-      within(createDialog).getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i),
+      within(createDialog).getByLabelText(/الرقم المكتوب في التطبيق/i),
     ).toHaveValue("0055-STABLE");
-    expect(router.state.location.search).toBe("?match_method=EXTERNAL_ID");
+    expect(router.state.location.search).toBe("?view=links&match_method=EXTERNAL_ID");
 
     await user.click(within(createDialog).getByRole("button", { name: /حفظ الربط/i }));
     expect(await screen.findByText(/تم إنشاء ربط المفتاح «0055-STABLE»/i)).toBeInTheDocument();
-    expect(router.state.location.search).toBe("?match_method=EXTERNAL_ID");
+    expect(router.state.location.search).toBe("?view=links&match_method=EXTERNAL_ID");
 
     // 2. Logout from AppShell account menu -> Login as Beta Admin -> Navigate to /catalog/mappings
     listMappingsSpy.mockClear();
@@ -1917,7 +1917,7 @@ describe("F4.4 — Axis F: Permanent Zero-Frame Identity & Tenant Isolation (use
     // Zero partner mappings API call before Beta navigates to /catalog/mappings
     expect(listMappingsSpy).toHaveBeenCalledTimes(0);
 
-    await router.navigate("/catalog/mappings");
+    await router.navigate("/catalog/mappings?view=links");
     await waitFor(() => {
       const betaTable = screen.getByRole("table");
       expect(within(betaTable).getByText("0100-PIZ")).toBeInTheDocument();

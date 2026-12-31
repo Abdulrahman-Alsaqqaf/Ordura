@@ -275,7 +275,7 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     const queryClient = create_query_client();
     const mockClient = new MockApiClient({ initialUser: ALPHA_SUPERVISOR_USER });
     const router = createMemoryRouter(create_app_routes(), {
-      initialEntries: ["/catalog/mappings"],
+      initialEntries: ["/catalog/mappings?view=links"],
     });
 
     render(
@@ -299,7 +299,7 @@ describe("F5.2 — Shared UI Primitives & Modern AppShell", () => {
     const header = screen.getAllByRole("banner")[0]!;
     const breadcrumbNav = within(header).getByRole("navigation", { name: "مسار الصفحة" });
     expect(within(breadcrumbNav).getByText("القائمة والأسعار")).toBeInTheDocument();
-    expect(within(breadcrumbNav).getByText("ربط الشركاء")).toBeInTheDocument();
+    expect(within(breadcrumbNav).getByText("ربط الأصناف")).toBeInTheDocument();
 
     // Collapse desktop rail -> persists in localStorage
     const collapseBtn = screen.getByRole("button", { name: "طي القائمة الجانبية" });

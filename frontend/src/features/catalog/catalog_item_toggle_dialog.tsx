@@ -55,8 +55,8 @@ export function CatalogItemToggleDialog({
 
   const titleAr = isDeactivating ? "تأكيد إيقاف الصنف" : "تأكيد تفعيل الصنف";
   const descriptionAr = isDeactivating
-    ? "سيُحوَّل الصنف إلى غير نشط دون حذفه من الكتالوج."
-    : "سيعود الصنف إلى الحالة النشطة ضمن أصناف الكتالوج.";
+    ? "سيُحوَّل الصنف إلى غير نشط دون حذفه من القائمة."
+    : "سيعود الصنف إلى الحالة النشطة ضمن أصناف القائمة.";
 
   return (
     <ModalDialog

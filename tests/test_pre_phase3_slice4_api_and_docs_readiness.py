@@ -1033,6 +1033,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
         {
             ("GET", "/api/v1/insights/items"),
             ("GET", "/api/v1/insights/partner-scorecard"),
+            ("GET", "/api/v1/catalog/unlinked-order-items"),
             ("GET", "/api/v1/insights/sales-goal"),
             ("PUT", "/api/v1/insights/sales-goal"),
             ("GET", "/api/v1/insights/dayparts"),
@@ -1125,7 +1126,7 @@ def test_slice4_c_canonical_api_inventory_openapi_and_drift_detection_offline():
         }
     )
     assert snapshot.unclassified_hidden_routes == frozenset()
-    assert snapshot.openapi_total == 85
+    assert snapshot.openapi_total == 86
     assert snapshot.operational_routes.isdisjoint(snapshot.functional_routes)
     assert snapshot.docs_utility_routes.isdisjoint(snapshot.functional_routes)
 

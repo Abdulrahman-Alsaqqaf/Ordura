@@ -164,8 +164,8 @@ describe("F4.6 / R4 — Accessibility & Contrast Remediation", () => {
     );
 
     const radioGroup = await screen.findByRole("radiogroup", { name: /اختيار طريقة المطابقة/i });
-    const extIdRadio = within(radioGroup).getByRole("radio", { name: /معرّف خارجي/i });
-    const normNameRadio = within(radioGroup).getByRole("radio", { name: /اسم مطبّع/i });
+    const extIdRadio = within(radioGroup).getByRole("radio", { name: /بالرقم/i });
+    const normNameRadio = within(radioGroup).getByRole("radio", { name: /بالاسم/ });
 
     // Initial state: EXTERNAL_ID checked with tabIndex=0; NORMALIZED_NAME unchecked with tabIndex=-1
     expect(extIdRadio).toHaveAttribute("aria-checked", "true");
@@ -181,14 +181,14 @@ describe("F4.6 / R4 — Accessibility & Contrast Remediation", () => {
     expect(normNameRadio).toHaveFocus();
     expect(extIdRadio).toHaveAttribute("aria-checked", "false");
     expect(extIdRadio).toHaveAttribute("tabindex", "-1");
-    expect(screen.getByLabelText(/اسم الصنف الخام لدى الشريك/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/الاسم كما يظهر في التطبيق/i)).toBeInTheDocument();
 
     // ArrowRight -> back to EXTERNAL_ID
     await user.keyboard("{ArrowRight}");
     expect(extIdRadio).toHaveAttribute("aria-checked", "true");
     expect(extIdRadio).toHaveAttribute("tabindex", "0");
     expect(extIdRadio).toHaveFocus();
-    expect(screen.getByLabelText(/معرّف الصنف الخارجي لدى الشريك/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/الرقم المكتوب في التطبيق/i)).toBeInTheDocument();
 
     // ArrowDown -> NORMALIZED_NAME
     await user.keyboard("{ArrowDown}");
@@ -213,8 +213,8 @@ describe("F4.6 / R4 — Accessibility & Contrast Remediation", () => {
     expect(extIdRadio).toHaveFocus();
 
     // Verify radio card description uses high-contrast secondary text token (>= 4.5:1 on bg-brand-subtle)
-    const extDescription = within(extIdRadio).getByText(/مطابقة بالمعرّف الدقيق/i);
-    const normDescription = within(normNameRadio).getByText(/يُرسَل اسم الصنف الخام/i);
+    const extDescription = within(extIdRadio).getByText(/الأدق، لأن الرقم لا يتغير/);
+    const normDescription = within(normNameRadio).getByText(/للتطبيقات التي لا ترسل رقمًا/);
     expect(extDescription.className).toContain("var(--color-text-secondary)");
     expect(normDescription.className).toContain("var(--color-text-secondary)");
   });

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, MoreVertical, Pencil, Power } from "lucide-r
 import { Link } from "react-router-dom";
 import type { MenuItemDTO } from "@/api/api_types";
 import type { MenuItemPricingDetailDTO } from "@/api/catalog_s5_types";
+import { AppLinkMarks } from "@/features/catalog/app_link_marks";
 import { DishPhoto } from "@/components/brand/dish_photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { compare_money_strings, format_money } from "@/lib/format_money";
 export function CatalogTableSkeleton({ embedded = false }: { readonly embedded?: boolean } = {}) {
   return (
     <div
-      aria-label="جارٍ تحميل أصناف الكتالوج"
+      aria-label="جارٍ تحميل أصناف القائمة"
       role="status"
       className={cn(
         "space-y-3 p-4",
@@ -104,8 +105,8 @@ export interface CatalogItemsTableProps {
 }
 
 /**
- * Simplified 5-column Catalog table (`F5.3.2-R1` + `F5.6 Wave 4` unified Card):
- * الصنف (name and code) · التصنيف · السعر · الحالة · الإجراءات.
+ * Catalog table (`F5.3.2-R1` + `F5.6 Wave 4` unified Card):
+ * الصنف، التصنيف، السعر، التطبيقات، الحالة، الإجراءات.
  * Preserves authoritative Backend order (`is_active DESC, canonical_name_ar ASC, id ASC`)
  * with zero client-side sorting, and groups secondary row actions into one `<DropdownMenu>`.
  */
@@ -152,6 +153,9 @@ export function CatalogItemsTable({
               </th>
               <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
                 السعر
+              </th>
+              <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                التطبيقات
               </th>
               <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
                 الحالة
@@ -225,6 +229,10 @@ export function CatalogItemsTable({
 
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
                     <ItemPrice price={pricing?.get(item.id)} />
+                  </td>
+
+                  <td className="px-4 py-3.5 align-middle">
+                    <AppLinkMarks apps={pricing?.get(item.id)?.partner_prices} />
                   </td>
 
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
@@ -336,7 +344,10 @@ export function CatalogItemsTable({
                 </div>
                 <ItemStateBadge item={item} price={pricing?.get(item.id)} />
               </div>
-              <ItemPrice price={pricing?.get(item.id)} />
+              <div className="flex items-end justify-between gap-3">
+                <ItemPrice price={pricing?.get(item.id)} />
+                <AppLinkMarks apps={pricing?.get(item.id)?.partner_prices} />
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--color-border-subtle)] pt-2.5 text-xs">
                 <span className="ltr-isolate font-mono font-semibold text-[var(--color-text-secondary)] break-all">
@@ -453,7 +464,7 @@ export function CatalogPagination({
 
   return (
     <nav
-      aria-label="التنقل بين صفحات الكتالوج"
+      aria-label="التنقل بين صفحات القائمة"
       className="flex w-full flex-col items-stretch justify-between gap-3 text-xs text-[var(--color-text-secondary)] sm:flex-row sm:items-center"
     >
       <p className="m-0 text-center tabular-nums sm:text-start">

@@ -10192,6 +10192,97 @@
         "title": "UnitEconomicsSummaryDTO",
         "type": "object"
       },
+      "UnlinkedOrderItemDTO": {
+        "additionalProperties": false,
+        "description": "A dish an app sold that has no active link to the menu.",
+        "properties": {
+          "branch_id": {
+            "format": "uuid",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "external_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Item Id"
+          },
+          "external_store_id": {
+            "title": "External Store Id",
+            "type": "string"
+          },
+          "integration_id": {
+            "format": "uuid",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "item_name": {
+            "title": "Item Name",
+            "type": "string"
+          },
+          "last_ordered_at": {
+            "format": "date-time",
+            "title": "Last Ordered At",
+            "type": "string"
+          },
+          "orders_count": {
+            "title": "Orders Count",
+            "type": "integer"
+          },
+          "partner_name": {
+            "title": "Partner Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "suggested_menu_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Menu Item Id"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch_id",
+          "branch_name",
+          "integration_id",
+          "source_code",
+          "partner_name",
+          "external_store_id",
+          "item_name",
+          "unit_price",
+          "orders_count",
+          "quantity",
+          "last_ordered_at"
+        ],
+        "title": "UnlinkedOrderItemDTO",
+        "type": "object"
+      },
       "UnmappedCatalogItemDTO": {
         "additionalProperties": false,
         "properties": {
@@ -13378,6 +13469,43 @@
         "summary": "List Sync States",
         "tags": [
           "Outbound Catalog Sync"
+        ]
+      }
+    },
+    "/api/v1/catalog/unlinked-order-items": {
+      "get": {
+        "description": "Groups order lines that reached the kitchen without a unified menu item by the app's own item number (or name when the app sends none), and leaves out dishes linked since. Read-only, scoped to the tenant and, for BRANCH_SUPERVISOR, to the assigned branches.",
+        "operationId": "list_unlinked_order_items_api_v1_catalog_unlinked_order_items_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnlinkedOrderItemDTO"
+                  },
+                  "title": "Response List Unlinked Order Items Api V1 Catalog Unlinked Order Items Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid Bearer JWT."
+          },
+          "403": {
+            "description": "Forbidden role."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List dishes received in orders of the last 90 days without an active link",
+        "tags": [
+          "Catalog Mapping Health"
         ]
       }
     },

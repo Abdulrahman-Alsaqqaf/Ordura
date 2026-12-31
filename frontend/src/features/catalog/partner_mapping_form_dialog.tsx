@@ -157,11 +157,11 @@ export function PartnerMappingFormDialog({
     onLocateExistingMapping(scope);
   };
 
-  const titleAr = mode === "create" ? "إنشاء ربط جديد" : "تعديل الصنف الموحّد";
+  const titleAr = mode === "create" ? "إنشاء ربط جديد" : "تعديل صنف القائمة";
   const descriptionAr =
     mode === "create"
-      ? "اربط صنف شركة التوصيل داخل متجر موثوق بأحد أصناف الكتالوج الموحد."
-      : "يمكنك تغيير الصنف الموحد فقط؛ تبقى بيانات المتجر ومفتاح المطابقة ثابتة.";
+      ? "اربط صنف شركة التوصيل داخل متجر بأحد أصناف القائمة."
+      : "يمكنك تغيير صنف القائمة فقط؛ تبقى بيانات المتجر ومفتاح المطابقة ثابتة.";
 
   const formSessionKey =
     mode === "create"

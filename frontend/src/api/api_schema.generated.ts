@@ -660,6 +660,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/unlinked-order-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dishes received in orders of the last 90 days without an active link
+         * @description Groups order lines that reached the kitchen without a unified menu item by the app's own item number (or name when the app sends none), and leaves out dishes linked since. Read-only, scoped to the tenant and, for BRANCH_SUPERVISOR, to the assigned branches.
+         */
+        get: operations["list_unlinked_order_items_api_v1_catalog_unlinked_order_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -5382,6 +5402,47 @@ export interface components {
             /** Weak Margin Count */
             weak_margin_count: number;
         };
+        /**
+         * UnlinkedOrderItemDTO
+         * @description A dish an app sold that has no active link to the menu.
+         */
+        UnlinkedOrderItemDTO: {
+            /**
+             * Branch Id
+             * Format: uuid
+             */
+            branch_id: string;
+            /** Branch Name */
+            branch_name: string;
+            /** External Item Id */
+            external_item_id?: string | null;
+            /** External Store Id */
+            external_store_id: string;
+            /**
+             * Integration Id
+             * Format: uuid
+             */
+            integration_id: string;
+            /** Item Name */
+            item_name: string;
+            /**
+             * Last Ordered At
+             * Format: date-time
+             */
+            last_ordered_at: string;
+            /** Orders Count */
+            orders_count: number;
+            /** Partner Name */
+            partner_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Source Code */
+            source_code: string;
+            /** Suggested Menu Item Id */
+            suggested_menu_item_id?: string | null;
+            /** Unit Price */
+            unit_price: string;
+        };
         /** UnmappedCatalogItemDTO */
         UnmappedCatalogItemDTO: {
             /**
@@ -7071,6 +7132,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_unlinked_order_items_api_v1_catalog_unlinked_order_items_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlinkedOrderItemDTO"][];
+                };
+            };
+            /** @description Missing or invalid Bearer JWT. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

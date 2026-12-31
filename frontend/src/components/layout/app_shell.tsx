@@ -77,7 +77,7 @@ const FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS: readonly ShellNavItem[] = [
 const CASHIER_ACCESSIBLE_NAV_ITEMS: readonly ShellNavItem[] = [
   { to: "/catalog/pricing", labelAr: "الأسعار والتوفر", icon: Tag },
   { to: "/catalog/promotions", labelAr: "العروض", icon: Percent },
-  { to: "/catalog/sync", labelAr: "مزامنة الشركاء", icon: Activity },
+  { to: "/catalog/sync", labelAr: "حالة المزامنة", icon: Activity },
 ];
 
 function read_sidebar_collapsed(): boolean {
@@ -115,7 +115,7 @@ function resolve_header_breadcrumb(pathname: string): {
   if (pathname === "/catalog/pricing") return { group: "القائمة والأسعار", page: "الأسعار والهوامش" };
   if (pathname === "/catalog/promotions") return { group: "القائمة والأسعار", page: "العروض" };
   if (pathname === "/catalog/sync") return { group: "القائمة والأسعار", page: "حالة المزامنة" };
-  if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الشركاء" };
+  if (pathname === "/catalog/mappings") return { group: "القائمة والأسعار", page: "ربط الأصناف" };
   if (pathname.startsWith("/forecasting")) {
     return { group: "التحليلات", page: "التوقعات والأداء" };
   }

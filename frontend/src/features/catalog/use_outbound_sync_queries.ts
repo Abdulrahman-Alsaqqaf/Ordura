@@ -13,10 +13,10 @@ export const SYNC_STATUS_META: Readonly<
     }
   >
 > = {
-  SYNCED: { labelAr: "وصل وتأكد", variant: "success" },
-  PENDING: { labelAr: "بانتظار الإرسال", variant: "info" },
-  PROCESSING: { labelAr: "جاري الإرسال", variant: "info" },
-  RETRYING: { labelAr: "إعادة محاولة", variant: "warning" },
+  SYNCED: { labelAr: "وصل", variant: "success" },
+  PENDING: { labelAr: "في الطريق", variant: "info" },
+  PROCESSING: { labelAr: "في الطريق", variant: "info" },
+  RETRYING: { labelAr: "نعيد المحاولة", variant: "warning" },
   FAILED: { labelAr: "لم يصل", variant: "danger" },
   UNMAPPED: { labelAr: "غير مربوط", variant: "warning" },
   SUPERSEDED: { labelAr: "حلّ محله تعديل أحدث", variant: "neutral" },
@@ -33,7 +33,7 @@ export const CIRCUIT_STATE_META: Readonly<
 
 export const sync_query_keys = {
   all: ["s6-sync"] as const,
-  events: (filters?: { integration_id?: string; sync_status?: string; entity_type?: string }) =>
+  events: (filters?: { integration_id?: string; sync_status?: string; entity_type?: string; limit?: number }) =>
     [...sync_query_keys.all, "events", filters ?? {}] as const,
   states: (entityId?: string) => [...sync_query_keys.all, "states", entityId ?? "all"] as const,
   breakers: () => [...sync_query_keys.all, "breakers"] as const,
@@ -45,6 +45,7 @@ export function use_sync_events_query(
     integration_id?: string;
     sync_status?: OutboundSyncStatus | "";
     entity_type?: OutboundEntityType | "";
+    limit?: number;
   },
   options?: {
     enabled?: boolean;
@@ -58,6 +59,7 @@ export function use_sync_events_query(
     ...(filters?.integration_id ? { integration_id: filters.integration_id } : {}),
     ...(filters?.sync_status ? { sync_status: filters.sync_status } : {}),
     ...(filters?.entity_type ? { entity_type: filters.entity_type } : {}),
+    ...(filters?.limit ? { limit: filters.limit } : {}),
   };
   return useQuery({
     queryKey: sync_query_keys.events(clean),

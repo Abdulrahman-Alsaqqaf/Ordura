@@ -109,8 +109,8 @@ describe("F4.6 / R3 — Central AppShell Identity Scope & Remount Isolation", ()
     await screen.findByRole("table", {}, { timeout: 5000 });
     await user.click(screen.getByRole("button", { name: /إضافة صنف جديد/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/رمز الصنف الداخلي/i), "SKU-ALPHA-DRAFT-99");
-    expect(within(dialog).getByLabelText(/رمز الصنف الداخلي/i)).toHaveValue("SKU-ALPHA-DRAFT-99");
+    await user.type(within(dialog).getByLabelText(/رمز الصنف/i), "SKU-ALPHA-DRAFT-99");
+    expect(within(dialog).getByLabelText(/رمز الصنف/i)).toHaveValue("SKU-ALPHA-DRAFT-99");
 
     // Switch ONLY tenant_id for the exact same user.id & role while AppShell stays mounted
     act(() => {
@@ -216,7 +216,7 @@ describe("F4.6 / R3 — Central AppShell Identity Scope & Remount Isolation", ()
 
     await user.click(screen.getByRole("button", { name: /إضافة صنف جديد/i }));
     const dialog = await screen.findByRole("dialog");
-    const skuInput = within(dialog).getByLabelText(/رمز الصنف الداخلي/i);
+    const skuInput = within(dialog).getByLabelText(/رمز الصنف/i);
     await user.type(skuInput, "SKU-STABLE-DRAFT-01");
 
     // 1. Trigger a background React Query refetch while identity & scope stay unchanged
@@ -231,7 +231,7 @@ describe("F4.6 / R3 — Central AppShell Identity Scope & Remount Isolation", ()
 
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
-      expect(within(screen.getByRole("dialog")).getByLabelText(/رمز الصنف الداخلي/i)).toHaveValue(
+      expect(within(screen.getByRole("dialog")).getByLabelText(/رمز الصنف/i)).toHaveValue(
         "SKU-STABLE-DRAFT-01",
       );
     });

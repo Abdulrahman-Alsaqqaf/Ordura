@@ -476,7 +476,7 @@ describe("F4.2 — Partner Mapping Schema, Diff Payloads, Error Mapping & Query/
         new ApiError({ status: 404, code: "NOT_FOUND", endpoint: "/api/v1/catalog/mappings" }),
         "create",
       ).formError,
-    ).toContain("المتجر الموثوق");
+    ).toContain("المتجر");
     expect(
       map_partner_mapping_error(
         new ApiError({ status: 500, code: "HTTP_ERROR", endpoint: "/api/v1/catalog/mappings" }),

@@ -26,6 +26,7 @@ import {
   short_order_number,
 } from "@/features/cashier/order_ops_constants";
 import {
+  ORDER_OPS_POLL_INTERVAL_MS,
   use_order_ops_detail_query,
   use_order_ops_queue_query,
   use_order_ops_transition_mutation,
@@ -90,7 +91,7 @@ export function CashierInvoicesPage() {
   const inFlightRef = useRef(new Set<string>());
 
   const hasNoBranch =
-    user?.role === "BRANCH_SUPERVISOR" && (user.assigned_branch_ids?.length ?? 0) === 0;
+    (user?.role === "BRANCH_SUPERVISOR" || user?.role === "CASHIER") && (user.assigned_branch_ids?.length ?? 0) === 0;
   const branchFilter = branchId ? { branch_id: branchId } : {};
 
   // The board keeps polling behind the finished list, so new orders still ring there.
@@ -126,11 +127,11 @@ export function CashierInvoicesPage() {
   );
 
   const opsDetailQuery = use_order_ops_detail_query(openOrderId ?? "");
-  const orderDetailQuery = use_order_detail_query(openOrderId ?? "");
+  const orderDetailQuery = use_order_detail_query(openOrderId ?? "", true, ORDER_OPS_POLL_INTERVAL_MS);
   const transitionMutation = use_order_ops_transition_mutation();
 
   const openQueueItem = [...openItems, ...finishedItems].find((item) => item.order_id === openOrderId);
-  // The queue is polled and the detail is not, so the higher version is the current one.
+  // The queue and the detail are polled apart, so the higher version is the current one.
   const openOps =
     opsDetailQuery.data && opsDetailQuery.data.version >= (openQueueItem?.version ?? 0)
       ? opsDetailQuery.data

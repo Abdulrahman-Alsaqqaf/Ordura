@@ -119,12 +119,28 @@ _SHOWN_STATUS = case(
 )
 
 # The same orders the cashier screen lists as current (`stage=active` in `OrderOpsService.list_queue`).
+# An order without a cashier status becomes `PENDING_RESTAURANT` when that screen opens, so both count alike.
 _IS_WITH_RESTAURANT = or_(
-    and_(_CASHIER_STATUS.is_(None), Order.status.notin_(("DELIVERED", "CANCELLED"))),
+    and_(_CASHIER_STATUS.is_(None), Order.status != "CANCELLED"),
     and_(
         _CASHIER_STATUS.notin_(_CASHIER_DONE),
         or_(_CASHIER_STATUS != "PENDING_RESTAURANT", Order.status != "CANCELLED"),
     ),
+)
+
+# The restaurant and the delivery app disagree about how the order ended. `orders.status_conflict` alone
+# never says so, because it compares app events with each other and staff never write `orders.status`.
+_STATUS_CONFLICT = func.coalesce(
+    or_(
+        Order.status_conflict.is_(True),
+        and_(
+            _CASHIER_STATUS.in_(("REJECTED", "CANCELLED_EXCEPTION")),
+            Order.status.in_(("OUT_FOR_DELIVERY", "DELIVERED")),
+        ),
+        and_(_CASHIER_STATUS == "HANDED_TO_COURIER", Order.status == "CANCELLED"),
+        and_(_CASHIER_STATUS.notin_(_CASHIER_DONE), Order.status == "DELIVERED"),
+    ),
+    False,
 )
 
 _SORT_COLUMN_MAP = {
@@ -401,7 +417,7 @@ class OrderQueryService:
             )
 
         if effective_filters.status_conflict is not None:
-            predicates.append(Order.status_conflict.is_(effective_filters.status_conflict))
+            predicates.append(_STATUS_CONFLICT.is_(effective_filters.status_conflict))
 
         # 3. Total Count Query
         count_stmt = (
@@ -477,7 +493,7 @@ class OrderQueryService:
                 Order.delivery_fee.label("delivery_fee"),
                 items_count_subq,
                 Order.has_quality_warning.label("has_quality_warning"),
-                Order.status_conflict.label("status_conflict"),
+                _STATUS_CONFLICT.label("status_conflict"),
             )
             .select_from(Order)
             .join(
@@ -550,7 +566,7 @@ class OrderQueryService:
                 Order.currency.label("currency"),
                 Order.total_amount.label("total_amount"),
                 Order.has_quality_warning.label("has_quality_warning"),
-                Order.status_conflict.label("status_conflict"),
+                _STATUS_CONFLICT.label("status_conflict"),
                 Order.received_at.label("received_at"),
                 Order.source_status_raw.label("source_status_raw"),
                 Order.status_received_at.label("status_received_at"),
@@ -773,7 +789,7 @@ class OrderQueryService:
             func.coalesce(
                 func.sum(
                     case(
-                        (or_(Order.has_quality_warning.is_(True), Order.status_conflict.is_(True)), 1),
+                        (or_(Order.has_quality_warning.is_(True), _STATUS_CONFLICT.is_(True)), 1),
                         else_=0,
                     )
                 ),

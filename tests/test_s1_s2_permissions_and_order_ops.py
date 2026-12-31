@@ -316,3 +316,49 @@ def test_s2_sla_delay_alert_never_auto_rejects() -> None:
         now_utc=base + timedelta(seconds=900),
     )
     assert not accepted.is_acceptance_overdue and accepted.overdue_seconds == 0
+
+
+@pytest.mark.parametrize("target", ["ACCEPTED", "REJECTED"])
+def test_s2_idempotency_key_replays_only_the_same_transition(
+    monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    """The key is read after the row lock: a retry that overlaps the first request must find its event."""
+    now = datetime.now(timezone.utc)
+    tenant_id, order_id, branch_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = OrderOperationsState(
+        tenant_id=tenant_id, order_id=order_id, branch_id=branch_id,
+        operational_status="PREPARING", version=3, accept_deadline_at=now, updated_at=now,
+    )
+    first = OrderOperationEvent(
+        id=uuid.uuid4(), tenant_id=tenant_id, order_id=order_id, branch_id=branch_id,
+        from_status="PENDING_RESTAURANT", to_status="ACCEPTED", idempotency_key="tap-1",
+        version_after=2, occurred_at=now,
+    )
+    statements: list[str] = []
+
+    class Session:
+        async def execute(self, statement: object) -> object:
+            statements.append(str(statement))
+            answer = [(order_id, branch_id, "WSL-1"), state, first][len(statements) - 1]
+            result = _Result(answer)
+            result.scalar_one_or_none = result.one_or_none  # type: ignore[attr-defined]
+            return result
+
+    service = OrderOpsService()
+
+    async def _already_enrolled(*_args: object, **_kwargs: object) -> None: ...
+
+    monkeypatch.setattr(service, "enroll_missing_orders", _already_enrolled)
+    call = service.apply_transition(
+        Session(),  # type: ignore[arg-type]
+        tenant_id=tenant_id, order_id=order_id, actor_user_id=uuid.uuid4(),
+        target_status=target, expected_version=1, reason="r", idempotency_key="tap-1", sla_seconds=300,
+    )
+    if target == "ACCEPTED":
+        dto, event, is_replay = asyncio.run(call)
+        assert is_replay is True and event is not None and event.id == first.id
+        assert (dto.operational_status, dto.version) == ("PREPARING", 3)
+    else:
+        with pytest.raises(OrderOpsInvalidTransitionError, match="idempotency key"):
+            asyncio.run(call)
+    assert "FOR UPDATE" in statements[1]

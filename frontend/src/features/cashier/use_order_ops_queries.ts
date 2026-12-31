@@ -90,6 +90,8 @@ export function use_order_ops_detail_query(orderId: string, enabled = true) {
   return useQuery({
     queryKey: order_ops_query_keys.detail(scopeKey, orderId),
     queryFn: ({ signal }) => apiClient.get_order_ops_detail(orderId, { signal }),
+    // An open order can be changed on another screen or leave the polled queue, so it is polled too.
+    refetchInterval: ORDER_OPS_POLL_INTERVAL_MS,
     enabled: enabled && !!user && orderId.length > 0,
     retry: false,
   });

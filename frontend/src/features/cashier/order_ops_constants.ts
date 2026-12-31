@@ -298,6 +298,13 @@ export function map_order_ops_error_ar(error: unknown): OpsErrorNotice {
           "تم تحديث هذا الطلب من موظف أو شاشة أخرى. حدّثنا بياناته، فراجع حالته الجديدة ثم أعد المحاولة.",
       };
     }
+    if (detailLower.includes("partner cancelled")) {
+      return {
+        status: 409,
+        isVersionConflict: false,
+        messageAr: "ألغت شركة التوصيل هذا الطلب، فلا تجهّزه.",
+      };
+    }
     return {
       status: 409,
       isVersionConflict: false,

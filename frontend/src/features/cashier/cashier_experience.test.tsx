@@ -223,6 +223,64 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     );
   });
 
+  it("takes the accept button away from an open order when the delivery app cancels it", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    const item = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "WSL-8" });
+    const order = await client.get_order_detail(MOCK_IDS.orderAlphaNew);
+    let cancelled = false;
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => ({
+      // The API moves a withdrawn order out of the active stage.
+      items: cancelled ? [] : [item], total: cancelled ? 0 : 1, page: 1, page_size: 100, total_pages: 1,
+    }));
+    vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...item, events: [] });
+    vi.spyOn(client, "get_order_detail").mockImplementation(async () => ({
+      ...order,
+      status: cancelled ? "CANCELLED" : "NEW",
+    }));
+    render_cashier("/cashier", client);
+    await user.click(await screen.findByRole("button", { name: "تفاصيل الطلب WSL-8" }));
+    const panel = await screen.findByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
+    expect(await within(panel).findByRole("button", { name: /قبول الطلب/ })).toBeInTheDocument();
+
+    cancelled = true;
+    expect(await within(panel).findByText(/ألغته شركة التوصيل قبل قبوله/, {}, { timeout: 8_000 })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /قبول الطلب/ })).not.toBeInTheDocument();
+  }, 15_000);
+
+  it("says that the delivery app cancelled the order when a late accept is refused", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items: [make_ops_item({ external_order_id: "WSL-9" })], total: 1, page: 1, page_size: 100, total_pages: 1,
+    });
+    vi.spyOn(client, "transition_order_ops").mockRejectedValue(
+      new ApiError({
+        status: 409, code: "CONFLICT", endpoint: "/api/v1/order-ops/transitions", detail: "Partner cancelled this order.",
+      }),
+    );
+    render_cashier("/cashier", client);
+    await user.click(await screen.findByRole("button", { name: "قبول الطلب" }));
+    expect(await screen.findByText(/ألغت شركة التوصيل هذا الطلب، فلا تجهّزه/)).toBeInTheDocument();
+  });
+
+  it("tells a cashier without a branch to ask for one instead of showing a permission error", async () => {
+    const client = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: MOCK_IDS.tenantAlpha,
+        tenant_name: "مطعم",
+        email: "cashier@ordura.example",
+        full_name: "كاشير",
+        role: "CASHIER",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    render_cashier("/cashier", client);
+    expect(await screen.findByText(/لا توجد فروع مسندة لحسابك/)).toBeInTheDocument();
+  });
+
   it("shows a full-screen button on the bar that follows the real screen state", async () => {
     const user = userEvent.setup();
     let element: Element | null = null;

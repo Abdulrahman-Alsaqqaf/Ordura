@@ -52,7 +52,7 @@ def test_every_restaurant_has_cycles_that_cover_all_its_orders(tenant):
 
 def test_queue_item_carries_app_value_and_lines():
     now = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
-    order = SimpleNamespace(external_order_id="WSL-1", placed_at=now, currency="YER", status="CANCELLED",
+    order = SimpleNamespace(external_order_id="WSL-1", placed_at=now, currency="YER", status="NEW",
                             total_amount=Decimal("4550"), delivery_fee=Decimal("550"))
     state = SimpleNamespace(
         order_id=uuid4(), branch_id=uuid4(), operational_status="PENDING_RESTAURANT", version=1,
@@ -66,7 +66,13 @@ def test_queue_item_carries_app_value_and_lines():
     assert (item["total_amount"], item["delivery_fee"]) == ("4550.000", "550.000")
     assert item["lines"] == [{"item_name": "شاورما", "quantity": 2}, {"item_name": "بيبسي", "quantity": 1}]
     assert item["is_acceptance_overdue"] and item["overdue_seconds"] == 120
-    assert item["cancelled_by_partner"] is True
+    assert item["cancelled_by_partner"] is False
+
+    # Nobody is late with an order that the app cancelled.
+    order.status = "CANCELLED"
+    withdrawn = _queue_item(state, order, SimpleNamespace(code="mock_partner_a", name="تطبيق وصّلي"), [], now_utc=now)
+    assert withdrawn.cancelled_by_partner is True
+    assert (withdrawn.is_acceptance_overdue, withdrawn.overdue_seconds) == (False, 0)
 
 
 @pytest.mark.parametrize(("stage", "where", "order_by"), [

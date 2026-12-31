@@ -13,6 +13,8 @@ and NEVER touches `Outbox/Retry` (those belong strictly to `S6`).
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
@@ -309,7 +311,7 @@ class CatalogPricingService:
                 .order_by(MenuItem.is_active.desc(), MenuItem.canonical_name_ar.asc(), MenuItem.id.asc())
             )
         ).scalars().all()
-        return [await self._build_pricing_detail(db, tenant_id=tenant_id, item=it) for it in items]
+        return await self._build_pricing_details(db, tenant_id=tenant_id, items=items)
 
     async def get_item_pricing(
         self, db: AsyncSession, *, tenant_id: uuid.UUID, menu_item_id: uuid.UUID
@@ -320,39 +322,81 @@ class CatalogPricingService:
     async def _build_pricing_detail(
         self, db: AsyncSession, *, tenant_id: uuid.UUID, item: MenuItem
     ) -> MenuItemPricingDetailDTO:
+        return (await self._build_pricing_details(db, tenant_id=tenant_id, items=[item]))[0]
+
+    async def _build_pricing_details(
+        self, db: AsyncSession, *, tenant_id: uuid.UUID, items: Sequence[MenuItem]
+    ) -> list[MenuItemPricingDetailDTO]:
+        """Reads everything the given items need in five queries, however many items there are."""
+        if not items:
+            return []
+        ids = [item.id for item in items]
         integrations = await self._list_tenant_integrations(db, tenant_id=tenant_id)
-        mapped_ids = await self._mapped_integration_ids(db, tenant_id=tenant_id, menu_item_id=item.id)
-        overrides = {
-            row.integration_id: row
+        mapped_ids: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+        for item_id, integration_id in (
+            await db.execute(
+                select(PartnerMenuItemMapping.menu_item_id, PartnerMenuItemMapping.integration_id).where(
+                    PartnerMenuItemMapping.tenant_id == tenant_id,
+                    PartnerMenuItemMapping.menu_item_id.in_(ids),
+                    PartnerMenuItemMapping.is_active.is_(True),
+                )
+            )
+        ).all():
+            mapped_ids[item_id].add(integration_id)
+        overrides: dict[uuid.UUID, dict[uuid.UUID, MenuItemPartnerPrice]] = defaultdict(dict)
+        for price in (
+            await db.execute(
+                select(MenuItemPartnerPrice).where(
+                    MenuItemPartnerPrice.tenant_id == tenant_id,
+                    MenuItemPartnerPrice.menu_item_id.in_(ids),
+                )
+            )
+        ).scalars().all():
+            overrides[price.menu_item_id][price.integration_id] = price
+        states: dict[uuid.UUID, dict[uuid.UUID, list[PartnerSyncState]]] = defaultdict(lambda: defaultdict(list))
+        for state in (
+            await db.execute(
+                select(PartnerSyncState).where(
+                    PartnerSyncState.tenant_id == tenant_id,
+                    PartnerSyncState.entity_id.in_(ids),
+                    PartnerSyncState.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
+                )
+            )
+        ).scalars().all():
+            states[state.entity_id][state.integration_id].append(state)
+        metadata = {
+            row.menu_item_id: row
             for row in (
                 await db.execute(
-                    select(MenuItemPartnerPrice).where(
-                        MenuItemPartnerPrice.tenant_id == tenant_id,
-                        MenuItemPartnerPrice.menu_item_id == item.id,
+                    select(MenuItemDisplayMetadata).where(
+                        MenuItemDisplayMetadata.tenant_id == tenant_id,
+                        MenuItemDisplayMetadata.menu_item_id.in_(ids),
                     )
                 )
             ).scalars().all()
         }
-        sync_states_rows = (
-            await db.execute(
-                select(PartnerSyncState).where(
-                    PartnerSyncState.tenant_id == tenant_id,
-                    PartnerSyncState.entity_id == item.id,
-                    PartnerSyncState.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
-                )
+        return [
+            self._pricing_dto(
+                item,
+                integrations=integrations,
+                mapped_ids=mapped_ids[item.id],
+                overrides=overrides[item.id],
+                states_by_int=states[item.id],
+                meta_row=metadata.get(item.id),
             )
-        ).scalars().all()
-        meta_row = (
-            await db.execute(
-                select(MenuItemDisplayMetadata).where(
-                    MenuItemDisplayMetadata.tenant_id == tenant_id,
-                    MenuItemDisplayMetadata.menu_item_id == item.id,
-                )
-            )
-        ).scalar_one_or_none()
-        states_by_int: dict[uuid.UUID, list[PartnerSyncState]] = {}
-        for st_row in sync_states_rows:
-            states_by_int.setdefault(st_row.integration_id, []).append(st_row)
+            for item in items
+        ]
+
+    @staticmethod
+    def _pricing_dto(
+        item: MenuItem,
+        *,
+        integrations: list[tuple[Integration, DeliveryPartner]],
+        mapped_ids: set[uuid.UUID],
+        overrides: dict[uuid.UUID, MenuItemPartnerPrice],
+        states_by_int: dict[uuid.UUID, list[PartnerSyncState]],
+        meta_row: Optional[MenuItemDisplayMetadata],
+    ) -> MenuItemPricingDetailDTO:
         base_curr = (item.currency or "YER").strip().upper()
         partner_dtos: list[MenuItemPartnerPriceDTO] = []
         for integ, dp in integrations:

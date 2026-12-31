@@ -5,7 +5,6 @@ import asyncio
 from collections import OrderedDict, defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -254,7 +253,7 @@ async def item_insights(
                 training_archive_end = training_archive_bounds[1]
         key = (
             str(principal.tenant_id), str(branch_id), tuple(branch.values()), end, training_archive_bounds,
-            sha256(repr([tuple(row.values()) for row in rows]).encode()).digest(),
+            hash(tuple(tuple(row.values()) for row in rows)),
         )
         payload = await _cached_report(
             key,

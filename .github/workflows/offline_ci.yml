@@ -44,3 +44,54 @@ jobs:
 
       - name: Run OpenAPI Contract Parity, M1, M2a, M2b & M3 Unit Tests
         run: python -m pytest --noconftest tests/test_openapi_contract_parity.py tests/test_m1_insights_scorecard_mapping.py tests/test_m1_daypart_and_channels.py tests/test_m2a_unit_economics_and_decision_store.py tests/test_m2b_action_feed_brief_anomalies.py tests/test_m3_margin_guardrail_and_promo_impact.py tests/test_auth_refresh_replay_window.py tests/test_orders_summary_and_action_feed_training.py tests/test_settlement_history_and_cashier_queue.py tests/test_platform_admin.py tests/test_password_reset_requests.py tests/test_sales_goal.py tests/test_today_pace.py tests/test_unlinked_order_items.py tests/test_order_shown_status.py tests/test_s1_s2_permissions_and_order_ops.py -v
+
+      - name: Run Load & Abuse Limit Tests
+        run: python -m pytest --noconftest tests/test_load_and_abuse_limits.py -v
+
+  tenant-isolation:
+    name: Tenant Isolation on PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: development
+      # A database that lives for this job only.
+      ORDURA_DEV_ADMIN_URL: postgresql://postgres:ci-throwaway-db@127.0.0.1:5432/postgres
+      ORDURA_MIGRATOR_PASSWORD: ci-throwaway-db
+      ORDURA_APP_PASSWORD: ci-throwaway-db
+      ORDURA_WORKER_QUEUE_PASSWORD: ci-throwaway-db
+      ORDURA_WORKER_PARSE_PASSWORD: ci-throwaway-db
+      ORDURA_WORKER_APPLY_PASSWORD: ci-throwaway-db
+      ALEMBIC_DATABASE_URL: postgresql+asyncpg://ordura_migrator:ci-throwaway-db@127.0.0.1:5432/ordura_dev
+      APP_DATABASE_URL: postgresql+asyncpg://ordura_app:ci-throwaway-db@127.0.0.1:5432/ordura_dev
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-throwaway-db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # The bootstrap stops at migration 006 and then reports the later ones as missing; the upgrade adds them,
+      # and fails here if the bootstrap did not really finish.
+      - name: Create roles and migrate
+        run: |
+          python scripts/bootstrap_dev_database.py || true
+          alembic upgrade head
+
+      - name: Check isolation on every table and role
+        run: python scripts/verify_tenant_isolation_live_pg.py

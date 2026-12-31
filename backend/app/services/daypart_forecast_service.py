@@ -15,7 +15,6 @@ Strict Security, RLS & SQL Guarantees:
 
 from __future__ import annotations
 
-import asyncio
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
@@ -41,6 +40,7 @@ from backend.app.models.partner_integration import Integration
 from backend.app.schemas.insights import BranchDaypartInsightsResponse
 from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.services import training_history as training
+from backend.app.services.analysis_cache import AnalysisCache
 from backend.app.services.permission_service import (
     PermissionDeniedError,
     PermissionService,
@@ -57,6 +57,10 @@ class DaypartForecastAccessDeniedError(Exception):
 
 class DaypartForecastCapacityError(Exception):
     """Raised when branch interactive analysis window exceeds safe row bounds (`422`)."""
+
+
+# The overview, the forecast page and the decision feed ask for the same report; one run serves them all.
+_reports = AnalysisCache(max_entries=14)
 
 
 class DaypartForecastService:
@@ -183,6 +187,7 @@ class DaypartForecastService:
             raise DaypartForecastCapacityError("Branch exceeds interactive analysis capacity")
 
         lines_by_order: dict[uuid.UUID, list[DaypartOrderLineSample]] = defaultdict(list)
+        item_rows = []
         if order_rows:
             item_rows = (
                 await db.execute(
@@ -275,75 +280,82 @@ class DaypartForecastService:
         # Deterministic non-overlapping temporal partition in combined mode:
         # - SIM is authoritative inside `[archive_start, archive_end]` (Yemen local dates, inclusive).
         # - Live is included strictly outside that interval (and remains fully available in `connected`).
-        live_order_ids: set[str] = set()
-        latest_live_local_date: Optional[date] = None
-        samples: list[DaypartOrderSample] = []
-        sku_to_id: dict[str, str] = {}
-        for oid, placed_at, integ_id in order_rows:
-            local_d = training.to_yemen_local_date(placed_at)
-            if (
-                training_overlay_active
-                and archive_bounds is not None
-                and not training.should_include_live_in_combined(local_d, archive_bounds)
-            ):
-                continue
-            oid_str = str(oid)
-            live_order_ids.add(oid_str)
-            if latest_live_local_date is None or local_d > latest_live_local_date:
-                latest_live_local_date = local_d
-            order_lines = tuple(lines_by_order.get(oid, ()))
-            for ln in order_lines:
-                sku_to_id.setdefault(ln.sku, ln.menu_item_id)
-            samples.append(
-                DaypartOrderSample(
-                    order_id=oid_str,
-                    integration_id=integ_id,
-                    placed_at_utc=placed_at,
-                    lines=order_lines,
-                )
-            )
-
-        if training_overlay_active:
-            for sim_row, target_integ_id in sim_in_window_rows:
-                sim_oid = str(sim_row.id)  # type: ignore[attr-defined]
-                if sim_oid in live_order_ids:
+        def analyse() -> dict:
+            live_order_ids: set[str] = set()
+            latest_live_local_date: Optional[date] = None
+            samples: list[DaypartOrderSample] = []
+            sku_to_id: dict[str, str] = {}
+            for oid, placed_at, integ_id in order_rows:
+                local_d = training.to_yemen_local_date(placed_at)
+                if (
+                    training_overlay_active
+                    and archive_bounds is not None
+                    and not training.should_include_live_in_combined(local_d, archive_bounds)
+                ):
                     continue
-                sim_lines = tuple(
-                    DaypartOrderLineSample(
-                        menu_item_id=sku_to_id.setdefault(m["sku"], str(m["id"])),
-                        sku=m["sku"],
-                        name_ar=m["name"],
-                        category=m.get("category"),
-                        quantity=int(qty),
-                    )
-                    for m, qty in sim_row.lines  # type: ignore[attr-defined]
-                )
+                oid_str = str(oid)
+                live_order_ids.add(oid_str)
+                if latest_live_local_date is None or local_d > latest_live_local_date:
+                    latest_live_local_date = local_d
+                order_lines = tuple(lines_by_order.get(oid, ()))
+                for ln in order_lines:
+                    sku_to_id.setdefault(ln.sku, ln.menu_item_id)
                 samples.append(
                     DaypartOrderSample(
-                        order_id=sim_oid,
-                        integration_id=target_integ_id,
-                        placed_at_utc=sim_row.placed_at,  # type: ignore[attr-defined]
-                        lines=sim_lines,
+                        order_id=oid_str,
+                        integration_id=integ_id,
+                        placed_at_utc=placed_at,
+                        lines=order_lines,
                     )
                 )
 
-        payload = await asyncio.to_thread(
-            compute_daypart_and_channel_insights,
-            tenant_id=tenant_id,
-            branch_id=branch.id,
-            branch_code=branch.code,
-            branch_name=branch.name,
-            window_start=start_local,
-            window_end=end_local,
-            horizon_days=horizon_days,
-            channels=channels,
-            orders=samples,
-            data_mode=data_mode,
-            is_training_overlay=is_training_overlay,
-            now_utc=now_utc,
-            training_archive_end=training_archive_end,
-            latest_live_local_date=latest_live_local_date,
+            if training_overlay_active:
+                for sim_row, target_integ_id in sim_in_window_rows:
+                    sim_oid = str(sim_row.id)  # type: ignore[attr-defined]
+                    if sim_oid in live_order_ids:
+                        continue
+                    sim_lines = tuple(
+                        DaypartOrderLineSample(
+                            menu_item_id=sku_to_id.setdefault(m["sku"], str(m["id"])),
+                            sku=m["sku"],
+                            name_ar=m["name"],
+                            category=m.get("category"),
+                            quantity=int(qty),
+                        )
+                        for m, qty in sim_row.lines  # type: ignore[attr-defined]
+                    )
+                    samples.append(
+                        DaypartOrderSample(
+                            order_id=sim_oid,
+                            integration_id=target_integ_id,
+                            placed_at_utc=sim_row.placed_at,  # type: ignore[attr-defined]
+                            lines=sim_lines,
+                        )
+                    )
+
+            return compute_daypart_and_channel_insights(
+                tenant_id=tenant_id,
+                branch_id=branch.id,
+                branch_code=branch.code,
+                branch_name=branch.name,
+                window_start=start_local,
+                window_end=end_local,
+                horizon_days=horizon_days,
+                channels=channels,
+                orders=samples,
+                data_mode=data_mode,
+                is_training_overlay=is_training_overlay,
+                now_utc=now_utc,
+                training_archive_end=training_archive_end,
+                latest_live_local_date=latest_live_local_date,
+            )
+
+        scope = (
+            tenant_id, branch.id, branch.code, branch.name, start_local, end_local, horizon_days, tuple(channels),
+            data_mode, archive_bounds, tuple(sorted(resolved_training_integrations.items())),
+            len(sim_in_window_rows),
         )
+        payload = {**await _reports.get(scope, (order_rows, item_rows), analyse), "generated_at": now_utc}
         return BranchDaypartInsightsResponse.model_validate(payload)
 
 

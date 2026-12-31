@@ -82,6 +82,7 @@ from backend.app.schemas.promo_intelligence import (
     PromoGuardrailPreviewResponse,
     PromotionImpactResponse,
 )
+from backend.app.services.analysis_cache import AnalysisCache
 from backend.app.services.anomaly_detection_service import (
     DetectedActionSignal,
     compute_evidence_hash,
@@ -482,6 +483,9 @@ def _snapshot_to_dto(
         notes=row.notes,
         already_frozen=already_frozen,
     )
+
+
+_promo_analyses = AnalysisCache(max_entries=14)
 
 
 class PromoIntelligenceService:
@@ -1192,12 +1196,12 @@ class PromoIntelligenceService:
                     Order.branch_id == branch_id,
                     Order.placed_at >= start_utc,
                 )
+                .order_by(Order.placed_at, Order.id)
             )
         ).all()
         if not order_rows:
             return []
 
-        oids = [r.id for r in order_rows]
         line_rows = (
             await db.execute(
                 select(
@@ -1210,110 +1214,128 @@ class PromoIntelligenceService:
                     OrderItem.quantity,
                     OrderItem.line_total,
                     OrderItem.menu_item_id,
-                ).where(OrderItem.tenant_id == tid, OrderItem.order_id.in_(oids))
+                )
+                .join(Order, (Order.tenant_id == OrderItem.tenant_id) & (Order.id == OrderItem.order_id))
+                .where(
+                    OrderItem.tenant_id == tid,
+                    Order.branch_id == branch_id,
+                    Order.placed_at >= start_utc,
+                )
+                .order_by(OrderItem.order_id, OrderItem.line_no)
             )
         ).all()
-        lines_by_order: dict[uuid.UUID, list[OrderItemRecord]] = defaultdict(list)
-        menu_id_set = {str(m.id) for m in menu_rows}
-        for l in line_rows:
-            mid_str = str(l.menu_item_id) if l.menu_item_id is not None and str(l.menu_item_id) in menu_id_set else None
-            lines_by_order[l.order_id].append(
-                OrderItemRecord(
-                    item_id=str(l.id),
-                    tenant_id=str(tid),
-                    order_id=str(l.order_id),
-                    line_no=int(l.line_no),
-                    external_item_id=l.external_item_id,
-                    item_name=l.item_name,
-                    unit_price_yer=max(0, int(round(Decimal(l.unit_price or 0)))),
-                    quantity=max(1, int(l.quantity)),
-                    line_total_yer=max(0, int(round(Decimal(l.line_total or 0)))),
-                    menu_item_id=mid_str,
-                )
-            )
 
-        partners_dict = {
-            str(r.source_id): PartnerRecord(source_id=str(r.source_id), name=r.name, code=r.code)
-            for r in int_rows
-        }
-        menu_dict = {
-            str(m.id): MenuItemRecord(
-                menu_item_id=str(m.id),
+        def analyse():
+            lines_by_order: dict[uuid.UUID, list[OrderItemRecord]] = defaultdict(list)
+            menu_id_set = {str(m.id) for m in menu_rows}
+            for l in line_rows:
+                mid_str = str(l.menu_item_id) if l.menu_item_id is not None and str(l.menu_item_id) in menu_id_set else None
+                lines_by_order[l.order_id].append(
+                    OrderItemRecord(
+                        item_id=str(l.id),
+                        tenant_id=str(tid),
+                        order_id=str(l.order_id),
+                        line_no=int(l.line_no),
+                        external_item_id=l.external_item_id,
+                        item_name=l.item_name,
+                        unit_price_yer=max(0, int(round(Decimal(l.unit_price or 0)))),
+                        quantity=max(1, int(l.quantity)),
+                        line_total_yer=max(0, int(round(Decimal(l.line_total or 0)))),
+                        menu_item_id=mid_str,
+                    )
+                )
+
+            partners_dict = {
+                str(r.source_id): PartnerRecord(source_id=str(r.source_id), name=r.name, code=r.code)
+                for r in int_rows
+            }
+            menu_dict = {
+                str(m.id): MenuItemRecord(
+                    menu_item_id=str(m.id),
+                    tenant_id=str(tid),
+                    internal_sku=m.internal_sku,
+                    canonical_name_ar=m.canonical_name_ar,
+                    canonical_name_en=m.canonical_name_en,
+                    category=m.category,
+                    is_active=bool(m.is_active),
+                )
+                for m in menu_rows
+            }
+            order_records: list[OrderRecord] = []
+            seen_keys: set[tuple[str, str, str]] = set()
+            for r in order_rows:
+                key = (str(r.source_id), str(r.integration_id), r.external_order_id)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                p_utc = _ensure_utc(r.placed_at)
+                loc_d = p_utc.astimezone(YEMEN_TIMEZONE).date()
+                if loc_d < start_local or loc_d > end_local:
+                    continue
+                order_records.append(
+                    OrderRecord(
+                        order_id=str(r.id),
+                        tenant_id=str(tid),
+                        branch_id=str(branch_id),
+                        source_id=str(r.source_id),
+                        integration_id=str(r.integration_id),
+                        external_order_id=r.external_order_id,
+                        placed_at_utc=p_utc,
+                        local_date=loc_d,
+                        status=r.status,
+                        currency=r.currency or "YER",
+                        total_amount_yer=max(0, int(round(Decimal(r.total_amount or 0)))),
+                        subtotal_amount_yer=max(0, int(round(Decimal(r.subtotal_amount or 0)))),
+                        discount_total_yer=max(0, int(round(Decimal(r.discount_total or 0)))),
+                        delivery_fee_yer=max(0, int(round(Decimal(r.delivery_fee or 0)))),
+                        tax_total_yer=max(0, int(round(Decimal(r.tax_total or 0)))),
+                        has_quality_warning=bool(r.has_quality_warning),
+                        items=tuple(lines_by_order.get(r.id, ())),
+                        operational_status=r.operational_status,
+                        cashier_lifecycle=True,
+                    )
+                )
+
+            if not order_records:
+                return ()
+
+            dataset = TenantAnalyticsDataset(
                 tenant_id=str(tid),
-                internal_sku=m.internal_sku,
-                canonical_name_ar=m.canonical_name_ar,
-                canonical_name_en=m.canonical_name_en,
-                category=m.category,
-                is_active=bool(m.is_active),
+                tenant_name=branch.name,
+                tenant_slug=str(branch.code),
+                branch_ids_filter=(str(branch_id),),
+                start_local_date=start_local,
+                end_local_date=end_local,
+                branches={
+                    str(branch_id): BranchRecord(
+                        branch_id=str(branch_id),
+                        tenant_id=str(tid),
+                        name=branch.name,
+                        code=branch.code,
+                        city=getattr(branch, "city", None) or "",
+                        is_active=True,
+                    )
+                },
+                partners=partners_dict,
+                menu_items=menu_dict,
+                orders=tuple(order_records),
             )
-            for m in menu_rows
-        }
-        order_records: list[OrderRecord] = []
-        seen_keys: set[tuple[str, str, str]] = set()
-        for r in order_rows:
-            key = (str(r.source_id), str(r.integration_id), r.external_order_id)
-            if key in seen_keys:
-                continue
-            seen_keys.add(key)
-            p_utc = _ensure_utc(r.placed_at)
-            loc_d = p_utc.astimezone(YEMEN_TIMEZONE).date()
-            if loc_d < start_local or loc_d > end_local:
-                continue
-            order_records.append(
-                OrderRecord(
-                    order_id=str(r.id),
-                    tenant_id=str(tid),
-                    branch_id=str(branch_id),
-                    source_id=str(r.source_id),
-                    integration_id=str(r.integration_id),
-                    external_order_id=r.external_order_id,
-                    placed_at_utc=p_utc,
-                    local_date=loc_d,
-                    status=r.status,
-                    currency=r.currency or "YER",
-                    total_amount_yer=max(0, int(round(Decimal(r.total_amount or 0)))),
-                    subtotal_amount_yer=max(0, int(round(Decimal(r.subtotal_amount or 0)))),
-                    discount_total_yer=max(0, int(round(Decimal(r.discount_total or 0)))),
-                    delivery_fee_yer=max(0, int(round(Decimal(r.delivery_fee or 0)))),
-                    tax_total_yer=max(0, int(round(Decimal(r.tax_total or 0)))),
-                    has_quality_warning=bool(r.has_quality_warning),
-                    items=tuple(lines_by_order.get(r.id, ())),
-                    operational_status=r.operational_status,
-                    cashier_lifecycle=True,
-                )
-            )
+            menu_report: MenuIntelligenceReport = analyze_menu_intelligence(dataset)
+            return generate_promo_recommendations(menu_report).recommendations
 
-        if not order_records:
-            return []
-
-        dataset = TenantAnalyticsDataset(
-            tenant_id=str(tid),
-            tenant_name=branch.name,
-            tenant_slug=str(branch.code),
-            branch_ids_filter=(str(branch_id),),
-            start_local_date=start_local,
-            end_local_date=end_local,
-            branches={
-                str(branch_id): BranchRecord(
-                    branch_id=str(branch_id),
-                    tenant_id=str(tid),
-                    name=branch.name,
-                    code=branch.code,
-                    city=getattr(branch, "city", None) or "",
-                    is_active=True,
-                )
-            },
-            partners=partners_dict,
-            menu_items=menu_dict,
-            orders=tuple(order_records),
+        menu_key = [
+            (m.id, m.internal_sku, m.canonical_name_ar, m.canonical_name_en, m.category, m.is_active) for m in menu_rows
+        ]
+        recommendations = await _promo_analyses.get(
+            (tid, branch_id, branch.name, branch.code, branch.city, start_local, end_local),
+            (int_rows, menu_key, order_rows, line_rows),
+            analyse,
         )
-        menu_report: MenuIntelligenceReport = analyze_menu_intelligence(dataset)
-        promo_report = generate_promo_recommendations(menu_report)
 
         int_ids = [r.id for r in int_rows]
         signals: list[DetectedActionSignal] = []
 
-        for rec in promo_report.recommendations:
+        for rec in recommendations:
             if rec.action_type not in ("PROMOTION_REVIEW", "BUNDLE_OFFER", "VISIBILITY_CAMPAIGN"):
                 continue
             item_uuid = uuid.UUID(rec.target_menu_item_id)

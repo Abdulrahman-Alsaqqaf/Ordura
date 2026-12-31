@@ -36,6 +36,7 @@ import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money, restaurant_amount } from "@/lib/format_money";
 import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 import { relative_time_ar } from "@/lib/relative_time";
+import { DECISIONS_REFRESH_MS } from "@/lib/refresh";
 import { ChannelBreakdown } from "./channel_breakdown";
 import { OrderTrendChart, type TrendMetric } from "./order_trend_chart";
 import { PeriodChange } from "./period_change";
@@ -172,6 +173,7 @@ export function RestaurantDashboardPage() {
       Boolean(decisionBranchId) &&
       Boolean(apiClient.get_action_feed) &&
       (user?.role === "RESTAURANT_ADMIN" || user?.role === "BRANCH_SUPERVISOR"),
+    refetchInterval: DECISIONS_REFRESH_MS,
     retry: false,
     staleTime: 60_000,
   });

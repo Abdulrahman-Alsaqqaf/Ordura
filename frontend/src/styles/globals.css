@@ -343,6 +343,10 @@
   stroke-dasharray: 2 6;
 }
 
+.today-expected {
+  stroke: var(--ordura-accent-500);
+}
+
 .trend-mean {
   stroke: var(--ordura-accent-500);
   stroke-width: 1.5px;

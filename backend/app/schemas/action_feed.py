@@ -57,6 +57,17 @@ class OwnerBriefYesterdayDTO(BaseModel):
     usual_orders: int
 
 
+class OwnerBriefTodayDTO(BaseModel):
+    """Orders placed so far today against what the forecast expects by this hour."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    orders: int
+    expected_so_far: int
+    expected_total: int
+    status: Literal["USUAL", "ABOVE", "BELOW"]
+
+
 class OwnerBriefPeakDTO(BaseModel):
     """Busiest expected window; hours are `Asia/Aden` and `end_hour` is exclusive."""
 
@@ -82,6 +93,7 @@ class OwnerDailyBriefDTO(BaseModel):
     # The same facts as values, absent when there is not enough data.
     yesterday: Optional[OwnerBriefYesterdayDTO] = None
     peak: Optional[OwnerBriefPeakDTO] = None
+    today: Optional[OwnerBriefTodayDTO] = None
     # Never the demand anomaly: `yesterday` already says it.
     alert_ar: Optional[str] = None
 
@@ -93,17 +105,37 @@ class DecisionDishDTO(BaseModel):
     quantity: Optional[float] = None
 
 
+class DecisionAppDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    code: str
+    orders: int
+    expected: float
+
+
+class DecisionHourDTO(BaseModel):
+    """Orders placed before this hour of the day; `orders` is empty for hours that have not come."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hour: int
+    expected: float
+    orders: Optional[int] = None
+
+
 class DecisionEvidenceDTO(BaseModel):
     """
     The numbers behind a decision, so the page can draw them instead of quoting a sentence.
-    `current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.
+    `current` against `usual` (or `total` for UNLINKED); for TODAY `usual` is what was expected by `at_hour`,
+    `total` the forecast for the whole day and `projected` where the day may end. Hours are `Asia/Aden`, `end_hour` exclusive.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal[
         "ORDERS", "PARTNER_STOPPED", "CANCELLATIONS", "ACCEPTANCE", "UNSENT", "DISH_STOPPED", "PRICE", "UNLINKED",
-        "PEAK", "DISCOUNT",
+        "PEAK", "DISCOUNT", "TODAY",
     ]
     current: Optional[float] = None
     usual: Optional[float] = None
@@ -115,6 +147,10 @@ class DecisionEvidenceDTO(BaseModel):
     start_hour: Optional[int] = None
     end_hour: Optional[int] = None
     oldest_minutes: Optional[int] = None
+    at_hour: Optional[float] = None
+    projected: Optional[float] = None
+    apps: list[DecisionAppDTO] = Field(default_factory=list)
+    hours: list[DecisionHourDTO] = Field(default_factory=list)
 
 
 class ActionFeedItemDTO(BaseModel):

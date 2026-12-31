@@ -2300,6 +2300,17 @@ export interface components {
             /** Wape */
             wape?: number | null;
         };
+        /** DecisionAppDTO */
+        DecisionAppDTO: {
+            /** Code */
+            code: string;
+            /** Expected */
+            expected: number;
+            /** Name */
+            name: string;
+            /** Orders */
+            orders: number;
+        };
         /** DecisionAuditEventDTO */
         DecisionAuditEventDTO: {
             /** Action */
@@ -2345,20 +2356,27 @@ export interface components {
         /**
          * DecisionEvidenceDTO
          * @description The numbers behind a decision, so the page can draw them instead of quoting a sentence.
-         *     `current` against `usual` (or `total` for UNLINKED); hours are `Asia/Aden`, `end_hour` exclusive.
+         *     `current` against `usual` (or `total` for UNLINKED); for TODAY `usual` is what was expected by `at_hour`,
+         *     `total` the forecast for the whole day and `projected` where the day may end. Hours are `Asia/Aden`, `end_hour` exclusive.
          */
         DecisionEvidenceDTO: {
+            /** Apps */
+            apps?: components["schemas"]["DecisionAppDTO"][];
+            /** At Hour */
+            at_hour?: number | null;
             /** Current */
             current?: number | null;
             /** Dishes */
             dishes?: components["schemas"]["DecisionDishDTO"][];
             /** End Hour */
             end_hour?: number | null;
+            /** Hours */
+            hours?: components["schemas"]["DecisionHourDTO"][];
             /**
              * Kind
              * @enum {string}
              */
-            kind: "ORDERS" | "PARTNER_STOPPED" | "CANCELLATIONS" | "ACCEPTANCE" | "UNSENT" | "DISH_STOPPED" | "PRICE" | "UNLINKED" | "PEAK" | "DISCOUNT";
+            kind: "ORDERS" | "PARTNER_STOPPED" | "CANCELLATIONS" | "ACCEPTANCE" | "UNSENT" | "DISH_STOPPED" | "PRICE" | "UNLINKED" | "PEAK" | "DISCOUNT" | "TODAY";
             /** Oldest Minutes */
             oldest_minutes?: number | null;
             /** Others */
@@ -2367,12 +2385,26 @@ export interface components {
             partner_code?: string | null;
             /** Partner Name */
             partner_name?: string | null;
+            /** Projected */
+            projected?: number | null;
             /** Start Hour */
             start_hour?: number | null;
             /** Total */
             total?: number | null;
             /** Usual */
             usual?: number | null;
+        };
+        /**
+         * DecisionHourDTO
+         * @description Orders placed before this hour of the day; `orders` is empty for hours that have not come.
+         */
+        DecisionHourDTO: {
+            /** Expected */
+            expected: number;
+            /** Hour */
+            hour: number;
+            /** Orders */
+            orders?: number | null;
         };
         /**
          * DemandEffectDTO
@@ -3754,6 +3786,23 @@ export interface components {
             /** Start Hour */
             start_hour: number;
         };
+        /**
+         * OwnerBriefTodayDTO
+         * @description Orders placed so far today against what the forecast expects by this hour.
+         */
+        OwnerBriefTodayDTO: {
+            /** Expected So Far */
+            expected_so_far: number;
+            /** Expected Total */
+            expected_total: number;
+            /** Orders */
+            orders: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "USUAL" | "ABOVE" | "BELOW";
+        };
         /** OwnerBriefYesterdayDTO */
         OwnerBriefYesterdayDTO: {
             /** Orders */
@@ -3790,6 +3839,7 @@ export interface components {
              * @constant
              */
             timezone: "Asia/Aden";
+            today?: components["schemas"]["OwnerBriefTodayDTO"] | null;
             yesterday?: components["schemas"]["OwnerBriefYesterdayDTO"] | null;
         };
         /** OwnerDailyBriefLineDTO */

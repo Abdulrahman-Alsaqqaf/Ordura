@@ -300,7 +300,7 @@ def test_silent_out_of_stock_phrasing_and_zero_mutation_guarantee() -> None:
         partner_daypart_orders=12,
         other_partner_item_qty=5,
         observed_item_qty_on_partner=0,
-        baseline_item_qty_series=[3.0, 4.0, 3.0, 5.0, 4.0, 3.0, 4.0, 3.0],
+        baseline_item_qty_series=[4.0, 5.0, 4.0, 6.0, 5.0, 4.0, 5.0, 4.0],
     )
     assert sig is not None
     assert sig.decision_type == "SILENT_OUT_OF_STOCK"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActionFeedItemDTO } from "@/api/api_types";
-import { decision_time_ar, is_today_in_sanaa, reminder_choices, sanaa_hour } from "./decision_text";
+import { decision_sentences, decision_time_ar, decision_wording, is_today_in_sanaa, reminder_choices, sanaa_hour } from "./decision_text";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -41,5 +41,24 @@ describe("decision_time_ar", () => {
 
   it("says when any other alert appeared", () => {
     expect(decision_time_ar({ ...peak(0, 0), evidence: null }, night)).toBe("ظهر قبل 6 ساعات");
+  });
+});
+
+describe("promotion advice", () => {
+  const promo = (extra: Partial<ActionFeedItemDTO>) =>
+    ({ decision_type: "PROMO_RECOMMENDATION", rule_code: "R1_DECLINING_RECOVERY_PROMO", suggested_discount_pct: "10.000", ...extra }) as ActionFeedItemDTO;
+
+  it("says when the profit of an offer could not be checked", () => {
+    const missing = decision_sentences(promo({ guardrail_status: "REVIEW_REQUIRED_MISSING_DATA" }));
+    expect(`${missing.what} ${missing.next}`).not.toContain("الربح محسوب");
+    expect(missing.next).toContain("لم نحسب الربح");
+    expect(decision_sentences(promo({ guardrail_status: "MARGIN_SAFE" })).next).toBeNull();
+  });
+
+  it("does not send the owner to offers when no discount is advised", () => {
+    const show = promo({ rule_code: "R4_WEEKEND_PERIODIC_FEATURE", suggested_discount_pct: null });
+    expect(decision_wording(show).go).toBe("افتح الأصناف");
+    expect(decision_sentences(show).what).not.toContain("عرض");
+    expect(decision_wording(promo({})).go).toBe("جهّز العرض");
   });
 });

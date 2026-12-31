@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import statistics
 from typing import Optional, Sequence
@@ -448,6 +448,29 @@ def compute_seasonal_naive_baseline(
     )
 
 
+def _expected_until(
+    snapshot: PromotionBaselineSnapshot, *, starts_at: datetime, through: datetime
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Orders, revenue and units expected in the compared time only. A part of a day counts as that part."""
+    if not snapshot.daily_baseline_json:
+        return (
+            _q_money(snapshot.baseline_orders_expected),
+            _q_money(snapshot.baseline_revenue_yer_expected),
+            _q_money(snapshot.baseline_units_expected),
+        )
+    orders = revenue = units = Decimal("0")
+    for point in snapshot.daily_baseline_json:
+        day_start = datetime.combine(date.fromisoformat(str(point["date_local"])), time.min, YEMEN_TIMEZONE)
+        covered = min(through, day_start + timedelta(days=1)) - max(starts_at, day_start)
+        minutes = max(0, round(covered.total_seconds() / 60))
+        # An offer that ends at 23:59 covers the whole day.
+        share = Decimal(1) if minutes >= 1439 else Decimal(minutes) / Decimal(1440)
+        orders += Decimal(str(point["expected_orders"])) * share
+        revenue += Decimal(str(point["expected_revenue_yer"])) * share
+        units += Decimal(str(point["expected_units"])) * share
+    return _q_money(orders), _q_money(revenue), _q_money(units)
+
+
 def _snapshot_to_dto(
     row: PromotionBaselineSnapshot, *, already_frozen: bool = False
 ) -> FrozenBaselineSnapshotDTO:
@@ -770,7 +793,10 @@ class PromoIntelligenceService:
 
         # Resolve scope strictly before campaign start (zero campaign-period leakage)
         cutoff_utc = min(_ensure_utc(promo.starts_at), now_utc)
-        lookback_start = cutoff_utc - timedelta(days=PRE_PROMO_LOOKBACK_DAYS)
+        # Finished days only: a day that has just begun would lower what is expected.
+        cutoff_day = cutoff_utc.astimezone(YEMEN_TIMEZONE).date()
+        lookback_end = datetime.combine(cutoff_day, time.min, YEMEN_TIMEZONE)
+        lookback_start = lookback_end - timedelta(days=PRE_PROMO_LOOKBACK_DAYS)
 
         promo_item_ids = list(
             (
@@ -813,7 +839,7 @@ class PromoIntelligenceService:
                 Order.branch_id == branch_id,
                 OrderOperationsState.operational_status == "HANDED_TO_COURIER",
                 Order.placed_at >= lookback_start,
-                Order.placed_at < cutoff_utc,
+                Order.placed_at < lookback_end,
             )
         )
         if target_int_ids:
@@ -852,13 +878,17 @@ class PromoIntelligenceService:
         daily_metrics: dict[date, tuple[int, Decimal, int]] = {}
         latest_freshness: Optional[datetime] = None
         for r in orders:
+            p_utc = _ensure_utc(r.placed_at)
+            d_loc = p_utc.astimezone(YEMEN_TIMEZONE).date()
+            if d_loc >= cutoff_day:
+                continue
+            # A working day without a sale of these dishes is a zero, not a missing day.
+            daily_metrics.setdefault(d_loc, (0, ZERO_MONEY, 0))
             if target_item_ids and units_by_order.get(r.id, 0) == 0:
                 continue
-            p_utc = _ensure_utc(r.placed_at)
             if latest_freshness is None or p_utc > latest_freshness:
                 latest_freshness = p_utc
-            d_loc = p_utc.astimezone(YEMEN_TIMEZONE).date()
-            prev_o, prev_r, prev_u = daily_metrics.get(d_loc, (0, ZERO_MONEY, 0))
+            prev_o, prev_r, prev_u = daily_metrics[d_loc]
             daily_metrics[d_loc] = (
                 prev_o + 1,
                 _q_money(prev_r + rev_by_order.get(r.id, ZERO_MONEY)),
@@ -944,8 +974,10 @@ class PromoIntelligenceService:
         )
         starts_utc = _ensure_utc(promo.starts_at)
         ends_utc = _ensure_utc(promo.ends_at)
-        through_utc = min(ends_utc, now_utc)
         ongoing = now_utc < ends_utc
+        # While the offer runs, only its finished days are compared, with the same days of the baseline.
+        last_midnight = datetime.combine(now_utc.astimezone(YEMEN_TIMEZONE).date(), time.min, YEMEN_TIMEZONE)
+        through_utc = max(starts_utc, last_midnight.astimezone(timezone.utc)) if ongoing else ends_utc
 
         limitations = [
             ESTIMATED_UPLIFT_DISCLAIMER_AR,
@@ -953,7 +985,7 @@ class PromoIntelligenceService:
             "قد تتأثر المقارنة بعوامل موسمية أو خارجية غير ممثّلة في التوقع الأساسي.",
         ]
         if ongoing:
-            limitations.append("الحملة لا تزال جارية؛ الأرقام الفعلية جزئية حتى نهاية النافذة الزمنية.")
+            limitations.append("الحملة لا تزال جارية؛ المقارنة حتى نهاية يوم أمس فقط، وتبدأ بعد اكتمال أول يوم.")
 
         if snap is None:
             return PromotionImpactResponse(
@@ -1019,7 +1051,7 @@ class PromoIntelligenceService:
                 Order.branch_id == snap.branch_id,
                 OrderOperationsState.operational_status == "HANDED_TO_COURIER",
                 Order.placed_at >= starts_utc,
-                Order.placed_at <= through_utc,
+                Order.placed_at < through_utc if ongoing else Order.placed_at <= through_utc,
             )
         )
         if target_int_ids:
@@ -1060,9 +1092,7 @@ class PromoIntelligenceService:
                     actual_rev += _q_money(base_rev)
                 actual_rev = _q_money(actual_rev)
 
-        exp_orders = _q_money(snap.baseline_orders_expected)
-        exp_rev = _q_money(snap.baseline_revenue_yer_expected)
-        exp_units = _q_money(snap.baseline_units_expected)
+        exp_orders, exp_rev, exp_units = _expected_until(snap, starts_at=starts_utc, through=through_utc)
 
         uplift_o = _q_money(Decimal(actual_orders_cnt) - exp_orders)
         uplift_r = _q_money(actual_rev - exp_rev)
@@ -1117,7 +1147,8 @@ class PromoIntelligenceService:
         """
         tid = principal.tenant_id
         now_utc = _ensure_utc(now)
-        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date()
+        # Finished days only, like the forecasts.
+        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date() - timedelta(days=1)
         start_local = end_local - timedelta(days=179)
         start_utc = datetime.combine(start_local, datetime.min.time(), YEMEN_TIMEZONE).astimezone(
             timezone.utc
@@ -1257,7 +1288,7 @@ class PromoIntelligenceService:
             seen_keys.add(key)
             p_utc = _ensure_utc(r.placed_at)
             loc_d = p_utc.astimezone(YEMEN_TIMEZONE).date()
-            if loc_d < start_local or loc_d > end_local:
+            if loc_d < start_local or loc_d > end_local or (r.currency or "YER") != "YER":
                 continue
             order_records.append(
                 OrderRecord(
@@ -1311,11 +1342,17 @@ class PromoIntelligenceService:
         promo_report = generate_promo_recommendations(menu_report)
 
         int_ids = [r.id for r in int_rows]
+        available_ids = {str(m.id) for m in menu_rows if m.is_available}
         signals: list[DetectedActionSignal] = []
 
         for rec in promo_report.recommendations:
             if rec.action_type not in ("PROMOTION_REVIEW", "BUNDLE_OFFER", "VISIBILITY_CAMPAIGN"):
                 continue
+            dish_ids = [rec.target_menu_item_id]
+            if rec.action_type == "BUNDLE_OFFER" and rec.paired_menu_item_id:
+                dish_ids.append(rec.paired_menu_item_id)
+            if not available_ids.issuperset(dish_ids):
+                continue  # Customers cannot order it now, so an offer on it helps nobody.
             item_uuid = uuid.UUID(rec.target_menu_item_id)
             is_discount = rec.action_type in ("PROMOTION_REVIEW", "BUNDLE_OFFER")
             suggested_pct = DEFAULT_PROMO_REVIEW_DISCOUNT_PCT if is_discount else Decimal("0.000")
@@ -1327,7 +1364,7 @@ class PromoIntelligenceService:
                     discount_type="PERCENTAGE",
                     discount_value=suggested_pct,
                     currency="YER",
-                    item_ids=[item_uuid],
+                    item_ids=[uuid.UUID(i) for i in dish_ids],
                     integration_ids=int_ids,
                     branch_id=branch_id,
                     now=now_utc,
@@ -1363,13 +1400,19 @@ class PromoIntelligenceService:
                     fingerprint_key=f"promo_rf1:{branch_id}:{rec.target_menu_item_id}:{rec.rule_code}",
                     evidence_hash=ev_hash,
                     priority_score=round(min(85.0, max(35.0, rec.priority_score)), 2),
-                    title_ar=f"جرّب عرضًا على {rec.target_name_ar}",
-                    summary_ar=f"{rec.reason_ar} — تتطلب موافقة قبل النشر.",
+                    title_ar=(
+                        f"اجمع {rec.target_name_ar} و{rec.paired_name_ar} في باقة"
+                        if len(dish_ids) > 1
+                        else f"جرّب عرضًا على {rec.target_name_ar}"
+                        if is_discount
+                        else f"أبرز {rec.target_name_ar} في التطبيقات"
+                    ),
+                    summary_ar=f"{rec.reason_ar} — تتطلب موافقة قبل النشر." if is_discount else rec.reason_ar,
                     reason_ar=rec.reason_ar,
                     expected_impact_ar=(
                         "تُعدّ توصية قواعدية لتحسين الطلب أو السلة ضمن حاجز الهامش التحفظي؛ لا يُنشر أي عرض تلقائيًا."
                     ),
-                    target_route="/catalog/promotions",
+                    target_route="/catalog/promotions" if is_discount else "/catalog/items",
                     target_entity_type="MENU_ITEM",
                     target_entity_id=item_uuid,
                     payload_json={

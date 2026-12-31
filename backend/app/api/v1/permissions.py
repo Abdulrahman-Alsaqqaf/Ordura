@@ -180,6 +180,14 @@ async def upsert_user_permission(
             assigned_branch_ids=principal.assigned_branch_ids,
             permission_key="permissions.manage",
         )
+        await service.assert_may_change_permission(
+            db,
+            principal,
+            target_user_id=user_id,
+            permission_key=body.permission_key,
+            branch_id=body.branch_id,
+            gives_access=body.is_granted,
+        )
         row = await service.upsert_user_permission(
             db,
             tenant_id=principal.tenant_id,
@@ -249,6 +257,15 @@ async def delete_user_permission(
             tenant_id=principal.tenant_id,
             target_user_id=user_id,
             permission_id=permission_id,
+        )
+        # Removing a denial gives the permission back, so it needs the same right as granting it.
+        await service.assert_may_change_permission(
+            db,
+            principal,
+            target_user_id=user_id,
+            permission_key=removed.permission_key,
+            branch_id=removed.branch_id,
+            gives_access=not removed.is_granted,
         )
         await log_security_event(
             db,

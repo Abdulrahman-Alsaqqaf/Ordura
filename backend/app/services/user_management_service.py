@@ -14,6 +14,7 @@ from backend.app.models.branch import Branch
 from backend.app.models.user import User
 from backend.app.models.user_branch_assignment import UserBranchAssignment
 from backend.app.schemas.users import UserSummaryDTO
+from backend.app.services.permission_service import default_permission_service
 
 
 class UserMgmtError(Exception):
@@ -70,6 +71,18 @@ class UserManagementService:
         if cnt != len(unique):
             raise UserMgmtNotFoundError("One or more branches not found in tenant.")
         return unique
+
+    async def get_user(
+        self, db: AsyncSession, *, tenant_id: uuid.UUID, target_user_id: uuid.UUID
+    ) -> User:
+        u = (
+            await db.execute(
+                select(User).where(User.tenant_id == tenant_id, User.id == target_user_id)
+            )
+        ).scalar_one_or_none()
+        if u is None:
+            raise UserMgmtNotFoundError("User not found in tenant.")
+        return u
 
     async def list_users(self, db: AsyncSession, *, tenant_id: uuid.UUID) -> list[UserSummaryDTO]:
         rows = (
@@ -129,30 +142,15 @@ class UserManagementService:
         is_active: Optional[bool],
         password: Optional[str],
     ) -> UserSummaryDTO:
-        u = (
-            await db.execute(
-                select(User).where(User.tenant_id == tenant_id, User.id == target_user_id)
-            )
-        ).scalar_one_or_none()
-        if u is None:
-            raise UserMgmtNotFoundError("User not found in tenant.")
+        u = await self.get_user(db, tenant_id=tenant_id, target_user_id=target_user_id)
 
         will_lose_admin = u.role == "RESTAURANT_ADMIN" and u.is_active and (
             ("role" in fields_set and role != "RESTAURANT_ADMIN")
             or ("is_active" in fields_set and is_active is False)
         )
         if will_lose_admin:
-            others = int(
-                (
-                    await db.execute(
-                        select(func.count(User.id)).where(
-                            User.tenant_id == tenant_id,
-                            User.role == "RESTAURANT_ADMIN",
-                            User.is_active.is_(True),
-                            User.id != u.id,
-                        )
-                    )
-                ).scalar() or 0
+            others = await default_permission_service.count_other_managing_admins(
+                db, tenant_id=tenant_id, excluded_user_id=u.id
             )
             if others == 0:
                 raise UserMgmtConflictError("Cannot deactivate or demote the last active RESTAURANT_ADMIN.")
@@ -180,13 +178,7 @@ class UserManagementService:
         target_user_id: uuid.UUID,
         branch_ids: list[uuid.UUID],
     ) -> UserSummaryDTO:
-        u = (
-            await db.execute(
-                select(User).where(User.tenant_id == tenant_id, User.id == target_user_id)
-            )
-        ).scalar_one_or_none()
-        if u is None:
-            raise UserMgmtNotFoundError("User not found in tenant.")
+        u = await self.get_user(db, tenant_id=tenant_id, target_user_id=target_user_id)
         verified = await self._verify_branches(db, tenant_id=tenant_id, branch_ids=branch_ids)
         await db.execute(
             delete(UserBranchAssignment).where(

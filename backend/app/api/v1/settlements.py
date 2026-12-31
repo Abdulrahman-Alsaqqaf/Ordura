@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_db, log_security_event, require_tenant_dashboard_user
 from backend.app.models.settlement_models import Settlement
+from backend.app.models.user import User
 from backend.app.schemas.common import PaginatedResponse
 from backend.app.schemas.order import MoneyDecimal, TenantDashboardPrincipal
 from backend.app.schemas.settlement import (
@@ -43,11 +44,9 @@ from backend.app.schemas.settlement import (
 )
 from backend.app.services import training_history
 from backend.app.services.permission_service import (
-    OverrideRule,
     PermissionDeniedError,
     PermissionService,
     default_permission_service,
-    evaluate_effective_permissions,
 )
 from backend.app.services.settlement_history import settlement_cycles
 from backend.app.services.settlement_service import (
@@ -181,8 +180,14 @@ async def save_agreement(body: AgreementInput, request: Request,
     now = datetime.now(timezone.utc)
     if (rule.version if rule else 0) != body.version:
         raise HTTPException(409, "Agreement changed")
-    if rule and rule.enabled and rule.period_end <= now and body.enabled:
-        raise HTTPException(409, "Previous period pending")
+    pending = bool(rule and rule.enabled and rule.period_end <= now and body.enabled)
+    if pending:
+        # An ended period closes in its editor's name, so it stays open for good once that account is disabled
+        # or loses the role. Another admin may then take over the same terms, and the period closes with them.
+        editor_active = await db.scalar(select(User.id).where(
+            User.tenant_id == tid, User.id == rule.editor_id, User.is_active, User.role == "RESTAURANT_ADMIN"))
+        if editor_active or (body.rate, body.day) != (rule.rate, rule.day):
+            raise HTTPException(409, "Previous period pending")
     if not rule:
         rule = Agreement(tenant_id=tid, integration_id=body.integration_id)
         db.add(rule)
@@ -191,7 +196,8 @@ async def save_agreement(body: AgreementInput, request: Request,
     rule.version = body.version + 1
     rule.editor_id = principal.user_id
     rule.enabled, rule.day, rule.rate = body.enabled, body.day, body.rate
-    rule.period_end = next_close(now, body.day)
+    if not pending:
+        rule.period_end = next_close(now, body.day)
     ip, ua = _meta(request)
     try:
         await db.flush()
@@ -302,49 +308,13 @@ async def list_settlements(
     perm_service: PermissionService = Depends(get_permission_service),
 ) -> PaginatedResponse[SettlementSummaryDTO]:
     try:
-        allowed_branches: Optional[list[uuid.UUID]] = None
-        if branch_id is None and principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
-            overrides = await perm_service.load_user_overrides(
-                db, tenant_id=principal.tenant_id, user_id=principal.user_id
-            )
-            rules = [
-                OverrideRule(
-                    permission_key=r.permission_key,
-                    branch_id=r.branch_id,
-                    is_granted=r.is_granted,
-                )
-                for r in overrides
-            ]
-            allowed_branches = [
-                bid
-                for bid in principal.assigned_branch_ids
-                if "settlements.read"
-                in evaluate_effective_permissions(
-                    role=principal.role,
-                    assigned_branch_ids=principal.assigned_branch_ids,
-                    overrides=rules,
-                    branch_id=bid,
-                )
-            ]
-            if not allowed_branches:
-                raise PermissionDeniedError("Missing required permission: settlements.read")
-        else:
-            await perm_service.assert_has_permission(
-                db,
-                tenant_id=principal.tenant_id,
-                user_id=principal.user_id,
-                role=principal.role,
-                assigned_branch_ids=principal.assigned_branch_ids,
-                permission_key="settlements.read",
-                branch_id=branch_id,
-            )
-            if principal.role in ("BRANCH_SUPERVISOR", "CASHIER"):
-                allowed_branches = [branch_id] if branch_id is not None else list(principal.assigned_branch_ids)
-
+        permitted = await perm_service.permitted_branch_ids(db, principal, "settlements.read")
+        if permitted is not None and (not permitted or (branch_id is not None and branch_id not in permitted)):
+            raise PermissionDeniedError("Missing required permission: settlements.read")
         items, total = await service.list_settlements(
             db,
             tenant_id=principal.tenant_id,
-            allowed_branch_ids=allowed_branches,
+            allowed_branch_ids=None if permitted is None else list(permitted),
             branch_id=branch_id,
             integration_id=integration_id,
             status=status_filter,

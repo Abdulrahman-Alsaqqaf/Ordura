@@ -13,8 +13,8 @@ os.environ.setdefault("ENVIRONMENT", "testing")
 from fastapi.testclient import TestClient
 import pytest
 
-from backend.app.api.deps import get_db, require_tenant_dashboard_user
-from backend.app.api.v1.orders import get_order_query_service
+from backend.app.api.deps import get_db
+from backend.app.api.v1.orders import get_order_query_service, require_orders_reader
 from backend.app.main import app as fastapi_app
 from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.services.action_feed_service import ActionFeedService
@@ -296,7 +296,7 @@ def test_orders_summary_http_route_not_shadowed_and_validates_days():
         yield _FakeSummaryDB()
 
     fastapi_app.dependency_overrides[get_db] = _fake_db
-    fastapi_app.dependency_overrides[require_tenant_dashboard_user] = lambda: principal
+    fastapi_app.dependency_overrides[require_orders_reader] = lambda: principal
     fastapi_app.dependency_overrides[get_order_query_service] = lambda: mock_service
     try:
         client = TestClient(fastapi_app)

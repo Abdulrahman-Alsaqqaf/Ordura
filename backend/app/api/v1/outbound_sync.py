@@ -65,6 +65,7 @@ async def _assert_perm(
     perm_service: PermissionService,
     principal: TenantDashboardPrincipal,
     key: str,
+    branch_id: Optional[uuid.UUID] = None,
 ) -> None:
     try:
         await perm_service.assert_has_permission(
@@ -74,6 +75,7 @@ async def _assert_perm(
             role=principal.role,
             assigned_branch_ids=principal.assigned_branch_ids,
             permission_key=key,
+            branch_id=branch_id,
         )
     except PermissionDeniedError as exc:
         await clear_rls_context(db)
@@ -90,6 +92,7 @@ async def list_sync_events(
     principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: OutboundSyncService = Depends(get_outbound_sync_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> list[OutboundSyncEventDTO]:
     return await service.list_events(
         db,
@@ -98,6 +101,7 @@ async def list_sync_events(
         entity_id=entity_id,
         sync_status=sync_status,
         entity_type=entity_type,
+        order_branch_ids=await perm_service.permitted_branch_ids(db, principal, "orders.read"),
         limit=limit,
     )
 
@@ -110,6 +114,7 @@ async def list_sync_states(
     principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
     db: AsyncSession = Depends(get_db),
     service: OutboundSyncService = Depends(get_outbound_sync_service),
+    perm_service: PermissionService = Depends(get_permission_service),
 ) -> list[PartnerSyncStateDTO]:
     return await service.list_states(
         db,
@@ -117,6 +122,7 @@ async def list_sync_states(
         integration_id=integration_id,
         entity_type=entity_type,
         entity_id=entity_id,
+        order_branch_ids=await perm_service.permitted_branch_ids(db, principal, "orders.read"),
     )
 
 
@@ -162,7 +168,10 @@ async def retry_sync_event(
             else ("catalog.manage_promotions" if target.entity_type == "PROMOTION" else "catalog.manage_prices")
         )
     )
-    await _assert_perm(db, perm_service, principal, required_perm)
+    await _assert_perm(
+        db, perm_service, principal, required_perm,
+        branch_id=target.branch_id if target.entity_type == "ORDER_STATUS" else None,
+    )
     ip, ua = _meta(request)
     try:
         dto = await service.retry_event(

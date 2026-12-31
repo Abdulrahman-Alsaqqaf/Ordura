@@ -19,12 +19,12 @@ Guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Iterable, Optional
 import uuid
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,6 +49,7 @@ from backend.app.schemas.settlement import (
 
 MONEY_QUANT = Decimal("0.001")
 ZERO_MONEY = Decimal("0.000")
+MONEY_LIMIT = Decimal(10) ** 11  # NUMERIC(14, 3)
 
 
 class SettlementError(Exception):
@@ -75,6 +76,8 @@ def normalize_money(value: Decimal, field_name: str) -> Decimal:
     """Enforces exact <=3 fractional digits and returns `NUMERIC(14, 3)` `Decimal` (no float)."""
     if not isinstance(value, Decimal) or value.is_nan() or value.is_infinite():
         raise SettlementValidationError(f"'{field_name}' must be a finite Decimal value.")
+    if abs(value) >= MONEY_LIMIT:
+        raise SettlementValidationError(f"'{field_name}' is too large.")
     exp = value.as_tuple().exponent
     if isinstance(exp, int) and exp < -3:
         raise SettlementValidationError(f"'{field_name}' supports at most 3 decimal places.")
@@ -224,6 +227,49 @@ class SettlementService:
             payments=[SettlementPaymentDTO.model_validate(p) for p in payments_rows],
             audit_events=[SettlementAuditEventDTO.model_validate(e) for e in audit_rows],
         )
+
+    async def _lock_settlement(
+        self, db: AsyncSession, *, tenant_id: uuid.UUID, settlement_id: uuid.UUID
+    ) -> Settlement:
+        st = (
+            await db.execute(
+                select(Settlement)
+                .where(Settlement.tenant_id == tenant_id, Settlement.id == settlement_id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if st is None:
+            raise SettlementNotFoundError("Settlement not found.")
+        return st
+
+    async def _assert_orders_unchanged(self, db: AsyncSession, *, settlement: Settlement) -> None:
+        """The partner may cancel or correct an order after the draft copied it; that draft is no longer owed."""
+        changed = (
+            await db.execute(
+                select(SettlementOrder.order_external_id)
+                .join(
+                    Order,
+                    (Order.tenant_id == SettlementOrder.tenant_id) & (Order.id == SettlementOrder.order_id),
+                )
+                .where(
+                    SettlementOrder.tenant_id == settlement.tenant_id,
+                    SettlementOrder.settlement_id == settlement.id,
+                    SettlementOrder.is_active.is_(True),
+                    or_(
+                        Order.status == "CANCELLED",
+                        Order.currency != SettlementOrder.currency,
+                        Order.total_amount - func.coalesce(Order.delivery_fee, 0)
+                        != SettlementOrder.order_total_amount,
+                    ),
+                )
+                .order_by(SettlementOrder.order_external_id)
+            )
+        ).scalars().all()
+        if changed:
+            raise SettlementConflictError(
+                f"Orders changed since this draft was created ({len(changed)}): {', '.join(changed[:5])}. "
+                "Cancel the draft and create it again."
+            )
 
     async def _load_eligible_rows(
         self,
@@ -426,6 +472,10 @@ class SettlementService:
     ) -> tuple[SettlementDetailDTO, bool]:
         cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
         if cleaned_idem:
+            # A simultaneous copy of this request waits here, then finds the first one below.
+            await db.execute(
+                select(func.pg_advisory_xact_lock(func.hashtextextended(f"settlement:{tenant_id}:{cleaned_idem}", 0)))
+            )
             dup = (
                 await db.execute(
                     select(Settlement).where(
@@ -435,6 +485,19 @@ class SettlementService:
                 )
             ).scalar_one_or_none()
             if dup is not None:
+                # The caller was authorized for `branch_id`, so anything else must not be returned to them.
+                if (
+                    dup.branch_id, dup.integration_id, dup.period_type, dup.period_start, dup.period_end,
+                    dup.manual_adjustment_amount,
+                ) != (
+                    branch_id, integration_id, period_type, _ensure_utc(period_start), _ensure_utc(period_end),
+                    normalize_money(manual_adjustment_amount, "manual_adjustment_amount"),
+                ) or (
+                    automatic_rate is None
+                    and dup.partner_deductions_amount
+                    != normalize_money(partner_deductions_amount, "partner_deductions_amount")
+                ):
+                    raise SettlementConflictError("This idempotency key already created a different settlement.")
                 return await self._build_detail(db, tenant_id=tenant_id, settlement=dup), True
 
         cleaned_notes = notes.strip() if isinstance(notes, str) and notes.strip() else None
@@ -612,6 +675,8 @@ class SettlementService:
         idempotency_key: Optional[str],
     ) -> tuple[SettlementDetailDTO, bool]:
         cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
+        # Locked before the replay lookup, so a simultaneous copy of this request waits and then finds the first one.
+        st = await self._lock_settlement(db, tenant_id=tenant_id, settlement_id=settlement_id)
         if cleaned_idem:
             dup_ev = (
                 await db.execute(
@@ -624,24 +689,8 @@ class SettlementService:
                 )
             ).scalar_one_or_none()
             if dup_ev is not None:
-                st = (
-                    await db.execute(
-                        select(Settlement).where(
-                            Settlement.tenant_id == tenant_id, Settlement.id == settlement_id
-                        )
-                    )
-                ).scalar_one()
                 return await self._build_detail(db, tenant_id=tenant_id, settlement=st), True
 
-        st = (
-            await db.execute(
-                select(Settlement)
-                .where(Settlement.tenant_id == tenant_id, Settlement.id == settlement_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-        if st is None:
-            raise SettlementNotFoundError("Settlement not found.")
         if st.version != expected_version:
             raise SettlementConflictError(
                 f"Settlement version conflict: expected {expected_version}, actual {st.version}."
@@ -651,8 +700,13 @@ class SettlementService:
                 f"Cannot approve settlement in status '{st.status}' (must be DRAFT)."
             )
 
+        await self._assert_orders_unchanged(db, settlement=st)
+
         now_utc = datetime.now(timezone.utc)
-        st.status = "APPROVED"
+        # Nothing is owed, so no payment could ever close it.
+        st.status = "SETTLED" if st.due_amount == ZERO_MONEY else "APPROVED"
+        if st.status == "SETTLED":
+            st.settled_at = now_utc
         st.approved_by_user_id = actor_user_id
         st.approved_at = now_utc
         st.version += 1
@@ -664,7 +718,7 @@ class SettlementService:
                 branch_id=st.branch_id,
                 event_type="SETTLEMENT_APPROVED",
                 from_status="DRAFT",
-                to_status="APPROVED",
+                to_status=st.status,
                 amount=st.due_amount,
                 actor_user_id=actor_user_id,
                 reason=notes.strip() if notes and notes.strip() else None,
@@ -693,6 +747,8 @@ class SettlementService:
         idempotency_key: Optional[str],
     ) -> tuple[SettlementDetailDTO, bool]:
         cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
+        # Locked before the replay lookup, so a simultaneous copy of this request waits and then finds the first one.
+        st = await self._lock_settlement(db, tenant_id=tenant_id, settlement_id=settlement_id)
         if cleaned_idem:
             dup_pay = (
                 await db.execute(
@@ -704,24 +760,12 @@ class SettlementService:
                 )
             ).scalar_one_or_none()
             if dup_pay is not None:
-                st = (
-                    await db.execute(
-                        select(Settlement).where(
-                            Settlement.tenant_id == tenant_id, Settlement.id == settlement_id
-                        )
-                    )
-                ).scalar_one()
+                if dup_pay.amount != normalize_money(amount, "amount") or dup_pay.payment_reference != (
+                    (payment_reference or "").strip() or None
+                ):
+                    raise SettlementConflictError("This idempotency key already recorded a different payment.")
                 return await self._build_detail(db, tenant_id=tenant_id, settlement=st), True
 
-        st = (
-            await db.execute(
-                select(Settlement)
-                .where(Settlement.tenant_id == tenant_id, Settlement.id == settlement_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-        if st is None:
-            raise SettlementNotFoundError("Settlement not found.")
         if st.version != expected_version:
             raise SettlementConflictError(
                 f"Settlement version conflict: expected {expected_version}, actual {st.version}."
@@ -736,6 +780,8 @@ class SettlementService:
         amt_norm = normalize_money(amount, "amount")
         now_utc = datetime.now(timezone.utc)
         effective_paid_at = _ensure_utc(paid_at) if paid_at is not None else now_utc
+        if effective_paid_at > now_utc + timedelta(minutes=5):  # small allowance for the caller's clock
+            raise SettlementValidationError("'paid_at' cannot be in the future.")
         prev_status = st.status
 
         st.paid_amount = new_paid
@@ -804,6 +850,8 @@ class SettlementService:
             raise SettlementValidationError("A non-empty cancellation reason is required.")
 
         cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
+        # Locked before the replay lookup, so a simultaneous copy of this request waits and then finds the first one.
+        st = await self._lock_settlement(db, tenant_id=tenant_id, settlement_id=settlement_id)
         if cleaned_idem:
             dup_ev = (
                 await db.execute(
@@ -816,24 +864,8 @@ class SettlementService:
                 )
             ).scalar_one_or_none()
             if dup_ev is not None:
-                st = (
-                    await db.execute(
-                        select(Settlement).where(
-                            Settlement.tenant_id == tenant_id, Settlement.id == settlement_id
-                        )
-                    )
-                ).scalar_one()
                 return await self._build_detail(db, tenant_id=tenant_id, settlement=st), True
 
-        st = (
-            await db.execute(
-                select(Settlement)
-                .where(Settlement.tenant_id == tenant_id, Settlement.id == settlement_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-        if st is None:
-            raise SettlementNotFoundError("Settlement not found.")
         if st.version != expected_version:
             raise SettlementConflictError(
                 f"Settlement version conflict: expected {expected_version}, actual {st.version}."

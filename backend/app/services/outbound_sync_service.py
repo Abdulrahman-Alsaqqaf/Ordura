@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import random
-from typing import Any, Optional
+from typing import Any, Collection, Optional
 import uuid
 
 import httpx
@@ -48,6 +48,7 @@ from backend.app.models.catalog_pricing_models import (
 )
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.menu_models import MenuItem, PartnerMenuItemMapping
+from backend.app.models.order_models import Order
 from backend.app.models.outbound_sync_models import (
     OutboundSyncEvent,
     PartnerCircuitBreaker,
@@ -1369,8 +1370,10 @@ class OutboundSyncService:
         entity_id: Optional[uuid.UUID] = None,
         sync_status: Optional[str] = None,
         entity_type: Optional[str] = None,
+        order_branch_ids: Optional[Collection[uuid.UUID]] = None,
         limit: int = 50,
     ) -> list[OutboundSyncEventDTO]:
+        """`order_branch_ids` limits order-status rows to these branches; catalog rows belong to all of them."""
         stmt = select(OutboundSyncEvent).where(OutboundSyncEvent.tenant_id == tenant_id)
         if integration_id:
             stmt = stmt.where(OutboundSyncEvent.integration_id == integration_id)
@@ -1380,6 +1383,11 @@ class OutboundSyncService:
             stmt = stmt.where(OutboundSyncEvent.sync_status == sync_status)
         if entity_type:
             stmt = stmt.where(OutboundSyncEvent.entity_type == entity_type)
+        if order_branch_ids is not None:
+            stmt = stmt.where(or_(
+                OutboundSyncEvent.entity_type != "ORDER_STATUS",
+                OutboundSyncEvent.branch_id.in_(list(order_branch_ids)),
+            ))
         stmt = stmt.order_by(OutboundSyncEvent.created_at.desc()).limit(max(1, min(200, limit)))
         rows = (await db.execute(stmt)).scalars().all()
         return [OutboundSyncEventDTO.model_validate(r) for r in rows]
@@ -1392,6 +1400,7 @@ class OutboundSyncService:
         integration_id: Optional[uuid.UUID] = None,
         entity_type: Optional[str] = None,
         entity_id: Optional[uuid.UUID] = None,
+        order_branch_ids: Optional[Collection[uuid.UUID]] = None,
     ) -> list[PartnerSyncStateDTO]:
         stmt = (
             select(PartnerSyncState, DeliveryPartner)
@@ -1406,6 +1415,12 @@ class OutboundSyncService:
             stmt = stmt.where(PartnerSyncState.entity_type == entity_type)
         if entity_id:
             stmt = stmt.where(PartnerSyncState.entity_id == entity_id)
+        if order_branch_ids is not None:
+            stmt = stmt.where(or_(
+                PartnerSyncState.entity_type != "ORDER_STATUS",
+                PartnerSyncState.entity_id.in_(select(Order.id).where(
+                    Order.tenant_id == tenant_id, Order.branch_id.in_(list(order_branch_ids)))),
+            ))
         rows = (await db.execute(stmt)).all()
         return [
             PartnerSyncStateDTO(

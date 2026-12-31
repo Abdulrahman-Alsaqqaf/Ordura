@@ -22,6 +22,7 @@ Architectural Boundaries:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, Optional
 import uuid
@@ -31,6 +32,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_db, require_tenant_dashboard_user
+from backend.app.core.rls import clear_rls_context
 from backend.app.schemas.common import CanonicalOrderStatus, PaginatedResponse
 from backend.app.schemas.order import (
     OrderDetailDTO,
@@ -48,6 +50,7 @@ from backend.app.services.order_query_service import (
     OrderQueryService,
     default_order_query_service,
 )
+from backend.app.services.permission_service import default_permission_service
 
 router = APIRouter()
 
@@ -55,6 +58,26 @@ router = APIRouter()
 def get_order_query_service() -> OrderQueryService:
     """FastAPI dependency returning the active OrderQueryService (overridable in tests)."""
     return default_order_query_service
+
+
+async def require_orders_reader(
+    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    db: AsyncSession = Depends(get_db),
+) -> TenantDashboardPrincipal:
+    """The caller, narrowed to the branches where `orders.read` holds (`403` when a denial leaves none)."""
+    if principal.role != "RESTAURANT_ADMIN" and not principal.assigned_branch_ids:
+        return principal
+    permitted = await default_permission_service.permitted_branch_ids(db, principal, "orders.read")
+    if permitted is None:
+        return principal
+    if not permitted:
+        await clear_rls_context(db)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Missing required permission: orders.read"
+        )
+    # An admin denied some branches reads like a supervisor of the others.
+    role = "BRANCH_SUPERVISOR" if principal.role == "RESTAURANT_ADMIN" else principal.role
+    return replace(principal, role=role, assigned_branch_ids=permitted)
 
 
 def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]]:
@@ -103,7 +126,7 @@ def _format_query_validation_errors(exc: ValidationError) -> list[dict[str, Any]
 )
 async def list_orders(
     include_training: bool = Query(False),
-    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    principal: TenantDashboardPrincipal = Depends(require_orders_reader),
     db: AsyncSession = Depends(get_db),
     service: OrderQueryService = Depends(get_order_query_service),
     page: int = Query(default=1, ge=1, description="1-based page number."),
@@ -217,7 +240,7 @@ async def get_order_summary(
     branch_id: Optional[uuid.UUID] = Query(default=None, description="Optional authorized branch UUID filter."),
     days: int = Query(default=30, ge=1, le=365, description="Trend window length in Yemen-local days (1..365)."),
     include_training: bool = Query(default=False),
-    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    principal: TenantDashboardPrincipal = Depends(require_orders_reader),
     db: AsyncSession = Depends(get_db),
     service: OrderQueryService = Depends(get_order_query_service),
 ) -> OrderSummaryStatsDTO:
@@ -254,7 +277,7 @@ async def get_order_summary(
 )
 async def get_order_detail(
     order_id: uuid.UUID,
-    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    principal: TenantDashboardPrincipal = Depends(require_orders_reader),
     db: AsyncSession = Depends(get_db),
     service: OrderQueryService = Depends(get_order_query_service),
 ) -> OrderDetailDTO:
@@ -290,7 +313,7 @@ async def get_order_detail(
 )
 async def get_order_status_history(
     order_id: uuid.UUID,
-    principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
+    principal: TenantDashboardPrincipal = Depends(require_orders_reader),
     db: AsyncSession = Depends(get_db),
     service: OrderQueryService = Depends(get_order_query_service),
 ) -> list[OrderStatusHistoryEntryDTO]:

@@ -194,17 +194,77 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     expect(await screen.findByRole("dialog", { name: "تغيير كلمة المرور" })).toBeInTheDocument();
   });
 
-  it("warns on the ticket and offers only rejection when the delivery app cancelled the order", async () => {
+  it("keeps cancelled orders out of the lanes and asks the kitchen to stop only what it started", async () => {
+    const user = userEvent.setup();
     const client = make_alpha_admin_client();
     vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
-      items: [{ ...make_ops_item({ external_order_id: "WSL-7" }), cancelled_by_partner: true }],
-      total: 1, page: 1, page_size: 100, total_pages: 1,
+      items: [
+        { ...make_ops_item({ order_id: "o-new", external_order_id: "WSL-5" }) },
+        { ...make_ops_item({ order_id: "o-withdrawn", external_order_id: "WSL-6" }), cancelled_by_partner: true },
+        {
+          ...make_ops_item({ order_id: "o-kitchen", external_order_id: "WSL-7", operational_status: "PREPARING" }),
+          cancelled_by_partner: true,
+        },
+      ],
+      total: 3, page: 1, page_size: 100, total_pages: 1,
     });
+    const transition = vi.spyOn(client, "transition_order_ops").mockRejectedValue(new Error("offline"));
     render_cashier("/cashier", client);
-    const ticket = await screen.findByRole("article", { name: "طلب WSL-7" });
-    expect(await within(ticket).findByRole("button", { name: "رفض" })).toBeInTheDocument();
-    expect(within(ticket).getByText(/ألغاه تطبيق التوصيل/)).toBeInTheDocument();
-    expect(within(ticket).queryByRole("button", { name: "قبول الطلب" })).not.toBeInTheDocument();
+
+    expect(await screen.findByRole("article", { name: "طلب WSL-5" })).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.queryByText("6")).not.toBeInTheDocument();
+
+    const stopped = screen.getByRole("alert", { name: "طلبات أوقفوا تجهيزها" });
+    await user.click(await within(stopped).findByRole("button", { name: "أوقفنا التجهيز" }));
+    expect(transition).toHaveBeenCalledWith(
+      "o-kitchen",
+      expect.objectContaining({ target_status: "CANCELLED_EXCEPTION", reason: "ألغته شركة التوصيل" }),
+    );
+  });
+
+  it("shows a full-screen button on the bar that follows the real screen state", async () => {
+    const user = userEvent.setup();
+    let element: Element | null = null;
+    const change = (next: Element | null) => {
+      element = next;
+      act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+    };
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+    document.documentElement.requestFullscreen = vi.fn(async () => change(document.documentElement));
+    document.exitFullscreen = vi.fn(async () => change(null));
+    try {
+      render_cashier("/cashier");
+      await user.click(await screen.findByRole("button", { name: "ملء الشاشة" }));
+      await user.click(await screen.findByRole("button", { name: "إنهاء ملء الشاشة" }));
+      expect(await screen.findByRole("button", { name: "ملء الشاشة" })).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(document, "fullscreenEnabled");
+      Reflect.deleteProperty(document, "fullscreenElement");
+    }
+  });
+
+  it.each([
+    ["CASHIER", "/cashier/settlements", /طلبات التوصيل/],
+    ["RESTAURANT_ADMIN", "/cashier/settlements", /مستحقات المطعم/],
+  ] as const)("sends a %s from the old settlements address to the right page", async (role, path, heading) => {
+    const client = role === "CASHIER"
+      ? new MockApiClient({
+          initialUser: {
+            id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            tenant_id: MOCK_IDS.tenantAlpha,
+            tenant_name: "مطعم",
+            email: "cashier@ordura.example",
+            full_name: "كاشير",
+            role,
+            is_active: true,
+            assigned_branch_ids: [MOCK_IDS.branchAlpha01],
+          },
+        })
+      : make_alpha_admin_client();
+    render_cashier(path, client);
+    expect(await screen.findByRole("heading", { level: 1, name: heading }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("executes full operational lifecycle PENDING -> PREPARING -> READY -> HANDED_TO_COURIER", async () => {
@@ -471,10 +531,7 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       await screen.findByRole("link", { name: /الملغاة والتنبيهات/i }, { timeout: 5000 }),
     );
     expect(await screen.findByRole("heading", { level: 1, name: /الملغاة والتنبيهات/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: /المستحقات/i }));
-    expect(
-      await screen.findByRole("heading", { level: 1, name: /^مستحقات المطعم$/i }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /المستحقات/i })).not.toBeInTheDocument();
   });
 
   it("renders a dynamic Asia/Aden live clock without printing timezone labels", async () => {

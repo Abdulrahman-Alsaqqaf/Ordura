@@ -3,9 +3,11 @@ import { PartnerMonogram } from "@/components/brand/partner_monogram";
 import { Badge } from "@/components/ui/badge";
 import { order_value_ar } from "@/features/cashier/cashier_order_board";
 import {
+  is_withdrawn_before_acceptance,
   OPERATIONAL_STATUS_META,
   short_order_number,
   summarize_lines_ar,
+  WITHDRAWN_META,
 } from "@/features/cashier/order_ops_constants";
 import { OrdersPagination } from "@/features/orders/orders_table";
 import { cn } from "@/lib/cn";
@@ -93,9 +95,15 @@ export function CashierFinishedOrders({
                   </span>
                   <span className="font-bold tabular-nums whitespace-nowrap max-md:hidden">{order_value_ar(item)}</span>
                   <span className="justify-self-end">
-                    <Badge variant={OPERATIONAL_STATUS_META[item.operational_status].badgeVariant} dot>
-                      {OPERATIONAL_STATUS_META[item.operational_status].shortLabelAr}
-                    </Badge>
+                    {is_withdrawn_before_acceptance(item) ? (
+                      <Badge variant={WITHDRAWN_META.badgeVariant} dot>
+                        {WITHDRAWN_META.shortLabelAr}
+                      </Badge>
+                    ) : (
+                      <Badge variant={OPERATIONAL_STATUS_META[item.operational_status].badgeVariant} dot>
+                        {OPERATIONAL_STATUS_META[item.operational_status].shortLabelAr}
+                      </Badge>
+                    )}
                   </span>
                 </button>
               </li>

@@ -1,5 +1,5 @@
-import { ArrowRight, BellRing, Clock, ListOrdered, Maximize, Minimize, Moon, PackageX, Sun, Tags, Wallet } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, BellRing, Clock, ListOrdered, Maximize, Minimize, Moon, PackageX, Sun, Tags } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { OrduraLogo } from "@/components/brand/ordura_logo";
 import { RestaurantLogoBadge } from "@/components/brand/restaurant_logo_badge";
@@ -20,21 +20,38 @@ import { use_theme } from "@/lib/theme_provider";
 const CASHIER_TABS = [
   { to: "/cashier", labelAr: "الطلبات", icon: ListOrdered, end: true },
   { to: "/cashier/exceptions", icon: BellRing, labelAr: "الملغاة والتنبيهات", end: false },
-  { to: "/cashier/settlements", icon: Wallet, labelAr: "المستحقات", end: false },
 ] as const;
 
 const CLOCK_REFRESH_MS = 15_000;
 
-/** Set-once screen options. They live in the account menu so the bar keeps only order work. */
-function ScreenOptions() {
+/** Set once per device, so it lives in the account menu and the bar keeps only order work. */
+function ThemeOption() {
   const { resolvedTheme, set_theme } = use_theme();
-  const { push_toast } = use_toast();
   const isDark = resolvedTheme === "dark";
-  const isFullscreen = Boolean(document.fullscreenElement);
   const ThemeIcon = isDark ? Sun : Moon;
-  const FullscreenIcon = isFullscreen ? Minimize : Maximize;
 
-  const toggle_fullscreen = async () => {
+  return (
+    <DropdownMenuItem className="min-h-11" onClick={() => set_theme(isDark ? "light" : "dark")}>
+      <ThemeIcon className="size-4 shrink-0" aria-hidden="true" />
+      <span>{isDark ? "الوضع الفاتح" : "الوضع الداكن"}</span>
+    </DropdownMenuItem>
+  );
+}
+
+function subscribe_to_fullscreen(onChange: () => void): () => void {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
+}
+
+/** Hides the browser around the order board. Not shown where the browser cannot do it, such as iPhone Safari. */
+function FullscreenButton() {
+  const { push_toast } = use_toast();
+  const isFullscreen = useSyncExternalStore(subscribe_to_fullscreen, () => Boolean(document.fullscreenElement));
+  if (!document.fullscreenEnabled) return null;
+  const Icon = isFullscreen ? Minimize : Maximize;
+  const label = isFullscreen ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+
+  const toggle = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
@@ -44,18 +61,16 @@ function ScreenOptions() {
   };
 
   return (
-    <>
-      <DropdownMenuItem className="min-h-11" onClick={() => set_theme(isDark ? "light" : "dark")}>
-        <ThemeIcon className="size-4 shrink-0" aria-hidden="true" />
-        <span>{isDark ? "الوضع الفاتح" : "الوضع الداكن"}</span>
-      </DropdownMenuItem>
-      {document.fullscreenEnabled ? (
-        <DropdownMenuItem className="min-h-11" onClick={() => void toggle_fullscreen()}>
-          <FullscreenIcon className="size-4 shrink-0" aria-hidden="true" />
-          <span>{isFullscreen ? "إنهاء ملء الشاشة" : "ملء الشاشة"}</span>
-        </DropdownMenuItem>
-      ) : null}
-    </>
+    <button
+      type="button"
+      onClick={() => void toggle()}
+      aria-label={label}
+      title={label}
+      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-[var(--color-rail-fg)] transition-colors hover:bg-[var(--color-rail-hover)]"
+    >
+      <Icon className="size-4 text-[var(--primitive-orange-400)]" aria-hidden="true" />
+      <span className="hidden lg:inline">{label}</span>
+    </button>
   );
 }
 
@@ -157,6 +172,7 @@ export function CashierShell() {
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <CashierLiveClock />
+            <FullscreenButton />
 
             {canManageInventory ? (
               <button
@@ -191,7 +207,7 @@ export function CashierShell() {
             )}
 
             <AccountMenu surface="rail">
-              <ScreenOptions />
+              <ThemeOption />
             </AccountMenu>
           </div>
         </div>

@@ -8,6 +8,7 @@ Pure evaluation logic + DB-authoritative enforcement under direct `ordura_app` R
 - `BRANCH_SUPERVISOR`: default `{orders.read}` STRICTLY on assigned branches
   (`user_branch_assignments`). Any explicit grant/deny on an unassigned branch is ignored
   and rejected with `403`.
+- `CASHIER`: never holds a `settlements.*` permission, whatever overrides are stored.
 - Precedence: branch-specific override > tenant-wide override > role default.
 - Every sensitive grant/deny/revoke writes to `security_audit_logs`.
 """
@@ -33,6 +34,12 @@ from backend.app.models.user_branch_assignment import UserBranchAssignment
 
 OWNER_LOCKOUT_PROTECTED_PERMISSIONS: frozenset[str] = frozenset(
     {"users.manage", "permissions.manage"}
+)
+
+# What the partners owe the restaurant is the managers' business: a cashier never sees or
+# changes it, even where an override was granted before this rule existed.
+CASHIER_FORBIDDEN_PERMISSIONS: frozenset[str] = frozenset(
+    key for key in ALL_PERMISSION_KEYS if key.startswith("settlements.")
 )
 
 
@@ -107,6 +114,9 @@ def evaluate_effective_permissions(
                     effective.add(rule.permission_key)
                 else:
                     effective.discard(rule.permission_key)
+
+    if role == "CASHIER":
+        effective -= CASHIER_FORBIDDEN_PERMISSIONS
 
     return frozenset(effective)
 
@@ -265,6 +275,8 @@ class PermissionService:
         target = await self._get_tenant_user(
             db, tenant_id=tenant_id, target_user_id=target_user_id
         )
+        if is_granted and target.role == "CASHIER" and key in CASHIER_FORBIDDEN_PERMISSIONS:
+            raise PermissionValidationError(f"A CASHIER cannot hold '{key}'.")
         if branch_id is not None:
             await self._verify_tenant_branch(db, tenant_id=tenant_id, branch_id=branch_id)
             if target.role in ("BRANCH_SUPERVISOR", "CASHIER"):

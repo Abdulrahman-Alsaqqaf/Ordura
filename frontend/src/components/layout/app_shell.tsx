@@ -16,6 +16,7 @@ import {
   Tag,
   TrendingUp,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +32,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { use_password_reset_requests } from "@/features/auth/password_reset_requests";
 import { use_auth } from "@/features/auth/auth_context";
 import { get_identity_scope_key } from "@/features/auth/role_utils";
+import { use_permissions_by_branch } from "@/features/cashier/use_order_ops_queries";
 import {
   use_circuit_breakers_query,
   use_sync_events_query,
@@ -67,7 +69,7 @@ const FINANCE_ADMIN_BASE_NAV_ITEMS: readonly ShellNavItem[] = [
 ];
 
 const FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS: readonly ShellNavItem[] = [
-  { to: "/cashier/settlements", labelAr: "المستحقات", icon: ReceiptText },
+  { to: "/settlements", labelAr: "المستحقات", icon: Wallet },
   ...FINANCE_ADMIN_BASE_NAV_ITEMS,
 ];
 
@@ -116,6 +118,7 @@ function resolve_header_breadcrumb(pathname: string): {
   if (pathname.startsWith("/forecasting")) {
     return { group: "التحليلات", page: "التوقعات والأداء" };
   }
+  if (pathname === "/settlements") return { group: "المالية والإدارة", page: "المستحقات" };
   if (pathname === "/branches") return { group: "المالية والإدارة", page: "الفروع" };
   if (pathname === "/integrations") return { group: "المالية والإدارة", page: "تطبيقات التوصيل" };
   if (pathname === "/settings/users") return { group: "المالية والإدارة", page: "المستخدمون" };
@@ -189,6 +192,13 @@ export function AppShell() {
     retry: false,
     staleTime: 60_000,
   });
+
+  const supervisedBranchIds =
+    user?.role === "BRANCH_SUPERVISOR" ? (user.assigned_branch_ids ?? []) : [];
+  const supervisorPermissions = use_permissions_by_branch(supervisedBranchIds);
+  const canSeeSettlements =
+    user?.role === "RESTAURANT_ADMIN" ||
+    [...supervisorPermissions.byBranch.values()].some((keys) => keys.has("settlements.read"));
 
   const resetRequestsCount = use_password_reset_requests().data?.length ?? 0;
   const pendingDecisionsCount = actionFeedBadgeQuery.data?.counts.pending ?? 0;
@@ -419,11 +429,12 @@ export function AppShell() {
               {renderNavSection("التحليلات", ANALYTICS_NAV_ITEMS, isCompactRail)}
               {renderNavSection(
                 "المالية والإدارة",
-                user?.role === "RESTAURANT_ADMIN"
-                  ? FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS.map((item) =>
-                      item.to === "/settings/users" ? { ...item, badgeCount: resetRequestsCount } : item,
-                    )
-                  : FINANCE_ADMIN_BASE_NAV_ITEMS,
+                (canSeeSettlements
+                  ? FINANCE_ADMIN_WITH_SETTLEMENTS_NAV_ITEMS
+                  : FINANCE_ADMIN_BASE_NAV_ITEMS
+                ).map((item) =>
+                  item.to === "/settings/users" ? { ...item, badgeCount: resetRequestsCount } : item,
+                ),
                 isCompactRail,
               )}
             </>

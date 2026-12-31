@@ -101,6 +101,12 @@ export function RequireGuest() {
   return <Outlet />;
 }
 
+/** The page left the cashier screen. Old links open it for managers and take a cashier back to the orders. */
+export function MovedSettlementsRedirect() {
+  const { user } = use_auth();
+  return <Navigate to={user?.role === "CASHIER" ? "/cashier" : "/settlements"} replace />;
+}
+
 export interface RequireRoleProps {
   readonly allowedRoles: readonly OfficialRole[];
   readonly redirectPlatformAdmin?: boolean;

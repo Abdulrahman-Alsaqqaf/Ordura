@@ -15,6 +15,7 @@ import { get_default_route_for_role } from "@/features/auth/role_utils";
 import {
   RequireAuth,
   RequireGuest,
+  MovedSettlementsRedirect,
   RequireRole,
   RootRedirect,
 } from "@/features/auth/route_guards";
@@ -273,7 +274,7 @@ export function create_app_routes(): RouteObject[] {
                 },
                 {
                   path: "settlements",
-                  element: with_route_suspense(<CashierSettlementsPage />),
+                  element: <MovedSettlementsRedirect />,
                 },
               ],
             },
@@ -352,6 +353,10 @@ export function create_app_routes(): RouteObject[] {
                 {
                   path: "/settings/users",
                   element: with_route_suspense(<UsersPermissionsPage />),
+                },
+                {
+                  path: "/settlements",
+                  element: with_route_suspense(<CashierSettlementsPage />),
                 },
                 {
                   path: "/branches",

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from backend.app.schemas.settlement import SettlementPaymentDTO
 from backend.app.services import training_history
 from backend.app.services.order_ops_service import OrderOpsService, _queue_item
 from backend.app.services.settlement_history import settlement_cycles
@@ -90,3 +91,17 @@ def test_queue_stage_keeps_finished_orders_out_of_the_working_list(monkeypatch, 
     # An order the partner cancelled before acceptance is finished, not new.
     assert "OR order_operations_states.operational_status = " in count and "orders.status = " in count
     assert order_by in rows
+
+
+def test_simulation_and_check_markers_never_reach_the_statement() -> None:
+    now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+
+    def shown(reference: str, note: str) -> tuple:
+        payment = SettlementPaymentDTO(
+            id=uuid4(), amount=Decimal("990"), currency="YER", payment_reference=reference,
+            notes=note, recorded_by_user_id=uuid4(), paid_at=now, created_at=now)
+        return payment.payment_reference, payment.notes
+
+    assert shown("TRAINING-SFR-2026-1015-0", "تدريب القلعة فقط، عمولة محاكاة 10%، دون تحويل أموال") == (None, None)
+    assert shown("TRF-77", "qaadbfe64f3eea") == ("TRF-77", None)
+    assert shown("TRF-78", "حوالة عن تدريب الموظفين") == ("TRF-78", "حوالة عن تدريب الموظفين")

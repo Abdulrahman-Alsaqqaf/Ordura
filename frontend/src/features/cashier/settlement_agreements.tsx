@@ -1,5 +1,5 @@
 import { trainingSlug } from "@/features/forecasting/connected_history";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { use_api_client } from "@/app/api_client_context";
 import type { Agreement, AgreementInput } from "@/api/settlement_types";
@@ -69,22 +69,26 @@ function AgreementForm({ channel, current, refresh }: {
   );
 }
 
-export function SettlementAgreements({ channels }: { channels: readonly Channel[] }) {
+/** Payout cycles above the statements and the agreement settings below them, for the restaurant admin only. */
+export function SettlementAgreements({ channels, children }: {
+  channels: readonly Channel[] | null; children: ReactNode;
+}) {
   const api = use_api_client();
   const { user } = use_auth();
   const [open, setOpen] = useState(false);
   const slug = trainingSlug(user);
   const scope = get_identity_scope_key(user);
-  const available = user?.role === "RESTAURANT_ADMIN" && !!api.list_agreements && !!api.save_agreement;
+  const available = !!channels && user?.role === "RESTAURANT_ADMIN" && !!api.list_agreements && !!api.save_agreement;
   const rules = useQuery({
     queryKey: ["settlements", scope, "agreements"], enabled: available && (open || !!slug),
     queryFn: () => api.list_agreements!(), retry: false,
   });
-  if (!available) return null;
+  if (!available) return children;
   return (
     <>
     {slug && rules.data && <SettlementHistory scope={scope} terms={rules.data.map(rule => `${rule.integration_id}:${rule.version}`).join()} />}
-    <details className="px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
+    {children}
+    <details className="rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-bold text-[var(--color-text-brand)]">إعداد العمولة ومواعيد السداد</summary>
       <p className="my-2 leading-6">العمولة وموعد السداد لكل تطبيق، وتشمل كل الفروع. أي تعديل يبدأ من الدورة المفتوحة.
         عند انتهاء الدورة يجهز الكشف كمسودة لتراجعه وتعتمده.</p>

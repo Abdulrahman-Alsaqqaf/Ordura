@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page_header";
 import {
   AlertCircle,
   CheckCircle2,
@@ -5,7 +6,6 @@ import {
   History,
   Plus,
   Printer,
-  RefreshCw,
   ShieldAlert,
   Wallet,
 } from "lucide-react";
@@ -49,6 +49,7 @@ import {
   use_branches_query,
 } from "@/features/orders/use_orders_queries";
 import { cn } from "@/lib/cn";
+import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 import { format_datetime_ar } from "@/lib/format_datetime";
 import { format_money } from "@/lib/format_money";
 
@@ -79,6 +80,8 @@ function default_period_range(type: SettlementPeriodType): { start: string; end:
 function aden_midnight(dateStr: string): string {
   return `${dateStr}T00:00:00+03:00`;
 }
+
+const PERIOD_DAY = new Intl.DateTimeFormat("ar-YE-u-nu-latn", { day: "numeric", month: "long", timeZone: "Asia/Aden" });
 
 export function CashierSettlementsPage() {
   const [page, setPage] = useState(1);
@@ -245,7 +248,7 @@ export function CashierSettlementsPage() {
       setSelectedId(res.settlement.id);
       setBanner({
         tone: "success",
-        messageAr: `تم إنشاء مسودة التسوية لعدد ${res.settlement.orders_count} طلب بمبلغ مستحق ${format_money(res.settlement.due_amount, { currency: res.settlement.currency, fractionDigits: 3 })}.`,
+        messageAr: `تم إنشاء مسودة التسوية لعدد ${res.settlement.orders_count} طلب بمبلغ مستحق ${format_money(res.settlement.due_amount, { currency: res.settlement.currency })}.`,
       });
     } catch (err) {
       setCError(map_settlement_error_ar(err).messageAr);
@@ -333,39 +336,49 @@ export function CashierSettlementsPage() {
     }
   };
 
+  const period_ar = (start: string, end: string) =>
+    [Date.parse(start), Date.parse(end) - 1].map((ms) => PERIOD_DAY.format(ms)).join(" إلى ");
   const listError = listQuery.isError ? map_settlement_error_ar(listQuery.error) : null;
 
   return (
+    <div className="space-y-5">
+      <PageHeader
+        title="مستحقات المطعم"
+        description="ما على تطبيقات التوصيل للمطعم بعد العمولة."
+        isRefreshing={listQuery.isFetching}
+        onRefresh={() => {
+          void listQuery.refetch();
+          if (selectedId) void detailQuery.refetch();
+        }}
+        actions={
+          canCreateAny ? (
+            <Button type="button" variant="primary" size="sm" onClick={openCreateModal}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              إنشاء تسوية جديدة
+            </Button>
+          ) : undefined
+        }
+      />
+      <SettlementAgreements channels={canCreateAny ? integrations : null}>
     <div
       className={cn(
-        "grid grid-cols-1 overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)]",
+        "grid grid-cols-1 items-start gap-4",
         // The detail pane has nothing to show until a statement exists.
-        items.length > 0 && "xl:grid-cols-[minmax(0,1.25fr)_30rem]",
+        items.length > 0 && "xl:grid-cols-[minmax(0,1fr)_24rem]",
       )}
     >
       {/* MASTER: Settlements Ledger List */}
       <section
         aria-label="قائمة تسويات شركات التوصيل"
-        className="flex min-w-0 flex-col border-[var(--color-border-default)] bg-[var(--color-bg-surface)] not-only:xl:border-e"
+        className="flex min-w-0 flex-col overflow-hidden rounded-[var(--comp-card-radius)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-default)] px-4 py-3">
-          <div>
-            <h1 className="m-0 text-2xl leading-tight font-bold text-[var(--color-text-primary)]">
-              مستحقات المطعم
-            </h1>
-            <p className="m-0 mt-1 text-sm text-[var(--color-text-secondary)]">
-              ما على تطبيقات التوصيل للمطعم بعد العمولة. سجّل الدفعة بعد وصول التحويل فقط.
-            </p>
-          </div>
-          {canCreateAny ? (
-            <Button type="button" variant="primary" size="sm" onClick={openCreateModal}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              إنشاء تسوية جديدة
-            </Button>
-          ) : null}
+        <div className="px-4 pt-4 pb-3">
+          <h2 className="m-0 text-base font-bold text-[var(--color-text-primary)]">كشوف طلبات الكاشير</h2>
+          <p className="m-0 mt-1 text-sm text-[var(--color-text-secondary)]">
+            راجع الكشف واعتمده، ثم سجّل الدفعة بعد وصول التحويل فقط.
+          </p>
         </div>
 
-        {canCreateAny && <SettlementAgreements channels={integrations} />}
         {balances.isError ? <p role="alert">تعذر التحقق من إجمالي الأرصدة.</p> :
           !!balances.data?.length && (
             <div className="grid gap-2 p-3 sm:grid-cols-2" aria-label="أرصدة الشركات">
@@ -459,21 +472,6 @@ export function CashierSettlementsPage() {
               </option>
             ))}
           </Select>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="تحديث التسويات"
-            isLoading={listQuery.isFetching}
-            onClick={() => {
-              void listQuery.refetch();
-              if (selectedId) void detailQuery.refetch();
-            }}
-            className="ms-auto h-8 px-2"
-          >
-            {!listQuery.isFetching ? <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-          </Button>
         </div>
 
         <div className="flex-1 overflow-x-auto">
@@ -524,13 +522,13 @@ export function CashierSettlementsPage() {
                   <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
                     الشريك / الفرع
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                  <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap max-sm:hidden">
                     الفترة
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
                     الحالة
                   </th>
-                  <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
+                  <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap max-sm:hidden">
                     المستحق
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
@@ -560,13 +558,14 @@ export function CashierSettlementsPage() {
                           {partnerName(st.integration_id)}
                         </p>
                         <p className="m-0 text-[var(--color-text-muted)]">
-                          {branchName(st.branch_id)}، {st.orders_count} طلب
+                          {branchName(st.branch_id)}، {count_ar(st.orders_count, ORDER_FORMS)}
                         </p>
+                        <p className="m-0 text-[var(--color-text-muted)] sm:hidden">{period_ar(st.period_start, st.period_end)}</p>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap max-sm:hidden">
                         <p className="m-0 font-medium">{SETTLEMENT_PERIOD_LABELS_AR[st.period_type]}</p>
-                        <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                          {aden_day(Date.parse(st.period_start))} ← {aden_day(Date.parse(st.period_end) - 1)}
+                        <p className="m-0 text-[var(--color-text-muted)]">
+                          {period_ar(st.period_start, st.period_end)}
                         </p>
                       </td>
                       <td className="px-3 py-3">
@@ -574,14 +573,11 @@ export function CashierSettlementsPage() {
                           {SETTLEMENT_STATUS_META[st.status].labelAr}
                         </Badge>
                       </td>
-                      <td className="px-3 py-3 text-end font-semibold tabular-nums whitespace-nowrap">
-                        {format_money(st.due_amount, { currency: st.currency, fractionDigits: 3 })}
+                      <td className="px-3 py-3 text-end font-semibold tabular-nums whitespace-nowrap max-sm:hidden">
+                        {format_money(st.due_amount, { currency: st.currency })}
                       </td>
                       <td className="px-3 py-3 text-end font-bold tabular-nums whitespace-nowrap text-[var(--color-text-accent)]">
-                        {format_money(st.remaining_amount, {
-                          currency: st.currency,
-                          fractionDigits: 3,
-                        })}
+                        {format_money(st.remaining_amount, { currency: st.currency })}
                       </td>
                     </tr>
                   );
@@ -609,7 +605,7 @@ export function CashierSettlementsPage() {
       {listError?.status === 403 || items.length === 0 ? null : (
       <aside
         aria-label="تفاصيل كشف التسوية"
-        className="flex min-w-0 flex-col bg-[var(--color-bg-sidebar)]"
+        className="flex min-w-0 flex-col"
       >
         {!selectedId || detailQuery.isPending ? (
           <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[var(--color-text-muted)]">
@@ -628,13 +624,13 @@ export function CashierSettlementsPage() {
             />
           </div>
         ) : (
-          <div className="max-h-[calc(100dvh-3.5rem)] space-y-3 overflow-y-auto p-3.5 xl:sticky xl:top-[3.5rem]">
+          <div className="space-y-3">
             <div className="flex items-start justify-between gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3">
               <div>
                 <h2 className="m-0 text-sm font-bold text-[var(--color-text-primary)]">
                   {partnerName(activeSettlement.integration_id)}
                 </h2>
-                <p className="ltr-isolate m-0 font-mono text-xs text-[var(--color-text-muted)]">
+                <p className="m-0 text-xs text-[var(--color-text-muted)]">
                   {branchName(activeSettlement.branch_id)}
                 </p>
               </div>
@@ -675,60 +671,25 @@ export function CashierSettlementsPage() {
             ) : null}
 
             {activeSettlement.notes && <p className="text-sm">{activeSettlement.notes}</p>}
-            <p className="text-sm">استقطاعات الشركة {format_money(activeSettlement.partner_deductions_amount, {
-              currency: activeSettlement.currency, fractionDigits: 3,
-            })}</p>
-            <div className="grid grid-cols-2 gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3 text-xs">
-              <div>
-                <p className="m-0 text-[var(--color-text-muted)]">إجمالي المبيعات</p>
-                <p className="m-0 font-bold tabular-nums">
-                  {format_money(activeSettlement.gross_sales_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })}
-                </p>
-              </div>
-              <div>
-                <p className="m-0 text-[var(--color-text-muted)]">
-                  الرصيد الأولي (قبل العمولات غير المحسومة)
-                </p>
-                <p className="m-0 font-bold tabular-nums text-[var(--color-text-brand)]">
-                  {format_money(activeSettlement.due_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })}
-                </p>
-              </div>
-              <div>
-                <p className="m-0 text-[var(--color-text-muted)]">المدفوع</p>
-                <p className="m-0 font-bold tabular-nums text-[var(--color-status-success-fg)]">
-                  {format_money(activeSettlement.paid_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })}
-                </p>
-              </div>
-              <div>
-                <p className="m-0 text-[var(--color-text-muted)]">المتبقي</p>
-                <p className="m-0 font-bold tabular-nums text-[var(--color-text-accent)]">
-                  {format_money(activeSettlement.remaining_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })}
-                </p>
-              </div>
-              <div className="col-span-2 border-t border-[var(--color-border-subtle)] pt-2">
-                <p className="m-0 text-[var(--color-text-muted)]">
-                  فارق التسويات اليدوية الموثّقة
-                </p>
-                <p className="ltr-isolate m-0 inline-block font-bold tabular-nums">
-                  {format_money(activeSettlement.difference_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })}
-                </p>
-              </div>
-            </div>
+            <dl className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3 text-sm">
+              {(
+                [
+                  ["المبيعات", activeSettlement.gross_sales_amount, ""],
+                  ["عمولة الشركة", activeSettlement.partner_deductions_amount, ""],
+                  ...((parse_decimal_micro(activeSettlement.manual_adjustment_amount) ?? 0n) === 0n
+                    ? []
+                    : [["تعديل يدوي", activeSettlement.manual_adjustment_amount, ""] as const]),
+                  ["الصافي للمطعم", activeSettlement.due_amount, "border-t border-[var(--color-border-subtle)] pt-2 font-bold"],
+                  ["المدفوع", activeSettlement.paid_amount, ""],
+                  ["المتبقي", activeSettlement.remaining_amount, "font-bold text-[var(--color-text-brand)]"],
+                ] as const
+              ).map(([label, amount, tone]) => (
+                <div key={label} className={cn("flex items-baseline justify-between gap-3", tone)}>
+                  <dt>{label}</dt>
+                  <dd className="m-0 tabular-nums">{format_money(amount, { currency: activeSettlement.currency })}</dd>
+                </div>
+              ))}
+            </dl>
 
             {/* Action Bar */}
             <div className="flex flex-wrap gap-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3">
@@ -806,11 +767,11 @@ export function CashierSettlementsPage() {
             {/* Claimed Orders */}
             <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3 text-xs">
               <p className="m-0 font-bold">الطلبات الداخلة في التسوية ({activeSettlement.orders.length})</p>
-              <div className="divide-y divide-[var(--color-border-subtle)]">
+              <div className="max-h-72 divide-y divide-[var(--color-border-subtle)] overflow-y-auto">
                 {activeSettlement.orders.map((o) => (
                   <div key={o.id} className="flex items-center justify-between gap-2 py-1.5">
                     <div>
-                      <span className="ltr-isolate font-mono font-semibold">{o.order_external_id}</span>
+                      <span className="ltr-isolate font-semibold">{o.order_external_id}</span>
                       {!o.is_active ? (
                         <Badge variant="neutral" className="ms-1.5">
                           محرّر
@@ -818,10 +779,7 @@ export function CashierSettlementsPage() {
                       ) : null}
                     </div>
                     <span className="tabular-nums font-medium">
-                      {format_money(o.order_total_amount, {
-                        currency: o.currency,
-                        fractionDigits: 3,
-                      })}
+                      {format_money(o.order_total_amount, { currency: o.currency })}
                     </span>
                   </div>
                 ))}
@@ -839,14 +797,14 @@ export function CashierSettlementsPage() {
                     <div key={p.id} className="space-y-0.5 py-1.5">
                       <div className="flex justify-between font-semibold">
                         <span className="tabular-nums">
-                          {format_money(p.amount, { currency: p.currency, fractionDigits: 3 })}
+                          {format_money(p.amount, { currency: p.currency })}
                         </span>
                         <span className="tabular-nums text-[var(--color-text-muted)]">
                           {format_datetime_ar(p.paid_at)}
                         </span>
                       </div>
                       {p.payment_reference ? (
-                        <p className="ltr-isolate m-0 font-mono text-[11px] text-[var(--color-text-secondary)]">
+                        <p className="ltr-isolate m-0 text-[11px] text-[var(--color-text-secondary)]">
                           مرجع: {p.payment_reference}
                         </p>
                       ) : null}
@@ -861,7 +819,7 @@ export function CashierSettlementsPage() {
             <div className="space-y-2 rounded-[var(--primitive-radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-3 text-xs">
               <p className="m-0 flex items-center gap-1.5 font-bold">
                 <History className="h-3.5 w-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
-                السجل المالي غير القابل للتعديل
+                سجل الكشف
               </p>
               <ol className="m-0 list-none space-y-2 p-0">
                 {activeSettlement.audit_events.map((ev) => (
@@ -883,6 +841,8 @@ export function CashierSettlementsPage() {
         )}
       </aside>
       )}
+    </div>
+      </SettlementAgreements>
 
       {/* CREATE SETTLEMENT MODAL */}
       <ModalDialog
@@ -1024,10 +984,7 @@ export function CashierSettlementsPage() {
               <p className="m-0 font-bold tabular-nums">
                 الطلبات المؤهلة: {eligibleQuery.data.orders_count}، مبيعات المطعم دون رسوم التوصيل:{" "}
                 {eligibleQuery.data.currency
-                  ? format_money(eligibleQuery.data.gross_sales_amount, {
-                      currency: eligibleQuery.data.currency,
-                      fractionDigits: 3,
-                    })
+                  ? format_money(eligibleQuery.data.gross_sales_amount, { currency: eligibleQuery.data.currency })
                   : "0.000"}
               </p>
               {(eligibleQuery.data.excluded_cancelled_count ?? 0) > 0 ? (
@@ -1065,8 +1022,8 @@ export function CashierSettlementsPage() {
           {eligibleQuery.data && previewCalc.valid ? (
             <p className="m-0 tabular-nums text-[var(--color-text-secondary)]">
               المستحق المحسوب:{" "}
-              <strong className="ltr-isolate font-mono">{previewCalc.dueStr}</strong>، الفروقات:{" "}
-              <strong className="ltr-isolate font-mono">{previewCalc.diffStr}</strong>
+              <strong className="ltr-isolate">{previewCalc.dueStr}</strong>، الفروقات:{" "}
+              <strong className="ltr-isolate">{previewCalc.diffStr}</strong>
             </p>
           ) : null}
 
@@ -1127,10 +1084,7 @@ export function CashierSettlementsPage() {
             <Label htmlFor="stl-pay-amt">
               مبلغ الدفعة (المتبقي:{" "}
               {activeSettlement
-                ? format_money(activeSettlement.remaining_amount, {
-                    currency: activeSettlement.currency,
-                    fractionDigits: 3,
-                  })
+                ? format_money(activeSettlement.remaining_amount, { currency: activeSettlement.currency })
                 : "—"}
               )
             </Label>

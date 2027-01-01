@@ -65,19 +65,19 @@ export function use_permissions_by_branch(branchIds: readonly string[]) {
 
 export function use_order_ops_queue_query(
   query: OrderOpsQueueQuery,
-  options: { enabled?: boolean; refetchIntervalMs?: number | false } = {},
+  options: { enabled?: boolean; refetchIntervalMs?: number | false; pollInBackground?: boolean } = {},
 ) {
   const apiClient = use_api_client();
   const { user } = use_auth();
   const scopeKey = get_identity_scope_key(user);
-  const { enabled = true, refetchIntervalMs = ORDER_OPS_POLL_INTERVAL_MS } = options;
+  const { enabled = true, refetchIntervalMs = ORDER_OPS_POLL_INTERVAL_MS, pollInBackground = false } = options;
 
   return useQuery({
     queryKey: order_ops_query_keys.queue(scopeKey, query),
     queryFn: ({ signal }) => apiClient.list_order_ops_queue(query, { signal }),
     enabled: enabled && !!user,
     refetchInterval: refetchIntervalMs,
-    refetchIntervalInBackground: false,
+    refetchIntervalInBackground: pollInBackground,
     retry: false,
   });
 }

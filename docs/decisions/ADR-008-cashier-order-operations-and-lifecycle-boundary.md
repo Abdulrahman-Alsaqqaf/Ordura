@@ -40,7 +40,7 @@
 - **التحكم بالتزامن المتفائل (`Optimistic Concurrency`):** يفرض كل انتقال رقم إصدار متوقع (`expected_version`) مع قفل صف `SELECT ... FOR UPDATE`؛ أي تعارض يعيد `409 Conflict` (`VERSION_CONFLICT`).
 - **عدم التكرار (`Idempotency`):** يحفظ `order_operation_events` مفتاح `idempotency_key` فريداً لكل `(tenant_id, order_id, idempotency_key)` لمنع تكرار الانتقالات عند إعادة الإرسال أو النقر المزدوج.
 - **الذرية والسجل غير القابل للتعديل (`Atomic Append-Only`):** يُنفَّذ تحديث `order_operations_states` وإدراج `order_operation_events` ضمن معاملة قاعدة بيانات واحدة بحيث يؤدي أي فشل في إدراج الحدث إلى تراجع كامل (`ROLLBACK`). ويمنع مشغّل قاعدة البيانات `trg_ooe_append_only` أي `UPDATE` أو `DELETE` على `order_operation_events`.
-- **تنبيه التأخر في قبول الطلب (`SLA Delay Alert`):** يُحسب `accept_deadline_at` عند إدراج الطلب في طابور العمليات (`received_at + ORDER_OPS_ACCEPT_SLA_SECONDS`). عند التجاوز يُعاد `is_acceptance_overdue = true` و`overdue_seconds` **دون أي رفض تلقائي**.
+- **تنبيه التأخر في قبول الطلب (`SLA Delay Alert`):** يُحسب `accept_deadline_at` عند إدراج الطلب في طابور العمليات (`received_at + ORDER_OPS_ACCEPT_SLA_SECONDS`). عند التجاوز يُعاد `is_acceptance_overdue = true` و`overdue_seconds` **دون أي رفض تلقائي**. وتعرض شاشة الكاشير تنبيهاً مع صوت للطلب المتأخر، ويعود التنبيه كل 5 دقائق حتى يُقبل الطلب أو يُرفض.
 
 ---
 

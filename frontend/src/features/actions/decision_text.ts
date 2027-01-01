@@ -42,6 +42,10 @@ export function decision_wording(item: ActionFeedItemDTO): DecisionWording {
   if (item.evidence?.kind === "TODAY" && item.target_route === "/integrations") {
     return { ...BY_KIND.TODAY!, go: "افتح إعدادات التطبيقات" };
   }
+  // Advice to show a dish better, without a discount.
+  if (item.decision_type === "PROMO_RECOMMENDATION" && !item.suggested_discount_pct) {
+    return { area: "الأصناف", go: "افتح الأصناف", done: "تم", lead: "done" };
+  }
   return (
     (item.evidence && BY_KIND[item.evidence.kind]) ??
     BY_TYPE[item.decision_type] ?? { area: "التشغيل", go: "افتح الصفحة", done: "تم", lead: "go" }
@@ -49,16 +53,21 @@ export function decision_wording(item: ActionFeedItemDTO): DecisionWording {
 }
 
 const PROMO_REASONS: ReadonlyArray<readonly [string, string]> = [
-  ["R1_", "قلّ الطلب عليه في آخر شهرين، وخصم مؤقت قد يعيد زبائنه. الربح محسوب، ولا يُنشر العرض قبل موافقتك."],
+  ["R1_", "قلّ الطلب عليه في آخر شهرين، وخصم مؤقت قد يعيد زبائنه. لا يُنشر العرض قبل موافقتك."],
   ["R2_", "يطلبه الزبائن كثيرًا مع صنف آخر، فباقة تجمعهما قد ترفع قيمة الطلب. لا يُنشر العرض قبل موافقتك."],
-  ["R4_", "يزيد الطلب عليه في أيام معينة، وعرض في تلك الأيام قد يرفعه أكثر. لا يُنشر العرض قبل موافقتك."],
+  ["R4_", "يزيد الطلب عليه يومي الخميس والجمعة، فأبرزه في التطبيقات قبلهما."],
 ];
 
 /** What happened, then what to do about it. */
 export function decision_sentences(item: ActionFeedItemDTO): { readonly what: string; readonly next: string | null } {
   if (item.decision_type === "PROMO_RECOMMENDATION") {
     const reason = PROMO_REASONS.find(([rule]) => item.rule_code?.startsWith(rule))?.[1];
-    return { what: reason ?? item.reason_ar, next: null };
+    // The profit was checked only when the cost and the commission are known.
+    const profit =
+      item.guardrail_status === "REVIEW_REQUIRED_MISSING_DATA"
+        ? "لم نحسب الربح لأن التكلفة أو العمولة غير مسجلة، فراجعه قبل العرض."
+        : null;
+    return { what: reason ?? item.reason_ar, next: profit };
   }
   if (item.evidence?.kind === "PEAK") return { what: `${item.expected_impact_ar} ${item.reason_ar}`, next: null };
   if (item.evidence?.kind === "TODAY") return { what: `${item.summary_ar} ${item.reason_ar}`, next: item.expected_impact_ar };

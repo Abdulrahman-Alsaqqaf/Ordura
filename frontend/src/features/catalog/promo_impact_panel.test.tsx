@@ -73,6 +73,25 @@ describe("PromoImpactPanel (Slice M3)", () => {
     expect(screen.getByText(/212000\.000 \/ 180000\.000/)).toBeInTheDocument();
   });
 
+  it("shows what was expected for the compared days, not for the whole offer", async () => {
+    const user = userEvent.setup();
+    const client = make_client("RESTAURANT_ADMIN");
+    await client.create_promotion({
+      title_ar: "عرض جارٍ", discount_type: "PERCENTAGE", discount_value: "10.000",
+      starts_at: "2026-12-25T00:00:00Z", ends_at: "2027-01-05T00:00:00Z", item_ids: [], integration_ids: [],
+    });
+    const read = client.get_promo_impact.bind(client);
+    vi.spyOn(client, "get_promo_impact").mockImplementation(async (...args) => {
+      const impact = await read(...args);
+      return impact.baseline_snapshot
+        ? { ...impact, actual_orders_handed_over: 10, estimated_orders_uplift: "2.000", estimated_orders_uplift_pct: "25.00" }
+        : impact;
+    });
+    render_panel(client);
+    await user.click(await screen.findByRole("button", { name: /احفظ المعدل/ }));
+    expect(await screen.findByText(/10 \/ 8\.000/)).toBeInTheDocument();
+  });
+
   it("hides freeze action from BRANCH_SUPERVISOR", async () => {
     const client = make_client("BRANCH_SUPERVISOR");
     const admin = make_client("RESTAURANT_ADMIN");

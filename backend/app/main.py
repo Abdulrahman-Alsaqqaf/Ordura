@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.app.api.router import api_router
 from backend.app.api.v1.health import router as health_router
@@ -56,6 +57,39 @@ class SecurityHeadersMiddleware:
         await self._app(scope, receive, _send_with_headers)
 
 
+# No route takes files; the largest legitimate body, a partner event, has its own 256 KiB limit.
+MAX_REQUEST_BODY_BYTES = 1024 * 1024
+
+
+class RequestBodyLimitMiddleware:
+    """Refuses oversized bodies with 413 before a route holds them in memory, whatever length was declared."""
+
+    def __init__(self, app: Any) -> None:
+        self._app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self._app(scope, receive, send)
+            return
+
+        declared = dict(scope.get("headers") or ()).get(b"content-length", b"0")
+        if declared.isdigit() and int(declared) > MAX_REQUEST_BODY_BYTES:
+            await JSONResponse({"detail": "Request body too large."}, status_code=413)(scope, receive, send)
+            return
+
+        received = 0
+
+        async def _limited_receive() -> dict[str, Any]:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > MAX_REQUEST_BODY_BYTES:
+                raise HTTPException(413, detail="Request body too large.")
+            return message
+
+        await self._app(scope, _limited_receive, send)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan context manager for startup and shutdown routines."""
@@ -92,6 +126,9 @@ def create_application(settings_obj: Optional[Settings] = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = active_settings
+
+    # Added first, so it runs inside the header and CORS layers and its 413 carries their headers.
+    app.add_middleware(RequestBodyLimitMiddleware)
 
     # Baseline HTTP security headers (HSTS enabled strictly in production)
     app.add_middleware(SecurityHeadersMiddleware, is_production=is_prod)

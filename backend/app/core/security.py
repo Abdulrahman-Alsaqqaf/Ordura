@@ -12,6 +12,7 @@ Provides:
 """
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import hashlib
@@ -62,14 +63,20 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+# Each Argon2id run takes 64 MiB. Two at a time keeps a burst of sign-ins inside a 512 MB server; others queue.
+_password_threads = ThreadPoolExecutor(max_workers=2, thread_name_prefix="argon2")
+
+
 async def hash_password_async(plain_password: str) -> str:
     """Runs CPU/memory-intensive Argon2id hashing off the asyncio event loop."""
-    return await asyncio.to_thread(hash_password, plain_password)
+    return await asyncio.get_running_loop().run_in_executor(_password_threads, hash_password, plain_password)
 
 
 async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
     """Runs CPU/memory-intensive Argon2id verification off the asyncio event loop."""
-    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_threads, verify_password, plain_password, hashed_password
+    )
 
 
 @lru_cache(maxsize=1)

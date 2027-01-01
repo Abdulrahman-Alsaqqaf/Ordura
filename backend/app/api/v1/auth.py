@@ -46,6 +46,7 @@ from backend.app.core.rate_limit import (
     BoundedProcessLocalRateLimiter,
     OriginValidationError,
     auth_rate_limiter,
+    build_login_account_rate_limit_key,
     build_login_rate_limit_keys,
     build_refresh_rate_limit_keys,
     extract_client_ip,
@@ -518,23 +519,38 @@ async def login(
             window_seconds=active_settings.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
             max_buckets_override=active_settings.AUTH_RATE_LIMIT_MAX_BUCKETS,
         )
+        limiter.check_and_record(
+            build_login_account_rate_limit_key(normalized_email),
+            enabled=active_settings.AUTH_RATE_LIMIT_ENABLED,
+            max_requests=active_settings.AUTH_LOGIN_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
+            window_seconds=active_settings.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+            max_buckets_override=active_settings.AUTH_RATE_LIMIT_MAX_BUCKETS,
+        )
     except RateLimitExceededError as exc:
         _raise_rate_limited(exc)
 
-    # Step 3: Start transaction, verify direct ordura_app role, and resolve user via auth_email RLS
-    if not db.in_transaction():
-        await db.begin()
+    async def load_account() -> Optional[User]:
+        if not db.in_transaction():
+            await db.begin()
+        await switch_to_app_role(db)
+        await set_auth_email_context(db, normalized_email, enforce_role=False)
+        query = select(User).where(func.lower(User.email) == normalized_email)
+        result = await db.execute(query.execution_options(populate_existing=True))
+        return result.scalar_one_or_none()
 
-    await switch_to_app_role(db)
-    await set_auth_email_context(db, normalized_email, enforce_role=False)
+    # Step 3: Verify direct ordura_app role and resolve user via auth_email RLS
+    user = await load_account()
 
-    query = select(User).where(func.lower(User.email) == normalized_email)
-    result = await db.execute(query)
-    user = result.scalar_one_or_none()
-
-    # Step 4: Always execute Argon2id off the asyncio event loop (dummy hash if user is None)
+    # Step 4: Always execute Argon2id off the asyncio event loop (dummy hash if user is None).
+    # The commit gives the pooled connection back first: production has four, and a queue of
+    # sign-ins must not keep them from everyone else.
     candidate_hash = user.hashed_password if user is not None else get_dummy_password_hash()
+    await db.commit()
     password_valid = await verify_password_async(payload.password, candidate_hash)
+
+    # The account may have changed meanwhile, so the decision uses a fresh copy.
+    user = await load_account()
+    password_valid = password_valid and user is not None and user.hashed_password == candidate_hash
 
     # Step 5: Generic non-enumerating 401 for missing user, wrong password, OR inactive account
     if user is None or not password_valid or not user.is_active:

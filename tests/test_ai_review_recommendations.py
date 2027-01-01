@@ -193,12 +193,19 @@ def _recommendation(action="PROMOTION_REVIEW", rule="R1_DECLINING_RECOVERY_PROMO
     )
 
 
+class _Row(SimpleNamespace):
+    """Hashable like a database row, because the analysis cache compares rows by hash."""
+
+    def __hash__(self) -> int:
+        return hash(tuple(vars(self).values()))
+
+
 async def _advice(recommendation, *, available=(DISH, SIDE), guardrail="MARGIN_SAFE", currency="YER"):
     now = datetime(2026, 12, 30, 13, 0, tzinfo=ADEN)
     seen = SimpleNamespace(dataset=None, checked=None)
 
     def order(at):
-        return SimpleNamespace(
+        return _Row(
             id=uuid.uuid4(), source_id=APP_A, integration_id=APP_A, external_order_id=str(at), placed_at=at,
             status="DELIVERED", currency=currency, total_amount=1, subtotal_amount=1, discount_total=0,
             delivery_fee=0, tax_total=0, has_quality_warning=False, operational_status="HANDED_TO_COURIER",
@@ -207,7 +214,7 @@ async def _advice(recommendation, *, available=(DISH, SIDE), guardrail="MARGIN_S
     async def execute(stmt):
         sql = str(stmt).lower()
         if "from integrations" in sql:
-            return _result([SimpleNamespace(id=APP_A, source_id=APP_A, code="mock_partner_a", name="وصّلي")])
+            return _result([_Row(id=APP_A, source_id=APP_A, code="mock_partner_a", name="وصّلي")])
         if "from order_items" in sql:
             return _result([])
         return _result([order(now - timedelta(days=1)), order(now - timedelta(hours=1))])
@@ -253,6 +260,12 @@ async def test_advice_learns_from_finished_days_only():
     assert seen.dataset.end_local_date == date(2026, 12, 29)
     assert (seen.dataset.end_local_date - seen.dataset.start_local_date).days == 179
     assert [o.local_date for o in seen.dataset.orders] == [date(2026, 12, 29)]
+
+
+@pytest.mark.asyncio
+async def test_advice_ignores_orders_in_another_currency():
+    signals, seen = await _advice(_recommendation(), currency="SAR")
+    assert signals == [] and seen.dataset is None
 
 
 @pytest.mark.asyncio

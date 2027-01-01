@@ -29,7 +29,8 @@ Ordura/
     ├── README.md                                      # [نشط] هذا الفهرس العام للوثائق
     │
     ├── academic/                                      # التقارير الأكاديمية لمشروع التخرج
-    │   └── ordura_graduation_project_report_v6.docx   # [أرشيف ثنائي مجمّد + SHA-256] التقرير الأكاديمي v6 السابق
+    │   ├── ordura_graduation_project_report_v6.docx   # [أرشيف ثنائي مجمّد + SHA-256] التقرير الأكاديمي v6 السابق
+    │   └── ordura_graduation_project_report_v7.docx   # [نشط] تقرير المشروع الكامل بفصوله السبعة وملاحقه
     │
     ├── api/                                           # الجرد الموحّد وعقد واجهات الـ API
     │   └── phase2_backend_api_contract.md             # [نشط v2.3.0] 21 عملية OpenAPI (2 صحة + 19 وظيفية) + 4 توثيق

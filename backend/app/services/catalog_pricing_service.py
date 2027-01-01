@@ -1131,7 +1131,17 @@ class CatalogPricingService:
             )
             for iid in dict.fromkeys(payload["item_ids"]):
                 db.add(PromotionItem(tenant_id=tenant_id, promotion_id=promo.id, menu_item_id=iid))
+        dropped_ints: list[uuid.UUID] = []
         if "integration_ids" in payload and payload["integration_ids"] is not None:
+            previous_ints = (
+                await db.execute(
+                    select(PromotionIntegration.integration_id).where(
+                        PromotionIntegration.tenant_id == tenant_id,
+                        PromotionIntegration.promotion_id == promo.id,
+                    )
+                )
+            ).scalars().all()
+            dropped_ints = [i for i in previous_ints if i not in payload["integration_ids"]]
             await db.execute(
                 delete(PromotionIntegration).where(
                     PromotionIntegration.tenant_id == tenant_id,
@@ -1188,6 +1198,16 @@ class CatalogPricingService:
             item_ids=eff_items,
             integration_ids=eff_ints,
             action="UPSERT" if promo.is_active else "EXPIRE",
+        )
+        # An app taken off the offer keeps selling at the offer price until it is told to stop.
+        await default_outbound_sync_service.enqueue_promotion_sync(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=actor_user_id,
+            promo=promo,
+            item_ids=eff_items,
+            integration_ids=dropped_ints,
+            action="EXPIRE",
         )
         await db.refresh(promo)
         return await self._promo_to_dto(db, tenant_id=tenant_id, p=promo)

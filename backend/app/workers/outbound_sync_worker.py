@@ -79,19 +79,30 @@ async def run_outbound_once(
             error_message=f"No outbound adapter registered for source_code='{source_code}'.",
         )
     else:
-        cfg = registry.resolve_endpoint(
-            source_code,
-            overrides=endpoint_overrides,
-            timeout_seconds=settings.OUTBOUND_SYNC_TIMEOUT_SECONDS,
-        )
-        result = await adapter.dispatch_event(
-            cfg=cfg,
-            operation=operation,
-            idempotency_key=idem_key,
-            correlation_id=corr_id,
-            payload=payload,
-            client=http_client,
-        )
+        try:
+            cfg = registry.resolve_endpoint(
+                source_code,
+                overrides=endpoint_overrides,
+                timeout_seconds=settings.OUTBOUND_SYNC_TIMEOUT_SECONDS,
+            )
+            result = await adapter.dispatch_event(
+                cfg=cfg,
+                operation=operation,
+                idempotency_key=idem_key,
+                correlation_id=corr_id,
+                payload=payload,
+                client=http_client,
+            )
+        except Exception as exc:
+            # Leaving here would keep the event PROCESSING until its lease ends. Only the class
+            # name is kept, because the text of an unknown error may hold the partner's token.
+            result = OutboundDispatchResult(
+                ok=False,
+                http_status=None,
+                retryable=True,
+                error_code="DISPATCH_ERROR",
+                error_message=type(exc).__name__,
+            )
 
     async with session_factory() as done_db:
         updated = await service.apply_dispatch_outcome(
@@ -141,8 +152,10 @@ async def run_outbound_forever(
                     )
                 except asyncio.CancelledError:
                     raise
-                except Exception:
-                    logger.warning("Outbound sync iteration failed (worker=%s)", worker_id)
+                except Exception as exc:
+                    logger.warning(
+                        "Outbound sync iteration failed (worker=%s, error=%s)", worker_id, type(exc).__name__
+                    )
                     summary = None
                 if summary is None:
                     try:

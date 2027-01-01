@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -221,6 +222,64 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
       "o-kitchen",
       expect.objectContaining({ target_status: "CANCELLED_EXCEPTION", reason: "ألغته شركة التوصيل" }),
     );
+  });
+
+  it("takes the accept button away from an open order when the delivery app cancels it", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    const item = make_ops_item({ order_id: MOCK_IDS.orderAlphaNew, external_order_id: "WSL-8" });
+    const order = await client.get_order_detail(MOCK_IDS.orderAlphaNew);
+    let cancelled = false;
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => ({
+      // The API moves a withdrawn order out of the active stage.
+      items: cancelled ? [] : [item], total: cancelled ? 0 : 1, page: 1, page_size: 100, total_pages: 1,
+    }));
+    vi.spyOn(client, "get_order_ops_detail").mockResolvedValue({ ...item, events: [] });
+    vi.spyOn(client, "get_order_detail").mockImplementation(async () => ({
+      ...order,
+      status: cancelled ? "CANCELLED" : "NEW",
+    }));
+    render_cashier("/cashier", client);
+    await user.click(await screen.findByRole("button", { name: "تفاصيل الطلب WSL-8" }));
+    const panel = await screen.findByRole("complementary", { name: /تفاصيل وعمليات طلب الكاشير/i });
+    expect(await within(panel).findByRole("button", { name: /قبول الطلب/ })).toBeInTheDocument();
+
+    cancelled = true;
+    expect(await within(panel).findByText(/ألغته شركة التوصيل قبل قبوله/, {}, { timeout: 8_000 })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /قبول الطلب/ })).not.toBeInTheDocument();
+  }, 15_000);
+
+  it("says that the delivery app cancelled the order when a late accept is refused", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    vi.spyOn(client, "list_order_ops_queue").mockResolvedValue({
+      items: [make_ops_item({ external_order_id: "WSL-9" })], total: 1, page: 1, page_size: 100, total_pages: 1,
+    });
+    vi.spyOn(client, "transition_order_ops").mockRejectedValue(
+      new ApiError({
+        status: 409, code: "CONFLICT", endpoint: "/api/v1/order-ops/transitions", detail: "Partner cancelled this order.",
+      }),
+    );
+    render_cashier("/cashier", client);
+    await user.click(await screen.findByRole("button", { name: "قبول الطلب" }));
+    expect(await screen.findByText(/ألغت شركة التوصيل هذا الطلب، فلا تجهّزه/)).toBeInTheDocument();
+  });
+
+  it("tells a cashier without a branch to ask for one instead of showing a permission error", async () => {
+    const client = new MockApiClient({
+      initialUser: {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        tenant_id: MOCK_IDS.tenantAlpha,
+        tenant_name: "مطعم",
+        email: "cashier@ordura.example",
+        full_name: "كاشير",
+        role: "CASHIER",
+        is_active: true,
+        assigned_branch_ids: [],
+      },
+    });
+    render_cashier("/cashier", client);
+    expect(await screen.findByText(/لا توجد فروع مسندة لحسابك/)).toBeInTheDocument();
   });
 
   it("shows a full-screen button on the bar that follows the real screen state", async () => {
@@ -506,6 +565,63 @@ describe("ORDURA Cashier — S3 Operational Console", () => {
     });
     expect(await screen.findByTestId("new-order-alert-banner")).toHaveTextContent(/طلب جديد/i);
   });
+
+  it("reminds the cashier again every five minutes while an order is not accepted", async () => {
+    const user = userEvent.setup();
+    const client = make_alpha_admin_client();
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    const late = make_ops_item({
+      order_id: MOCK_IDS.orderAlphaNew,
+      external_order_id: "WSL-77",
+      accept_deadline_at: new Date(start - 1_000).toISOString(),
+      is_acceptance_overdue: true,
+      overdue_seconds: 1,
+    });
+    let item = { ...late, is_acceptance_overdue: false, overdue_seconds: 0 };
+    vi.spyOn(client, "list_order_ops_queue").mockImplementation(async () => ({
+      items: [item], total: 1, page: 1, page_size: 100, total_pages: 1,
+    }));
+    const { queryClient } = render_cashier("/cashier", client);
+    const poll_at = async (minutes: number) => {
+      clock.mockReturnValue(start + minutes * 60_000);
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: ["order-ops"] });
+      });
+    };
+    await screen.findByRole("button", { name: "تفاصيل الطلب WSL-77" });
+    expect(screen.queryByTestId("unaccepted-order-banner")).not.toBeInTheDocument();
+
+    item = late;
+    await poll_at(0.1);
+    expect(await screen.findByTestId("unaccepted-order-banner")).toHaveTextContent(/الطلب .*77 لم يُقبل بعد/);
+
+    await user.click(screen.getByRole("button", { name: "ذكّرني بعد 5 دقائق" }));
+    expect(screen.queryByTestId("unaccepted-order-banner")).not.toBeInTheDocument();
+    await poll_at(4);
+    expect(screen.queryByTestId("unaccepted-order-banner")).not.toBeInTheDocument();
+    await poll_at(5.2);
+    expect(await screen.findByTestId("unaccepted-order-banner")).toBeInTheDocument();
+
+    item = { ...late, operational_status: "PREPARING", is_acceptance_overdue: false, version: 3 };
+    await poll_at(5.3);
+    await waitFor(() => expect(screen.queryByTestId("unaccepted-order-banner")).not.toBeInTheDocument());
+    clock.mockRestore();
+  });
+
+  it("keeps checking for orders while the cashier tab is in the background", async () => {
+    const client = make_alpha_admin_client();
+    const listSpy = vi.spyOn(client, "list_order_ops_queue");
+    render_cashier("/cashier", client);
+    await waitFor(() => expect(listSpy).toHaveBeenCalled());
+    focusManager.setFocused(false);
+    try {
+      const before = listSpy.mock.calls.length;
+      await waitFor(() => expect(listSpy.mock.calls.length).toBeGreaterThan(before), { timeout: 7_000 });
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  }, 12_000);
 
   it("escapes XSS cleanly inside printable receipt HTML and keeps Exceptions/Settlements routes intact", async () => {
     const user = userEvent.setup();

@@ -68,11 +68,12 @@ export function use_orders_list_query(query: OrdersListQuery, enabled = true, re
 /**
  * Single canonical order detail read-only query (`GET /api/v1/orders/{order_id}`).
  */
-export function use_order_detail_query(orderId: string, enabled = true) {
+export function use_order_detail_query(orderId: string, enabled = true, refetchInterval: number | false = false) {
   const apiClient = use_api_client();
   return useQuery({
     queryKey: orders_query_keys.detail(orderId),
     queryFn: ({ signal }) => apiClient.get_order_detail(orderId, { signal }),
+    refetchInterval,
     enabled: enabled && orderId.trim() !== "",
   });
 }

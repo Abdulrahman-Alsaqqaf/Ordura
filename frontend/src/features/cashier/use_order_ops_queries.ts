@@ -65,19 +65,19 @@ export function use_permissions_by_branch(branchIds: readonly string[]) {
 
 export function use_order_ops_queue_query(
   query: OrderOpsQueueQuery,
-  options: { enabled?: boolean; refetchIntervalMs?: number | false } = {},
+  options: { enabled?: boolean; refetchIntervalMs?: number | false; pollInBackground?: boolean } = {},
 ) {
   const apiClient = use_api_client();
   const { user } = use_auth();
   const scopeKey = get_identity_scope_key(user);
-  const { enabled = true, refetchIntervalMs = ORDER_OPS_POLL_INTERVAL_MS } = options;
+  const { enabled = true, refetchIntervalMs = ORDER_OPS_POLL_INTERVAL_MS, pollInBackground = false } = options;
 
   return useQuery({
     queryKey: order_ops_query_keys.queue(scopeKey, query),
     queryFn: ({ signal }) => apiClient.list_order_ops_queue(query, { signal }),
     enabled: enabled && !!user,
     refetchInterval: refetchIntervalMs,
-    refetchIntervalInBackground: false,
+    refetchIntervalInBackground: pollInBackground,
     retry: false,
   });
 }
@@ -90,6 +90,8 @@ export function use_order_ops_detail_query(orderId: string, enabled = true) {
   return useQuery({
     queryKey: order_ops_query_keys.detail(scopeKey, orderId),
     queryFn: ({ signal }) => apiClient.get_order_ops_detail(orderId, { signal }),
+    // An open order can be changed on another screen or leave the polled queue, so it is polled too.
+    refetchInterval: ORDER_OPS_POLL_INTERVAL_MS,
     enabled: enabled && !!user && orderId.length > 0,
     retry: false,
   });

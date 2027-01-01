@@ -26,7 +26,7 @@
       "post": {
         "operationId": "receiveOrderStatusUpdate",
         "summary": "Update order status",
-        "description": "Requires a persistent partner store.",
+        "description": "Requires a persistent partner store. A status never moves back: an older or backward update answers STALE_VERSION_IGNORED. The partner reports the applied status to ORDURA through the inbound webhook.",
         "requestBody": {
           "required": true,
           "content": {
@@ -134,7 +134,7 @@
       "post": {
         "operationId": "receivePromotionUpdate",
         "summary": "Sync a native promotion",
-        "description": "Partner B returns CAPABILITY_UNSUPPORTED and relies on catalog price overrides for supported workflows.",
+        "description": "Both partners take native and scheduled promotions.",
         "requestBody": {
           "required": true,
           "content": {

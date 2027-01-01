@@ -4,6 +4,8 @@
 >
 > **Strict Isolation:** This runbook targets **`ordura_dev` on port `5432` ONLY**. Never mix credentials, DSNs, or DPAPI secrets with the isolated test cluster (`ordura_test` on port `15432`, governed exclusively by `tests/db_guard.py`).
 
+> **The schema is now at Migration `017` (`a3b45f661717`).** This runbook and `scripts/bootstrap_dev_database.py` stop at `006`, because they create the roles in the order those frozen migrations need. The script therefore ends with `Target database is not up to date`, which is expected. Run `alembic upgrade head` as `ordura_migrator` next, before seeding or starting the API.
+
 ---
 
 ## 1. Prerequisites

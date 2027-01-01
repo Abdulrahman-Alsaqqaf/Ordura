@@ -1,30 +1,28 @@
 # ORDURA Frontend (`frontend/`) — Application Guide, Operations & Deployment
 
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** لتكامل بيانات الطلبات والتحليلات التشغيلية للمطاعم متعددة تطبيقات التوصيل — مخصصة للسوق اليمني (`ar-YE-u-nu-latn`, `Asia/Aden`, `YER` / `ر.ي`).\
-> **العقد المرجعي المعتمد:** Backend API Contract **`v2.3.0`** ([`docs/api/phase2_backend_api_contract.md`](../docs/api/phase2_backend_api_contract.md)) + لقطة OpenAPI `3.1.0` الثابتة [`openapi/ordura_api_v2.3.0.json`](./openapi/ordura_api_v2.3.0.json) (للقراءة والتوليد فقط).\
-> **الحالة التشغيلية المدمجة للمستودع (`SSOT`):** راجع [`docs/project/PROJECT_STATUS.md`](../docs/project/PROJECT_STATUS.md).\
-> **حالة التحقق الصريحة (`Step 1 — CLOSED WITH DOCUMENTED EXCEPTION`):** تم التحقق من `TypeScript`، و**`203` اختبارات `Vitest`** (`26` ملف اختبار)، وبناءَي **`Mock`** و**`Live`** المعزولَين، كما **اكتمل واجتاز اختبار `Live Backend Integration` مقابل `ordura_dev:5432`** لمسارات `Auth / CSRF / Refresh / Logout`، وعزل `RLS` عبر الـ API، واستعلامات `Orders`، و`Catalog` من خلال `Vite Proxy` دون تعديل بيانات قاعدة البيانات (مع الاستثناء التوثيقي الوحيد المعتمد على `ordura_dev:5432`: عدم تنفيذ أمر `alembic current` أو التحقق المباشر من `alembic_version.version_num` لعدم توفر بيانات اعتماد صالحة لدور `ordura_migrator`؛ في حين اجتازت بيئة PostgreSQL المعزولة على المنفذ `15432` [`ordura_step1_verify`] بصورة مستقلة فحصَي `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` متعدد المستأجرين والتحقق الحي للواجهة عبر متصفح Chrome المعزول) · **`Production Deployment`: غير متحقق منه (`Not Verified`)**.
+> **العقد المرجعي:** Backend API Contract **`v2.4.0`** ([العقد](../docs/api/phase2_backend_api_contract.md)، و[لقطة OpenAPI](./openapi/ordura_api_v2.4.0.json) المولّدة من الكود).\
+> **الحالة والأدلة:** [PROJECT_STATUS.md](../docs/project/PROJECT_STATUS.md) و[final_evidence.md](../docs/project/final_evidence.md).
 
 ---
 
-## 1. التجارب الثلاث المستقلة والمسارات (`API Contract v2.3.0`)
+## 1. المسارات والأدوار
 
-تعتمد الواجهة منظومة توكنات التصميم المنفّذة حالياً في الشيفرة (`currently implemented design tokens` في `src/styles/tokens.css`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316` مع أسطح ونصوص `#F4F7F9`, `#FFFFFF`, `#E5E7EB`, `#64748B` — موثّقة بوصفها الحالة البرمجية المنفّذة حالياً في الكود وليست هوية نهائية غير قابلة للتغيير) مع **ثلاث تجارب مستقلة** تختلف في التخطيط والتنقل والكثافة التشغيلية، دون أي خلط في الصلاحيات أو البيانات:
+| التجربة | المسارات | الأدوار |
+| :--- | :--- | :--- |
+| **الدخول** | `/login`, `/forbidden` | الجميع |
+| **المطعم** | `/dashboard`, `/actions`, `/orders`, `/orders/:orderId`, `/catalog/{items,mappings,pricing,promotions,sync}`, `/forecasting`, `/settlements`, `/branches`, `/integrations`, `/settings/users` | `RESTAURANT_ADMIN` و`BRANCH_SUPERVISOR`، بحسب الصلاحيات الممنوحة |
+| **الكاشير** | `/cashier`, `/cashier/exceptions` | `CASHIER`، ومعه `RESTAURANT_ADMIN` و`BRANCH_SUPERVISOR` |
+| **إدارة المنصة** | `/platform`, `/platform/{restaurants,apps,audit,health}` | `PLATFORM_SUPER_ADMIN` فقط |
 
-| المنتج / التجربة | المسارات | الصلاحيات المعتمدة | حدود العقد الحالي (`v2.3.0`) |
-| :--- | :--- | :--- | :--- |
-| **الدخول (`Login`)** | `/login`, `/forbidden`, `*` | جميع السياقات | شاشة دخول نظيفة بلا `Quick Login` أو شارات `Demo` أو إشارات تطوير في أي وضع. |
-| **ORDURA Restaurant** (`data-product="restaurant"`) | `/dashboard`, `/orders`, `/orders/:orderId`, `/catalog/items`, `/catalog/items/:menuItemId`, `/catalog/mappings`, `/branches`, `/integrations` | القراءة: `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`<br>الكتابة (الكتالوج والروابط فقط): `RESTAURANT_ADMIN` | المسار الافتراضي `/` يوجّه إلى `/dashboard`. لا توجد عمليات `DELETE` ولا تعديل يدوي لحالات الطلبات (`origin = STAFF`) ولا مؤشرات `BI`/تقييمات (`OD-05`). |
-| **ORDURA Cashier** (`data-product="cashier"`) | `/cashier`, `/cashier/exceptions` | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` *(لا يوجد دور `CASHIER` في `v2.3.0`)* | شريط أوامر أفقي مستقل (دون قائمة المطعم الجانبية)، Master-Detail، ترقيم خادمي كامل، بحث مؤخّر (`300ms`)، تنقل بلوحة المفاتيح (`grid` + `Arrow/Home/End`)، وفصل صريح عن POS المحلي. المدفوعات/العمولات/التسويات/الورديات/الطباعة غير متاحة في `v2.3.0`. |
-| **ORDURA Platform Admin** (`data-product="admin"`) | `/platform-unavailable`, `/platform/tenants`, `/platform/integrations`, `/platform/queue`, `/platform/audit`, `/platform/health` | `PLATFORM_SUPER_ADMIN` فقط | عزل كامل عن جميع Tenant APIs. فحص الصحة الحي عبر `GET /api/v1/health` فقط. لا توجد مسارات `/api/v1/admin/*` في `v2.3.0`، ولا تُعرض بيانات إدارية وهمية. |
-| **وحدات مستقبلية** | `/analytics`, `/forecasting` | `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR` | شاشات توضيحية فقط (`ModulePlaceholderPage`) دون أرقام وهمية أو استدعاءات API غير موجودة. |
+المسار `/analytics` القديم يحوّل إلى الصفحة المقابلة. إخفاء الصفحة في الواجهة للتسهيل فقط، والخادم هو من يفرض الصلاحية.
 
 ---
 
 ## 2. الهوية البصرية والتعريب اليمني
 
 - **توكنات التصميم المنفّذة حالياً (`src/styles/tokens.css`):** طبقات Primitive → Semantic → Component مبنية على التوكنات المنفّذة حالياً في الكود (`currently implemented design tokens`: `#0B2E3B`, `#0B6670`, `#14B8A6`, `#F97316`) مع دعم **Light** (افتراضي) و**Dark** و**System** دون وميض (`Zero-FOUC`).
-- **استقلال ألوان حالات الطلب (`ORDER_STATUS_META`):** للحالات السبع الرسمية في عقد `v2.3.0` توكنات دلالية ثابتة ومميزة لا تتأثر بتغيير `data-product` بين المطعم والكاشير والإدارة.
+- **استقلال ألوان حالات الطلب (`ORDER_STATUS_META`):** للحالات السبع الرسمية في العقد توكنات دلالية ثابتة ومميزة لا تتأثر بتغيير `data-product` بين المطعم والكاشير والإدارة.
 - **الخطوط والأرقام:** `IBM Plex Sans Arabic` / `IBM Plex Sans` / `IBM Plex Mono` مستضافة محلياً داخل `public/fonts/` (`12` ملف `.woff2` بإجمالي `340.1 KB` تحت رخصة **`SIL Open Font License 1.1`** — `public/fonts/OFL_LICENSE.txt`)، دون أي اعتماد خارجي على Google Fonts CDN.
 - **السياق اليمني:** `ar-YE-u-nu-latn` (أرقام لاتينية ثابتة)، منطقة زمنية `Asia/Aden` (`UTC+3`)، وعملة `YER` (`ر.ي`) بدقة `NUMERIC(14,3)` مع خيار إظهار 3 خانات عشرية في إيصال الكاشير.
 
@@ -49,10 +47,10 @@
 ```powershell
 cd frontend
 npm install              # تثبيت الاعتماديات المعتمدة
-npm run generate:types   # إعادة توليد src/api/api_schema.generated.ts من لقطة OpenAPI v2.3.0
+npm run generate:types   # إعادة توليد src/api/api_schema.generated.ts من لقطة OpenAPI v2.4.0
 npm run dev              # خادم التطوير المحلي http://localhost:5173 (Mock افتراضياً)
 npm run typecheck        # tsc --noEmit && tsc --noEmit -p tsconfig.node.json
-npm run test             # كامل اختبارات Vitest + React Testing Library (26 ملفاً / 203 اختبارات)
+npm run test             # كامل اختبارات Vitest + React Testing Library
 ```
 
 - **بناء إنتاج حي (`Live` — خالٍ تماماً من `Mock`):**
@@ -92,7 +90,9 @@ frontend/src/
 │   ├── catalog/      # CatalogItems pages/dialogs & PartnerMappings (Option A)
 │   ├── cashier/      # CashierShell, CashierInvoicesPage, CashierExceptionsPage, CashierSettlementsPage
 │   ├── platform/     # PlatformAdminShell, PlatformOverviewPage, PlatformDomainPage, platform_domain_specs, PlatformHealthPage
-│   └── placeholders/ # ModulePlaceholderPage (/analytics, /forecasting)
+│   ├── actions/      # مركز القرار
+│   ├── forecasting/  # التوقعات والهدف الشهري والأداء
+│   └── placeholders/ # صفحات بديلة للمسارات غير المتاحة
 ├── lib/          # env_config, theme_provider, format_money, format_datetime, rtl_utils, text_validation, query_client
 ├── mocks/        # Yemeni Demo fixtures & MockApiClient (stripped from Live builds)
 └── styles/       # tokens.css (3-layer Light/Dark/Product tokens) & globals.css
@@ -102,11 +102,7 @@ frontend/src/
 
 ## 7. حدود التحقق والنشر
 
-- **فحوص `Frontend CI` الآلية ([`.github/workflows/frontend_ci.yml`](../.github/workflows/frontend_ci.yml)):** ينفّذ سير العمل تلقائياً `npm ci` (شاملاً تقرير تدقيق الاعتماديات الافتراضي أثناء التثبيت دون خطوة `npm audit` مستقلة)، وفحص `TypeScript` الصارم (`npm run typecheck`)، ومجموعة **`Vitest` الكاملة (`26` ملفاً / `203` اختبارات)**، وبناء الإنتاج في وضع **`Live Mode` فقط** (`VITE_DATA_MODE=live`).
+- **فحوص `Frontend CI` الآلية ([`.github/workflows/frontend_ci.yml`](../.github/workflows/frontend_ci.yml)):** ينفّذ سير العمل تلقائياً `npm ci` (شاملاً تقرير تدقيق الاعتماديات الافتراضي أثناء التثبيت دون خطوة `npm audit` مستقلة)، وفحص `TypeScript` الصارم (`npm run typecheck`)، ومجموعة **`Vitest` الكاملة**، وبناء الإنتاج في وضع **`Live Mode` فقط** (`VITE_DATA_MODE=live`).
 - **التحقق المحلي المعزول (`Mock Mode`, `Fail-Closed Guards` & `npm audit`):** تم التحقق محلياً من بناء العرض التجريبي `Mock` (بشرط `VITE_ALLOW_DEMO_BUILD=true`) وحراس البناء `Fail-Closed` وفحص `npm audit` المستقل (راجع [`frontend_status_report.md`](./frontend_status_report.md)).
-- **`Live Backend Integration` (`Step 1 — CLOSED WITH DOCUMENTED EXCEPTION`):**
-  - اكتمل اختبار التكامل الحي مقابل `ordura_dev:5432` واجتاز بنجاح مسارات `Auth / CSRF / Refresh / Logout`، وعزل `RLS` عبر الـ API، و`Orders`، و`Catalog` من خلال `Vite Proxy` دون تعديل بيانات قاعدة البيانات.
-  - الاستثناء التوثيقي الوحيد المعتمد على `ordura_dev:5432` هو عدم تنفيذ `alembic current` / التحقق المباشر من `alembic_version.version_num` لعدم توفر بيانات اعتماد صالحة لدور `ordura_migrator` (ولا يُدّعى نجاح `alembic current` على `ordura_dev:5432`).
-  - اجتازت بيئة PostgreSQL المعزولة على المنفذ `15432` (`ordura_step1_verify`) بصورة مستقلة فحصَي `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)`، إلى جانب التحقق المباشر من عزل `RLS` متعدد المستأجرين والتحقق الحي للواجهة عبر متصفح Chrome المعزول.
-- **`Production Deployment` وقارئات الشاشة:** غير متحققة (`Not Verified`).
-- يتطلب النشر الإنتاجي توجيه **SPA Fallback** إلى `/index.html` وخادم **HTTPS** خلف **Same-Origin Reverse Proxy** لأن كوكيز التحديث و`CSRF` في `v2.3.0` هي من نوع `Host-Only`.
+- **النشر الإنتاجي:** منشورة على Vercel من `main` في وضع `Live`. لم تُختبر بقارئات الشاشة.
+- يتطلب النشر الإنتاجي توجيه **SPA Fallback** إلى `/index.html` وخادم **HTTPS** خلف **Same-Origin Reverse Proxy** لأن كوكيز التحديث و`CSRF` هي من نوع `Host-Only`.

@@ -476,6 +476,10 @@ def validate_worker_database_url(
     return normalized
 
 
+# Version of the HTTP contract in docs/api/phase2_backend_api_contract.md and of its OpenAPI snapshot.
+API_CONTRACT_VERSION = "2.4.0"
+
+
 class Settings(BaseSettings):
     """
     Central application configuration loaded from environment variables or .env file.

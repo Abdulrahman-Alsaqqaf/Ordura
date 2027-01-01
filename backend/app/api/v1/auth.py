@@ -474,6 +474,11 @@ async def list_password_reset_requests(
     response_model=TokenResponse,
     status_code=status.HTTP_200_OK,
     summary="Authenticate user, create server-side session, and set HttpOnly refresh cookie",
+    responses={
+        401: {"description": "Unknown email, wrong password or inactive account; the three are not told apart."},
+        403: {"description": "`Origin` header is present and not allowed."},
+        429: {"description": "Too many attempts for the address, or for the account from all addresses. See `Retry-After`."},
+    },
 )
 async def login(
     payload: LoginRequest,

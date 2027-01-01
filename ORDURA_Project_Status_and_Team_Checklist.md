@@ -2,6 +2,10 @@
 
 **تاريخ التحديث:** 24 ديسمبر 2026
 
+> **وثيقة تاريخية.** تصف الحالة حتى ذلك اليوم. الحالة الراهنة في
+> [PROJECT_STATUS.md](docs/project/PROJECT_STATUS.md)، والأدلة في
+> [final_evidence.md](docs/project/final_evidence.md).
+
 ## 1. تعريف المشروع
 
 ORDURA منصة سحابية متعددة المستأجرين تجمع طلبات شركات التوصيل في نظام

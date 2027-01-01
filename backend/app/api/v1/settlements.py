@@ -340,6 +340,7 @@ async def list_settlements(
     response_model=SettlementMutationResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a DRAFT periodic settlement claiming eligible HANDED_TO_COURIER orders",
+    responses={409: {"description": "`idempotency_key` already created a different settlement, or an order is claimed by another one."}},
 )
 async def create_settlement(
     body: CreateSettlementRequest,
@@ -457,6 +458,7 @@ async def get_settlement_detail(
     response_model=SettlementMutationResponse,
     status_code=status.HTTP_200_OK,
     summary="Approve a DRAFT settlement for payment recording",
+    responses={409: {"description": "Stale `version`, settlement is not a draft, or its orders changed since the draft was made."}},
 )
 async def approve_settlement(
     settlement_id: uuid.UUID,
@@ -527,6 +529,7 @@ async def approve_settlement(
     response_model=SettlementMutationResponse,
     status_code=status.HTTP_200_OK,
     summary="Record a partial or full payment against an APPROVED/PARTIALLY_PAID settlement",
+    responses={409: {"description": "Stale `version`, overpayment, status takes no payment, or `idempotency_key` already recorded a different payment."}},
 )
 async def record_settlement_payment(
     settlement_id: uuid.UUID,
@@ -608,6 +611,7 @@ async def record_settlement_payment(
     response_model=SettlementMutationResponse,
     status_code=status.HTTP_200_OK,
     summary="Cancel an unpaid DRAFT or APPROVED settlement and release claimed orders",
+    responses={409: {"description": "Stale `version`, status cannot be cancelled, or payments were already recorded."}},
 )
 async def cancel_settlement(
     settlement_id: uuid.UUID,

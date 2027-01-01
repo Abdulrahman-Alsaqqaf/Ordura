@@ -3,7 +3,7 @@ Offline unit tests for ORDURA OpenAPI 3.1 contract snapshot parity (`IE-GOV-002`
 
 Verifies that:
 - `frontend/openapi/ordura_api_v2.4.0.json` matches FastAPI's live OpenAPI schema
-  across all 65 operations and component schemas with LF line endings and zero DB access.
+  across all operations and component schemas with LF line endings and zero DB access.
 - `scripts/check_openapi_contract.py` fails closed when a route is added/removed,
   an operation contract or component schema drifts, or CRLF/formatting drift occurs.
 - `write_openapi_snapshot` produces byte-identical deterministic output across repeated runs.
@@ -36,7 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_committed_openapi_snapshot_matches_live_fastapi_zero_drift() -> None:
-    """Committed v2.4.0 OpenAPI snapshot matches live FastAPI with exact 65 ops and zero DB init."""
+    """Committed v2.4.0 OpenAPI snapshot matches live FastAPI with the same operations and zero DB init."""
     assert DEFAULT_SNAPSHOT_PATH.is_file()
     raw_bytes = DEFAULT_SNAPSHOT_PATH.read_bytes()
     assert b"\r\n" not in raw_bytes

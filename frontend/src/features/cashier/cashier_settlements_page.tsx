@@ -268,7 +268,9 @@ export function CashierSettlementsPage() {
       });
       setBanner({
         tone: "success",
-        messageAr: `تم اعتماد التسوية (v${res.settlement.version}) وأصبحت جاهزة لتسجيل الدفعات.`,
+        messageAr: res.settlement.status === "SETTLED"
+          ? "تم اعتماد التسوية وإغلاقها، فلا يوجد مبلغ مستحق."
+          : `تم اعتماد التسوية (v${res.settlement.version}) وأصبحت جاهزة لتسجيل الدفعات.`,
       });
     } catch (err) {
       const n = map_settlement_error_ar(err);

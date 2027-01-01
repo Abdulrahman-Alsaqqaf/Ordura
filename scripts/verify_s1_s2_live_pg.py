@@ -1,5 +1,5 @@
 """
-Reusable 12-Point Live PostgreSQL Security, Integrity & Compatibility Suite
+Reusable 14-Point Live PostgreSQL Security, Integrity & Compatibility Suite
 for ORDURA S1 (Dynamic Permissions) & S2 (Cashier Order Operations Lifecycle).
 
 Preconditions:
@@ -27,7 +27,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote_plus
 import uuid
 
@@ -416,6 +416,26 @@ async def _app_rls_cross_tenant_and_no_guc_checks(
             "ordura_app_update_denied": update_denied,
             "ordura_app_delete_denied": delete_denied,
         }
+    finally:
+        await conn.close()
+
+
+async def _overlapping_retry(
+    app_dsn_pg: str, tenant_id: str, order_id: str, send: Callable[[], httpx.Response]
+) -> list[httpx.Response]:
+    """Holds the order's row lock until two identical requests are both in flight, then lets them go."""
+    conn = await asyncpg.connect(app_dsn_pg)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('ordura.current_tenant_id', $1, true)", tenant_id)
+            await conn.fetchrow(
+                "SELECT version FROM public.order_operations_states WHERE order_id = $1::uuid FOR UPDATE",
+                order_id,
+            )
+            calls = [asyncio.create_task(asyncio.to_thread(send)) for _ in range(2)]
+            await asyncio.sleep(1.5)
+            assert not any(c.done() for c in calls), "Both requests must be waiting on the row lock"
+        return list(await asyncio.gather(*calls))
     finally:
         await conn.close()
 
@@ -947,7 +967,7 @@ def main() -> None:
         det_main = httpx.get(f"{API_URL}/api/v1/order-ops/{o_main}", headers=_hdr(alpha_adm_tok)).json()
         assert [e["version_after"] for e in det_main["events"]] == [1, 2, 3, 4, 5]
         in_main_after = httpx.get(f"{API_URL}/api/v1/orders/{o_main}", headers=_hdr(alpha_adm_tok)).json()
-        assert in_main_after["status"] == "PENDING_CONFIRMATION"
+        assert in_main_after["status"] == "OUT_FOR_DELIVERY"  # handed over by the cashier
         assert httpx.delete(f"{API_URL}/api/v1/permissions/users/{alpha_sup_id}/{g_acc_id}", headers=_hdr(alpha_adm_tok)).status_code == 204
         audits = asyncio.run(_app_rls_audit_check(app_dsn_pg, fx["tenant_alpha_id"]))
         assert {
@@ -958,6 +978,50 @@ def main() -> None:
             "ORDER_CANCELLED_EXCEPTION",
         }.issubset(set(audits))
         report["10_status_history_integrity"] = {"status": "PASS", "security_audit_actions_via_rls": audits}
+
+        retry_key = f"idem-overlap-{uuid.uuid4().hex[:8]}"
+
+        def _ready(target: str = "READY_FOR_PICKUP") -> httpx.Response:
+            return httpx.post(
+                f"{API_URL}/api/v1/order-ops/{o_race}/transitions",
+                headers=_hdr(alpha_adm_tok),
+                json={"target_status": target, "expected_version": 3, "idempotency_key": retry_key},
+                timeout=15.0,
+            )
+
+        overlap = asyncio.run(_overlapping_retry(app_dsn_pg, fx["tenant_alpha_id"], o_race, _ready))
+        assert [r.status_code for r in overlap] == [200, 200], [r.text for r in overlap]
+        assert sorted(r.json()["idempotent_replay"] for r in overlap) == [False, True]
+        ready_det = httpx.get(f"{API_URL}/api/v1/order-ops/{o_race}", headers=_hdr(alpha_adm_tok)).json()
+        assert ready_det["version"] == 4
+        assert sum(1 for e in ready_det["events"] if e["to_status"] == "READY_FOR_PICKUP") == 1
+        assert _ready("HANDED_TO_COURIER").status_code == 409
+        report["13_overlapping_retry_and_key_reuse"] = {"status": "PASS", "http_codes": [200, 200, 409]}
+
+        # The restaurant rejected `o_rej`, yet the app delivers it. The app also withdraws `o_brb`, still pending.
+        for store, ref, step in (
+            ("MOCK-A-STORE-101", ref_a_rej, "DELIVERED_TO_CUSTOMER"),
+            ("MOCK-A-STORE-102", ref_a_brb, "ORDER_CANCELLED"),
+        ):
+            ev = _send_partner_a(creds["partner_a_alpha_secret"], store, ref, step=step, rev=2)
+            _wait_ingest_settled("dev_alpha_a", creds["partner_a_alpha_secret"], ev)
+
+        def _get(path: str) -> dict[str, Any]:
+            r = httpx.get(f"{API_URL}/api/v1/{path}", headers=_hdr(alpha_adm_tok), timeout=10.0)
+            assert r.status_code == 200, f"{path}: {r.status_code} {r.text}"
+            return r.json()
+
+        conflicts = {o["id"] for o in _get("orders?page_size=100&status_conflict=true")["items"]}
+        assert o_rej in conflicts and o_brb not in conflicts
+        assert _get(f"orders/{o_rej}")["status_conflict"] is True
+        agreeing = {o["id"] for o in _get("orders?page_size=100&status_conflict=false")["items"]}
+        assert not conflicts & agreeing
+        assert len(conflicts | agreeing) == _get("orders?page_size=1")["total"]
+        active = _get("order-ops/queue?stage=active&page_size=100")
+        assert o_brb not in {i["order_id"] for i in active["items"]}
+        overdue = _get("order-ops/queue?overdue_only=true&page_size=100")
+        assert o_brb not in {i["order_id"] for i in overdue["items"]}
+        report["14_conflict_flag_and_withdrawn_orders"] = {"status": "PASS", "conflicts": len(conflicts)}
 
         print(json.dumps(report, indent=2, ensure_ascii=False))
     finally:

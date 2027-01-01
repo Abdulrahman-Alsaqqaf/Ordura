@@ -7,6 +7,7 @@ Offline Unit, Security, Migration, SQL Compilation & AST Parity Tests for Slice 
 from __future__ import annotations
 
 import ast
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import importlib.util
@@ -25,6 +26,8 @@ import pytest
 from sqlalchemy import exc as sa_exc, select
 from sqlalchemy.dialects import postgresql
 
+from backend.app.adapters.outbound.partner_b_outbound import PartnerBOutboundAdapter
+from backend.app.adapters.outbound.registry import OutboundAdapterRegistry
 from backend.app.api.deps import get_db, require_tenant_dashboard_user
 from backend.app.api.v1 import promo_intelligence as promo_api
 from backend.app.models import (
@@ -201,8 +204,26 @@ def test_partner_capability_matrix_blocks_unsupported_and_scheduled() -> None:
         source_name="لقمة",
         is_scheduled=True,
     )
-    assert cap_b_sched.capability_supported is False
-    assert cap_b_sched.promotions_mode == "PRICE_OVERRIDE_FALLBACK"
+    assert cap_b_sched.capability_supported is True
+    assert cap_b_sched.promotions_mode == "NATIVE_PROMO_API"
+
+    class ManualPrices(PartnerBOutboundAdapter):
+        @property
+        def capabilities(self):
+            return replace(
+                super().capabilities, promotions_mode="PRICE_OVERRIDE_FALLBACK", supports_scheduled_promos=False
+            )
+
+    manual_registry = OutboundAdapterRegistry()
+    manual_registry.register(ManualPrices())
+    cap_manual_sched = evaluate_partner_promo_capability(
+        integration_id=iid,
+        source_code="mock_partner_b",
+        source_name="شريك بلا جدولة",
+        is_scheduled=True,
+        registry=manual_registry,
+    )
+    assert cap_manual_sched.capability_supported is False
 
     cap_unknown = evaluate_partner_promo_capability(
         integration_id=iid,

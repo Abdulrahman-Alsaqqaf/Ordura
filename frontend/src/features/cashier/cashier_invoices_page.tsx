@@ -26,6 +26,7 @@ import {
   short_order_number,
 } from "@/features/cashier/order_ops_constants";
 import {
+  ORDER_OPS_POLL_INTERVAL_MS,
   use_order_ops_detail_query,
   use_order_ops_queue_query,
   use_order_ops_transition_mutation,
@@ -40,6 +41,7 @@ import { count_ar, ORDER_FORMS } from "@/lib/plural_ar";
 const BOARD_PAGE_SIZE = 100;
 const FINISHED_PAGE_SIZE = 20;
 const CHIME_REPEAT_MS = 12_000;
+const UNACCEPTED_REMINDER_MS = 5 * 60_000;
 const SUCCESS_VISIBLE_MS = 6_000;
 const NO_IDS: ReadonlySet<string> = new Set();
 const CHANGE_PERMISSIONS = ["orders.accept", "orders.reject", "orders.update_status"];
@@ -66,7 +68,7 @@ function toggle_id(ids: ReadonlySet<string>, id: string, present: boolean): Read
  *
  * - The operational lifecycle ends at `HANDED_TO_COURIER` (`DELIVERED` is excluded).
  * - Buttons come only from the Backend permissions of the order's own branch.
- * - A late order is highlighted and never rejected automatically.
+ * - An order nobody accepted in time alerts again every five minutes, and is never rejected automatically.
  * - Each tap sends one request with its own `idempotency_key`.
  */
 export function CashierInvoicesPage() {
@@ -78,6 +80,8 @@ export function CashierInvoicesPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [newOrderIds, setNewOrderIds] = useState<ReadonlySet<string>>(NO_IDS);
+  /** When the cashier last answered the reminder about each order that nobody accepted. */
+  const [remindedAt, setRemindedAt] = useState<ReadonlyMap<string, number>>(new Map());
   const [busyOrderIds, setBusyOrderIds] = useState<ReadonlySet<string>>(NO_IDS);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [reasonRequest, setReasonRequest] = useState<{
@@ -90,13 +94,13 @@ export function CashierInvoicesPage() {
   const inFlightRef = useRef(new Set<string>());
 
   const hasNoBranch =
-    user?.role === "BRANCH_SUPERVISOR" && (user.assigned_branch_ids?.length ?? 0) === 0;
+    (user?.role === "BRANCH_SUPERVISOR" || user?.role === "CASHIER") && (user.assigned_branch_ids?.length ?? 0) === 0;
   const branchFilter = branchId ? { branch_id: branchId } : {};
 
-  // The board keeps polling behind the finished list, so new orders still ring there.
+  // The board keeps polling behind the finished list and in a background tab, so orders still ring there.
   const boardQuery = use_order_ops_queue_query(
     { page: 1, page_size: BOARD_PAGE_SIZE, stage: "active", ...branchFilter },
-    { enabled: !hasNoBranch },
+    { enabled: !hasNoBranch, pollInBackground: true },
   );
   const finishedQuery = use_order_ops_queue_query(
     {
@@ -126,11 +130,11 @@ export function CashierInvoicesPage() {
   );
 
   const opsDetailQuery = use_order_ops_detail_query(openOrderId ?? "");
-  const orderDetailQuery = use_order_detail_query(openOrderId ?? "");
+  const orderDetailQuery = use_order_detail_query(openOrderId ?? "", true, ORDER_OPS_POLL_INTERVAL_MS);
   const transitionMutation = use_order_ops_transition_mutation();
 
   const openQueueItem = [...openItems, ...finishedItems].find((item) => item.order_id === openOrderId);
-  // The queue is polled and the detail is not, so the higher version is the current one.
+  // The queue and the detail are polled apart, so the higher version is the current one.
   const openOps =
     opsDetailQuery.data && opsDetailQuery.data.version >= (openQueueItem?.version ?? 0)
       ? opsDetailQuery.data
@@ -177,8 +181,25 @@ export function CashierInvoicesPage() {
     });
   }, [boardItems, boardQuery.data]);
 
-  // Ring until the new orders are opened, decided, or acknowledged.
-  const isRinging = soundEnabled && newOrderIds.size > 0;
+  // Every poll moves `dataUpdatedAt`, so an answered reminder comes back on time.
+  const unacceptedItems = boardItems.filter(
+    (item) =>
+      item.operational_status === "PENDING_RESTAURANT" &&
+      item.is_acceptance_overdue &&
+      item.order_id !== openOrderId &&
+      boardQuery.dataUpdatedAt - (remindedAt.get(item.order_id) ?? 0) >= UNACCEPTED_REMINDER_MS,
+  );
+  const unacceptedIds = new Set(unacceptedItems.map((item) => item.order_id));
+  const freshCount = [...newOrderIds].filter((id) => !unacceptedIds.has(id)).length;
+
+  const snooze_reminders = (orderIds: readonly string[]) => {
+    const now = Date.now();
+    setRemindedAt((previous) => new Map([...previous, ...orderIds.map((id) => [id, now] as const)]));
+    setNewOrderIds((ids) => new Set([...ids].filter((id) => !orderIds.includes(id))));
+  };
+
+  // Ring until the new or unaccepted orders are opened, decided, or acknowledged.
+  const isRinging = soundEnabled && (newOrderIds.size > 0 || unacceptedItems.length > 0);
   useEffect(() => {
     if (!isRinging) return;
     play_new_order_chime();
@@ -195,7 +216,7 @@ export function CashierInvoicesPage() {
   const open_order = (orderId: string) => {
     setOpenOrderId(orderId);
     setFeedback(null);
-    setNewOrderIds((ids) => toggle_id(ids, orderId, false));
+    snooze_reminders([orderId]);
   };
 
   const close_order = useCallback(() => {
@@ -433,13 +454,42 @@ export function CashierInvoicesPage() {
               لا توجد فروع مسندة لحسابك. اطلب من مدير المطعم إسناد فرع إليك.
             </p>
           ) : null}
-          {newOrderIds.size > 0 ? (
+          {unacceptedItems.length > 0 ? (
+            <div
+              role="alert"
+              data-testid="unaccepted-order-banner"
+              className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--primitive-radius-sm)] bg-[var(--color-status-danger-bg)] py-1.5 ps-4 pe-1.5 text-base font-bold text-[var(--color-status-danger-fg)]"
+            >
+              {unacceptedItems.length === 1
+                ? `الطلب ${short_order_number(unacceptedItems[0]!.external_order_id)} لم يُقبل بعد، اقبله أو ارفضه`
+                : `طلبات لم تُقبل بعد: ${unacceptedItems.length}، اقبلها أو ارفضها`}
+              <span className="ms-auto flex">
+                {stage === "active" ? null : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => change_stage("active")}
+                    className="min-h-11 text-current hover:bg-black/10"
+                  >
+                    عرض الطلبات
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={() => snooze_reminders([...unacceptedIds])}
+                  className="min-h-11 text-current hover:bg-black/10"
+                >
+                  ذكّرني بعد 5 دقائق
+                </Button>
+              </span>
+            </div>
+          ) : null}
+          {freshCount > 0 ? (
             <div
               role="alert"
               data-testid="new-order-alert-banner"
               className="flex items-center justify-between gap-3 rounded-[var(--primitive-radius-sm)] bg-[var(--primitive-orange-400)] py-1.5 ps-4 pe-1.5 text-base font-bold text-[var(--primitive-navy-950)]"
             >
-              {newOrderIds.size === 1 ? "وصل طلب جديد" : `وصلت طلبات جديدة: ${newOrderIds.size}`}
+              {freshCount === 1 ? "وصل طلب جديد" : `وصلت طلبات جديدة: ${freshCount}`}
               <Button
                 variant="ghost"
                 onClick={() => {

@@ -174,11 +174,17 @@ def _state_to_dto(
     external_order_id: str,
     *,
     now_utc: Optional[datetime] = None,
+    order_status: Optional[str] = None,
 ) -> OrderOperationsStateDTO:
-    sla = compute_acceptance_sla(
-        operational_status=state.operational_status,
-        accept_deadline_at=state.accept_deadline_at,
-        now_utc=now_utc,
+    # Nobody is late with an order that the partner has already cancelled.
+    sla = (
+        SlaStatus(is_acceptance_overdue=False, overdue_seconds=0)
+        if order_status == "CANCELLED"
+        else compute_acceptance_sla(
+            operational_status=state.operational_status,
+            accept_deadline_at=state.accept_deadline_at,
+            now_utc=now_utc,
+        )
     )
     return OrderOperationsStateDTO(
         order_id=state.order_id,
@@ -210,7 +216,9 @@ def _queue_item(
     now_utc: datetime,
 ) -> OrderOpsQueueItemDTO:
     return OrderOpsQueueItemDTO(
-        **_state_to_dto(state, order.external_order_id, now_utc=now_utc).model_dump(),
+        **_state_to_dto(
+            state, order.external_order_id, now_utc=now_utc, order_status=order.status
+        ).model_dump(),
         source_code=partner.code,
         source_name=partner.name,
         placed_at=order.placed_at,
@@ -302,7 +310,7 @@ class OrderOpsService:
         sla_seconds: int,
     ) -> tuple[OrderOperationsStateDTO, list[OrderOperationEventDTO]]:
         order_res = await db.execute(
-            select(Order.id, Order.branch_id, Order.external_order_id).where(
+            select(Order.branch_id, Order.external_order_id, Order.status).where(
                 Order.tenant_id == tenant_id,
                 Order.id == order_id,
             )
@@ -310,7 +318,7 @@ class OrderOpsService:
         order_row = order_res.one_or_none()
         if order_row is None:
             raise OrderOpsNotFoundError("Order not found.")
-        _, branch_id, external_order_id = order_row
+        branch_id, external_order_id, order_status = order_row
         if role in ("BRANCH_SUPERVISOR", "CASHIER") and branch_id not in set(assigned_branch_ids):
             raise OrderOpsBranchDeniedError("Branch access denied.")
 
@@ -337,7 +345,7 @@ class OrderOpsService:
             )
         )
         events = [OrderOperationEventDTO.model_validate(e) for e in events_res.scalars().all()]
-        return _state_to_dto(state, external_order_id), events
+        return _state_to_dto(state, external_order_id, order_status=order_status), events
 
     async def list_queue(
         self,
@@ -407,6 +415,7 @@ class OrderOpsService:
             stmt = stmt.where(
                 OrderOperationsState.operational_status == "PENDING_RESTAURANT",
                 OrderOperationsState.accept_deadline_at < now_utc,
+                Order.status != "CANCELLED",
             )
 
         count_stmt = select(func.count()).select_from(
@@ -459,8 +468,9 @@ class OrderOpsService:
     ) -> tuple[OrderOperationsStateDTO, Optional[OrderOperationEventDTO], bool]:
         """
         Atomically applies a validated operational transition with:
-        - `idempotency_key` deduplication (checked before locking/mutating).
         - `SELECT ... FOR UPDATE` row lock + `expected_version` optimistic check.
+        - `idempotency_key` deduplication under that lock, so a retry that overlaps the first
+          request replays its result. A key reused for another target status is refused.
         - Append-only `order_operation_events` audit entry per state entered.
         - `AUTOMATIC_NEXT_STATUS`: accepting also starts preparation in the same transaction.
           The returned event is the requested one; the returned state is the final one.
@@ -480,31 +490,6 @@ class OrderOpsService:
             db, tenant_id=tenant_id, sla_seconds=sla_seconds, order_id=order_id
         )
 
-        cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
-        if cleaned_idem:
-            dup_res = await db.execute(
-                select(OrderOperationEvent).where(
-                    OrderOperationEvent.tenant_id == tenant_id,
-                    OrderOperationEvent.order_id == order_id,
-                    OrderOperationEvent.idempotency_key == cleaned_idem,
-                )
-            )
-            existing_event = dup_res.scalar_one_or_none()
-            if existing_event is not None:
-                cur_state = (
-                    await db.execute(
-                        select(OrderOperationsState).where(
-                            OrderOperationsState.tenant_id == tenant_id,
-                            OrderOperationsState.order_id == order_id,
-                        )
-                    )
-                ).scalar_one()
-                return (
-                    _state_to_dto(cur_state, external_order_id),
-                    OrderOperationEventDTO.model_validate(existing_event),
-                    True,
-                )
-
         # Exclusive row lock preventing concurrent double-accept or lost updates
         state_res = await db.execute(
             select(OrderOperationsState)
@@ -515,6 +500,28 @@ class OrderOpsService:
             .with_for_update()
         )
         state = state_res.scalar_one()
+
+        cleaned_idem = idempotency_key.strip() if isinstance(idempotency_key, str) else None
+        if cleaned_idem:
+            existing_event = (
+                await db.execute(
+                    select(OrderOperationEvent).where(
+                        OrderOperationEvent.tenant_id == tenant_id,
+                        OrderOperationEvent.order_id == order_id,
+                        OrderOperationEvent.idempotency_key == cleaned_idem,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing_event is not None:
+                if existing_event.to_status != target_status:
+                    raise OrderOpsInvalidTransitionError(
+                        "This idempotency key was already used for another transition."
+                    )
+                return (
+                    _state_to_dto(state, external_order_id),
+                    OrderOperationEventDTO.model_validate(existing_event),
+                    True,
+                )
 
         if state.version != expected_version:
             raise OrderOpsVersionConflictError(

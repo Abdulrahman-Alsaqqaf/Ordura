@@ -122,6 +122,18 @@ class OutboundSyncAdapter(ABC):
             hdrs["X-Partner-Sync-Token"] = cfg.sync_token
         return hdrs
 
+    def _supports(self, operation: str) -> bool:
+        caps = self.capabilities
+        if operation in ("PROMOTION_UPSERT", "PROMOTION_EXPIRE"):
+            return caps.promotions_mode != "UNSUPPORTED"
+        if operation == "ORDER_STATUS_UPDATE":
+            return True
+        if operation == "PRICE_UPDATE" and not caps.supports_price_update:
+            return False
+        if operation == "AVAILABILITY_UPDATE" and not caps.supports_availability_toggle:
+            return False
+        return caps.catalog_sync_mode != "UNSUPPORTED"
+
     async def dispatch_event(
         self,
         *,
@@ -142,13 +154,13 @@ class OutboundSyncAdapter(ABC):
             )
 
         is_promo = operation in ("PROMOTION_UPSERT", "PROMOTION_EXPIRE")
-        if is_promo and self.capabilities.promotions_mode == "UNSUPPORTED":
+        if not self._supports(operation):
             return OutboundDispatchResult(
                 ok=False,
                 http_status=None,
                 retryable=False,
                 error_code="CAPABILITY_UNSUPPORTED",
-                error_message=f"Partner '{self.source_code}' does not support promotions sync.",
+                error_message=f"Partner '{self.source_code}' does not support {operation}.",
             )
 
         if operation == "ORDER_STATUS_UPDATE":
@@ -249,13 +261,19 @@ class OutboundSyncAdapter(ABC):
                         f"Reconcile HTTP {resp.status_code}", secret_values=(cfg.sync_token,)
                     ),
                 )
-            data = resp.json()
-            return OutboundReconcileResult(
-                ok=True,
-                http_status=200,
-                items=list(data.get("items") or []),
-                promotions=list(data.get("promotions") or []),
-            )
+            try:
+                data = resp.json()
+            except ValueError:
+                data = None
+            items = (data.get("items") or []) if isinstance(data, dict) else None
+            promotions = (data.get("promotions") or []) if isinstance(data, dict) else None
+            if not all(
+                isinstance(rows, list) and all(isinstance(row, dict) for row in rows) for rows in (items, promotions)
+            ):
+                return OutboundReconcileResult(
+                    ok=False, http_status=200, error_message="Partner returned an unreadable reconcile answer."
+                )
+            return OutboundReconcileResult(ok=True, http_status=200, items=items, promotions=promotions)
         except (httpx.TimeoutException, httpx.RequestError) as exc:
             return OutboundReconcileResult(
                 ok=False,

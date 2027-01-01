@@ -43,6 +43,9 @@ def _deterministic_rec_id(tenant_id: str, branch_id: str | None, menu_item_id: s
     return f"rec-rf1-{digest}"
 
 
+# Thursday and Friday must sell at least this much more than other days before a text says so.
+NOTABLE_WEEKEND_LIFT: float = 1.2
+
 # A 30-day total below this share of the previous one is reported as a drop.
 ORGANIC_DROP_RATIO: float = 0.85
 
@@ -272,6 +275,7 @@ def evaluate_single_item_recommendation(
     if "HIGH_VALUE_LOW_FREQ" in tag_set:
         rule_code = "R3A_HIGH_TICKET_NICHE_SPOTLIGHT"
         score = _clamp_score(56.0 + min(10.0, card.weekend_lift_ratio * 3.0))
+        weekend = card.weekend_lift_ratio >= NOTABLE_WEEKEND_LIFT
         return PromoRecommendation(
             recommendation_id=_deterministic_rec_id(
                 card.tenant_id, resolved_branch_id, card.menu_item_id, rule_code
@@ -289,16 +293,20 @@ def evaluate_single_item_recommendation(
             action_type="VISIBILITY_CAMPAIGN",
             priority_score=score,
             rule_code=rule_code,
-            suggested_time_window="THU_FRI_WEEKEND_PEAK",
+            suggested_time_window="THU_FRI_WEEKEND_PEAK" if weekend else "ALL_WEEK_14D",
             reason_ar=(
-                f"الصنف «{card.canonical_name_ar}» مرتفع السعر ({card.reference_unit_price_yer:,} ر.ي) "
-                f"ومحدود التكرار مع ارتفاع ملحوظ في عطلة نهاية الأسبوع ({card.weekend_lift_ratio:.2f}x). "
-                f"يُوصى بإبرازه في واجهة التطبيقات للطلبات العائلية يومي الخميس والجمعة بدلاً من تخفيض سعره."
+                f"الصنف «{card.canonical_name_ar}» مرتفع السعر ({card.reference_unit_price_yer:,} ر.ي) ومحدود التكرار"
+                + (
+                    f" مع ارتفاع ملحوظ في عطلة نهاية الأسبوع ({card.weekend_lift_ratio:.2f}x). يُوصى بإبرازه في "
+                    f"واجهة التطبيقات للطلبات العائلية يومي الخميس والجمعة بدلاً من تخفيض سعره."
+                    if weekend
+                    else ". يُوصى بإبرازه في واجهة التطبيقات بدلاً من تخفيض سعره."
+                )
             ),
             reason_en=(
                 f"High-ticket low-frequency item '{card.internal_sku}' ({card.reference_unit_price_yer} YER) "
-                f"with {card.weekend_lift_ratio:.2f}x weekend lift. Recommend featured family-platter placement "
-                f"on Thu/Fri rather than price discounting."
+                f"with {card.weekend_lift_ratio:.2f}x weekend lift. Recommend featured placement"
+                f"{' on Thu/Fri' if weekend else ''} rather than price discounting."
             ),
             evidence_metrics=base_evidence,
         )

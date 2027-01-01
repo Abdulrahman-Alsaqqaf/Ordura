@@ -16,7 +16,7 @@ Design & Safety Guardrails:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import math
 import statistics
@@ -28,11 +28,18 @@ Z_SCORE_THRESHOLD: float = 2.5
 IQR_MULTIPLIER: float = 1.5
 CONSTANT_SERIES_REL_DIFF_THRESHOLD: float = 0.5
 
+# Eight comparable days say little about the usual spread, and random counts stray by about their square root.
+COUNT_GAP_IN_STDS: float = 2.5
+
 MIN_CANCEL_CURRENT_ORDERS: int = 10
+# Two cancelled orders out of ten happen by chance in a branch where nothing is wrong.
+MIN_CANCELLED_ORDERS: int = 3
 CANCEL_SPIKE_MIN_ABS_DELTA: float = 0.15
 
 MIN_PARTNER_ACTIVE_DAYS_FOR_STALL: int = 5
-PARTNER_STALL_MIN_AVG_ORDERS: float = 1.0
+# With fewer orders due, none at all is ordinary luck. On the simulated year, 1 raised a false alert on 26% of
+# the days and 4 on 1.5%, while 4 still found 16 of the 28 days on which an app was really down.
+PARTNER_STALL_MIN_AVG_ORDERS: float = 4.0
 PARTNER_STALL_MIN_OTHER_BRANCH_ORDERS: int = 3
 
 OUTBOX_DELAY_MINUTES: int = 15
@@ -42,7 +49,7 @@ MIN_ACCEPT_LATENCY_SAMPLES: int = 8
 LATENCY_SPIKE_MIN_ABS_DELTA_SEC: float = 120.0
 
 SILENT_OOS_MIN_BASELINE_SAMPLES: int = 8
-SILENT_OOS_MIN_BASELINE_AVG_QTY: float = 1.0
+SILENT_OOS_MIN_BASELINE_AVG_QTY: float = 4.0
 SILENT_OOS_MIN_PARTNER_ACTIVE_ORDERS: int = 3
 SILENT_OOS_MIN_OTHER_PARTNER_QTY: int = 2
 
@@ -116,11 +123,15 @@ def evaluate_statistical_anomaly(
     min_samples: int = MIN_BASELINE_SAMPLES,
     z_threshold: float = Z_SCORE_THRESHOLD,
     iqr_multiplier: float = IQR_MULTIPLIER,
+    counts: bool = False,
 ) -> AnomalyCheckResult:
     """
     Explains anomalies using Rolling Z-Score AND Tukey IQR fences (`IE-AN-001`).
     Safely abstains (`INSUFFICIENT_DATA`) when baseline observations < `min_samples`.
     Handles constant-baseline series (`std == 0`, `iqr == 0`) without false alarms or division by zero.
+
+    `counts=True` is for numbers of orders. The gap must then also be wider than chance explains, given how few
+    days the usual spread was estimated from. Without it, a steady restaurant got an alert on 1 day out of 9.
     """
     sample_count = len(baseline_values)
     if sample_count < min_samples:
@@ -157,8 +168,12 @@ def evaluate_statistical_anomaly(
 
     unit_suffix = f" {unit_ar}" if unit_ar else ""
 
+    within_chance = counts and abs(current_value - mean) < COUNT_GAP_IN_STDS * math.sqrt(
+        max(statistics.variance(vals), mean) * (1 + 1 / sample_count)
+    )
+
     if std == 0.0:
-        if current_value == mean:
+        if current_value == mean or within_chance:
             return AnomalyCheckResult(
                 is_anomaly=False,
                 direction="NORMAL",
@@ -223,7 +238,7 @@ def evaluate_statistical_anomaly(
     z_flag = abs(z_score) >= z_threshold
     iqr_flag = (iqr > 0.0) and (current_value < lower or current_value > upper)
 
-    if not z_flag and not iqr_flag:
+    if within_chance or (not z_flag and not iqr_flag):
         return AnomalyCheckResult(
             is_anomaly=False,
             direction="NORMAL",
@@ -287,8 +302,12 @@ def detect_partner_flow_stall(
     baseline_partner_counts: Sequence[float],
     baseline_active_days: int,
     other_branch_orders_in_window: int,
+    local_date: Optional[date] = None,
 ) -> Optional[DetectedActionSignal]:
-    """Operational disruption #1 (`IE-AN-002`): partner order flow stalled during active window."""
+    """Operational disruption #1 (`IE-AN-002`): partner order flow stalled during active window.
+
+    The baseline counts the same hours of comparable days, up to this hour.
+    """
     if (
         current_partner_orders > 0
         or baseline_active_days < MIN_PARTNER_ACTIVE_DAYS_FOR_STALL
@@ -299,12 +318,11 @@ def detect_partner_flow_stall(
     avg_orders = statistics.fmean(baseline_partner_counts)
     if avg_orders < PARTNER_STALL_MIN_AVG_ORDERS:
         return None
-    ev_bucket = f"{int(round(avg_orders))}:{other_branch_orders_in_window > 0}"
     return DetectedActionSignal(
         decision_type="OPERATIONAL_DISRUPTION",
         source_type="ANOMALY_DETECTOR",
         fingerprint_key=f"disruption:stall:{branch_id}:{integration_id}",
-        evidence_hash=compute_evidence_hash("stall", branch_id, integration_id, window_label_ar, ev_bucket),
+        evidence_hash=compute_evidence_hash("stall", branch_id, integration_id, window_label_ar, local_date),
         priority_score=min(96.0, round(78.0 + min(18.0, avg_orders * 2.0), 2)),
         title_ar=f"طلبات {partner_name} متوقفة",
         summary_ar=(
@@ -312,8 +330,8 @@ def detect_partner_flow_stall(
             f"بينما استقبل الفرع {other_branch_orders_in_window} من التطبيقات الأخرى."
         ),
         reason_ar=(
-            f"يصل من {partner_name} عادةً نحو {round(avg_orders)} في الفترة نفسها، "
-            f"حسب آخر {baseline_active_days} يوم عمل."
+            f"يصل من {partner_name} عادةً نحو {round(avg_orders)} في الفترة نفسها حتى هذه الساعة، "
+            f"حسب {len(baseline_partner_counts)} أيام مماثلة."
         ),
         expected_impact_ar=f"تأكد أن المتجر مفتوح في تطبيق {partner_name} حتى تعود الطلبات.",
         target_route="/integrations",
@@ -339,7 +357,7 @@ def detect_cancellation_spike(
     baseline_cancel_rates: Sequence[float],
 ) -> Optional[DetectedActionSignal]:
     """Operational disruption #2 (`IE-AN-002`): sudden spike in cancellation rate vs baseline."""
-    if current_total_orders < MIN_CANCEL_CURRENT_ORDERS:
+    if current_total_orders < MIN_CANCEL_CURRENT_ORDERS or current_cancelled_orders < MIN_CANCELLED_ORDERS:
         return None
     current_rate = current_cancelled_orders / float(current_total_orders)
     check = evaluate_statistical_anomaly(
@@ -507,12 +525,11 @@ def detect_silent_out_of_stock_signal(
     avg_qty = statistics.fmean(baseline_item_qty_series)
     if avg_qty < SILENT_OOS_MIN_BASELINE_AVG_QTY:
         return None
-    ev_bucket = f"{daypart_label_ar}:{int(round(avg_qty))}:{other_partner_item_qty > 0}"
     return DetectedActionSignal(
         decision_type="SILENT_OUT_OF_STOCK",
         source_type="CATALOG_MONITOR",
         fingerprint_key=f"silent_oos:{branch_id}:{menu_item_id}:{integration_id}",
-        evidence_hash=compute_evidence_hash("silent_oos", branch_id, menu_item_id, integration_id, ev_bucket),
+        evidence_hash=compute_evidence_hash("silent_oos", branch_id, menu_item_id, integration_id, daypart_label_ar),
         priority_score=min(94.0, round(74.0 + min(20.0, avg_qty * 3.0), 2)),
         title_ar=f"قد لا يظهر {item_name_ar} في {partner_name}",
         summary_ar=(

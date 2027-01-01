@@ -578,7 +578,8 @@ class Settings(BaseSettings):
 
     # Outbound Catalog Synchronization (`ADR-007`, Slice S6 — Outbox / Retry / Circuit Breaker)
     OUTBOUND_SYNC_TIMEOUT_SECONDS: float = 5.0
-    OUTBOUND_SYNC_MAX_ATTEMPTS: int = 5
+    # About half an hour of retries: a partner server that sleeps or restarts must not lose updates.
+    OUTBOUND_SYNC_MAX_ATTEMPTS: int = 20
     OUTBOUND_SYNC_BASE_BACKOFF_SECONDS: float = 2.0
     OUTBOUND_SYNC_MAX_BACKOFF_SECONDS: float = 120.0
     OUTBOUND_SYNC_CB_FAILURE_THRESHOLD: int = 3
@@ -607,6 +608,8 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT_ENABLED: bool = True
     AUTH_LOGIN_RATE_LIMIT_MAX_REQUESTS: int = 10
     AUTH_LOGIN_IP_RATE_LIMIT_MAX_REQUESTS: int = 30
+    # One account from all addresses together, so changing address does not buy more guesses.
+    AUTH_LOGIN_ACCOUNT_RATE_LIMIT_MAX_REQUESTS: int = 30
     AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
     AUTH_REFRESH_RATE_LIMIT_MAX_REQUESTS: int = 30
     AUTH_REFRESH_FAMILY_RATE_LIMIT_MAX_REQUESTS: int = 15
@@ -682,6 +685,7 @@ class Settings(BaseSettings):
         "REFRESH_TOKEN_EXPIRE_DAYS",
         "AUTH_LOGIN_RATE_LIMIT_MAX_REQUESTS",
         "AUTH_LOGIN_IP_RATE_LIMIT_MAX_REQUESTS",
+        "AUTH_LOGIN_ACCOUNT_RATE_LIMIT_MAX_REQUESTS",
         "AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
         "AUTH_REFRESH_RATE_LIMIT_MAX_REQUESTS",
         "AUTH_REFRESH_FAMILY_RATE_LIMIT_MAX_REQUESTS",

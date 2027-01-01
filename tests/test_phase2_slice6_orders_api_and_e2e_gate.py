@@ -64,7 +64,7 @@ from backend.app.api.deps import (
 )
 from backend.app.api.v1.branches import get_order_query_service as get_branches_query_service
 from backend.app.api.v1.ingest import get_intake_service
-from backend.app.api.v1.orders import get_order_query_service as get_orders_query_service
+from backend.app.api.v1.orders import get_order_query_service as get_orders_query_service, require_orders_reader
 from backend.app.core.config import (
     REQUIRED_WORKER_APPLY_ROLE,
     REQUIRED_WORKER_PARSE_ROLE,
@@ -1066,6 +1066,7 @@ async def test_slice6_http_endpoints_rbac_validation_errors_and_serialization_of
 
         app.dependency_overrides[get_db] = _fake_tenant_get_db
         app.dependency_overrides[require_tenant_dashboard_user] = lambda: admin_principal
+        app.dependency_overrides[require_orders_reader] = lambda: admin_principal
         app.dependency_overrides[get_branches_query_service] = lambda: fake_svc
         app.dependency_overrides[get_orders_query_service] = lambda: fake_svc
 

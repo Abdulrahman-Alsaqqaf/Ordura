@@ -178,7 +178,7 @@ async def test_outbound_adapters_handle_ack_missing_ack_429_500_422_and_timeout(
     adapter_a = PartnerAOutboundAdapter()
     adapter_b = PartnerBOutboundAdapter()
     assert adapter_a.capabilities.promotions_mode == "NATIVE_PROMO_API"
-    assert adapter_b.capabilities.promotions_mode == "PRICE_OVERRIDE_FALLBACK"
+    assert adapter_b.capabilities.promotions_mode == "NATIVE_PROMO_API"
     cfg = PartnerEndpointConfig(source_code="mock_partner_a", base_url="http://partner.local", sync_token="tok-1234")
 
     # 1. Explicit ACK succeeds

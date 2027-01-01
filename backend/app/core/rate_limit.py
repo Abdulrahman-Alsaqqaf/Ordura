@@ -316,6 +316,11 @@ def build_login_rate_limit_keys(
     return (f"login:ip_email:{ip_part}:{email_digest}", f"login:ip:{ip_part}")
 
 
+def build_login_account_rate_limit_key(normalized_email: str) -> str:
+    """Key for one account whatever the address: a caller behind a proxy may be able to forge its address."""
+    return f"login:account:{hashlib.sha256(normalized_email.strip().lower().encode('utf-8')).hexdigest()[:24]}"
+
+
 def build_refresh_rate_limit_keys(
     client_ip: Optional[str],
     family_id: Optional[uuid.UUID],

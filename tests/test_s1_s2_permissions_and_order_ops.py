@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import uuid
@@ -24,12 +25,15 @@ from backend.app.services.order_ops_service import (
     compute_acceptance_sla,
     validate_transition_rule,
 )
+from backend.app.schemas.order import TenantDashboardPrincipal
 from backend.app.services.permission_service import (
     OverrideRule,
+    PermissionDeniedError,
     PermissionService,
     PermissionValidationError,
     evaluate_effective_permissions,
 )
+from backend.app.services.settlement_service import SettlementValidationError, normalize_money
 
 pytestmark = pytest.mark.structural
 
@@ -316,3 +320,116 @@ def test_s2_sla_delay_alert_never_auto_rejects() -> None:
         now_utc=base + timedelta(seconds=900),
     )
     assert not accepted.is_acceptance_overdue and accepted.overdue_seconds == 0
+
+
+def _caller(role: str, *branches: uuid.UUID) -> TenantDashboardPrincipal:
+    return TenantDashboardPrincipal(
+        user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role=role, email="caller@ordura.example",
+        assigned_branch_ids=frozenset(branches),
+    )
+
+
+def _service(monkeypatch, *overrides: OverrideRule, target=None, target_branches=()) -> PermissionService:
+    service = PermissionService()
+    monkeypatch.setattr(service, "load_user_overrides", AsyncMock(return_value=list(overrides)))
+    monkeypatch.setattr(service, "load_assigned_branch_ids", AsyncMock(return_value=frozenset(target_branches)))
+    monkeypatch.setattr(service, "_get_tenant_user", AsyncMock(return_value=target))
+    return service
+
+
+async def test_permitted_branches_follow_branch_denials_for_staff_and_managers(monkeypatch) -> None:
+    a, b = uuid.uuid4(), uuid.uuid4()
+    deny_b = OverrideRule("orders.read", b, False)
+    branches = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(
+        scalars=lambda: SimpleNamespace(all=lambda: [a, b]))))
+
+    assert await _service(monkeypatch).permitted_branch_ids(None, _caller("RESTAURANT_ADMIN"), "orders.read") is None
+    for caller in (_caller("RESTAURANT_ADMIN"), _caller("CASHIER", a, b)):
+        assert await _service(monkeypatch, deny_b).permitted_branch_ids(branches, caller, "orders.read") == {a}
+    grant = OverrideRule("settlements.read", None, True)
+    assert await _service(monkeypatch, grant).permitted_branch_ids(None, _caller("CASHIER", a), "settlements.read") == set()
+
+
+async def test_staff_cannot_give_access_they_do_not_hold(monkeypatch) -> None:
+    a, b = uuid.uuid4(), uuid.uuid4()
+    caller = _caller("BRANCH_SUPERVISOR", a)
+    held = OverrideRule("orders.accept", a, True)
+
+    async def change(target_role="CASHIER", target_id=None, branches=(a,), key="orders.accept", scope=a, gives=True):
+        target = SimpleNamespace(id=target_id or uuid.uuid4(), role=target_role)
+        await _service(monkeypatch, held, target=target, target_branches=branches).assert_may_change_permission(
+            None, caller, target_user_id=target.id, permission_key=key, branch_id=scope, gives_access=gives)
+
+    await change()
+    await change(key="orders.reject", gives=False)
+    for beyond in (
+        {"target_role": "RESTAURANT_ADMIN", "gives": False},
+        {"target_id": caller.user_id},
+        {"branches": (a, b)},
+        {"key": "orders.reject"},
+        {"scope": None},  # held in one branch, given in all of them
+    ):
+        with pytest.raises(PermissionDeniedError):
+            await change(**beyond)
+
+
+async def test_a_manager_without_the_right_does_not_count_against_lockout() -> None:
+    target, denied = uuid.uuid4(), uuid.uuid4()
+    rows = iter([[target, denied], [denied]])
+    db = SimpleNamespace(execute=AsyncMock(side_effect=lambda _: SimpleNamespace(
+        scalars=lambda: SimpleNamespace(all=lambda found=next(rows): found))))
+    assert await PermissionService().count_other_managing_admins(
+        db, tenant_id=uuid.uuid4(), excluded_user_id=target) == 0
+
+
+def test_an_amount_beyond_the_ledger_column_is_a_validation_error() -> None:
+    assert normalize_money(Decimal("99999999999.999"), "amount") == Decimal("99999999999.999")
+    for value in ("100000000000", "-1e30"):
+        with pytest.raises(SettlementValidationError):
+            normalize_money(Decimal(value), "amount")
+
+
+@pytest.mark.parametrize("target", ["ACCEPTED", "REJECTED"])
+def test_s2_idempotency_key_replays_only_the_same_transition(
+    monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    """The key is read after the row lock: a retry that overlaps the first request must find its event."""
+    now = datetime.now(timezone.utc)
+    tenant_id, order_id, branch_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = OrderOperationsState(
+        tenant_id=tenant_id, order_id=order_id, branch_id=branch_id,
+        operational_status="PREPARING", version=3, accept_deadline_at=now, updated_at=now,
+    )
+    first = OrderOperationEvent(
+        id=uuid.uuid4(), tenant_id=tenant_id, order_id=order_id, branch_id=branch_id,
+        from_status="PENDING_RESTAURANT", to_status="ACCEPTED", idempotency_key="tap-1",
+        version_after=2, occurred_at=now,
+    )
+    statements: list[str] = []
+
+    class Session:
+        async def execute(self, statement: object) -> object:
+            statements.append(str(statement))
+            answer = [(order_id, branch_id, "WSL-1"), state, first][len(statements) - 1]
+            result = _Result(answer)
+            result.scalar_one_or_none = result.one_or_none  # type: ignore[attr-defined]
+            return result
+
+    service = OrderOpsService()
+
+    async def _already_enrolled(*_args: object, **_kwargs: object) -> None: ...
+
+    monkeypatch.setattr(service, "enroll_missing_orders", _already_enrolled)
+    call = service.apply_transition(
+        Session(),  # type: ignore[arg-type]
+        tenant_id=tenant_id, order_id=order_id, actor_user_id=uuid.uuid4(),
+        target_status=target, expected_version=1, reason="r", idempotency_key="tap-1", sla_seconds=300,
+    )
+    if target == "ACCEPTED":
+        dto, event, is_replay = asyncio.run(call)
+        assert is_replay is True and event is not None and event.id == first.id
+        assert (dto.operational_status, dto.version) == ("PREPARING", 3)
+    else:
+        with pytest.raises(OrderOpsInvalidTransitionError, match="idempotency key"):
+            asyncio.run(call)
+    assert "FOR UPDATE" in statements[1]

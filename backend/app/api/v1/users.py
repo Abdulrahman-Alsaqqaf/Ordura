@@ -6,7 +6,7 @@ Supports `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, and `CASHIER` roles.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, Sequence
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -65,6 +65,27 @@ async def _assert_users_perm(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
 
+_BEYOND_OWN_ACCESS = "Only a RESTAURANT_ADMIN can give access beyond their own."
+
+
+async def _assert_may_manage(
+    db: AsyncSession,
+    service: UserManagementService,
+    perm_service: PermissionService,
+    principal: TenantDashboardPrincipal,
+    user_id: uuid.UUID,
+    new_branch_ids: Sequence[uuid.UUID] = (),
+) -> None:
+    if principal.role == "RESTAURANT_ADMIN":
+        return
+    target = await service.get_user(db, tenant_id=principal.tenant_id, target_user_id=user_id)
+    try:
+        await perm_service.assert_may_manage_account(db, principal, target, new_branch_ids=new_branch_ids)
+    except PermissionDeniedError as exc:
+        await clear_rls_context(db)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
 @router.get("", response_model=list[UserSummaryDTO], status_code=status.HTTP_200_OK)
 async def list_users(
     principal: TenantDashboardPrincipal = Depends(require_tenant_dashboard_user),
@@ -73,7 +94,14 @@ async def list_users(
     perm_service: PermissionService = Depends(get_permission_service),
 ) -> list[UserSummaryDTO]:
     await _assert_users_perm(db, perm_service, principal)
-    return await service.list_users(db, tenant_id=principal.tenant_id)
+    users = await service.list_users(db, tenant_id=principal.tenant_id)
+    if principal.role == "RESTAURANT_ADMIN":
+        return users
+    own = set(principal.assigned_branch_ids)
+    return [
+        u for u in users
+        if u.id == principal.user_id or (u.role != "RESTAURANT_ADMIN" and set(u.assigned_branch_ids) <= own)
+    ]
 
 
 @router.post("", response_model=UserSummaryDTO, status_code=status.HTTP_201_CREATED)
@@ -86,6 +114,11 @@ async def create_user(
     perm_service: PermissionService = Depends(get_permission_service),
 ) -> UserSummaryDTO:
     await _assert_users_perm(db, perm_service, principal)
+    if principal.role != "RESTAURANT_ADMIN" and (
+        body.role == "RESTAURANT_ADMIN" or not set(body.branch_ids) <= set(principal.assigned_branch_ids)
+    ):
+        await clear_rls_context(db)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_BEYOND_OWN_ACCESS)
     ip, ua = _meta(request)
     try:
         dto = await service.create_user(
@@ -136,7 +169,11 @@ async def update_user(
     ip, ua = _meta(request)
     if body.password is not None:
         raise HTTPException(403, detail="Use the authenticated password change endpoint.")
+    if principal.role != "RESTAURANT_ADMIN" and body.role == "RESTAURANT_ADMIN":
+        await clear_rls_context(db)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_BEYOND_OWN_ACCESS)
     try:
+        await _assert_may_manage(db, service, perm_service, principal, user_id)
         dto = await service.update_user(
             db,
             tenant_id=principal.tenant_id,
@@ -184,6 +221,7 @@ async def assign_user_branches(
     await _assert_users_perm(db, perm_service, principal)
     ip, ua = _meta(request)
     try:
+        await _assert_may_manage(db, service, perm_service, principal, user_id, body.branch_ids)
         dto = await service.assign_branches(
             db,
             tenant_id=principal.tenant_id,

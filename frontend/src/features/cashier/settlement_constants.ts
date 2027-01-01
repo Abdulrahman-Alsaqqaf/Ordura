@@ -159,6 +159,13 @@ export function map_settlement_error_ar(error: unknown): {
         messageAr: "مبلغ الدفعة يتجاوز الرصيد المتبقي؛ الدفع الزائد غير مسموح.",
       };
     }
+    if (lower.includes("orders changed since")) {
+      return {
+        status: 409,
+        isVersionConflict: false,
+        messageAr: "ألغى التطبيق طلباً في هذه المسودة أو عدّل مبلغه بعد إنشائها. ألغِ المسودة ثم أنشئها من جديد.",
+      };
+    }
     if (lower.includes("concurrently claimed")) {
       return {
         status: 409,

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Iterable, Optional, Sequence
 import uuid
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.branch import Branch
@@ -31,6 +31,7 @@ from backend.app.models.permission_models import (
 )
 from backend.app.models.user import User
 from backend.app.models.user_branch_assignment import UserBranchAssignment
+from backend.app.schemas.order import TenantDashboardPrincipal
 
 OWNER_LOCKOUT_PROTECTED_PERMISSIONS: frozenset[str] = frozenset(
     {"users.manage", "permissions.manage"}
@@ -212,6 +213,93 @@ class PermissionService:
         if permission_key not in effective:
             raise PermissionDeniedError(f"Missing required permission: {permission_key}")
 
+    async def permitted_branch_ids(
+        self, db: AsyncSession, principal: TenantDashboardPrincipal, permission_key: str
+    ) -> Optional[frozenset[uuid.UUID]]:
+        """Branches where the caller holds `permission_key`; `None` means every branch of the restaurant."""
+        rules = [
+            OverrideRule(permission_key=r.permission_key, branch_id=r.branch_id, is_granted=r.is_granted)
+            for r in await self.load_user_overrides(
+                db, tenant_id=principal.tenant_id, user_id=principal.user_id
+            )
+        ]
+
+        def holds(branch_id: Optional[uuid.UUID]) -> bool:
+            return permission_key in evaluate_effective_permissions(
+                role=principal.role,
+                assigned_branch_ids=principal.assigned_branch_ids,
+                overrides=rules,
+                branch_id=branch_id,
+            )
+
+        candidates: Iterable[uuid.UUID] = principal.assigned_branch_ids
+        if principal.role == "RESTAURANT_ADMIN":
+            if holds(None) and all(
+                r.is_granted for r in rules if r.permission_key == permission_key and r.branch_id is not None
+            ):
+                return None
+            candidates = (
+                await db.execute(select(Branch.id).where(Branch.tenant_id == principal.tenant_id))
+            ).scalars().all()
+        return frozenset(b for b in candidates if holds(b))
+
+    async def assert_may_manage_account(
+        self,
+        db: AsyncSession,
+        principal: TenantDashboardPrincipal,
+        target: User,
+        *,
+        new_branch_ids: Iterable[uuid.UUID] = (),
+    ) -> None:
+        """
+        `users.manage` and `permissions.manage` can be granted to staff. Such a caller manages only other
+        staff of their own branches: never a RESTAURANT_ADMIN and never their own account.
+        """
+        if principal.role == "RESTAURANT_ADMIN":
+            return
+        if target.role == "RESTAURANT_ADMIN" or target.id == principal.user_id:
+            raise PermissionDeniedError("Only a RESTAURANT_ADMIN can change this account.")
+        branches = await self.load_assigned_branch_ids(
+            db, tenant_id=principal.tenant_id, user_id=target.id
+        )
+        if not (branches | set(new_branch_ids)) <= set(principal.assigned_branch_ids):
+            raise PermissionDeniedError("Branch access denied.")
+
+    async def assert_may_change_permission(
+        self,
+        db: AsyncSession,
+        principal: TenantDashboardPrincipal,
+        *,
+        target_user_id: uuid.UUID,
+        permission_key: str,
+        branch_id: Optional[uuid.UUID],
+        gives_access: bool,
+    ) -> None:
+        """Staff can pass on only what they hold themselves, in the same branch scope."""
+        if principal.role == "RESTAURANT_ADMIN":
+            return
+        target = await self._get_tenant_user(
+            db, tenant_id=principal.tenant_id, target_user_id=target_user_id
+        )
+        await self.assert_may_manage_account(db, principal, target)
+        if not gives_access:
+            return
+        scopes: list[Optional[uuid.UUID]] = [branch_id]
+        if branch_id is None:
+            scopes += await self.load_assigned_branch_ids(
+                db, tenant_id=principal.tenant_id, user_id=target.id
+            )
+        for scope in scopes:
+            await self.assert_has_permission(
+                db,
+                tenant_id=principal.tenant_id,
+                user_id=principal.user_id,
+                role=principal.role,
+                assigned_branch_ids=principal.assigned_branch_ids,
+                permission_key=permission_key.strip(),
+                branch_id=scope,
+            )
+
     async def _get_tenant_user(
         self,
         db: AsyncSession,
@@ -240,22 +328,45 @@ class PermissionService:
         if res.scalar_one_or_none() is None:
             raise PermissionNotFoundError("Branch not found in tenant.")
 
-    async def _count_other_active_admins(
+    async def count_other_managing_admins(
         self,
         db: AsyncSession,
         *,
         tenant_id: uuid.UUID,
         excluded_user_id: uuid.UUID,
+        permission_keys: Iterable[str] = OWNER_LOCKOUT_PROTECTED_PERMISSIONS,
     ) -> int:
-        res = await db.execute(
-            select(func.count(User.id)).where(
-                User.tenant_id == tenant_id,
-                User.role == "RESTAURANT_ADMIN",
-                User.is_active.is_(True),
-                User.id != excluded_user_id,
-            )
+        """
+        Other active admins who still hold every one of `permission_keys`. The admin rows stay locked until the
+        transaction ends, so two admins cannot remove each other at the same moment.
+        """
+        admins = set(
+            (
+                await db.execute(
+                    select(User.id)
+                    .where(
+                        User.tenant_id == tenant_id,
+                        User.role == "RESTAURANT_ADMIN",
+                        User.is_active.is_(True),
+                    )
+                    .order_by(User.id)
+                    .with_for_update()
+                )
+            ).scalars().all()
         )
-        return int(res.scalar() or 0)
+        denied = set(
+            (
+                await db.execute(
+                    select(UserPermission.user_id).where(
+                        UserPermission.tenant_id == tenant_id,
+                        UserPermission.permission_key.in_(tuple(permission_keys)),
+                        UserPermission.branch_id.is_(None),
+                        UserPermission.is_granted.is_(False),
+                    )
+                )
+            ).scalars().all()
+        )
+        return len(admins - denied - {excluded_user_id})
 
     async def upsert_user_permission(
         self,
@@ -295,8 +406,8 @@ class PermissionService:
             and target.role == "RESTAURANT_ADMIN"
             and key in OWNER_LOCKOUT_PROTECTED_PERMISSIONS
         ):
-            others = await self._count_other_active_admins(
-                db, tenant_id=tenant_id, excluded_user_id=target.id
+            others = await self.count_other_managing_admins(
+                db, tenant_id=tenant_id, excluded_user_id=target.id, permission_keys=(key,)
             )
             if others == 0:
                 raise PermissionValidationError(

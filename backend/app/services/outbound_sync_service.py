@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import random
-from typing import Any, Optional
+from typing import Any, Collection, Optional
 import uuid
 
 import httpx
@@ -48,6 +48,7 @@ from backend.app.models.catalog_pricing_models import (
 )
 from backend.app.models.delivery_partner import DeliveryPartner
 from backend.app.models.menu_models import MenuItem, PartnerMenuItemMapping
+from backend.app.models.order_models import Order
 from backend.app.models.outbound_sync_models import (
     OutboundSyncEvent,
     PartnerCircuitBreaker,
@@ -153,6 +154,10 @@ def select_authoritative_item_sync_state(
     return (best, max_confirmed)
 
 
+# A partner's version number is outside data: keep it well inside an INTEGER column.
+_MAX_CAUGHT_UP_VERSION = 1_000_000_000
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -166,13 +171,21 @@ def compute_retry_backoff_seconds(
     jitter_seconds: Optional[float] = None,
 ) -> float:
     """Exponential backoff with jitter, honoring Partner `Retry-After` when larger."""
-    if retry_after_seconds is not None and retry_after_seconds > 0:
-        jitter = jitter_seconds if jitter_seconds is not None else random.uniform(0.0, 0.5)
-        return min(max_seconds, float(retry_after_seconds) + jitter)
     exp = max(0, attempt_count - 1)
     raw = min(max_seconds, base_seconds * (2**exp))
+    if retry_after_seconds is not None and retry_after_seconds > raw:
+        jitter = jitter_seconds if jitter_seconds is not None else random.uniform(0.0, 0.5)
+        return min(max_seconds, float(retry_after_seconds) + jitter)
     jitter = jitter_seconds if jitter_seconds is not None else random.uniform(0.0, min(2.0, raw * 0.25))
     return min(max_seconds, raw + jitter)
+
+
+def _as_int(value: Any) -> Optional[int]:
+    """A number sent by a partner, or None when it is missing or unreadable."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def build_catalog_item_outbound_payload(
@@ -538,16 +551,19 @@ class OutboundSyncService:
 
         mappings = (
             await db.execute(
-                select(PartnerMenuItemMapping).where(
+                select(PartnerMenuItemMapping)
+                .where(
                     PartnerMenuItemMapping.tenant_id == tenant_id,
                     PartnerMenuItemMapping.menu_item_id == item.id,
                     PartnerMenuItemMapping.is_active.is_(True),
                 )
+                .order_by(PartnerMenuItemMapping.external_item_id.asc().nulls_last())
             )
         ).scalars().all()
         ext_item_by_int: dict[uuid.UUID, Optional[str]] = {}
         for m in mappings:
-            ext_item_by_int[m.integration_id] = m.external_item_id
+            # The app's own number comes first; a link by name only stands in when there is none.
+            ext_item_by_int.setdefault(m.integration_id, m.external_item_id)
 
         overrides_map = {
             r.integration_id: r
@@ -1078,6 +1094,29 @@ class OutboundSyncService:
             if active_in_flight is not None:
                 continue
 
+            # An event whose worker died on every allowed attempt stops here instead of looping.
+            if ev.sync_status == "PROCESSING" and ev.attempt_count >= ev.max_attempts:
+                ev.sync_status = "FAILED"
+                ev.last_error_code = "LEASE_EXPIRED_MAX_ATTEMPTS"
+                ev.last_error_message = "توقف الإرسال قبل اكتماله في كل المحاولات المسموحة."
+                ev.locked_by = None
+                ev.locked_until = None
+                ev.updated_at = ts
+                await self._upsert_sync_state(
+                    db,
+                    tenant_id=ev.tenant_id,
+                    integration_id=ev.integration_id,
+                    entity_type=ev.entity_type,
+                    entity_id=ev.entity_id,
+                    sync_status="FAILED",
+                    local_version=ev.catalog_version,
+                    last_event_id=ev.id,
+                    error_code=ev.last_error_code,
+                    error_message=ev.last_error_message,
+                )
+                await db.flush()
+                continue
+
             # 3. Circuit Breaker lock BEFORE PartnerSyncState (matches apply_dispatch_outcome!)
             cb = (
                 await db.execute(
@@ -1369,8 +1408,10 @@ class OutboundSyncService:
         entity_id: Optional[uuid.UUID] = None,
         sync_status: Optional[str] = None,
         entity_type: Optional[str] = None,
+        order_branch_ids: Optional[Collection[uuid.UUID]] = None,
         limit: int = 50,
     ) -> list[OutboundSyncEventDTO]:
+        """`order_branch_ids` limits order-status rows to these branches; catalog rows belong to all of them."""
         stmt = select(OutboundSyncEvent).where(OutboundSyncEvent.tenant_id == tenant_id)
         if integration_id:
             stmt = stmt.where(OutboundSyncEvent.integration_id == integration_id)
@@ -1380,6 +1421,11 @@ class OutboundSyncService:
             stmt = stmt.where(OutboundSyncEvent.sync_status == sync_status)
         if entity_type:
             stmt = stmt.where(OutboundSyncEvent.entity_type == entity_type)
+        if order_branch_ids is not None:
+            stmt = stmt.where(or_(
+                OutboundSyncEvent.entity_type != "ORDER_STATUS",
+                OutboundSyncEvent.branch_id.in_(list(order_branch_ids)),
+            ))
         stmt = stmt.order_by(OutboundSyncEvent.created_at.desc()).limit(max(1, min(200, limit)))
         rows = (await db.execute(stmt)).scalars().all()
         return [OutboundSyncEventDTO.model_validate(r) for r in rows]
@@ -1392,6 +1438,7 @@ class OutboundSyncService:
         integration_id: Optional[uuid.UUID] = None,
         entity_type: Optional[str] = None,
         entity_id: Optional[uuid.UUID] = None,
+        order_branch_ids: Optional[Collection[uuid.UUID]] = None,
     ) -> list[PartnerSyncStateDTO]:
         stmt = (
             select(PartnerSyncState, DeliveryPartner)
@@ -1406,6 +1453,12 @@ class OutboundSyncService:
             stmt = stmt.where(PartnerSyncState.entity_type == entity_type)
         if entity_id:
             stmt = stmt.where(PartnerSyncState.entity_id == entity_id)
+        if order_branch_ids is not None:
+            stmt = stmt.where(or_(
+                PartnerSyncState.entity_type != "ORDER_STATUS",
+                PartnerSyncState.entity_id.in_(select(Order.id).where(
+                    Order.tenant_id == tenant_id, Order.branch_id.in_(list(order_branch_ids)))),
+            ))
         rows = (await db.execute(stmt)).all()
         return [
             PartnerSyncStateDTO(
@@ -1494,26 +1547,35 @@ class OutboundSyncService:
         actor_user_id: uuid.UUID,
         event_id: uuid.UUID,
     ) -> OutboundSyncEventDTO:
+        # Global lock order: the family lock comes before the event row, so look the family up first.
+        family_row = (
+            await db.execute(
+                select(
+                    OutboundSyncEvent.integration_id, OutboundSyncEvent.entity_id, OutboundSyncEvent.entity_type
+                ).where(OutboundSyncEvent.tenant_id == tenant_id, OutboundSyncEvent.id == event_id)
+            )
+        ).one_or_none()
+        if family_row is None:
+            raise OutboundSyncNotFoundError("Outbound sync event not found.")
+        await self._acquire_family_lock(
+            db,
+            tenant_id=tenant_id,
+            integration_id=family_row.integration_id,
+            entity_id=family_row.entity_id,
+            entity_type=family_row.entity_type,
+        )
         ev = (
             await db.execute(
                 select(OutboundSyncEvent)
                 .where(OutboundSyncEvent.tenant_id == tenant_id, OutboundSyncEvent.id == event_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
-        ).scalar_one_or_none()
-        if ev is None:
-            raise OutboundSyncNotFoundError("Outbound sync event not found.")
+        ).scalar_one()
         if ev.sync_status not in ("FAILED", "RETRYING"):
             raise OutboundSyncConflictError(
                 f"Only FAILED or RETRYING events can be retried (current={ev.sync_status})."
             )
-        await self._acquire_family_lock(
-            db,
-            tenant_id=tenant_id,
-            integration_id=ev.integration_id,
-            entity_id=ev.entity_id,
-            entity_type=ev.entity_type,
-        )
         max_confirmed, max_newer_event = await self._get_family_version_high_water(
             db,
             tenant_id=tenant_id,
@@ -1665,6 +1727,27 @@ class OutboundSyncService:
         for pi in promo_ints:
             promo_by_int.setdefault(pi.integration_id, set()).add(pi.promotion_id)
 
+        # Each app is compared with the last version ORDURA prepared for it. `catalog_version` also
+        # rises when an update goes to one app only, and that does not make the others outdated.
+        sent_version: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
+        for s_integ, s_entity, s_version in (
+            await db.execute(
+                select(
+                    PartnerSyncState.integration_id,
+                    PartnerSyncState.entity_id,
+                    func.max(PartnerSyncState.local_version),
+                )
+                .where(
+                    PartnerSyncState.tenant_id == tenant_id,
+                    PartnerSyncState.entity_type.in_(ITEM_SYNC_ENTITY_TYPES),
+                )
+                .group_by(PartnerSyncState.integration_id, PartnerSyncState.entity_id)
+            )
+        ).all():
+            sent_version[(s_integ, s_entity)] = int(s_version)
+        items_ahead: dict[uuid.UUID, int] = {}
+        promos_ahead: dict[uuid.UUID, int] = {}
+
         results: list[ReconciliationRunDTO] = []
         for integ, dp in pairs:
             adapter = self._registry.get(dp.code)
@@ -1721,6 +1804,7 @@ class OutboundSyncService:
                 if it.id not in mapped_ids:
                     continue
                 chk_items += 1
+                local_ver = sent_version.get((integ.id, it.id), int(it.catalog_version))
                 p_it = partner_items.get(str(it.id))
                 if p_it is None:
                     drf_items += 1
@@ -1728,7 +1812,7 @@ class OutboundSyncService:
                         {
                             "entity_type": "MENU_ITEM",
                             "entity_id": str(it.id),
-                            "local_version": int(it.catalog_version),
+                            "local_version": local_ver,
                             "partner_version": None,
                             "issue": "MISSING_ON_PARTNER",
                         }
@@ -1736,14 +1820,27 @@ class OutboundSyncService:
                     continue
 
                 item_has_drift = False
-                partner_ver = int(p_it.get("syncVersion", 0))
-                if partner_ver < int(it.catalog_version):
+                partner_ver = _as_int(p_it.get("syncVersion")) or 0
+                if partner_ver > max(local_ver, int(it.catalog_version)):
+                    # ORDURA went back in time (restored backup): the app would refuse every update.
+                    item_has_drift = True
+                    items_ahead[it.id] = max(items_ahead.get(it.id, 0), partner_ver)
+                    drifts.append(
+                        {
+                            "entity_type": "MENU_ITEM",
+                            "entity_id": str(it.id),
+                            "local_version": local_ver,
+                            "partner_version": partner_ver,
+                            "issue": "VERSION_AHEAD",
+                        }
+                    )
+                elif partner_ver < local_ver:
                     item_has_drift = True
                     drifts.append(
                         {
                             "entity_type": "MENU_ITEM",
                             "entity_id": str(it.id),
-                            "local_version": int(it.catalog_version),
+                            "local_version": local_ver,
                             "partner_version": partner_ver,
                             "issue": "VERSION_BEHIND",
                         }
@@ -1762,14 +1859,12 @@ class OutboundSyncService:
                 )
 
                 if "basePriceMinor" in p_it:
-                    partner_base_minor = int(p_it["basePriceMinor"]) if p_it["basePriceMinor"] is not None else None
-                    partner_channel_minor = (
-                        int(p_it["channelPriceMinor"])
-                        if p_it.get("channelPriceMinor") is not None
-                        else None
-                    )
+                    partner_base_minor = _as_int(p_it["basePriceMinor"])
+                    partner_channel_minor = _as_int(p_it.get("channelPriceMinor"))
+                    # Base price changes are held back from an app with its own locked price.
+                    base_is_held_back = expected_channel_minor is not None and ov.is_override_locked
                     if (
-                        partner_base_minor != expected_base_minor
+                        (partner_base_minor != expected_base_minor and not base_is_held_back)
                         or partner_channel_minor != expected_channel_minor
                     ):
                         item_has_drift = True
@@ -1777,7 +1872,7 @@ class OutboundSyncService:
                             {
                                 "entity_type": "MENU_ITEM",
                                 "entity_id": str(it.id),
-                                "local_version": int(it.catalog_version),
+                                "local_version": local_ver,
                                 "partner_version": partner_ver,
                                 "issue": "PRICE_MISMATCH",
                                 "expected_base_minor": expected_base_minor,
@@ -1804,7 +1899,7 @@ class OutboundSyncService:
                             {
                                 "entity_type": "MENU_ITEM",
                                 "entity_id": str(it.id),
-                                "local_version": int(it.catalog_version),
+                                "local_version": local_ver,
                                 "partner_version": partner_ver,
                                 "issue": "AVAILABILITY_MISMATCH",
                                 "expected_available": expected_available,
@@ -1823,7 +1918,7 @@ class OutboundSyncService:
                             {
                                 "entity_type": "MENU_ITEM",
                                 "entity_id": str(it.id),
-                                "local_version": int(it.catalog_version),
+                                "local_version": local_ver,
                                 "partner_version": partner_ver,
                                 "issue": "METADATA_MISMATCH",
                                 "expected_image_url": expected_img,
@@ -1854,8 +1949,20 @@ class OutboundSyncService:
                         }
                     )
                 else:
-                    p_ver = int(p_pr.get("syncVersion", 0))
+                    p_ver = _as_int(p_pr.get("syncVersion")) or 0
                     promo_drifted = False
+                    if p_ver > int(pr.version):
+                        promo_drifted = True
+                        promos_ahead[pr.id] = max(promos_ahead.get(pr.id, 0), p_ver)
+                        drifts.append(
+                            {
+                                "entity_type": "PROMOTION",
+                                "entity_id": str(pr.id),
+                                "local_version": int(pr.version),
+                                "partner_version": p_ver,
+                                "issue": "VERSION_AHEAD",
+                            }
+                        )
                     if p_ver < int(pr.version):
                         promo_drifted = True
                         drifts.append(
@@ -1912,6 +2019,23 @@ class OutboundSyncService:
                     error_message=None,
                     created_at=run.created_at,
                 )
+            )
+
+        # Catch up with an app that is ahead, so that the next update is newer than what it holds.
+        # Done after the last partner call: these row locks must not be held during HTTP.
+        for entity_id, version in sorted(items_ahead.items()):
+            await db.execute(
+                update(MenuItem)
+                .where(MenuItem.tenant_id == tenant_id, MenuItem.id == entity_id)
+                .values(catalog_version=func.greatest(MenuItem.catalog_version, min(version, _MAX_CAUGHT_UP_VERSION)))
+                .execution_options(synchronize_session=False)
+            )
+        for entity_id, version in sorted(promos_ahead.items()):
+            await db.execute(
+                update(Promotion)
+                .where(Promotion.tenant_id == tenant_id, Promotion.id == entity_id)
+                .values(version=func.greatest(Promotion.version, min(version, _MAX_CAUGHT_UP_VERSION)))
+                .execution_options(synchronize_session=False)
             )
         return results
 

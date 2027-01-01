@@ -8,7 +8,13 @@ expanding folds of `evaluation.py`; every score comes from 30-day windows the mo
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 import json
+import os
 from pathlib import Path
+
+# One process per restaurant already fills the processor. With several threads in each as well, scikit-learn
+# takes many minutes instead of seconds. This must be set before numpy is imported.
+for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "1")
 
 from backend.app.ml.contracts import DailyDemandSeries, DailySeriesPoint
 from backend.app.ml.evaluation import evaluate_expanding_rolling_origin

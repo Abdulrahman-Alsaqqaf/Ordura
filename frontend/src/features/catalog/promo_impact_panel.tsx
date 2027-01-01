@@ -18,6 +18,11 @@ export interface PromoImpactPanelProps {
 }
 
 /** What an offer changed, next to the usual weeks before it. An estimate, never a proven cause. */
+/** What the compared days would have brought without the offer. The stored baseline covers the whole offer. */
+function expected_so_far(actual: number | string | null | undefined, uplift: string | null | undefined): string {
+  return (Number(actual ?? 0) - Number(uplift ?? 0)).toFixed(3);
+}
+
 function format_impact_disclaimer(text: string): string {
   return text.includes("بلا اختبارات A/B")
     ? "تقدير مقارن مع متوسط الأسابيع السابقة قبل العرض؛ ولا يُعدّ أثرًا سببيًا مؤكدًا."
@@ -223,7 +228,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الطلبات، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_orders_handed_over ?? 0} /{" "}
-                      {impact.baseline_snapshot?.baseline_orders_expected ?? "0.000"}
+                      {expected_so_far(impact.actual_orders_handed_over, impact.estimated_orders_uplift)}
                     </p>
                     <p className="m-0 mt-1 text-[11px] font-semibold text-[var(--color-text-brand)] tabular-nums">
                       الزيادة المقدرة: {impact.estimated_orders_uplift ?? "—"}
@@ -234,7 +239,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     <p className="m-0 text-[11px] text-[var(--color-text-muted)]">المبيعات بالريال، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_revenue_yer ?? "0.000"} /{" "}
-                      {impact.baseline_snapshot?.baseline_revenue_yer_expected ?? "0.000"}
+                      {expected_so_far(impact.actual_revenue_yer, impact.estimated_revenue_uplift_yer)}
                     </p>
                     <p className="m-0 mt-1 text-[11px] font-semibold text-[var(--color-text-brand)] tabular-nums">
                       الزيادة المقدرة: {impact.estimated_revenue_uplift_yer ?? "—"} ر.ي
@@ -245,7 +250,7 @@ export function PromoImpactPanel({ branchId, isDemoMode = false }: PromoImpactPa
                     <p className="m-0 text-[11px] text-[var(--color-text-muted)]">الوحدات المباعة، من المعدل السابق</p>
                     <p className="m-0 mt-1 text-lg font-bold tabular-nums">
                       {impact.actual_units_sold ?? 0} /{" "}
-                      {impact.baseline_snapshot?.baseline_units_expected ?? "0.000"}
+                      {expected_so_far(impact.actual_units_sold, impact.estimated_units_uplift)}
                     </p>
                     <p className="m-0 mt-1 text-[11px] font-semibold text-[var(--color-text-brand)] tabular-nums">
                       الزيادة المقدرة: {impact.estimated_units_uplift ?? "—"}

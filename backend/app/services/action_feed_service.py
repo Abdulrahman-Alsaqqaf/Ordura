@@ -684,7 +684,15 @@ class ActionFeedService:
         baseline_latencies: list[float] = []
         current_daypart = classify_yemen_daypart(now)
         current_dp_partner_orders: dict[uuid.UUID, int] = defaultdict(int)
-        order_meta: dict[uuid.UUID, tuple[uuid.UUID, date, str]] = {}
+        # The current part of the day is not over, so the past is counted up to the same hour.
+        same_hours_partner_orders: dict[tuple[uuid.UUID, date], int] = defaultdict(int)
+        order_meta: dict[uuid.UUID, tuple[uuid.UUID, date, bool]] = {}
+
+        def in_same_hours(placed: datetime) -> bool:
+            return (
+                classify_yemen_daypart(placed) == current_daypart
+                and placed.astimezone(YEMEN_TIMEZONE).time() <= now_local.time()
+            )
 
         cutoff_recent_latency = now - timedelta(hours=24)
 
@@ -709,7 +717,7 @@ class ActionFeedService:
                 continue
             if latest_freshness is None or placed_utc > latest_freshness:
                 latest_freshness = placed_utc
-            dp_code = classify_yemen_daypart(placed_utc)
+            same_hours = in_same_hours(placed_utc)
             is_cancelled = row.operational_status in CANCELLED_OPS_STATUSES
 
             daily_total[local_d] += 1
@@ -720,9 +728,11 @@ class ActionFeedService:
             else:
                 daily_eligible[local_d] += 1
                 daily_partner_eligible[(row.integration_id, local_d)] += 1
-                order_meta[row.id] = (row.integration_id, local_d, dp_code)
-                if local_d == today_local and dp_code == current_daypart:
-                    current_dp_partner_orders[row.integration_id] += 1
+                order_meta[row.id] = (row.integration_id, local_d, same_hours)
+                if same_hours:
+                    same_hours_partner_orders[(row.integration_id, local_d)] += 1
+                    if local_d == today_local:
+                        current_dp_partner_orders[row.integration_id] += 1
 
             if row.accepted_at is not None:
                 lat_sec = max(0.0, (_ensure_utc(row.accepted_at) - placed_utc).total_seconds())
@@ -745,14 +755,16 @@ class ActionFeedService:
                 has_any_orders = True
                 if latest_freshness is None or placed_utc > latest_freshness:
                     latest_freshness = placed_utc
-                dp_code = classify_yemen_daypart(placed_utc)
+                same_hours = in_same_hours(placed_utc)
                 daily_total[local_d] += 1
                 daily_eligible[local_d] += 1
                 daily_partner_total[(iid, local_d)] += 1
                 daily_partner_eligible[(iid, local_d)] += 1
-                order_meta[sample.id] = (iid, local_d, dp_code)
-                if local_d == today_local and dp_code == current_daypart:
-                    current_dp_partner_orders[iid] += 1
+                order_meta[sample.id] = (iid, local_d, same_hours)
+                if same_hours:
+                    same_hours_partner_orders[(iid, local_d)] += 1
+                    if local_d == today_local:
+                        current_dp_partner_orders[iid] += 1
             overlay_active = {
                 integration_id_by_code.get(sample.source_code)
                 for sample in training.visible_samples(tenant_id).values()
@@ -776,6 +788,7 @@ class ActionFeedService:
                 baseline_values=same_weekday_baseline,
                 metric_label_ar="طلبات الفرع اليومية",
                 unit_ar="طلب",
+                counts=True,
             )
             if anom.is_anomaly:
                 signals.append(
@@ -821,7 +834,7 @@ class ActionFeedService:
             p_baseline_dates = [
                 d for d in sorted(daily_total) if d < today_local and d.weekday() == today_local.weekday()
             ]
-            p_counts = [float(daily_partner_eligible.get((iid, d), 0)) for d in p_baseline_dates]
+            p_counts = [float(same_hours_partner_orders.get((iid, d), 0)) for d in p_baseline_dates]
             p_active_days = sum(
                 1 for (p_id, _d), cnt in daily_partner_eligible.items() if p_id == iid and cnt > 0
             )
@@ -834,6 +847,7 @@ class ActionFeedService:
                 baseline_partner_counts=p_counts,
                 baseline_active_days=p_active_days,
                 other_branch_orders_in_window=total_today_dp - current_dp_partner_orders.get(iid, 0),
+                local_date=today_local,
             )
             if stall is not None:
                 signals.append(stall)
@@ -971,16 +985,18 @@ class ActionFeedService:
                 )
             ).all()
             item_total_qty: dict[uuid.UUID, int] = defaultdict(int)
-            item_partner_day_dp_qty: dict[tuple[uuid.UUID, uuid.UUID, date, str], int] = defaultdict(int)
+            item_partner_day_qty: dict[tuple[uuid.UUID, uuid.UUID, date], int] = defaultdict(int)
             today_dp_item_partner_qty: dict[tuple[uuid.UUID, uuid.UUID], int] = defaultdict(int)
             for l_oid, l_mid, l_qty in line_rows:
                 meta = order_meta.get(l_oid)
                 if meta is None or l_mid is None:
                     continue
-                iid, l_date, l_dp = meta
+                iid, l_date, same_hours = meta
                 item_total_qty[l_mid] += int(l_qty)
-                item_partner_day_dp_qty[(l_mid, iid, l_date, l_dp)] += int(l_qty)
-                if l_date == today_local and l_dp == current_daypart:
+                if not same_hours:
+                    continue
+                item_partner_day_qty[(l_mid, iid, l_date)] += int(l_qty)
+                if l_date == today_local:
                     today_dp_item_partner_qty[(l_mid, iid)] += int(l_qty)
 
             if item_total_qty:
@@ -1003,7 +1019,7 @@ class ActionFeedService:
                             if m_k == mid and i_k != iid
                         )
                         baseline_series = [
-                            float(item_partner_day_dp_qty.get((mid, iid, d, current_daypart), 0))
+                            float(item_partner_day_qty.get((mid, iid, d), 0))
                             for d in sorted(daily_total)
                             if d < today_local
                         ]

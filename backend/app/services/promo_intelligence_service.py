@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import statistics
 from typing import Optional, Sequence
@@ -82,6 +82,7 @@ from backend.app.schemas.promo_intelligence import (
     PromoGuardrailPreviewResponse,
     PromotionImpactResponse,
 )
+from backend.app.services.analysis_cache import AnalysisCache
 from backend.app.services.anomaly_detection_service import (
     DetectedActionSignal,
     compute_evidence_hash,
@@ -448,6 +449,29 @@ def compute_seasonal_naive_baseline(
     )
 
 
+def _expected_until(
+    snapshot: PromotionBaselineSnapshot, *, starts_at: datetime, through: datetime
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Orders, revenue and units expected in the compared time only. A part of a day counts as that part."""
+    if not snapshot.daily_baseline_json:
+        return (
+            _q_money(snapshot.baseline_orders_expected),
+            _q_money(snapshot.baseline_revenue_yer_expected),
+            _q_money(snapshot.baseline_units_expected),
+        )
+    orders = revenue = units = Decimal("0")
+    for point in snapshot.daily_baseline_json:
+        day_start = datetime.combine(date.fromisoformat(str(point["date_local"])), time.min, YEMEN_TIMEZONE)
+        covered = min(through, day_start + timedelta(days=1)) - max(starts_at, day_start)
+        minutes = max(0, round(covered.total_seconds() / 60))
+        # An offer that ends at 23:59 covers the whole day.
+        share = Decimal(1) if minutes >= 1439 else Decimal(minutes) / Decimal(1440)
+        orders += Decimal(str(point["expected_orders"])) * share
+        revenue += Decimal(str(point["expected_revenue_yer"])) * share
+        units += Decimal(str(point["expected_units"])) * share
+    return _q_money(orders), _q_money(revenue), _q_money(units)
+
+
 def _snapshot_to_dto(
     row: PromotionBaselineSnapshot, *, already_frozen: bool = False
 ) -> FrozenBaselineSnapshotDTO:
@@ -482,6 +506,9 @@ def _snapshot_to_dto(
         notes=row.notes,
         already_frozen=already_frozen,
     )
+
+
+_promo_analyses = AnalysisCache(max_entries=14)
 
 
 class PromoIntelligenceService:
@@ -770,7 +797,10 @@ class PromoIntelligenceService:
 
         # Resolve scope strictly before campaign start (zero campaign-period leakage)
         cutoff_utc = min(_ensure_utc(promo.starts_at), now_utc)
-        lookback_start = cutoff_utc - timedelta(days=PRE_PROMO_LOOKBACK_DAYS)
+        # Finished days only: a day that has just begun would lower what is expected.
+        cutoff_day = cutoff_utc.astimezone(YEMEN_TIMEZONE).date()
+        lookback_end = datetime.combine(cutoff_day, time.min, YEMEN_TIMEZONE)
+        lookback_start = lookback_end - timedelta(days=PRE_PROMO_LOOKBACK_DAYS)
 
         promo_item_ids = list(
             (
@@ -813,7 +843,7 @@ class PromoIntelligenceService:
                 Order.branch_id == branch_id,
                 OrderOperationsState.operational_status == "HANDED_TO_COURIER",
                 Order.placed_at >= lookback_start,
-                Order.placed_at < cutoff_utc,
+                Order.placed_at < lookback_end,
             )
         )
         if target_int_ids:
@@ -852,13 +882,17 @@ class PromoIntelligenceService:
         daily_metrics: dict[date, tuple[int, Decimal, int]] = {}
         latest_freshness: Optional[datetime] = None
         for r in orders:
+            p_utc = _ensure_utc(r.placed_at)
+            d_loc = p_utc.astimezone(YEMEN_TIMEZONE).date()
+            if d_loc >= cutoff_day:
+                continue
+            # A working day without a sale of these dishes is a zero, not a missing day.
+            daily_metrics.setdefault(d_loc, (0, ZERO_MONEY, 0))
             if target_item_ids and units_by_order.get(r.id, 0) == 0:
                 continue
-            p_utc = _ensure_utc(r.placed_at)
             if latest_freshness is None or p_utc > latest_freshness:
                 latest_freshness = p_utc
-            d_loc = p_utc.astimezone(YEMEN_TIMEZONE).date()
-            prev_o, prev_r, prev_u = daily_metrics.get(d_loc, (0, ZERO_MONEY, 0))
+            prev_o, prev_r, prev_u = daily_metrics[d_loc]
             daily_metrics[d_loc] = (
                 prev_o + 1,
                 _q_money(prev_r + rev_by_order.get(r.id, ZERO_MONEY)),
@@ -944,8 +978,10 @@ class PromoIntelligenceService:
         )
         starts_utc = _ensure_utc(promo.starts_at)
         ends_utc = _ensure_utc(promo.ends_at)
-        through_utc = min(ends_utc, now_utc)
         ongoing = now_utc < ends_utc
+        # While the offer runs, only its finished days are compared, with the same days of the baseline.
+        last_midnight = datetime.combine(now_utc.astimezone(YEMEN_TIMEZONE).date(), time.min, YEMEN_TIMEZONE)
+        through_utc = max(starts_utc, last_midnight.astimezone(timezone.utc)) if ongoing else ends_utc
 
         limitations = [
             ESTIMATED_UPLIFT_DISCLAIMER_AR,
@@ -953,7 +989,7 @@ class PromoIntelligenceService:
             "قد تتأثر المقارنة بعوامل موسمية أو خارجية غير ممثّلة في التوقع الأساسي.",
         ]
         if ongoing:
-            limitations.append("الحملة لا تزال جارية؛ الأرقام الفعلية جزئية حتى نهاية النافذة الزمنية.")
+            limitations.append("الحملة لا تزال جارية؛ المقارنة حتى نهاية يوم أمس فقط، وتبدأ بعد اكتمال أول يوم.")
 
         if snap is None:
             return PromotionImpactResponse(
@@ -1019,7 +1055,7 @@ class PromoIntelligenceService:
                 Order.branch_id == snap.branch_id,
                 OrderOperationsState.operational_status == "HANDED_TO_COURIER",
                 Order.placed_at >= starts_utc,
-                Order.placed_at <= through_utc,
+                Order.placed_at < through_utc if ongoing else Order.placed_at <= through_utc,
             )
         )
         if target_int_ids:
@@ -1060,9 +1096,7 @@ class PromoIntelligenceService:
                     actual_rev += _q_money(base_rev)
                 actual_rev = _q_money(actual_rev)
 
-        exp_orders = _q_money(snap.baseline_orders_expected)
-        exp_rev = _q_money(snap.baseline_revenue_yer_expected)
-        exp_units = _q_money(snap.baseline_units_expected)
+        exp_orders, exp_rev, exp_units = _expected_until(snap, starts_at=starts_utc, through=through_utc)
 
         uplift_o = _q_money(Decimal(actual_orders_cnt) - exp_orders)
         uplift_r = _q_money(actual_rev - exp_rev)
@@ -1117,7 +1151,8 @@ class PromoIntelligenceService:
         """
         tid = principal.tenant_id
         now_utc = _ensure_utc(now)
-        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date()
+        # Finished days only, like the forecasts.
+        end_local = now_utc.astimezone(YEMEN_TIMEZONE).date() - timedelta(days=1)
         start_local = end_local - timedelta(days=179)
         start_utc = datetime.combine(start_local, datetime.min.time(), YEMEN_TIMEZONE).astimezone(
             timezone.utc
@@ -1192,12 +1227,12 @@ class PromoIntelligenceService:
                     Order.branch_id == branch_id,
                     Order.placed_at >= start_utc,
                 )
+                .order_by(Order.placed_at, Order.id)
             )
         ).all()
         if not order_rows:
             return []
 
-        oids = [r.id for r in order_rows]
         line_rows = (
             await db.execute(
                 select(
@@ -1210,112 +1245,136 @@ class PromoIntelligenceService:
                     OrderItem.quantity,
                     OrderItem.line_total,
                     OrderItem.menu_item_id,
-                ).where(OrderItem.tenant_id == tid, OrderItem.order_id.in_(oids))
+                )
+                .join(Order, (Order.tenant_id == OrderItem.tenant_id) & (Order.id == OrderItem.order_id))
+                .where(
+                    OrderItem.tenant_id == tid,
+                    Order.branch_id == branch_id,
+                    Order.placed_at >= start_utc,
+                )
+                .order_by(OrderItem.order_id, OrderItem.line_no)
             )
         ).all()
-        lines_by_order: dict[uuid.UUID, list[OrderItemRecord]] = defaultdict(list)
-        menu_id_set = {str(m.id) for m in menu_rows}
-        for l in line_rows:
-            mid_str = str(l.menu_item_id) if l.menu_item_id is not None and str(l.menu_item_id) in menu_id_set else None
-            lines_by_order[l.order_id].append(
-                OrderItemRecord(
-                    item_id=str(l.id),
-                    tenant_id=str(tid),
-                    order_id=str(l.order_id),
-                    line_no=int(l.line_no),
-                    external_item_id=l.external_item_id,
-                    item_name=l.item_name,
-                    unit_price_yer=max(0, int(round(Decimal(l.unit_price or 0)))),
-                    quantity=max(1, int(l.quantity)),
-                    line_total_yer=max(0, int(round(Decimal(l.line_total or 0)))),
-                    menu_item_id=mid_str,
-                )
-            )
 
-        partners_dict = {
-            str(r.source_id): PartnerRecord(source_id=str(r.source_id), name=r.name, code=r.code)
-            for r in int_rows
-        }
-        menu_dict = {
-            str(m.id): MenuItemRecord(
-                menu_item_id=str(m.id),
+        def analyse():
+            lines_by_order: dict[uuid.UUID, list[OrderItemRecord]] = defaultdict(list)
+            menu_id_set = {str(m.id) for m in menu_rows}
+            for l in line_rows:
+                mid_str = str(l.menu_item_id) if l.menu_item_id is not None and str(l.menu_item_id) in menu_id_set else None
+                lines_by_order[l.order_id].append(
+                    OrderItemRecord(
+                        item_id=str(l.id),
+                        tenant_id=str(tid),
+                        order_id=str(l.order_id),
+                        line_no=int(l.line_no),
+                        external_item_id=l.external_item_id,
+                        item_name=l.item_name,
+                        unit_price_yer=max(0, int(round(Decimal(l.unit_price or 0)))),
+                        quantity=max(1, int(l.quantity)),
+                        line_total_yer=max(0, int(round(Decimal(l.line_total or 0)))),
+                        menu_item_id=mid_str,
+                    )
+                )
+
+            partners_dict = {
+                str(r.source_id): PartnerRecord(source_id=str(r.source_id), name=r.name, code=r.code)
+                for r in int_rows
+            }
+            menu_dict = {
+                str(m.id): MenuItemRecord(
+                    menu_item_id=str(m.id),
+                    tenant_id=str(tid),
+                    internal_sku=m.internal_sku,
+                    canonical_name_ar=m.canonical_name_ar,
+                    canonical_name_en=m.canonical_name_en,
+                    category=m.category,
+                    is_active=bool(m.is_active),
+                )
+                for m in menu_rows
+            }
+            order_records: list[OrderRecord] = []
+            seen_keys: set[tuple[str, str, str]] = set()
+            for r in order_rows:
+                key = (str(r.source_id), str(r.integration_id), r.external_order_id)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                p_utc = _ensure_utc(r.placed_at)
+                loc_d = p_utc.astimezone(YEMEN_TIMEZONE).date()
+                if loc_d < start_local or loc_d > end_local or (r.currency or "YER") != "YER":
+                    continue
+                order_records.append(
+                    OrderRecord(
+                        order_id=str(r.id),
+                        tenant_id=str(tid),
+                        branch_id=str(branch_id),
+                        source_id=str(r.source_id),
+                        integration_id=str(r.integration_id),
+                        external_order_id=r.external_order_id,
+                        placed_at_utc=p_utc,
+                        local_date=loc_d,
+                        status=r.status,
+                        currency=r.currency or "YER",
+                        total_amount_yer=max(0, int(round(Decimal(r.total_amount or 0)))),
+                        subtotal_amount_yer=max(0, int(round(Decimal(r.subtotal_amount or 0)))),
+                        discount_total_yer=max(0, int(round(Decimal(r.discount_total or 0)))),
+                        delivery_fee_yer=max(0, int(round(Decimal(r.delivery_fee or 0)))),
+                        tax_total_yer=max(0, int(round(Decimal(r.tax_total or 0)))),
+                        has_quality_warning=bool(r.has_quality_warning),
+                        items=tuple(lines_by_order.get(r.id, ())),
+                        operational_status=r.operational_status,
+                        cashier_lifecycle=True,
+                    )
+                )
+
+            if not order_records:
+                return ()
+
+            dataset = TenantAnalyticsDataset(
                 tenant_id=str(tid),
-                internal_sku=m.internal_sku,
-                canonical_name_ar=m.canonical_name_ar,
-                canonical_name_en=m.canonical_name_en,
-                category=m.category,
-                is_active=bool(m.is_active),
+                tenant_name=branch.name,
+                tenant_slug=str(branch.code),
+                branch_ids_filter=(str(branch_id),),
+                start_local_date=start_local,
+                end_local_date=end_local,
+                branches={
+                    str(branch_id): BranchRecord(
+                        branch_id=str(branch_id),
+                        tenant_id=str(tid),
+                        name=branch.name,
+                        code=branch.code,
+                        city=getattr(branch, "city", None) or "",
+                        is_active=True,
+                    )
+                },
+                partners=partners_dict,
+                menu_items=menu_dict,
+                orders=tuple(order_records),
             )
-            for m in menu_rows
-        }
-        order_records: list[OrderRecord] = []
-        seen_keys: set[tuple[str, str, str]] = set()
-        for r in order_rows:
-            key = (str(r.source_id), str(r.integration_id), r.external_order_id)
-            if key in seen_keys:
-                continue
-            seen_keys.add(key)
-            p_utc = _ensure_utc(r.placed_at)
-            loc_d = p_utc.astimezone(YEMEN_TIMEZONE).date()
-            if loc_d < start_local or loc_d > end_local:
-                continue
-            order_records.append(
-                OrderRecord(
-                    order_id=str(r.id),
-                    tenant_id=str(tid),
-                    branch_id=str(branch_id),
-                    source_id=str(r.source_id),
-                    integration_id=str(r.integration_id),
-                    external_order_id=r.external_order_id,
-                    placed_at_utc=p_utc,
-                    local_date=loc_d,
-                    status=r.status,
-                    currency=r.currency or "YER",
-                    total_amount_yer=max(0, int(round(Decimal(r.total_amount or 0)))),
-                    subtotal_amount_yer=max(0, int(round(Decimal(r.subtotal_amount or 0)))),
-                    discount_total_yer=max(0, int(round(Decimal(r.discount_total or 0)))),
-                    delivery_fee_yer=max(0, int(round(Decimal(r.delivery_fee or 0)))),
-                    tax_total_yer=max(0, int(round(Decimal(r.tax_total or 0)))),
-                    has_quality_warning=bool(r.has_quality_warning),
-                    items=tuple(lines_by_order.get(r.id, ())),
-                    operational_status=r.operational_status,
-                    cashier_lifecycle=True,
-                )
-            )
+            menu_report: MenuIntelligenceReport = analyze_menu_intelligence(dataset)
+            return generate_promo_recommendations(menu_report).recommendations
 
-        if not order_records:
-            return []
-
-        dataset = TenantAnalyticsDataset(
-            tenant_id=str(tid),
-            tenant_name=branch.name,
-            tenant_slug=str(branch.code),
-            branch_ids_filter=(str(branch_id),),
-            start_local_date=start_local,
-            end_local_date=end_local,
-            branches={
-                str(branch_id): BranchRecord(
-                    branch_id=str(branch_id),
-                    tenant_id=str(tid),
-                    name=branch.name,
-                    code=branch.code,
-                    city=getattr(branch, "city", None) or "",
-                    is_active=True,
-                )
-            },
-            partners=partners_dict,
-            menu_items=menu_dict,
-            orders=tuple(order_records),
+        menu_key = [
+            (m.id, m.internal_sku, m.canonical_name_ar, m.canonical_name_en, m.category, m.is_active) for m in menu_rows
+        ]
+        recommendations = await _promo_analyses.get(
+            (tid, branch_id, branch.name, branch.code, branch.city, start_local, end_local),
+            (int_rows, menu_key, order_rows, line_rows),
+            analyse,
         )
-        menu_report: MenuIntelligenceReport = analyze_menu_intelligence(dataset)
-        promo_report = generate_promo_recommendations(menu_report)
 
         int_ids = [r.id for r in int_rows]
+        available_ids = {str(m.id) for m in menu_rows if m.is_available}
         signals: list[DetectedActionSignal] = []
 
-        for rec in promo_report.recommendations:
+        for rec in recommendations:
             if rec.action_type not in ("PROMOTION_REVIEW", "BUNDLE_OFFER", "VISIBILITY_CAMPAIGN"):
                 continue
+            dish_ids = [rec.target_menu_item_id]
+            if rec.action_type == "BUNDLE_OFFER" and rec.paired_menu_item_id:
+                dish_ids.append(rec.paired_menu_item_id)
+            if not available_ids.issuperset(dish_ids):
+                continue  # Customers cannot order it now, so an offer on it helps nobody.
             item_uuid = uuid.UUID(rec.target_menu_item_id)
             is_discount = rec.action_type in ("PROMOTION_REVIEW", "BUNDLE_OFFER")
             suggested_pct = DEFAULT_PROMO_REVIEW_DISCOUNT_PCT if is_discount else Decimal("0.000")
@@ -1327,7 +1386,7 @@ class PromoIntelligenceService:
                     discount_type="PERCENTAGE",
                     discount_value=suggested_pct,
                     currency="YER",
-                    item_ids=[item_uuid],
+                    item_ids=[uuid.UUID(i) for i in dish_ids],
                     integration_ids=int_ids,
                     branch_id=branch_id,
                     now=now_utc,
@@ -1363,13 +1422,19 @@ class PromoIntelligenceService:
                     fingerprint_key=f"promo_rf1:{branch_id}:{rec.target_menu_item_id}:{rec.rule_code}",
                     evidence_hash=ev_hash,
                     priority_score=round(min(85.0, max(35.0, rec.priority_score)), 2),
-                    title_ar=f"جرّب عرضًا على {rec.target_name_ar}",
-                    summary_ar=f"{rec.reason_ar} — تتطلب موافقة قبل النشر.",
+                    title_ar=(
+                        f"اجمع {rec.target_name_ar} و{rec.paired_name_ar} في باقة"
+                        if len(dish_ids) > 1
+                        else f"جرّب عرضًا على {rec.target_name_ar}"
+                        if is_discount
+                        else f"أبرز {rec.target_name_ar} في التطبيقات"
+                    ),
+                    summary_ar=f"{rec.reason_ar} — تتطلب موافقة قبل النشر." if is_discount else rec.reason_ar,
                     reason_ar=rec.reason_ar,
                     expected_impact_ar=(
                         "تُعدّ توصية قواعدية لتحسين الطلب أو السلة ضمن حاجز الهامش التحفظي؛ لا يُنشر أي عرض تلقائيًا."
                     ),
-                    target_route="/catalog/promotions",
+                    target_route="/catalog/promotions" if is_discount else "/catalog/items",
                     target_entity_type="MENU_ITEM",
                     target_entity_id=item_uuid,
                     payload_json={

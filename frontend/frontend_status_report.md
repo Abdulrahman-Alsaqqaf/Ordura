@@ -5,6 +5,8 @@
 > **نطاق الوثيقة ووضعها الحوكمي:** **تقرير حالة مسار الواجهة الأمامية المدمجة في `main` (`PR #14`, `PR #16`, `PR #17`) وسجل إغلاق `Step 1`.** تظل وثيقة [`docs/project/PROJECT_STATUS.md`](../docs/project/PROJECT_STATUS.md) المصدر الرسمي الوحيد للحالة المدمجة على مستوى المستودع (`Merged-Only SSOT` وفق `AGENTS.md §11`).\
 > **حالة التحقق الصريحة (`Step 1 — CLOSED WITH DOCUMENTED EXCEPTION`):** تم التحقق عبر `TypeScript`، و**`203` اختبارات `Vitest`** (`26` ملفاً)، و`npm audit`، وبناءَي `Mock`/`Live` المعزولَين و`Fail-Closed`، و`Browser Visual QA` عبر `Playwright + Google Chrome Headless` · **`Live Backend Integration` (`Step 1`): مغلق بالاستثناء الموثّق (`CLOSED WITH DOCUMENTED EXCEPTION`)** (اجتاز `Auth/CSRF/Refresh/Logout` و`RLS` عبر الـ API و`Orders` و`Catalog` مقابل `ordura_dev:5432` عبر `Vite Proxy` دون تعديل البيانات، باستثناء وحيد معتمد هو عدم تشغيل `alembic current` / الفحص المباشر لـ `alembic_version.version_num` على `ordura_dev:5432` لعدم توفر اعتماد صالح لـ `ordura_migrator`؛ بينما اجتازت البيئة المعزولة `15432 / ordura_step1_verify` بصورة مستقلة `alembic current` و`alembic check` عند `b2c3d4e5f606 (head)` وعزل `RLS` متعدد المستأجرين والتحقق الحي للواجهة عبر Chrome المعزول) · **`Production Deployment`: غير متحقق منه (`Not Verified`)**.
 
+> **تقرير تاريخي حتى `2026-12-26`.** أرقامه ومساراته تصف الواجهة وقتها. الدليل الحالي في [README.md](./README.md)، والحالة في [PROJECT_STATUS.md](../docs/project/PROJECT_STATUS.md).
+
 ---
 
 ## 1. ملخص المنجز في خط أساس الواجهة (بعد إعادة التصميم وإصلاحات التدقيق والإغلاق البصري)

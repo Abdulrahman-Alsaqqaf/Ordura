@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from backend.app.core.config import settings
+from backend.app.core.config import API_CONTRACT_VERSION, settings
 from backend.app.core.database import check_db_connection
 
 router = APIRouter(tags=["Health"])
@@ -38,7 +38,7 @@ async def get_health():
         "status": overall_status,
         "service": settings.PROJECT_NAME,
         "environment": settings.ENVIRONMENT,
-        "version": "0.1.0",
+        "version": API_CONTRACT_VERSION,
         "database": {
             "connected": db_connected,
             "details": db_details,

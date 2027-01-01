@@ -1,9 +1,9 @@
 # خارطة طريق مشروع ORDURA (Project Roadmap)
 > **مسار التنفيذ التراكمي من التأسيس حتى العرض السحابي التجريبي (Phases 0 to 6)**\
 > **التوصيف الرسمي للمنصة:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**\
-> **الإصدار:** `2.6.0` (مواءمة مع الحالة الفعلية المدمجة في `main` حتى `ADR-007` و`ADR-008` و`Migrations 001–015` و`65` عملية OpenAPI؛ مع حفظ السجل التاريخي أدناه دون `SHAs` متغيرة) | **تاريخ التحديث:** `2026-12-29` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
+> **الإصدار:** `2.7.0` (مواءمة مع الحالة المدمجة في `main` حتى `ADR-008` و`Migrations 001–017` و`86` عملية OpenAPI؛ مع حفظ السجل التاريخي أدناه دون `SHAs` متغيرة) | **تاريخ التحديث:** `2027-01-01` | **فلسفة التطوير:** شرائح رأسية رشيقة (`incremental-implementation` و`TDD`)\
 > **حزمة التقنيات:** FastAPI + PostgreSQL 17/18 + React 19/TypeScript/Vite (Arabic-First RTL SPA) + Pandas + SeasonalNaive(7)/StatsForecast/Scikit-learn\
-> **مرجع المتطلبات المعتمد والحالة التشغيلية:** لتفاصيل المتطلبات (`v1.1.1`) راجع [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md)؛ ولمعرفة الحالة التشغيلية الراهنة المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md). *(المتبقي حالياً يتعقّب في [`tasks/todo.md`](../../tasks/todo.md): تطبيق `Migration 015` على Supabase، مراقبة أول إقفال آلي لـ `settlement_automation` بعد `2026-12-31 21:00 UTC`، القيد العكسي للدفعات وصلاحية الطباعة، التحقق البصري على الجوال، قرار الاستضافة المستمرة، واختبار التحمل السحابي.)*
+> **مرجع المتطلبات المعتمد والحالة التشغيلية:** لتفاصيل المتطلبات (`v1.1.1`) راجع [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md)؛ ولمعرفة الحالة التشغيلية الراهنة المدمجة في `main` راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md). المتبقي يُتابع في [`tasks/todo.md`](../../tasks/todo.md).
 
 ---
 
@@ -41,26 +41,26 @@
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Accelerated MVP Steps 2–7 & Parallel Tracks A/B (Baseline v1.1.1)    │ [Step 2 Scoped · Steps 3–7 Planned]
+│ Accelerated MVP Steps 2–7 & Parallel Tracks A/B (Baseline v1.1.1)    │ [Implemented & Merged in main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI          │ [Parallel Track A — Not Yet Merged]
+│ Phase 4: 180-Day Synthetic Historical Data & Analytics / BI          │ [Implemented & Merged in main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Parallel Track B — Not Yet Merged]
+│ Phase 5: Demand Forecasting & Rules-First v1 Recommendations         │ [Implemented & Merged in main]
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Phase 6: Cloud Demo Deployment (Docker + HTTPS) & Final Polish       │ [Planned — Not Yet Merged into main]
+│ Phase 6: Cloud Demo Deployment (Docker + HTTPS) & Final Polish       │ [Deployed on Render, Vercel & Supabase]
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-> **`*Step 1` (`Frontend Re-verification & Live Integration`):** أُغلق رسمياً بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** (التفاصيل التشغيلية في [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) و[`ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) `§12`). تظل القرارات المعمارية المجمدة `ADR-001`..`ADR-006` وسلسلة الترحيلات `001–006` (`REV_006`) قائمة دون تعديل إلى أن يُعتمد قرار معماري تسلسلي جديد في `Step 3+`.
+> **`*Step 1` (`Frontend Re-verification & Live Integration`):** أُغلق رسمياً بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** (التفاصيل التشغيلية في [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) و[`ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) `§12`). تظل القرارات المعمارية المجمدة `ADR-001`..`ADR-006` والترحيلات `001–006` مجمدة دون تعديل؛ وأضاف القراران `ADR-007` و`ADR-008` الترحيلات `007–017` بعدها.
 
 ---
 
@@ -141,12 +141,12 @@
   - إغلاق **`Step 1 (Frontend Re-verification & Live Integration)`** بالحالة **`CLOSED WITH DOCUMENTED EXCEPTION`** (راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) `§5-D`).
 * **توسعات المنتج المعتمدة في [`docs/planning/ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`) (`Steps 2–7`):**
   - **`Step 2 — Partner Simulator Contracts & Capability Verification` (`P2-0A`, `S2-1`..`S2-4`):** مراجعة ومواءمة تطبيقي `Partner A` و`Partner B` القائمين في مستودع الشركاء الخارجي المستقل (`CONF-01`)، وتثبيت عقود `Inbound/Outbound` ومصفوفة القدرات ومغلف `Ack/Error` دون تعديل `backend/` أو `REV_006`.
-  - **`Steps 3–7` (مشروطة ببوابات القرار المعماري وإصدار قرار معماري تسلسلي جديد يُرقَّم بعد التحقق من `docs/decisions/` عند إعداد طلب الدمج قبل أي تعديل في `backend/` أو إنشاء `Migration 007`):** دورة حياة الطلب الداخلية حتى `Handed Over` (`Step 3`)، الكاشير التشغيلي والطباعة/التصدير PDF من المتصفح (`CONF-06B`) ودور `CASHIER` و`Toggle Permissions` (`Step 4`)، مزامنة الكتالوج الصادرة عبر `Outbox/Retry` بنموذج `Base Price + Partner Override` مع توجيه `external_store_id` (`Step 5` — `CONF-04`)، التسويات المالية الأولية (`Step 6`)، والاختبار الشامل واختبار الحمل `>= 10,000` طلب/يوم (`Step 7`).
+  - **`Steps 3–7` — نُفذت ودُمجت** بالقرارين `ADR-007` و`ADR-008` (راجع [`PROJECT_STATUS.md`](./PROJECT_STATUS.md)). **شروطها الأصلية:** (مشروطة ببوابات القرار المعماري وإصدار قرار معماري تسلسلي جديد يُرقَّم بعد التحقق من `docs/decisions/` عند إعداد طلب الدمج قبل أي تعديل في `backend/` أو إنشاء `Migration 007`):** دورة حياة الطلب الداخلية حتى `Handed Over` (`Step 3`)، الكاشير التشغيلي والطباعة/التصدير PDF من المتصفح (`CONF-06B`) ودور `CASHIER` و`Toggle Permissions` (`Step 4`)، مزامنة الكتالوج الصادرة عبر `Outbox/Retry` بنموذج `Base Price + Partner Override` مع توجيه `external_store_id` (`Step 5` — `CONF-04`)، التسويات المالية الأولية (`Step 6`)، والاختبار الشامل واختبار الحمل `>= 10,000` طلب/يوم (`Step 7`).
 
 ---
 
 ### المرحلة 4: البيانات الاصطناعية التاريخية والتحليلات وذكاء الأعمال (`Historical Data & Analytics/BI`)
-* **الحالة:** `Planned — Not yet merged into main`
+* **الحالة:** `Implemented & Merged in main`. السجل التاريخي محاكاة لصنعاء وليس مبيعات فعلية، راجع [`sanaa_operations_simulation.md`](../development/sanaa_operations_simulation.md). ما يلي هو المخطط الأصلي.
 * **المخرجات المخططة:**
   - مولّد بيانات تاريخية اصطناعية حتمي لأفق **180 يوماً** بمسار هجين (آخر `24–72` ساعة عبر `HTTP Intake + WorkerRuntime`، والأقدم عبر محمّل تاريخي مضبوط `Fail-Closed` يحترم محولات الشركاء وقواعد `Order Management` و`RLS`).
   - واجهات التحليلات و`BI` عبر استعلامات SQL مباشرة مفهرسة (`ADR-005`) مع شارة واضحة للبيانات الاصطناعية.
@@ -155,7 +155,7 @@
 ---
 
 ### المرحلة 5: التنبؤ بالطلب والتوصيات الترويجية (`ML Forecasting & Rules-First Recommendations`)
-* **الحالة:** `Planned — Not yet merged into main`
+* **الحالة:** `Implemented & Merged in main`. النموذج المعتمد `YemenCalendarRidge` مع `SeasonalNaive(7)` أساساً للمقارنة، والتوصيات قواعد مفسّرة. ما يلي هو المخطط الأصلي.
 * **المخرجات المخططة:**
   - التنبؤ بحجم الطلب على مستوى الفرع والأصناف انطلاقاً من خط الأساس `SeasonalNaive(7)` ثم تقييم `StatsForecast` و`Scikit-learn` عند وجود مبرر تجريبي.
   - تقييم زمني ثابت بنوافذ `Expanding Rolling-Origin` (`1–90 -> 91–120`، و`1–120 -> 121–150`، و`1–150 -> 151–180`) دون تسريب بيانات.
@@ -164,7 +164,7 @@
 ---
 
 ### المرحلة 6: النشر السحابي التجريبي واللمسات النهائية (`Cloud Demo Deployment & Final Polish`)
-* **الحالة:** `Planned — Not yet merged into main`
+* **الحالة:** `Implemented`. النشر على Render وVercel وSupabase بدلاً من حاوية واحدة، راجع [`render_supabase_deployment.md`](../development/render_supabase_deployment.md). ما يلي هو المخطط الأصلي.
 * **المخرجات المخططة:**
   - إغلاق اختبارات الجودة والأداء وتجربة الاستخدام.
   - تغليف `Docker` ونشر نسخة **Demo Deployment** سحابية ببيانات اصطناعية فقط مع `HTTPS` وأسرار غير افتراضية و`CORS` صريح و`HttpOnly/Secure` Cookies ودون تفعيل تكاملات شركاء حقيقية.
@@ -174,20 +174,19 @@
 ## 3. التصنيف الصريح للعناصر غير المنفذة (`Deferred`, `Future Work`, `Out of Scope`)
 
 ### أ. مؤجّل (`Deferred`)
-* **`P3-BP-4 — Historical Backfill` (`OAD-04`)** و**`GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)** وأي **`Migration 007`** مستقبلية: غير منفّذة وتحتاج قراراً معمارياً وتفويضاً مستقلين.
+* **`P3-BP-4 — Historical Backfill` (`OAD-04`)** و**`GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`)**: غير منفّذة وتحتاج قراراً معمارياً وتفويضاً مستقلين.
 * **`OD-05` — تقييمات ومراجعات العملاء (`Customer Ratings & Reviews`):** خارج مسار التنفيذ الحالي ومؤجّل صراحةً.
 * **`Partner C`:** خارج مسار التنفيذ الحالي ومؤجّل صراحةً (مع تغطية الحالات المتخطّاة وإرجاع `NULL` عبر محولات واختبارات `Partner A/B`).
 
 ### ب. أعمال مستقبلية لما بعد العرض الأكاديمي (`Future Work`)
-* **لوحة وبوابة `PLATFORM_SUPER_ADMIN` والإدارة التشغيلية الكاملة.**
 * **أدوات التشغيل اليدوي `TM` (`replay` / `resolve_review`) وخدمة التنظيف الدورية `Purger`.**
-* **بروتوكول توقيع الـ Webhook الإنتاجي النهائي (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`) وربط شركات توصيل حقيقية.**
+* **تخزين مفاتيح الشركاء مشفّرة داخل القاعدة (`AES-256-GCM` وجدول `integration_credentials`)، وربط شركات توصيل حقيقية.** بروتوكول التوقيع نفسه (`OD-07`) منفّذ.
 * **متطلبات الأمن الإنتاجي المتقدمة (`OD-08`)، ومحددات المعدل الموزعة للتشغيل متعدد النسخ، وتصدير التقارير المتقدمة.**
 * **أنظمة الرسائل والطوابير الموزعة (`Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Spark`, `Airflow`, `Kubernetes`) والتجميع المسبق للتحليلات (`ADR-005`).**
 * **الاعتماد التلقائي للمطابقة النصية التقريبية للأصناف** (تبقى المطابقة الآلية حتمية فقط، بينما يظل اعتماد أي اقتراحات يدوياً).
 
-### ج. حدود خط الأساس المعماري المجمد الحالي (`Current Frozen ADR-001 Baseline`) مقابل توسعات `Step 3+`
-* **على خط الأساس البرمجي المنفذ حالياً (`REV_006` / `ADR-001..006`):** لا يوجد تغيير يدوي لحالة الطلب (`origin = STAFF`) ولا تعديل صادر لقوائم وأسعار الشركاء؛ وتظل وثائق `ADR-001`..`ADR-006` والترحيلات `001–006` مجمدة دون تعديل. وأي تفعيل لانتقالات حالة المطعم حتى `Handed Over` أو مزامنة الكتالوج الصادرة المخطط لها في [`ordura_requirements_baseline_v1_1.md`](../planning/ordura_requirements_baseline_v1_1.md) (`v1.1.1`, `Steps 3–5`) مشروط مسبقاً باعتماد قرار معماري تسلسلي جديد (يُحدَّد رقمه بعد التحقق من `docs/decisions/` عند إعداد طلب الدمج) وترحيل `Migration 007` مستقل.
+### ج. حدود النطاق بعد `ADR-007` و`ADR-008`
+* نُفذت دورة الطلب داخل المطعم حتى `HANDED_OVER` ومزامنة الأسعار والتوفر والعروض إلى تطبيقي التوصيل. تبقى وثائق `ADR-001`..`ADR-006` والترحيلات `001–006` مجمدة دون تعديل.
 * **خارج النطاق دائماً (`Permanently Out of Scope`):** إدارة السائقين أو التوجيه أو تتبع `GPS` الميداني، وأي متطلبات تجارية لاشتراكات أو فئات مدفوعة أو فوترة أو دورة حياة اشتراكات (ORDURA مصنّفة رسمياً كـ **منصة سحابية متعددة المستأجرين [`Multi-Tenant Cloud-Based Platform`]** ولا تفرض أي متطلبات اشتراكات أو فوترة)، فضلاً عن تأجيل `Branch-Specific Pricing` (`CONF-04`) وتصدير/استيراد كشوف `Excel/CSV` (`CONF-06B` / `v1.1.1 §11`).
 
 ---
@@ -203,3 +202,4 @@
 | `2.3.0` | `2026-12-19` | تحديث الحالة لخط أساس **PR #11** (`main @ 02546f2`): توثيق دمج **PR #9** (`8066ca7`)، و**PR #10** (`658189f` — حزمة `Frontend Documentation Handoff v1.1` فقط، `Slice F0` لم يبدأ، و`Frontend Live Mode = Not Verified`)، و**PR #11** (`02546f2` — `.gitattributes` و`scripts/run_offline_tests.py` و`docs/development/ordura_test_isolated_setup.md`) دون تعديل أي قرار أو أصل مجمّد. |
 | `2.4.0` | `2026-12-21` | مواءمة مع سياسة `Documentation SSOT & Merged-Only Status`: إزالة ربط الحالة الراهنة بـ `main @ <SHA>` المتغيّر، وإضافة معلم **PR #12** (`b0d3396` — مواءمة الوثائق و`Offline CI` وقالب PR)، واعتماد صياغة `Not yet merged into main` بدلاً من افتراض عدم بدء العمل خارج `main`، والإحالة إلى `PROJECT_STATUS.md` كـ `SSOT` للحالة التشغيلية المدمجة. |
 | `2.5.0` | `2026-12-26` | مواءمة حوكمة `P2-0A`: توثيق معلم حوكمة التوثيق المستقل `Merged-Only SSOT Governance` (**PR #13** @ `b85c77a`)، ودمج تطبيق الواجهة الأمامية `React 19 RTL SPA` و`Frontend CI` واستقرار الاختبارات والخروج (**PR #14** @ `6a46802`، **PR #16** @ `dc7fcdd`، **PR #17** @ `ddc8539` — `203` اختبارات `Vitest`)، وإغلاق `Step 1` بالحالة `CLOSED WITH DOCUMENTED EXCEPTION`، والربط المرجعي بوثيقة المتطلبات المعتمدة `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`) لتسلسل `Steps 2–7` والمسارين الموازيين مع الحفاظ الكامل على تجميد `ADR-001..006` والترحيلات `001–006`. |
+| `2.7.0` | `2027-01-01` | تسجيل تنفيذ الخطوات 2 إلى 7 والمراحل 4 إلى 6، ونقل `OD-07` من الأعمال المستقبلية إلى المنفّذ، وحصر المتبقي منه في تخزين المفاتيح المشفّر. |

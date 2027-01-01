@@ -7,6 +7,8 @@
 > **المرجعيات الحاكمة المجمدة (لا تُعدَّل عبر هذه الوثيقة):** [`ORDURA Ingestion Pipeline v0.3.1.1`](./ordura_ingestion_pipeline_v0.3.1.1.docx) \| [`Canonical Order Model v1.1`](./ordura_canonical_order_model_v1.1.docx) \| [`ORDURA – Backend Architecture & Project Structure v0.1.2`](./ORDURA%20%E2%80%93%20Backend%20Architecture%20%26%20Project%20Structure%20v0.1.md) \| [`ERD`](./ORDURA%20%E2%80%93%20Database%20Design%20%26%20ERD%20v0.1.md)\
 > **سجل متابعة القرارات:** [`docs/decisions/open_decisions.md`](../decisions/open_decisions.md).
 
+> **بعد هذه الوثيقة:** أضاف [`ADR-007`](../decisions/ADR-007-centralized-catalog-pricing-and-promotions.md) و[`ADR-008`](../decisions/ADR-008-cashier-order-operations-and-lifecycle-boundary.md) الأسعار والعروض والمزامنة الصادرة وعمليات الكاشير. الحالة الراهنة في [`PROJECT_STATUS.md`](../project/PROJECT_STATUS.md).
+
 > [!NOTE]
 > **ملاحظة المواءمة المعمارية (وفق المرجعيات الحاكمة المجمدة):**
 > - **التصنيف الرسمي:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)** دون أي متطلبات اشتراكات أو فوترة أو فئات مدفوعة، مع استمرار العزل متعدد المستأجرين و`PostgreSQL FORCE RLS` وصلاحيات الفروع كما هي.

@@ -5754,6 +5754,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -5810,6 +5817,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing dismiss_reason, invalid cooldown_days, or past snoozed_until. */
             422: {
                 headers: {
@@ -5838,6 +5852,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlatformAuditEventDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5868,6 +5889,13 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformOverviewDTO"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     login_api_v1_auth_login_post: {
@@ -5892,6 +5920,27 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
+            /** @description Unknown email, wrong password or inactive account; the three are not told apart. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `Origin` header is present and not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -5900,6 +5949,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too many attempts for the address, or for the account from all addresses. See `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5921,6 +5977,13 @@ export interface operations {
                     "application/json": components["schemas"]["LogoutResponse"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_current_user_profile_api_v1_auth_me_get: {
@@ -5940,6 +6003,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CurrentUserResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5966,6 +6036,13 @@ export interface operations {
                         [key: string]: boolean;
                     };
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5996,6 +6073,13 @@ export interface operations {
                     "application/json": components["schemas"]["PasswordResetRequestDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     request_password_reset_api_v1_auth_password_reset_requests_post: {
@@ -6019,6 +6103,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PasswordResetRequestReceipt"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6048,6 +6139,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6083,6 +6181,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     list_catalog_audit_events_api_v1_catalog_audit_events_get: {
@@ -6105,6 +6210,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CatalogAuditEventDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6135,6 +6247,13 @@ export interface operations {
                     "application/json": components["schemas"]["MenuCategoryDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     create_category_api_v1_catalog_categories_post: {
@@ -6158,6 +6277,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuCategoryDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6193,6 +6319,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuCategoryDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6243,6 +6376,13 @@ export interface operations {
             };
             /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`) or inactive user account. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6300,6 +6440,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation error or forbidden extra field in request body. */
             422: {
                 headers: {
@@ -6345,6 +6492,13 @@ export interface operations {
             };
             /** @description Menu item not found or belongs to another tenant (hidden by RLS). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6411,6 +6565,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Empty body, invalid value, or forbidden extra field. */
             422: {
                 headers: {
@@ -6443,6 +6604,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BulkApplyPriceResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6479,6 +6647,13 @@ export interface operations {
                     "application/json": components["schemas"]["BulkApplyPriceResponse"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -6513,6 +6688,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6550,6 +6732,13 @@ export interface operations {
                     "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -6580,6 +6769,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6615,6 +6811,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuItemPricingDetailDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6657,6 +6860,13 @@ export interface operations {
             };
             /** @description Forbidden role or unauthorized/foreign/inactive branch_id. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6720,6 +6930,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid query parameter. */
             422: {
                 headers: {
@@ -6774,6 +6991,13 @@ export interface operations {
             };
             /** @description Duplicate mapping scope key (Option A — use PATCH to update/reactivate) OR store/parent branch is inactive. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6840,6 +7064,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Empty body, explicit null on non-nullable field, or attempt to modify immutable scope/identity columns. */
             422: {
                 headers: {
@@ -6866,6 +7097,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MenuItemPricingDetailDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6908,6 +7146,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid query parameter. */
             422: {
                 headers: {
@@ -6935,6 +7180,13 @@ export interface operations {
                     "application/json": components["schemas"]["PartnerCircuitBreakerDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     list_sync_events_api_v1_catalog_sync_events_get: {
@@ -6960,6 +7212,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OutboundSyncEventDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -6991,6 +7250,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RetryEventResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7025,6 +7291,13 @@ export interface operations {
                     "application/json": components["schemas"]["ReconciliationRunDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7055,6 +7328,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReconciliationRunDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7091,6 +7371,13 @@ export interface operations {
                     "application/json": components["schemas"]["ResyncItemResponse"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7123,6 +7410,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartnerSyncStateDTO"][];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7167,6 +7461,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_health_api_v1_health_get: {
@@ -7186,6 +7487,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7208,6 +7516,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReceiptResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7239,6 +7554,13 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7290,6 +7612,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid branch_id, horizon_days, or branch exceeds interactive capacity. */
             422: {
                 headers: {
@@ -7326,6 +7655,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BranchItemInsightsResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7377,6 +7713,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid branch_id or days query parameter. */
             422: {
                 headers: {
@@ -7415,6 +7758,13 @@ export interface operations {
             };
             /** @description Role or branch not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7469,6 +7819,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7512,6 +7869,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     list_order_ops_queue_api_v1_order_ops_queue_get: {
@@ -7539,6 +7903,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_OrderOpsQueueItemDTO_"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7570,6 +7941,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderOperationsDetailDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7606,6 +7984,20 @@ export interface operations {
                     "application/json": components["schemas"]["OrderTransitionResponse"];
                 };
             };
+            /** @description Stale `version`, transition not allowed from the current status, or `idempotency_key` already used for another target status. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7641,7 +8033,7 @@ export interface operations {
                 placed_to?: string | null;
                 /** @description Optional filter on `orders.has_quality_warning`. */
                 has_quality_warning?: boolean | null;
-                /** @description Optional filter on `orders.status_conflict`. */
+                /** @description Optional filter on orders whose ending is disputed: `orders.status_conflict` is set, or the restaurant and the delivery app disagree (for example rejected here, delivered there). */
                 status_conflict?: boolean | null;
                 /** @description Whitelisted sort field: `placed_at` | `updated_at` | `total_amount`. */
                 sort_by?: "placed_at" | "updated_at" | "total_amount";
@@ -7672,6 +8064,13 @@ export interface operations {
             };
             /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized/foreign/non-existent `branch_id` filter. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7719,6 +8118,13 @@ export interface operations {
             };
             /** @description Forbidden role (`PLATFORM_SUPER_ADMIN`), inactive user, or unauthorized branch. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7776,6 +8182,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7828,6 +8241,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7857,6 +8277,13 @@ export interface operations {
                     "application/json": components["schemas"]["PermissionDefinitionDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_my_permissions_api_v1_permissions_me_get: {
@@ -7878,6 +8305,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EffectivePermissionsResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7911,6 +8345,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EffectivePermissionsResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7947,6 +8388,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserPermissionOverrideDTO"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7972,6 +8420,13 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8006,6 +8461,13 @@ export interface operations {
                     "application/json": components["schemas"]["PromotionDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     create_promotion_api_v1_promotions_post: {
@@ -8029,6 +8491,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PromotionDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8084,6 +8553,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8118,6 +8594,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PromotionDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8170,6 +8653,13 @@ export interface operations {
             };
             /** @description Promotion not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8229,6 +8719,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8265,6 +8762,13 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedResponse_SettlementSummaryDTO_"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8298,6 +8802,20 @@ export interface operations {
                     "application/json": components["schemas"]["SettlementMutationResponse"];
                 };
             };
+            /** @description `idempotency_key` already created a different settlement, or an order is claimed by another one. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8327,6 +8845,13 @@ export interface operations {
                     "application/json": components["schemas"]["AgreementView"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     save_agreement_api_v1_settlements_agreements_put: {
@@ -8350,6 +8875,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgreementView"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8386,6 +8918,13 @@ export interface operations {
                     "application/json": components["schemas"]["EligibleOrdersPreviewResponse"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8415,6 +8954,13 @@ export interface operations {
                     "application/json": components["schemas"]["PartnerSettlementCyclesDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_settlement_detail_api_v1_settlements__settlement_id__get: {
@@ -8436,6 +8982,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SettlementDetailDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8472,6 +9025,20 @@ export interface operations {
                     "application/json": components["schemas"]["SettlementMutationResponse"];
                 };
             };
+            /** @description Stale `version`, settlement is not a draft, or its orders changed since the draft was made. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8507,6 +9074,20 @@ export interface operations {
                     "application/json": components["schemas"]["SettlementMutationResponse"];
                 };
             };
+            /** @description Stale `version`, status cannot be cancelled, or payments were already recorded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8541,6 +9122,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SettlementMutationResponse"];
                 };
+            };
+            /** @description Stale `version`, overpayment, status takes no payment, or `idempotency_key` already recorded a different payment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8593,6 +9188,13 @@ export interface operations {
             };
             /** @description Menu category not found within tenant scope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8657,6 +9259,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid commission rate, timezone, or window. */
             422: {
                 headers: {
@@ -8711,6 +9320,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid cost or margin override input. */
             422: {
                 headers: {
@@ -8755,6 +9371,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8784,6 +9407,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummaryDTO"][];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     create_user_api_v1_users_post: {
@@ -8807,6 +9437,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserSummaryDTO"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8843,6 +9480,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummaryDTO"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8878,6 +9522,13 @@ export interface operations {
                     "application/json": components["schemas"]["UserSummaryDTO"];
                 };
             };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8906,6 +9557,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
+            };
+            /** @description Request body over 1 MiB (256 KiB on partner intake). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

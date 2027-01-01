@@ -1,7 +1,7 @@
 # AGENTS.md — ORDURA AI Agent Operating Manual
 > **Unified Agent Directives, Scope Discipline & Engineering Guardrails**
 > **Applies to:** Antigravity, Claude Code, OpenAI Codex, Cursor, and any autonomous AI coding assistant.
-> **Version:** 2.1.0 | **Last Updated:** 2026-12-21 | **Official Classification:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**
+> **Version:** 2.2.0 | **Last Updated:** 2027-01-01 | **Official Classification:** **منصة سحابية متعددة المستأجرين (`Multi-Tenant Cloud-Based Platform`)**
 
 ---
 
@@ -32,10 +32,10 @@
 ### Core Architecture: Modular Monolith
 - **Architectural Pattern:** **Modular Monolith** (`Python 3.13` + `FastAPI` + `SQLAlchemy 2.0 Async` + `Pydantic v2` + `PostgreSQL 18.4`).
 - **Durable Queue (`ADR-006`):** لا يستخدم المشروع `FastAPI BackgroundTasks` لمعالجة الـ Webhooks؛ بل يعتمد على طابور مهام دائم في PostgreSQL (`processing_jobs` عبر `FOR UPDATE SKIP LOCKED` ومعاملات `T1/T1r` الذرية) ينفّذه العامل المستقل `WorkerRuntime` (`python -m backend.app.workers` / `backend/app/workers/runtime.py`) لمراحل `PARSE_RAW` و`APPLY_EVENT` مع حراسة `CAS` و`Heartbeat` وحلقات الصيانة (`Reaper`, `Releaser`, `Sweeper`).
-- **Database Schema Baseline:** السلسلة الخطية المجمدة **`Migrations 001 → 006`** (**`REV_006 = b2c3d4e5f606`**، لا توجد `Migration 007`)، بإجمالي **`24` جدولاً تطبيقياً** (`23` نشطاً + جدول `partner_api_credentials` المعزول بـ `GRANT = NONE` و`0` سياسات) و**`8` أدوار PostgreSQL** معزولة (`5` `LOGIN` + `3` `NOLOGIN` لبوابات `SECURITY DEFINER`) و`ENABLE + FORCE RLS`.
-- **Canonical API Contract (`v2.3.0`):** `docs/api/phase2_backend_api_contract.md` يضم **`21` عملية OpenAPI `3.1.0`** (`2` مساري صحة تشغيلية + `19` مسار أعمال وظيفي) إضافةً إلى `4` مسارات توثيق FastAPI منفصلة، ويُتحقق منها آلياً عبر `scripts/check_api_inventory.py`.
+- **Database Schema Baseline:** سلسلة خطية **`Migrations 001 → 017`** (آخرها `a3b45f661717`)، والستة الأولى منها (`001–006`، `REV_006 = b2c3d4e5f606`) مجمدة. **`50` جدولاً تطبيقياً** (منها `partner_api_credentials` المعزول بـ `GRANT = NONE` و`0` سياسات) و**`8` أدوار PostgreSQL** معزولة (`5` `LOGIN` + `3` `NOLOGIN` لبوابات `SECURITY DEFINER`) و`ENABLE + FORCE RLS`.
+- **Canonical API Contract (`v2.4.0`):** `docs/api/phase2_backend_api_contract.md` و`frontend/openapi/ordura_api_v2.4.0.json` يضمان **`86` عملية OpenAPI `3.1.0`** (`2` مساري صحة تشغيلية + `84` مسار أعمال وظيفي) إضافةً إلى `4` مسارات توثيق FastAPI منفصلة، ويُتحقق منهما آلياً عبر `scripts/check_api_inventory.py` و`scripts/check_openapi_contract.py --check`.
 - **Frontend Governance (`frontend/`):** يُعد مجلد `frontend/` مسار تطوير متوازٍ؛ ولا يجوز استنتاج حالة العمل أو تقدمه من غياب الشيفرة عن `main`. وعند الحاجة إلى معرفة حالة العمل الفعلية، يجب فحص فروع GitHub و`Pull Requests` ذات الصلة (مع الرجوع إلى `docs/project/PROJECT_STATUS.md` لمعرفة ما هو مدمج في `main` فقط).
-- **Out-of-Scope / Unauthorized Additions Guardrail (قيد النطاق الثابت):** يُحظر على الوكلاء إضافة أو إدخال أي من المكونات التالية دون قرار معماري وتفويض مستقلين: `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), وبروتوكول توقيع Webhook الإنتاجي (`OD-07`). لتصنيف القرارات المعمارية راجع `docs/decisions/open_decisions.md`، وللمراحل والمعالم راجع `docs/project/PROJECT_ROADMAP.md`.
+- **Out-of-Scope / Unauthorized Additions Guardrail (قيد النطاق الثابت):** يُحظر على الوكلاء إضافة أو إدخال أي من المكونات التالية دون قرار معماري وتفويض مستقلين: `Kafka`, `RabbitMQ`, `Celery`, `Redis`, `Airflow`, `Spark`, `Kubernetes`, `Partner C`, `OD-05` (التقييمات), `P3-BP-4` (`Historical Backfill`, `OAD-04`), `/api/v1/catalog/unmapped-items` (`OAD-07 A1`), وتخزين مفاتيح الشركاء داخل قاعدة البيانات (الجزء غير المنفّذ من `OD-07`). لتصنيف القرارات المعمارية راجع `docs/decisions/open_decisions.md`، وللمراحل والمعالم راجع `docs/project/PROJECT_ROADMAP.md`.
 
 ---
 
@@ -60,7 +60,7 @@
 2. `docs/project/PROJECT_STATUS.md` (المصدر الوحيد للحالة التشغيلية المدمجة على `main` — `Merged-Only SSOT`).
 3. `docs/README.md` (فهرس الوثائق والتمييز بين النشط والمجمد).
 4. `docs/project/PROJECT_BRIEF.md` و`docs/project/PROJECT_ROADMAP.md`.
-5. المرجعيات المعمارية المجمدة عند الحاجة في `docs/architecture/` و`docs/decisions/` (`ADR-001` .. `ADR-006`) و`docs/decisions/open_decisions.md`.
+5. المرجعيات المعمارية المجمدة عند الحاجة في `docs/architecture/` و`docs/decisions/` (`ADR-001` .. `ADR-008`) و`docs/decisions/open_decisions.md`.
 6. `docs/api/phase2_backend_api_contract.md` (لأي عمل يمس الـ API أو الواجهة الأمامية).
 
 ---
@@ -87,21 +87,21 @@
 
 ### A. System Boundaries (`ADR-001`)
 - أنظمة شركات التوصيل الخارجية هي **Single Source of Truth** للعمليات الميدانية والسائقين و`GPS`.
-- ORDURA مستودع تكامل وتوحيد وكتالوج وتحليلات فقط؛ يُمنع تغيير حالة الطلب يدوياً (`origin = STAFF`) أو تعديل قوائم/أسعار الشركاء أو إضافة متطلبات اشتراكات/فوترة تجارية.
+- توسّع نطاق ORDURA بالقرارين `ADR-007` (كتالوج مركزي وأسعار وعروض ومزامنة صادرة) و`ADR-008` (عمليات الكاشير ودورة الطلب حتى `HANDED_OVER`). لا تُغيَّر حالة الطلب أو بيانات الشركاء إلا عبر مساراتهما. ويظل ممنوعاً إدارة السائقين أو إضافة متطلبات اشتراكات/فوترة تجارية.
 
 ### B. Multi-Tenancy, RBAC & Composite Foreign Keys
-- الأدوار الرسمية الثلاثة للتطبيق: `PLATFORM_SUPER_ADMIN`, `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`.
+- الأدوار الرسمية الأربعة للتطبيق: `PLATFORM_SUPER_ADMIN`, `RESTAURANT_ADMIN`, `BRANCH_SUPERVISOR`, `CASHIER`.
 - جميع الروابط المقيّدة بالمستأجر (مثل `user_branch_assignments`، و`branch_partner_mappings`، و`partner_menu_item_mappings`، و`order_items`) تفرض **Composite Foreign Keys** تشمل `tenant_id` لمنع أي ربط عابر للمستأجرين على مستوى المخطط.
 
 ### C. PostgreSQL Row-Level Security (`FORCE RLS`) & Role Isolation (`F-08` / `F-14` / `T45`)
-- جميع الجداول التطبيقية الـ `24` تعمل تحت **`ENABLE + FORCE RLS`** بنموذج **Fail-Closed** (`SET LOCAL ordura.current_tenant_id` داخل المعاملة).
+- جميع الجداول التطبيقية تعمل تحت **`ENABLE + FORCE RLS`** بنموذج **Fail-Closed** (`SET LOCAL ordura.current_tenant_id` داخل المعاملة).
 - **قيد `F-14` غير قابل للتخفيف:** يتصل كل مسار مباشرةً بدوره المخصص (`ordura_app`, `ordura_migrator`, `ordura_worker_queue`, `ordura_worker_parse`, `ordura_worker_apply`) دون أي fallback إلى `DATABASE_URL` ودون أي `SET ROLE` أو `SET LOCAL ROLE`.
 - يُحظر تماماً تجاوز حراس قاعدة البيانات (`tests/db_guard.py`, `scripts/dev_db_guard.py`) أو تخفيف فحوصات `F-14` أو `T45`.
 
 ### D. Idempotency, Timestamps & State Resolution (`ADR-004` / `ADR-006`)
 - حفظ الطوابع الزمنية المستقلة (`event_timestamp` و`received_at` بتوقيت UTC) في سجل تاريخي غير قابل للتعديل (`order_status_history`) دون ارتداد الحالات النهائية (`DELIVERED`, `CANCELLED`).
 - استخدام `content_hash v1` و`order_content_revisions` (بلا `raw_payload` أو `source_extras` أو PII) مع عزل `SAVEPOINT Option B`.
-- `ORDURA-DEV-AUTH-v1` مخصصة لبيئة التطوير فقط وتفشل مغلقةً في `production`؛ ولا يجوز تفعيل أي تكامل Webhook إنتاجي قبل اعتماد وتنفيذ بروتوكول المصادقة والتوقيع الإنتاجي المطلوب (`OD-07` — راجع `docs/decisions/open_decisions.md` لحالة القرار).
+- `ORDURA-DEV-AUTH-v1` مخصصة لبيئة التطوير فقط وتفشل مغلقةً في `production`؛ والإنتاج لا يقبل إلا توقيع `ORDURA-WEBHOOK-v1` (`OD-07` — راجع `docs/development/render_supabase_deployment.md`).
 
 ---
 
@@ -109,7 +109,7 @@
 
 1. **NO Manual DDL:** يُحظر تنفيذ `CREATE TABLE` أو `ALTER TABLE` أو `DROP TABLE` يدوياً في PostgreSQL.
 2. **NO Unauthorized Migrations or Destructive DB Ops:** يُحظر تشغيل `alembic upgrade`, `alembic downgrade`, `alembic revision`, أو أي عمليات قاعدة بيانات مدمرة دون موافقة صريحة؛ و**يُحظر تنفيذها تماماً لمجرد التحقق من مهمة توثيقية**.
-3. **Linear Migration Chain — NO Unauthorized `alembic merge heads`:** تحافظ ORDURA على سلسلة ترحيلات خطية (`001 → 006`). يُحظر تنفيذ `alembic merge heads` دون مبرر معماري واضح وموافقة صريحة.
+3. **Linear Migration Chain — NO Unauthorized `alembic merge heads`:** تحافظ ORDURA على سلسلة ترحيلات خطية (`001 → 017`). يُحظر تنفيذ `alembic merge heads` دون مبرر معماري واضح وموافقة صريحة.
 4. **Model-First & Reversible:** أي ترحيل مستقبلي مصرّح به يبدأ من نماذج `backend/app/models/`، ويُطبّق بدور `ordura_migrator` حصراً (`ALEMBIC_DATABASE_URL`)، ويجب أن يتضمن `downgrade()` قابلة للتراجع ومغلقة الفشل.
 
 ---
@@ -126,7 +126,7 @@
    ```powershell
    python scripts/check_api_inventory.py
    ```
-   - يتحقق دون قاعدة بيانات من تطابق المسارات المسجّلة في FastAPI مع `docs/api/phase2_backend_api_contract.md` (`operational=2, functional=19, openapi_total=21, docs_utility=4`).
+   - يتحقق دون قاعدة بيانات من تطابق المسارات المسجّلة في FastAPI مع `docs/api/phase2_backend_api_contract.md` (`operational=2, functional=84, openapi_total=86, docs_utility=4`).
 3. **Live & PoC Tests:**
    - اختبارات `Live` (`98` دالة أساسية على `ordura_test @ 127.0.0.1:15432`) واختبارات `PoC` (`9` دوال أساسية على `ordura_poc_test @ 127.0.0.1:15432`) **لا تُشغَّل** دون تجهيزاتها وحراساتها وتفويضها المستقل.
 4. **Diff Hygiene:** نفّذ `git diff --check` قبل الالتزام وتأكد من خلو ملفات Markdown من أي تصنيف تجاري محظور.

@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from backend.app.api.router import api_router
 from backend.app.api.v1.health import router as health_router
-from backend.app.core.config import Settings, settings, validate_production_fail_closed
+from backend.app.core.config import API_CONTRACT_VERSION, Settings, settings, validate_production_fail_closed
 from backend.app.core.database import engine
 
 
@@ -116,7 +116,7 @@ def create_application(settings_obj: Optional[Settings] = None) -> FastAPI:
 
     app = FastAPI(
         title=active_settings.PROJECT_NAME,
-        version="0.1.0",
+        version=API_CONTRACT_VERSION,
         description="ORDURA - Order Data Integration & Analytics Platform for Multi-Delivery Restaurants",
         debug=False if is_prod else active_settings.DEBUG,
         # Disable interactive OpenAPI/Swagger surfaces strictly in production
@@ -124,6 +124,8 @@ def create_application(settings_obj: Optional[Settings] = None) -> FastAPI:
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",
         lifespan=lifespan,
+        # Sent by RequestBodyLimitMiddleware, so no route declares it.
+        responses={413: {"description": "Request body over 1 MiB (256 KiB on partner intake)."}},
     )
     app.state.settings = active_settings
 

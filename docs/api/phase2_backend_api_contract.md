@@ -5,13 +5,13 @@
 > **Authoritative Baselines:** `ADR-001..008`, `Migrations 001–017` (`a3b45f661717`), `docs/planning/ordura_requirements_baseline_v1_1.md` (`v1.1.1`), `docs/development/production_operations_runbook.md`\
 > **Base API Prefix:** `/api/v1`\
 > **Database Runtime Role:** Direct `ordura_app` (`NON-SUPERUSER`, `NOBYPASSRLS`, transaction-local `PostgreSQL FORCE RLS`, zero `SET ROLE` / `SET LOCAL ROLE`)\
-> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `scripts/check_partner_contract_parity.py`
+> **Source of Truth & Drift Verification:** FastAPI live route registry (`backend.app.main:app`) and OpenAPI `3.1` schema (`app.openapi()`), verified offline via `scripts/check_api_inventory.py` and `scripts/check_openapi_contract.py --check`. The partner exchange contracts are compared by `scripts/check_partner_contract_parity.py`.
 
 ---
 
 ## 1. Global API Conventions & Security Invariants
 
-1. **Content & Encoding:** All JSON request and response bodies use UTF-8 (`application/json`).
+1. **Content & Encoding:** All JSON request and response bodies use UTF-8 (`application/json`). A request body over `1 MiB` is refused on every route with **`413 Payload Too Large`**.
 2. **Timestamps (`TIMESTAMPTZ`):**
    - All response timestamps are ISO-8601 timezone-aware `UTC` timestamps.
    - Query filter bounds (`placed_from`, `placed_to`) **MUST** include an explicit timezone offset (e.g., `Z` or `+03:00`); naive timestamps without offset are rejected with **`422 Unprocessable Entity`**.
@@ -49,7 +49,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 | `docs_utility_routes` | FastAPI Built-In Documentation / OpenAPI Utilities | `4` | No (`include_in_schema=False`) |
 <!-- API_INVENTORY:SUMMARY:END -->
 
-> **Reconciliation Note:** Historical Phase 2 notes occasionally cited `10` (`/api/v1/*` only) vs `11` (all OpenAPI routes including root `/health`). Pre-Phase 3 Slices 2 & 4 reached `13` OpenAPI operations, Phase 3 Backend Prep `P3-BP-1` added 4 menu-item routes (`17` OpenAPI), and `P3-BP-2` added 4 trusted-store and partner-mapping routes under `/api/v1/catalog/stores` and `/api/v1/catalog/mappings*`, bringing the authoritative OpenAPI set to **`21` operations** (**`2` operational/health probes** + **`19` functional business APIs**), with **`4` FastAPI documentation utility routes** documented separately and never counted as business endpoints.
+> **Count history:** `13` operations at the Pre-Phase 3 gate, `21` in `2.3.0`, and `86` in `2.4.0`. Section 8 lists what each version added.
 
 ### 2.2 Operational & Health Probe Routes (Public / Non-Business)
 
@@ -164,7 +164,7 @@ This section is the **single canonical route inventory** for ORDURA. Counts and 
 
 > **Explicit Route Restrictions:**
 > - **NO** `/api/v1/ingest/{source_code}/orders` or `/api/v1/ingest/{source_code}/status` sub-routes exist (`UD-P2-03 Option A`).
-> - **NO** write/mutation routes exist on `/api/v1/orders`, `/api/v1/branches`, or `/api/v1/integrations` (`STAFF` order mutations are permanently out of scope per `ADR-001`; integration management is outside this contract).
+> - **NO** write/mutation routes exist on `/api/v1/orders`, `/api/v1/branches`, or `/api/v1/integrations`. Restaurant staff change an order through `/api/v1/order-ops/*` (`ADR-008`).
 > - **NO** `DELETE` route exists on `/api/v1/catalog/items` or `/api/v1/catalog/mappings` (items and mappings are deactivated exclusively via `PATCH ... {"is_active": false}`, preserving `ON DELETE RESTRICT` integrity, Option A uniqueness, and Migration 005 column-level least privilege).
 > - **NO** `/api/v1/catalog/unmapped-items` route exists (`OAD-07 A1` — formally deferred outside `P3-BP-1..3`).
 > - **NO** client-supplied `tenant_id` query parameter or JSON body override exists on `/api/v1/auth/me`, Restaurant Dashboard Read endpoints (`UD-P2-04 Option A`), or `/api/v1/catalog/*` (`OAD-02`).
@@ -189,6 +189,7 @@ Automated regression drift checks run in `tests/test_pre_phase3_slice4_api_and_d
 Authenticates an active user using non-blocking Argon2id verification (`asyncio.to_thread`) with dummy-hash timing equalization and generic non-enumerating `401 Unauthorized` across unknown email, wrong password, and inactive accounts.
 
 - **Rate Limiting & Origin:** Enforces process-local bounded rate limits (`429 Too Many Requests` + `Retry-After`) and validates the `Origin` header against `CORS_ORIGINS` when present (`403 Forbidden` if disallowed).
+- **Account limit:** at most `30` attempts a minute for one account, whatever the address (`AUTH_LOGIN_ACCOUNT_RATE_LIMIT_MAX_REQUESTS`).
 - **Cookie Transport (`Decision Freeze §3`):**
   - Sets host-only `HttpOnly` refresh cookie (`ordura_refresh_token`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure=true` in production).
   - Sets host-only JS-readable Double-Submit CSRF cookie (`ordura_csrf_token`, `Path=/`, `HttpOnly=False`, `SameSite=Lax`).
@@ -252,13 +253,15 @@ Returns the authenticated user's profile, authorized restaurant tenant display n
 
 ### 4.1 Dev Mock Sender Authentication (`ORDURA-DEV-AUTH-v1` — `UD-P2-02 Option A`)
 
+> **Production** refuses this protocol and accepts only `ORDURA-WEBHOOK-v1` (`OD-07`), with one key for each restaurant and partner. Headers, signed bytes and key settings are in [`render_supabase_deployment.md`](../development/render_supabase_deployment.md).
+
 Available **strictly** when `ENVIRONMENT in {"development", "testing"}` AND `ALLOW_DEV_MOCK_PARTNER_AUTH=true`. Fails closed (`ConfigurationError` / `RuntimeError`) in `ENVIRONMENT="production"` or any invalid environment.
 
 **Required Headers (duplicate security headers fail closed with `401`):**
 - `X-Ordura-Dev-Sender`: server-bound sender identifier mapped out-of-band to `(tenant_id, integration_id, source_code, dev_secret)`.
 - `X-Ordura-Timestamp`: integer Unix epoch seconds (must be within `±300` seconds of server UTC clock).
 - `X-Ordura-Delivery-Id`: unique delivery attempt identifier (`1..128` chars).
-- `X-Ordura-Signature`: lowercase 64-hex `HMAC-SHA256(dev_secret.encode("utf-8"), canonical_signing_bytes)` (dev-only mock protocol; distinct from deferred production webhook signing `OD-07`), where `canonical_signing_bytes` frames each component as `<byte_length_ascii>:<raw_bytes>\n` in exact order: `ORDURA-DEV-AUTH-v1` (ASCII), `sender_id` (UTF-8), uppercase HTTP `method` (`POST`/`GET`, ASCII), exact raw ASGI `request_target` (UTF-8: `raw_path`, plus `?query_string` if non-empty), decimal Unix `timestamp` (ASCII), `delivery_id` (UTF-8), and exact `raw_body` bytes directly (`b""` for `GET`; not pre-hashed).
+- `X-Ordura-Signature`: lowercase 64-hex `HMAC-SHA256(dev_secret.encode("utf-8"), canonical_signing_bytes)` (dev-only mock protocol; distinct from production signing `ORDURA-WEBHOOK-v1`, `OD-07`), where `canonical_signing_bytes` frames each component as `<byte_length_ascii>:<raw_bytes>\n` in exact order: `ORDURA-DEV-AUTH-v1` (ASCII), `sender_id` (UTF-8), uppercase HTTP `method` (`POST`/`GET`, ASCII), exact raw ASGI `request_target` (UTF-8: `raw_path`, plus `?query_string` if non-empty), decimal Unix `timestamp` (ASCII), `delivery_id` (UTF-8), and exact `raw_body` bytes directly (`b""` for `GET`; not pre-hashed).
 
 **Process-Local Rate Limiter (`Pipeline A9`):** Single-process MVP sliding-window limiter per `integration_id` (not distributed across multiple processes).
 
@@ -652,26 +655,12 @@ Updates a partner menu item mapping in place (`200 OK`, `PartnerMappingDTO`) via
 
 ---
 
-## 7. Explicit Deferred, Future Work & Out-of-Scope Boundaries
+## 7. What This API Does Not Offer
 
-The following capabilities are **NOT implemented** in the current mounted API surface:
-
-- **Phase 3 Backend Prep — Remaining Slice (Planned, NOT implemented in `P3-BP-2`):**
-  - `P3-BP-3`: Trusted store propagation (`bpm.external_store_id`) and `APPLY_EVENT` catalog mapping resolution (`Option 1A`, keeping `OrderItemDTO`, `PARSE_RAW`, `content_hash v1`, and append-only `order_content_revision_items` unchanged).
-- **Deferred Phase 3 Catalog Items (`OAD-07 A1` & `OAD-04`):**
-  - `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1` — deferred outside `P3-BP-1..3`).
-  - `P3-BP-4` controlled historical backfill (`OAD-04` — deferred outside `P3-BP-1..3`).
-- **Planned (Phase 4 & Phase 5):**
-  - Direct indexed Analytics & BI endpoints (`ADR-005`) and reporting export endpoints (Phase 4).
-  - Demand forecasting & `Rules-First v1` promotional recommendation endpoints (Phase 5).
-- **Deferred / Future Work:**
-  - `OD-05` (customer ratings/reviews) and `Partner C` (`Deferred`).
-  - `PLATFORM_SUPER_ADMIN` cross-tenant management/query portal APIs (`Future Work`).
-  - Manual operator `replay` / `resolve_review` APIs (`TM`) and `Purger` (`Future Work`).
-  - Production webhook signing specification (`OD-07`: HMAC + `AES-256-GCM` + `integration_credentials`) and `OD-08` (`Future Work`).
-- **Out of Scope (`ADR-001`):**
-  - `origin = STAFF` manual order status mutations, order editing APIs, driver dispatch, or partner menu/price mutations.
-  - Public HTTP exposure of `order_content_revisions` / `order_content_revision_items`.
+- **Deferred:** `GET /api/v1/catalog/unmapped-items` (`OAD-07 A1`; `GET /api/v1/catalog/mapping-health` covers the need), historical backfill (`P3-BP-4`, `OAD-04`), customer ratings (`OD-05`), and `Partner C`.
+- **Future work:** manual `replay` / `resolve_review` operator APIs and the `Purger`, encrypted partner key storage in the database (`AES-256-GCM`, `integration_credentials`), and shared rate limits for several server instances (`OD-08`).
+- **Out of scope:** editing the contents of a partner order, driver dispatch, GPS tracking, and public exposure of `order_content_revisions` / `order_content_revision_items`.
+- **Known gap:** the permission `reports.read` can be granted, but no endpoint checks it.
 
 ---
 
@@ -683,3 +672,4 @@ The following capabilities are **NOT implemented** in the current mounted API su
 | `2.1.0` | `2026-12-17` | Pre-Phase 3 Gate Slice 4 alignment: unified canonical route inventory derived from FastAPI (`2` operational/health + `11` functional = `13` OpenAPI operations; `4` FastAPI docs utilities separated), added `POST /api/v1/auth/logout` & Slice 2 cookie/CSRF auth contracts, documented `tenant_name` on `GET /api/v1/auth/me`, added `GET /api/v1/integrations/active` (`ActiveIntegrationSummaryDTO`), and wired automated drift verification (`scripts/check_api_inventory.py`). |
 | `2.2.0` | `2026-12-17` | Phase 3 Backend Prep `P3-BP-1` alignment: added 4 canonical catalog menu-item endpoints under `/api/v1/catalog/items*` (`GET`, `GET/{id}`, `POST`, `PATCH`; zero `DELETE`) with `OAD-02` RBAC (`require_restaurant_admin_user`) and `GAP-06` app-state settings alignment (`2` operational/health + `15` functional = `17` OpenAPI operations; `4` FastAPI docs utilities separated). |
 | `2.3.0` | `2026-12-17` | Phase 3 Backend Prep `P3-BP-2` alignment: added 4 trusted-store and Option A partner-mapping endpoints (`GET /api/v1/catalog/stores`, `GET/POST /api/v1/catalog/mappings`, `PATCH /api/v1/catalog/mappings/{mapping_id}`; zero `DELETE`, `/unmapped-items` excluded per `OAD-07 A1`), bringing the canonical OpenAPI inventory to `2` operational/health + `19` functional = `21` OpenAPI operations (`4` docs utilities separated). |
+| `2.4.0` | `2027-01-01` | `2` operational/health + `84` functional = `86` OpenAPI operations. Adds order operations and the cashier queue, settlements, prices, promotions, outbound sync, users and permissions, insights, forecasting, the decision feed, and platform administration. The running application and both health probes now report this version, and the schema documents the `401/403/409/413/429` answers that were already returned. |

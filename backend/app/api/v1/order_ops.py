@@ -210,6 +210,14 @@ async def get_order_ops_detail(
     response_model=OrderTransitionResponse,
     status_code=status.HTTP_200_OK,
     summary="Apply a validated Cashier operational transition with optimistic locking and idempotency",
+    responses={
+        409: {
+            "description": (
+                "Stale `version`, transition not allowed from the current status, or `idempotency_key` "
+                "already used for another target status."
+            )
+        },
+    },
 )
 async def transition_order_ops_status(
     order_id: uuid.UUID,

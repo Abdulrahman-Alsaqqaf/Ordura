@@ -16,14 +16,14 @@ Ordura/
 │   ├── PULL_REQUEST_TEMPLATE.md                       # [نشط] قالب Pull Request المختصر والتحقق من الأصول المجمدة
 │   └── workflows/
 │       ├── offline_ci.yml                             # [نشط] GitHub Actions CI لاختبارات Offline وفحص جرد الـ API
-│       └── frontend_ci.yml                            # [نشط] GitHub Actions CI لـ npm ci وفحص TypeScript واختبارات Vitest (203) وبناء Live Mode
+│       └── frontend_ci.yml                            # [نشط] GitHub Actions CI لـ npm ci وفحص TypeScript واختبارات Vitest وبناء Live Mode
 │
-├── frontend/                                          # مسار الواجهة الأمامية العربية المدمجة (React 19 RTL SPA + 203 اختبارات Vitest)
+├── frontend/                                          # مسار الواجهة الأمامية العربية المدمجة (React 19 RTL SPA)
 │   ├── README.md                                      # [نشط] دليل تطبيق الواجهة الأمامية والتشغيل وحدود التحقق
-│   ├── frontend_status_report.md                      # [نشط] تقرير حالة الواجهة الأمامية وبوابات التحقق وإغلاق Step 1
+│   ├── frontend_status_report.md                      # [مرجع تاريخي] تقرير حالة الواجهة الأمامية حتى 2026-12-26
 │   ├── teammate_handoff_v1.1.md                       # [مرجع تاريخي] حزمة تسليم الواجهة الأمامية التأسيسية (v1.1)
 │   └── openapi/
-│       └── ordura_api_v2.3.0.json                     # [مرجع عقد] لقطة OpenAPI 3.1.0 الثابتة (v2.3.0 — 21 عملية)
+│       └── ordura_api_v2.4.0.json                     # [مرجع عقد] لقطة OpenAPI 3.1.0 المطابقة للكود (v2.4.0 — 86 عملية)
 │
 └── docs/
     ├── README.md                                      # [نشط] هذا الفهرس العام للوثائق
@@ -32,7 +32,9 @@ Ordura/
     │   └── ordura_graduation_project_report_v6.docx   # [أرشيف ثنائي مجمّد + SHA-256] التقرير الأكاديمي v6 السابق
     │
     ├── api/                                           # الجرد الموحّد وعقد واجهات الـ API
-    │   └── phase2_backend_api_contract.md             # [نشط v2.3.0] 21 عملية OpenAPI (2 صحة + 19 وظيفية) + 4 توثيق
+    │   ├── phase2_backend_api_contract.md             # [نشط v2.4.0] 86 عملية OpenAPI (2 صحة + 84 وظيفية) + 4 توثيق
+    │   ├── partner_simulator_contract.md              # [نشط] سلوك تطبيقي وصّلي ولقمة وعقد التبادل معهما
+    │   └── partner_contracts/                         # [نشط] ملفا OpenAPI للوارد والصادر، مطابقان لنسختي Ordura-Partners
     │
     ├── architecture/                                  # التصميم المعماري والمرجعيات المجمدة
     │   ├── system_design.md                           # [وصفي مبكر — محدّث البيانات الوصفية] التصميم المعماري v2.0
@@ -52,12 +54,22 @@ Ordura/
     │   ├── ADR-004-out-of-order-events-and-state-resolution.md # [مجمّد + SHA-256] الأحداث المتأخرة وعدم ارتداد الحالات
     │   ├── ADR-005-direct-indexed-analytics-queries.md        # [مجمّد + SHA-256] استعلامات تحليلية مباشرة مفهرسة
     │   ├── ADR-006-durable-pg-queue-and-tenant-integration.md # [مجمّد + SHA-256] طابور PostgreSQL الدائم وكيان Integration
+    │   ├── ADR-007-centralized-catalog-pricing-and-promotions.md # [معتمد] الكتالوج والتسعير والعروض والمزامنة الصادرة
+    │   ├── ADR-008-cashier-order-operations-and-lifecycle-boundary.md # [معتمد] الكاشير ودورة الطلب داخل المطعم
     │   └── open_decisions.md                                  # [نشط] القرارات المعمارية المفتوحة وOAD-01..07
     │
     ├── development/                                   # أدلة تشغيل التطوير والاختبارات الحية المعزولة
-    │   ├── ordura_dev_bootstrap_and_seed.md           # [نشط] تهيئة وبذر ordura_dev @ 127.0.0.1:5432 حتى REV_006
+    │   ├── ordura_dev_bootstrap_and_seed.md           # [نشط] تهيئة وبذر ordura_dev @ 127.0.0.1:5432
     │   ├── ordura_test_isolated_setup.md              # [نشط] إنشاء واستعادة ordura_test @ 127.0.0.1:15432
-    │   └── phase3_live_postgresql_test_runbook.md     # [نشط] دليل تشغيل حزمة اختبارات المرحلة 3 الحية (13)
+    │   ├── phase3_live_postgresql_test_runbook.md     # [نشط] دليل تشغيل حزمة اختبارات المرحلة 3 الحية (13)
+    │   ├── render_supabase_deployment.md              # [نشط] النشر الإنتاجي وإعداداته وتوقيع OD-07
+    │   ├── production_operations_runbook.md           # [نشط] تشغيل الإنتاج وفحصه وخطوات الاستعادة
+    │   ├── cloud_deployment_guide.md                  # [نشط] دليل النشر المختصر
+    │   ├── load_and_isolation_testing.md              # [نشط] قياس الحمل وفحص العزل وأوامر إعادتهما
+    │   ├── sanaa_operations_simulation.md             # [نشط] محاكاة 180 يوماً ودقة التوقعات
+    │   ├── sanaa_menu_research.md                     # [نشط] مصادر القوائم والأسعار (ومعه sanaa_restaurant_catalog.json)
+    │   ├── photo_sources.md                           # [نشط] مصادر صور الأصناف والشعارات وتراخيصها
+    │   └── agent_handoff_ar.md                        # [نشط] ملخص تسليم للوكلاء
     │
     ├── planning/                                      # مراجع المتطلبات وخطط التنفيذ الهندسية المعتمدة والمجمدة
     │   ├── ordura_requirements_baseline_v1_1.md       # [نشط v1.1.1] مرجع متطلبات المنتج المعتمد، إغلاق Step 1، نطاق Step 2، وسجل القرارات
@@ -68,6 +80,7 @@ Ordura/
     │
     ├── project/                                       # إدارة المشروع والحالة والتعاون
     │   ├── PROJECT_BRIEF.md                           # [نشط] موجز المنصة والنطاق والمكونات الخمسة
+    │   ├── final_evidence.md                          # [نشط] سجل الأدلة النهائية وما لم يُثبت بعد
     │   ├── PROJECT_STATUS.md                          # [نشط — SSOT] المصدر الوحيد للحالة التشغيلية المدمجة في main
     │   ├── PROJECT_ROADMAP.md                         # [نشط] خارطة الطريق الشاملة للمراحل والمعالم (Phases 0–6) وتصنيف المؤجلات
     │   ├── TEAM_WORKFLOW.md                           # [نشط] ميثاق عمل الفريق والتعاون ومسار PR (يحيل لقواعد AGENTS.md)
@@ -91,17 +104,22 @@ Ordura/
 | **خارطة الطريق الشاملة** | [`docs/project/PROJECT_ROADMAP.md`](./project/PROJECT_ROADMAP.md) | نشط (`Active`) | تسلسل المراحل (`Phases 0–6`) والمعالم والتبعيات وتصنيف `Deferred` / `Future Work` / `Out of Scope`. |
 | **موجز ونطاق المشروع** | [`docs/project/PROJECT_BRIEF.md`](./project/PROJECT_BRIEF.md) | نشط (`Active`) | التوصيف الرسمي (`Multi-Tenant Cloud-Based Platform`) والمكونات الخمسة وحدود الأعمال. |
 | **ميثاق عمل الفريق** | [`docs/project/TEAM_WORKFLOW.md`](./project/TEAM_WORKFLOW.md) | نشط (`Active`) | ملكية المهام، `Branch → Commit → Push → PR → Review`، والاختبارات الملائمة (مع الإحالة لقواعد `AGENTS.md`). |
-| **مسودة عقد التكامل الموحد** | [`docs/project/INTEGRATION_CONTRACT.md`](./project/INTEGRATION_CONTRACT.md) | مسودة أولية (`Draft`) | المبادئ الأولية لاستقبال الـ Webhooks، توحيد البيانات، وتفادي التكرار. |
-| **الجرد الموحّد وعقد الـ API** | [`docs/api/phase2_backend_api_contract.md`](./api/phase2_backend_api_contract.md) | نشط (`v2.3.0`) | **`21` عملية OpenAPI `3.1.0`** (`2` صحة + `19` أعمال وظيفية) + `4` مسارات توثيق منفصلة؛ يُتحقق منه عبر `scripts/check_api_inventory.py`. |
+| **مسودة عقد التكامل الموحد** | [`docs/project/INTEGRATION_CONTRACT.md`](./project/INTEGRATION_CONTRACT.md) | مسودة تاريخية | المبادئ الأولية لاستقبال الـ Webhooks، توحيد البيانات، وتفادي التكرار. |
+| **الجرد الموحّد وعقد الـ API** | [`docs/api/phase2_backend_api_contract.md`](./api/phase2_backend_api_contract.md) | نشط (`v2.4.0`) | `operational=2` و`functional=84` و`openapi_total=86`، ومعها `4` مسارات توثيق منفصلة. يتحقق منها `scripts/check_api_inventory.py` و`scripts/check_openapi_contract.py`. |
+| **عقد تطبيقي التوصيل** | [`docs/api/partner_simulator_contract.md`](./api/partner_simulator_contract.md) | نشط (`Active`) | سلوك وصّلي ولقمة، ومصفوفة القدرات، والتوقيع، وإعادة المحاولة. |
+| **الأدلة النهائية** | [`docs/project/final_evidence.md`](./project/final_evidence.md) | نشط (`Active`) | نتائج الفحوص وأوامر إعادتها، وما لم يُثبت بعد. |
+| **النشر والتشغيل** | [`render_supabase_deployment.md`](./development/render_supabase_deployment.md) · [`production_operations_runbook.md`](./development/production_operations_runbook.md) | نشط (`Active`) | نشر المنصة على Render وVercel وSupabase وتشغيلها. |
+| **الحمل والعزل** | [`load_and_isolation_testing.md`](./development/load_and_isolation_testing.md) | نشط (`Active`) | أرقام القياس المحلي وشروطها وأوامر إعادتها. |
+| **المحاكاة ودقة التوقعات** | [`sanaa_operations_simulation.md`](./development/sanaa_operations_simulation.md) | نشط (`Active`) | كيف بُني سجل 180 يوماً المحاكى، ونتائج النماذج عليه. |
 | **معيار التسمية الرسمي** | [`docs/standards/naming_conventions.md`](./standards/naming_conventions.md) | نشط (`Active`) | قواعد `lowercase_snake_case` والاستثناءات وحماية الملفات القائمة. |
-| **تهيئة قاعدة التطوير (`5432`)** | [`docs/development/ordura_dev_bootstrap_and_seed.md`](./development/ordura_dev_bootstrap_and_seed.md) | نشط (`Active`) | خطوات تهيئة وبذر `ordura_dev @ 127.0.0.1:5432` حتى `REV_006` بالأدوار الثمانية. |
+| **تهيئة قاعدة التطوير (`5432`)** | [`docs/development/ordura_dev_bootstrap_and_seed.md`](./development/ordura_dev_bootstrap_and_seed.md) | نشط (`Active`) | خطوات تهيئة وبذر `ordura_dev @ 127.0.0.1:5432` بالأدوار الثمانية، ثم `alembic upgrade head`. |
 | **إنشاء قاعدة الاختبار المعزولة (`15432`)** | [`docs/development/ordura_test_isolated_setup.md`](./development/ordura_test_isolated_setup.md) | نشط (`Active`) | بناء مثيل PostgreSQL `18.4` المعزول على `127.0.0.1:15432 / ordura_test` وقالب `ordura_test_rev006_template` والاستعادة النظيفة. |
 | **تشغيل اختبارات المرحلة 3 الحية** | [`docs/development/phase3_live_postgresql_test_runbook.md`](./development/phase3_live_postgresql_test_runbook.md) | نشط (`Active`) | دليل تشغيل حزمة اختبارات PostgreSQL الحية الـ `13` على `ordura_test:15432` وأمر `scripts/run_offline_tests.py`. |
 | **التصميم المعماري الوصفي** | [`docs/architecture/system_design.md`](./architecture/system_design.md) | وصفي مبكر (`v2.0` — محدّث البيانات الوصفية) | نظرة معمارية وصفية مبكرة مع إحالات إلى المرجعيات المجمدة والمعمارية المعتمدة. |
 | **مواصفات مخطط المرحلة 1** | [`docs/architecture/phase1_schema_spec.md`](./architecture/phase1_schema_spec.md) | معتمد (`Approved`) | مواصفات الجداول الأساسية الثمانية والقيود المركبة وعزل RLS في المرحلة 1. |
 | **نطاق النسخة الأولية MVP** | [`docs/architecture/ORDURA_MVP_Scope_v0.1.1-draft.md`](./architecture/ORDURA_MVP_Scope_v0.1.1-draft.md) | مسودة تاريخية | نطاق MVP الأولي مع مواءمة البيانات الوصفية. |
-| **القرارات المعمارية المفتوحة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | نشط (`Active`) | تتبع القرارات المحسومة (`ADR-001..006`, `OAD-01..07`) والمؤجلات والمسائل المفتوحة. |
-| **الواجهة الأمامية العربية وحزمة التسليم** | [`frontend/README.md`](../frontend/README.md) · [`frontend_status_report.md`](../frontend/frontend_status_report.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | نشط (`Merged SPA` + مرجع تسليم تاريخي) | دليل وتقرير حالة تطبيق `React 19 RTL SPA` المدمج في `main` (`203` اختبارات `Vitest`، وإغلاق `Step 1` بالاستثناء الموثّق، ولقطة `ordura_api_v2.3.0.json`) مع حفظ حزمة التسليم التاريخية `v1.1`. |
+| **القرارات المعمارية المفتوحة** | [`docs/decisions/open_decisions.md`](./decisions/open_decisions.md) | نشط (`Active`) | تتبع القرارات المحسومة (`ADR-001..008`, `OAD-01..07`) والمؤجلات والمسائل المفتوحة. |
+| **الواجهة الأمامية العربية** | [`frontend/README.md`](../frontend/README.md) · [`frontend_status_report.md`](../frontend/frontend_status_report.md) · [`teammate_handoff_v1.1.md`](../frontend/teammate_handoff_v1.1.md) | نشط، ومعه مرجعان تاريخيان | دليل الواجهة ومساراتها وأوامرها. التقرير وحزمة التسليم محفوظان كما كُتبا. |
 | **الأرشيف التاريخي** | [`docs/architecture/archive/design_v1_archive.md`](./architecture/archive/design_v1_archive.md) | مؤرشف (`Archived`) | مسودة الإصدار 1.0 التشغيلي الملغاة (محفوظة للقراءة التاريخية فقط). |
 
 ---

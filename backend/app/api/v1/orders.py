@@ -176,7 +176,10 @@ async def list_orders(
     ),
     status_conflict: Optional[bool] = Query(
         default=None,
-        description="Optional filter on `orders.status_conflict`.",
+        description=(
+            "Optional filter on orders whose ending is disputed: `orders.status_conflict` is set, or the "
+            "restaurant and the delivery app disagree (for example rejected here, delivered there)."
+        ),
     ),
     sort_by: OrderSortBy = Query(
         default="placed_at",
